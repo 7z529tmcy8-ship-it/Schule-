@@ -42,7 +42,7 @@ export function stepVehicle(v, dt, ground = CFG.ground) {
 
   // 3. Lenken: im Stand kaum, rückwärts umgekehrt.
   //    +steer = rechts; nach rechts drehen heißt yaw verkleinern (Drehung um die y-Achse)
-  const steerFactor = clamp(Math.abs(speed) / D.steerMinSpeed, 0, 1) * Math.sign(speed || 1);
+  const steerFactor = clamp(Math.abs(speed) / D.steerMinSpeed, D.steerMinFactor, 1) * Math.sign(speed || 1);
   v.yaw -= v.steer * t.turnRate * dt * steerFactor;
 
   // 4. Geschwindigkeit in "vorwärts" und "seitwärts" (zur neuen Fahrzeugachse) zerlegen.

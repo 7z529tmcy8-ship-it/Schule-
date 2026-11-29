@@ -17,6 +17,11 @@ function box(x, y, z, w, h, d, color) {
 
 const material = new THREE.MeshLambertMaterial({ vertexColors: true });
 
+// "Röntgenblick": Steht das Auto hinter einem Haus, wird dort ein dunkler Umriss gezeichnet
+// (GreaterDepth = nur wo schon etwas Näheres davor liegt).
+// Reihenfolge: Welt (0) → Umriss (1) → Auto selbst (2). So verdeckt sich das Auto nicht selbst.
+const xray = new THREE.MeshBasicMaterial({ color: 0x2b3346, depthFunc: THREE.GreaterDepth, depthWrite: false });
+
 // Baut aus der Quader-Liste ein Fahrzeug:
 // group (dreht mit yaw) → body (neigt sich in Kurven) + Räder (vordere lenken)
 export function buildVehicleMesh(type) {
@@ -24,6 +29,10 @@ export function buildVehicleMesh(type) {
   const bodyGeo = mergeGeometries(type.model.map(([x, y, z, w, h, d, c]) => box(x, y, z, w, h, d, p[c])));
   const body = new THREE.Mesh(bodyGeo, material);
   body.castShadow = true;
+  body.renderOrder = 2;
+  const ghost = new THREE.Mesh(bodyGeo, xray);
+  ghost.renderOrder = 1;
+  body.add(ghost);
 
   const group = new THREE.Group();
   group.add(body);
@@ -38,6 +47,7 @@ export function buildVehicleMesh(type) {
     pivot.position.set(x * UNIT, (wh / 2) * UNIT, z * UNIT);
     const wheel = new THREE.Mesh(wheelGeo, material); // rollt (Drehung um x)
     wheel.castShadow = true;
+    wheel.renderOrder = 2;
     pivot.add(wheel);
     group.add(pivot);
     return { pivot, wheel, front: z > 0 };

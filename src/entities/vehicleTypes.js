@@ -6,7 +6,9 @@ export const VEHICLES = {
   knubbel: {
     name: 'Knubbel',
     vMax: 22, accel: 18, turnRate: 3.2, grip: 6, drag: 0.08,
-    mass: 1, hp: 100, radius: 1.0,
+    mass: 1, hp: 100,
+    // Kollision: Kreise [seitlich, längs] in Metern entlang des Autos
+    circles: [[0, 0.85], [0, -0.85]], circleRadius: 0.9,
     palette: {
       body: 0xffb627, roof: 0xfff1c9, glass: 0x2a3d5c, tire: 0x1e1e24,
       rim: 0xd8dde6, light: 0xfff6b0, rear: 0xff3b3b, bumper: 0x3a3f4b,

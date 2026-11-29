@@ -6,9 +6,10 @@ Hier entsteht ein Verfolgungsjagd-Spiel für den Browser (iPad, Handy, PC): Mit 
 
 - ✅ **Etappe 0 – Grundgerüst:** 3D-Szene (Three.js 0.160, liegt in `lib/`), Licht und Schatten, fester Physik-Takt 60 Hz
 - ✅ **Etappe 1 – Fahren:** Klötzchen-Auto „Knubbel“, Arcade-Fahrphysik mit Driften, Reifenspuren, Touch- und Tastatursteuerung, Verfolger-Kamera
-- ⏳ Etappe 2 – Welt (Straßen, Häuser, Kollision)
+- ✅ **Etappe 2 – Welt:** endlose Klötzchen-Stadt aus Chunks (64 × 64 m, mit Seed), Straßenraster mit Gehwegen, Häusern, Parks und Bäumen; Zusammenstöße mit Schaden, Lebensbalken, Totalschaden; Gras bremst; Umriss des Autos hinter Häusern
+- ⏳ Etappe 3 – Erste Polizei
 
-**Steuerung:** linke/rechte Bildschirmhälfte gedrückt halten (oder ← →), beide Seiten bzw. ↓ = bremsen/rückwärts, P = Pause. `?debug` an die Adresse hängen zeigt die FPS.
+**Steuerung:** linke/rechte Bildschirmhälfte gedrückt halten (oder ← →), beide Seiten bzw. ↓ = bremsen/rückwärts, P = Pause. `?debug` an die Adresse hängen zeigt die FPS, `?seed=123` erzeugt immer dieselbe Stadt.
 
 ➡️ **Der komplette Bauplan steht in [BAUPLAN.md](BAUPLAN.md).**
 

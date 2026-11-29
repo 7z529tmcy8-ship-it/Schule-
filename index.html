@@ -16,8 +16,12 @@
 
   <!-- HUD -->
   <div id="hud" hidden>
+    <div class="hit-flash" id="hitFlash"></div>
     <div class="hud-top">
-      <div class="pill" id="speed">0 km/h</div>
+      <div class="hud-left">
+        <div class="pill" id="speed">0 km/h</div>
+        <div class="hpbar" id="hpbar"><div class="hpfill" id="hpfill"></div><span id="hptext">100</span></div>
+      </div>
       <button class="pill btn-pause" id="btnPause" aria-label="Pause">⏸</button>
     </div>
     <div class="pill fps" id="fps" hidden></div>
@@ -29,9 +33,16 @@
   <!-- Startbildschirm -->
   <div class="screen" id="start">
     <h1>BLOCK<span>JAGD</span></h1>
-    <p class="sub">Etappe 1 · Probefahrt</p>
+    <p class="sub">Etappe 2 · Die Stadt</p>
     <button class="big" id="btnGo">▶ Losfahren</button>
-    <p class="note">Leere Testfläche: Fahr Kreise, drifte und probier die Lenkung aus.<br>Polizei, Häuser und Münzen kommen in den nächsten Etappen.</p>
+    <p class="note">Endlose Klötzchen-Stadt: Fahr herum, drifte durch Kreuzungen – aber pass auf, Häuser und Bäume machen dein Auto kaputt.<br>Polizei und Münzen kommen in den nächsten Etappen.</p>
+  </div>
+
+  <!-- Totalschaden -->
+  <div class="screen" id="wrecked" hidden>
+    <h2>Totalschaden! 💥</h2>
+    <p class="sub" id="wreckStats"></p>
+    <button class="big" id="btnAgain">↻ Nochmal</button>
   </div>
 
   <!-- Pause -->

@@ -62,7 +62,47 @@ html, body {
   color: var(--ink);
 }
 
-.fps { position: absolute; top: 64px; left: 16px; font-size: 12px; padding: 2px 8px; }
+.hud-left { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+
+.hpbar {
+  position: relative;
+  width: 150px;
+  height: 22px;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.hpfill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  background: #46c65a;
+  transition: transform .2s, background-color .2s;
+}
+.hpbar.mid .hpfill { background: #f5b82e; }
+.hpbar.low .hpfill { background: #ef4b3c; }
+.hpbar span {
+  position: relative;
+  display: block;
+  text-align: center;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.hit-flash {
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 120px rgba(239, 75, 60, .75);
+  opacity: 0;
+  transition: opacity .35s;
+}
+.hit-flash.on { opacity: 1; transition: none; }
+
+.fps { position: absolute; top: 110px; left: 16px; font-size: 12px; padding: 2px 8px; }
 
 .hint {
   position: absolute;

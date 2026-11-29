@@ -1,0 +1,66 @@
+import { generateChunk, roadColumn, roadRow } from './chunkGen.js';
+import { T, TILE, CHUNK, CHUNK_M, GROUND } from './tiles.js';
+
+// Welt-Daten: erzeugt Chunks bei Bedarf und beantwortet Fragen wie
+// "Welche Kachel liegt hier?" oder "Welche Hindernisse sind in der Nähe?"
+export function createWorld(seed) {
+  const cache = new Map();
+  const key = (cx, cz) => `${cx},${cz}`;
+
+  function chunk(cx, cz) {
+    const k = key(cx, cz);
+    let c = cache.get(k);
+    if (!c) {
+      c = generateChunk(seed, cx, cz);
+      cache.set(k, c);
+      if (cache.size > 200) {                    // alte Daten vergessen (einfaches Aufräumen)
+        cache.delete(cache.keys().next().value);
+      }
+    }
+    return c;
+  }
+
+  // Kachel an Weltposition (Meter)
+  function tileInfo(x, z) {
+    const ti = Math.floor(x / TILE), tj = Math.floor(z / TILE);
+    const cx = Math.floor(ti / CHUNK), cz = Math.floor(tj / CHUNK);
+    const c = chunk(cx, cz);
+    const idx = (tj - cz * CHUNK) * CHUNK + (ti - cx * CHUNK);
+    return { c, idx, type: c.tiles[idx], solid: c.solidAt[idx] };
+  }
+
+  const seen = new Set();
+  const out = [];
+
+  return {
+    seed,
+    chunk,
+    tileAt: (x, z) => tileInfo(x, z).type,
+    groundAt: (x, z) => GROUND[tileInfo(x, z).type],
+
+    // Alle festen Hindernisse, deren Kacheln den Kreis (x, z, r) berühren könnten
+    solidsNear(x, z, r) {
+      seen.clear(); out.length = 0;
+      const i0 = Math.floor((x - r) / TILE), i1 = Math.floor((x + r) / TILE);
+      const j0 = Math.floor((z - r) / TILE), j1 = Math.floor((z + r) / TILE);
+      for (let i = i0; i <= i1; i++) {
+        for (let j = j0; j <= j1; j++) {
+          const t = tileInfo(i * TILE + 0.5, j * TILE + 0.5);
+          if (t.solid < 0) continue;
+          const s = t.c.solids[t.solid];
+          if (!seen.has(s)) { seen.add(s); out.push(s); }
+        }
+      }
+      return out;
+    },
+
+    // Startpunkt: Kreuzung im Chunk (0,0), Blick die Nord-Süd-Straße entlang
+    startPoint() {
+      const rc = roadColumn(seed, 0), rr = roadRow(seed, 0);
+      return { x: (rc + 1) * TILE - TILE * 0.5, z: (rr + 1) * TILE, yaw: 0 };
+    },
+
+    chunkCoord: v => Math.floor(v / CHUNK_M),
+    T,
+  };
+}
