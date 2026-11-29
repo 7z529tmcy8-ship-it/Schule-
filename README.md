@@ -2,6 +2,14 @@
 
 Hier entsteht ein Verfolgungsjagd-Spiel für den Browser (iPad, Handy, PC): Mit einem Klötzchen-Auto durch eine endlose Würfelwelt rasen und immer mehr Verfolger in Hindernisse locken. Das Spielprinzip orientiert sich an *Smashy Road: Wanted*; Name, Fahrzeuge, Grafik und Sounds sind eigene.
 
+## Stand
+
+- ✅ **Etappe 0 – Grundgerüst:** 3D-Szene (Three.js 0.160, liegt in `lib/`), Licht und Schatten, fester Physik-Takt 60 Hz
+- ✅ **Etappe 1 – Fahren:** Klötzchen-Auto „Knubbel“, Arcade-Fahrphysik mit Driften, Reifenspuren, Touch- und Tastatursteuerung, Verfolger-Kamera
+- ⏳ Etappe 2 – Welt (Straßen, Häuser, Kollision)
+
+**Steuerung:** linke/rechte Bildschirmhälfte gedrückt halten (oder ← →), beide Seiten bzw. ↓ = bremsen/rückwärts, P = Pause. `?debug` an die Adresse hängen zeigt die FPS.
+
 ➡️ **Der komplette Bauplan steht in [BAUPLAN.md](BAUPLAN.md).**
 
 Das frühere Spiel *Chronothek* wurde entfernt. Es ist im Git-Verlauf noch vorhanden (letzter Stand: Commit `56c8c1b`).

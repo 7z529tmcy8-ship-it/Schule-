@@ -2,18 +2,44 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Neues Spiel in Arbeit</title>
-  <style>
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #1b1f2a; color: #f4f1e8;
-           font: 18px/1.5 system-ui, -apple-system, sans-serif; text-align: center; padding: 16px; box-sizing: border-box; }
-    h1 { font-size: 28px; margin: 0 0 8px; }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#7ec8e3">
+  <title>Blockjagd</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    { "imports": { "three": "./lib/three.module.min.js", "three/addons/": "./lib/" } }
+  </script>
 </head>
 <body>
-  <main>
-    <h1>🚧 Neues Spiel in Arbeit</h1>
-    <p>Hier entsteht ein Verfolgungsjagd-Spiel. Der Bauplan steht in <code>BAUPLAN.md</code>.</p>
-  </main>
+  <div id="game"></div>
+
+  <!-- HUD -->
+  <div id="hud" hidden>
+    <div class="hud-top">
+      <div class="pill" id="speed">0 km/h</div>
+      <button class="pill btn-pause" id="btnPause" aria-label="Pause">⏸</button>
+    </div>
+    <div class="pill fps" id="fps" hidden></div>
+    <div class="hint" id="hint">Halte <b>links</b> oder <b>rechts</b> gedrückt zum Lenken<br><small>Beide Seiten = bremsen · Tastatur: ← → ↓</small></div>
+    <div class="touch-side left" id="sideL"></div>
+    <div class="touch-side right" id="sideR"></div>
+  </div>
+
+  <!-- Startbildschirm -->
+  <div class="screen" id="start">
+    <h1>BLOCK<span>JAGD</span></h1>
+    <p class="sub">Etappe 1 · Probefahrt</p>
+    <button class="big" id="btnGo">▶ Losfahren</button>
+    <p class="note">Leere Testfläche: Fahr Kreise, drifte und probier die Lenkung aus.<br>Polizei, Häuser und Münzen kommen in den nächsten Etappen.</p>
+  </div>
+
+  <!-- Pause -->
+  <div class="screen" id="pause" hidden>
+    <h2>Pause</h2>
+    <button class="big" id="btnResume">▶ Weiter</button>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
 </body>
 </html>
