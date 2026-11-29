@@ -25,13 +25,7 @@ function buildGround(c) {
       const x0 = ox + i * TILE, z0 = oz + j * TILE;
       q.quad(x0, z0, x0 + TILE, z0 + TILE, 0, color);
       if (type === T.WATER) {
-        // Uferschaum an Kanten zu Land + Wellen-Glanz
-        const isW = (a, d) => a < 0 || d < 0 || a >= CHUNK || d >= CHUNK || c.tiles[d * CHUNK + a] === T.WATER;
-        const foam = b === BIOME.ICE ? 0xe8f4fb : 0xd8f0f6;
-        if (!isW(i - 1, j)) q.quad(x0, z0, x0 + 0.45, z0 + TILE, 0.015, foam);
-        if (!isW(i + 1, j)) q.quad(x0 + TILE - 0.45, z0, x0 + TILE, z0 + TILE, 0.015, foam);
-        if (!isW(i, j - 1)) q.quad(x0, z0, x0 + TILE, z0 + 0.45, 0.015, foam);
-        if (!isW(i, j + 1)) q.quad(x0, z0 + TILE - 0.45, x0 + TILE, z0 + TILE, 0.015, foam);
+        // dezenter Wellen-Glanz (kein heller Uferrand)
         if ((i * 7 + j * 3) % 4 === 0) q.quad(x0 + 0.8, z0 + 1.6, x0 + 2.6, z0 + 1.85, 0.02, shade(color, 1.35));
       }
       if (type === T.ICE && ((i * 5 + j) % 3 === 0)) q.quad(x0 + 0.6, z0 + 0.6, x0 + 3.0, z0 + 0.85, 0.02, 0xffffff);

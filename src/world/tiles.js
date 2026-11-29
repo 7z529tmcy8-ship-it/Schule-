@@ -30,7 +30,7 @@ export const GROUND = {
   [T.SAND]: { grip: 0.75, drag: 6, speedMul: 0.8 },
   [T.SNOW]: { grip: 0.6, drag: 4, speedMul: 0.85 },
   [T.ICE]: { grip: 0.25, drag: 0.5, speedMul: 1 },
-  [T.WATER]: { grip: 0.6, drag: 4, speedMul: 0.6 },
+  [T.WATER]: { grip: 0.6, drag: 4, speedMul: 0.6, water: true },
 };
 // Sonderfälle je Welt
 export const ICE_ROAD = { grip: 0.75, drag: 1, speedMul: 1 };              // Straßen in der Eiswelt sind glatt

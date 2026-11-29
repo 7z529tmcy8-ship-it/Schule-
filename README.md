@@ -21,6 +21,7 @@ Hier entsteht ein Verfolgungsjagd-Spiel für den Browser (iPad, Handy, PC): Mit 
 - ✅ **Natur statt Stadt:** Stadt entfernt, neue Savanne (goldenes Gras, Schirmakazien, Baobabs, Termitenhügel, Felsgruppen, Rundhütten, Lodges, Wasserlöcher). Dschungel und Savanne sind die Hauptwelten, Wüste und Eiswelt seltener. Erdpisten mit Reifenspuren statt Asphalt. Kamera etwas weiter herausgezoomt
 - ✅ **Ranger statt Polizei:** Verfolger sind jetzt kantige Luxus-Geländewagen (Ranger-SUV, Sport-SUV) und ein 6-rädriger Ranger-Truck mit Plane – alle geländegängig; Hubschrauber in Ranger-Farben
 - ✅ **Ruhigeres Bild & mehr Natur:** keine Text-Einblendungen mehr (Punkte, Kombo, „Knapp!“, Münzen) – gezählt wird weiter im Hintergrund; Gebiete doppelt so groß (Savanne und Dschungel überwiegen); Pisten schlängeln sich in Kurven; Wasser ist überall befahrbar (bremst, spritzt, Auto taucht ein); im Dschungel türkise Lagunen und Flüsse mit Sandstränden und Palmen
+- ✅ **Feinschliff & größere Sammlung:** kein Fahndungsstufen-Banner mehr (die Blaulicht-Anzeige blinkt kurz), kein weißer Rand ums Wasser; 8 neue Fahrzeuge (Quad, Tuk-Tuk, Camper-Bus, Hot Rod, Expeditions-Truck, Luftkissenboot, Rennwagen, Raketenauto) → 24 insgesamt; Sammlungs-Leiste in der Garage zum direkten Hinspringen
 - ⏳ Etappe 9 – Sonderfähigkeiten der Fahrzeuge, Missionen
 
 **Steuerung:** linke/rechte Bildschirmhälfte gedrückt halten (oder ← →), beide Seiten bzw. ↓ = bremsen/rückwärts, P = Pause. `?debug` an die Adresse hängen zeigt die FPS, `?seed=123` erzeugt immer dieselbe Stadt.

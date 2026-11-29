@@ -564,3 +564,11 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 }
 .garage-top .pill { color: var(--ink); }
 .tune-name { text-align: left; }
+
+.wanted.pulse { animation: wanted-pulse .4s ease-in-out 4; }
+@keyframes wanted-pulse { 50% { transform: scale(1.18); background: #ffe2dc; box-shadow: 0 0 0 4px rgba(255, 59, 59, .45), var(--shadow); } }
+
+.g-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; }
+.g-dot { width: 12px; height: 14px; padding: 0; border-radius: 4px; border: 2px solid var(--c); background: transparent; cursor: pointer; }
+.g-dot.owned { background: var(--c); }
+.g-dot.cur { outline: 3px solid var(--ink); outline-offset: 1px; }

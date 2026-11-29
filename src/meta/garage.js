@@ -2,10 +2,11 @@ import { VEHICLES } from '../entities/vehicleTypes.js';
 
 // Reihenfolge in der Garage
 export const GARAGE_ORDER = [
-  'knubbel', 'buggy', 'pickup', 'taxi',
-  'rallye', 'sportwagen', 'safari', 'rettungswagen', 'schulbus',
-  'muscle', 'monstertruck', 'feuerwehr', 'schneepflug', 'polizeiklau',
-  'minipanzer', 'ufo',
+  'knubbel',
+  'buggy', 'pickup', 'taxi', 'quad', 'tuktuk',
+  'rallye', 'sportwagen', 'safari', 'rettungswagen', 'schulbus', 'camper', 'hotrod',
+  'muscle', 'monstertruck', 'feuerwehr', 'schneepflug', 'polizeiklau', 'expedition', 'hovercraft', 'formel',
+  'minipanzer', 'ufo', 'rakete',
 ];
 
 // Aus dem Spiel genommene Fahrzeuge: Wer sie besaß, bekommt den Kaufpreis zurück

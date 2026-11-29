@@ -148,13 +148,15 @@ const LEVEL_TEXT = ['', 'Sport-SUVs im Anmarsch!', 'Ranger-Trucks und Straßensp
   'Ranger-Hubschrauber mit Nagelbändern!', 'Die Armee rückt mit Panzern an!'];
 function showLevelUp(level) {
   police.onLevelUp(CFG.wanted.levels[level]);
-  ui.banner.innerHTML = `<b>FAHNDUNGSSTUFE ${level + 1}</b><span>${LEVEL_TEXT[level] ?? ''}</span>`;
-  ui.banner.classList.remove('show');
-  void ui.banner.offsetWidth;                  // Animation neu starten
-  ui.banner.classList.add('show');
+  // kein Banner mehr – nur die Blaulicht-Anzeige oben blinkt kurz auf
+  const pill = ui.sirens.closest('.wanted');
+  pill.classList.remove('pulse');
+  void pill.offsetWidth;                       // Animation neu starten
+  pill.classList.add('pulse');
   clearTimeout(bannerTimer);
-  bannerTimer = setTimeout(() => ui.banner.classList.remove('show'), 2600);
-  cam.addShake(0.4);
+  bannerTimer = setTimeout(() => pill.classList.remove('pulse'), 1600);
+  cam.addShake(0.3);
+  void LEVEL_TEXT;
 }
 
 function updateBusted() { ui.busted.innerHTML = `${icon('cop')} ${copsDestroyed}`; }
@@ -523,6 +525,9 @@ function renderGarage() {
   gEl.box.innerHTML = `${icon('gift')} Kiste · ${BOX_PRICE} ${icon('coin')}`;
   gEl.box.disabled = save.coins < BOX_PRICE;
   gEl.coins.innerHTML = `${icon('coin')} ${fmt(save.coins)}`;
+  // Sammlungs-Leiste: ein Kästchen pro Auto (Farbe = Seltenheit, gefüllt = freigeschaltet)
+  $('gDots').innerHTML = GARAGE_ORDER.map((cid, k) =>
+    `<button class="g-dot${save.owned.includes(cid) ? ' owned' : ''}${k === gIdx ? ' cur' : ''}" data-car="${k}" style="--c:${TIERS[VEHICLES[cid].tier].color}" aria-label="${VEHICLES[cid].name}"></button>`).join('');
   if (previewId !== id) previewCar(id);
 }
 
@@ -540,6 +545,13 @@ function selectIfOwned() {
 }
 
 $('gPrev').addEventListener('click', () => browse(-1));
+$('gDots').addEventListener('click', e => {
+  const d = e.target.closest('[data-car]');
+  if (!d) return;
+  gIdx = Number(d.dataset.car);
+  sfx.click();
+  renderGarage();
+});
 $('gNext').addEventListener('click', () => browse(1));
 $('gTabs').addEventListener('click', e => {
   const b = e.target.closest('[data-tab]');
