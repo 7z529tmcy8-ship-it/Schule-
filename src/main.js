@@ -147,8 +147,8 @@ function updateWantedHud() {
   ui.heatfill.style.transform = `scaleX(${wanted.progress})`;
 }
 
-const LEVEL_TEXT = ['', 'Abfangjäger im Anmarsch!', 'Transporter und Straßensperren!', 'Die Gelände-Jeeps kommen!',
-  'Hubschrauber mit Nagelbändern!', 'Die Armee rückt mit Panzern an!'];
+const LEVEL_TEXT = ['', 'Sport-SUVs im Anmarsch!', 'Ranger-Trucks und Straßensperren!', 'Die Gelände-Jeeps kommen!',
+  'Ranger-Hubschrauber mit Nagelbändern!', 'Die Armee rückt mit Panzern an!'];
 function showLevelUp(level) {
   police.onLevelUp(CFG.wanted.levels[level]);
   ui.banner.innerHTML = `<b>FAHNDUNGSSTUFE ${level + 1}</b><span>${LEVEL_TEXT[level] ?? ''}</span>`;
@@ -624,7 +624,7 @@ function renderSettings() {
   const st = save.stats, h = Math.floor(st.timePlayed / 3600), m = Math.floor(st.timePlayed / 60) % 60;
   $('statsList').innerHTML = [
     ['Bestwert', fmt(save.best)], ['Längste Runde', `${Math.floor(save.bestTime / 60)}:${String(save.bestTime % 60).padStart(2, '0')}`],
-    ['Höchste Fahndungsstufe', save.bestLevel], ['Runden', st.runs], ['Polizeiautos geschrottet', fmt(st.copsDestroyed)],
+    ['Höchste Fahndungsstufe', save.bestLevel], ['Runden', st.runs], ['Verfolger geschrottet', fmt(st.copsDestroyed)],
     ['Münzen gesammelt', fmt(st.coinsCollected)], ['Spielzeit', h ? `${h} h ${m} min` : `${m} min`],
     ['Autos', `${save.owned.length} / ${GARAGE_ORDER.length}`],
   ].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');

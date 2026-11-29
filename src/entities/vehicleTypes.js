@@ -46,89 +46,94 @@ export const VEHICLES = {
   },
 
   // ---------- Polizei ----------
+  // ---------- Verfolger: Wildhüter-Ranger in kantigen Luxus-Geländewagen ----------
+  // (eigene Entwürfe im Stil großer britischer Geländewagen: schwebendes Dach, schwarze Säulen,
+  //  schmale Lichtleisten, hohe Bodenfreiheit). Alle sind geländegängig.
   streife: {
-    name: 'Streifenwagen',
-    vMax: 21, accel: 17, turnRate: 2.8, grip: 5, drag: 0.08,
-    mass: 1, hp: 30,
-    circles: [[0, 0.9], [0, -0.9]], circleRadius: 0.9,
+    name: 'Ranger-SUV',
+    vMax: 21, accel: 17, turnRate: 2.8, grip: 5.5, drag: 0.08,
+    mass: 1.2, hp: 32, offroad: true,
+    circles: [[0, 1.0], [0, -1.0]], circleRadius: 0.95,
     palette: {
-      body: 0xf4f6fa, stripe: 0x2357c9, hood: 0x1d2433, glass: 0x2a3d5c, tire: 0x1e1e24,
-      rim: 0xb9c0cc, light: 0xfff6b0, rear: 0xff3b3b, bumper: 0x2b2f38,
-      under: 0x24272e, trim: 0x2b2f38, plate: 0xf4f4ee,
+      body: 0xf2f1ea, band: 0x2f5d3a, stripe: 0xf2b134, roof: 0x16191f, pillar: 0x16191f, glass: 0x26303d,
+      tire: 0x1b1b1f, rim: 0x9aa1ab, light: 0xfff6d0, rear: 0xff3b3b, under: 0x24272e, trim: 0x2b2f38, plate: 0xf4f4ee, bar: 0x3a3f4b,
     },
     model: [
-      [0, 0.7, 0, 6.4, 0.6, 12.4, 'under'],
-      [0, 1.2, 0, 7, 2.4, 14, 'body'],
-      [0, 1.0, 7.45, 2.2, 0.8, 0.1, 'plate'], [0, 1.0, -7.45, 2.2, 0.8, 0.1, 'plate'],
-      [3.55, 4.0, 1.2, 0.7, 0.5, 0.45, 'body'], [-3.55, 4.0, 1.2, 0.7, 0.5, 0.45, 'body'],
-      [0, 0.6, 7.6, 5.6, 1.6, 0.35, 'trim'],                     // Push-Bar
-      [0, 2.0, 0, 7.1, 0.7, 14.1, 'stripe'],          // blauer Seitenstreifen
-      [0, 3.6, 4.3, 7, 0.1, 5.2, 'hood'],             // dunkle Motorhaube
-      [0, 0.9, 7.1, 7.4, 1.2, 0.6, 'bumper'],
-      [0, 0.9, -7.1, 7.4, 1.2, 0.6, 'bumper'],
-      [0, 3.6, -1.2, 6.2, 2.4, 6.4, 'body'],
-      [0, 3.8, 2.05, 5.4, 1.8, 0.15, 'glass'],
-      [0, 3.8, -4.45, 5.4, 1.6, 0.15, 'glass'],
-      [3.12, 3.9, -1.2, 0.15, 1.6, 5.0, 'glass'],
-      [-3.12, 3.9, -1.2, 0.15, 1.6, 5.0, 'glass'],
-      [-2.3, 2.4, 7.05, 1.6, 0.8, 0.2, 'light'],
-      [2.3, 2.4, 7.05, 1.6, 0.8, 0.2, 'light'],
-      [-2.4, 2.4, -7.05, 1.4, 0.7, 0.2, 'rear'],
-      [2.4, 2.4, -7.05, 1.4, 0.7, 0.2, 'rear'],
+      [0, 1.1, 0, 7.0, 0.7, 14.2, 'under'],
+      [0, 1.7, 0, 7.6, 3.0, 15.6, 'body'],
+      [0, 1.7, 0, 7.7, 1.2, 15.7, 'band'],                    // grünes Unterteil (Ranger-Lackierung)
+      [0, 2.9, 0, 7.72, 0.35, 15.72, 'stripe'],               // gelber Warnstreifen
+      [0, 4.7, -1.4, 7.2, 3.0, 10.4, 'glass'],                // durchgehende Fensterfläche
+      [3.62, 4.7, 3.6, 0.1, 3.0, 0.5, 'pillar'], [-3.62, 4.7, 3.6, 0.1, 3.0, 0.5, 'pillar'],
+      [3.62, 4.7, -0.4, 0.1, 3.0, 0.4, 'pillar'], [-3.62, 4.7, -0.4, 0.1, 3.0, 0.4, 'pillar'],
+      [3.62, 4.7, -6.3, 0.1, 3.0, 0.7, 'pillar'], [-3.62, 4.7, -6.3, 0.1, 3.0, 0.7, 'pillar'],
+      [0, 7.7, -1.4, 7.4, 0.45, 10.8, 'roof'],                // "schwebendes" schwarzes Dach
+      [0, 4.7, 3.85, 7.0, 0.35, 0.3, 'roof'],
+      [0, 4.6, 5.6, 7.3, 0.2, 4.4, 'body'],                   // flache Motorhaube
+      [-2.6, 3.6, 7.85, 2.0, 0.5, 0.15, 'light'], [2.6, 3.6, 7.85, 2.0, 0.5, 0.15, 'light'],   // schmale Lichtleisten
+      [0, 3.0, 7.86, 3.0, 0.9, 0.12, 'trim'],                 // Grill
+      [-2.8, 3.6, -7.85, 1.8, 0.5, 0.15, 'rear'], [2.8, 3.6, -7.85, 1.8, 0.5, 0.15, 'rear'],
+      [0, 1.4, 7.9, 2.2, 0.8, 0.1, 'plate'], [0, 1.4, -7.9, 2.2, 0.8, 0.1, 'plate'],
+      [0, 0.9, 8.2, 6.4, 1.8, 0.4, 'bar'],                    // Rammbügel
+      [3.95, 5.0, 3.2, 0.7, 0.5, 0.4, 'body'], [-3.95, 5.0, 3.2, 0.7, 0.5, 0.4, 'body'],     // Spiegel
+      [0, 8.15, -4.2, 6.2, 0.25, 3.6, 'bar'],                 // Dachträger
     ],
-    siren: [0, 6.0, -1.2, 2.4, 0.9, 1.6],            // [x, y, z, breite je Lampe, höhe, tiefe]
-    wheels: { size: [1.4, 2.6, 2.6], positions: [[-3.6, 4.4], [3.6, 4.4], [-3.6, -4.4], [3.6, -4.4]] },
+    siren: [0, 8.15, -0.4, 2.4, 0.8, 1.4],
+    wheels: { size: [1.6, 3.2, 3.2], positions: [[-3.75, 5.0], [3.75, 5.0], [-3.75, -4.8], [3.75, -4.8]] },
   },
 
   abfang: {
-    name: 'Abfangjäger',
-    vMax: 25, accel: 22, turnRate: 3.0, grip: 5, drag: 0.08,
-    mass: 0.9, hp: 25,
-    circles: [[0, 0.95], [0, -0.95]], circleRadius: 0.9,
+    name: 'Sport-SUV',
+    vMax: 25, accel: 22, turnRate: 3.0, grip: 5.2, drag: 0.08,
+    mass: 1.0, hp: 26, offroad: true,
+    circles: [[0, 1.0], [0, -1.0]], circleRadius: 0.92,
     palette: {
-      body: 0x1f2f57, stripe: 0xf4f6fa, glass: 0x9fc2e6, tire: 0x1e1e24,
-      rim: 0xc9ced8, light: 0xfff6b0, rear: 0xff3b3b, bumper: 0x141a2a, spoiler: 0x141a2a,
+      body: 0x1f3a2a, band: 0x14261c, stripe: 0xf2b134, roof: 0x0f1114, pillar: 0x0f1114, glass: 0x26303d,
+      tire: 0x1b1b1f, rim: 0xc9ced8, light: 0xfff6d0, rear: 0xff3b3b, under: 0x1a1c20, trim: 0x0f1114, plate: 0xf4f4ee,
     },
     model: [
-      [0, 1.0, 0, 7.4, 2.0, 14.5, 'body'],
-      [0, 2.2, 0, 7.5, 0.5, 14.6, 'stripe'],
-      [0, 3.0, -1.6, 6.0, 1.8, 6.0, 'body'],
-      [0, 3.2, 1.45, 5.2, 1.4, 0.15, 'glass'],
-      [0, 3.2, -4.65, 5.2, 1.3, 0.15, 'glass'],
-      [0, 3.0, -6.6, 7.2, 0.4, 1.4, 'spoiler'],
-      [-2.4, 3.0, -6.6, 0.5, 0.8, 0.5, 'spoiler'], [2.4, 3.0, -6.6, 0.5, 0.8, 0.5, 'spoiler'],
-      [-2.4, 1.9, 7.3, 1.8, 0.6, 0.2, 'light'], [2.4, 1.9, 7.3, 1.8, 0.6, 0.2, 'light'],
-      [-2.5, 1.9, -7.3, 1.6, 0.6, 0.2, 'rear'], [2.5, 1.9, -7.3, 1.6, 0.6, 0.2, 'rear'],
+      [0, 1.0, 0, 7.0, 0.6, 14.4, 'under'],
+      [0, 1.5, 0, 7.6, 2.6, 15.6, 'body'],
+      [0, 2.6, 0, 7.66, 0.3, 15.66, 'stripe'],
+      [0, 4.1, -1.8, 7.0, 2.4, 9.0, 'glass'],                 // flache, abfallende Kabine
+      [3.52, 4.1, 2.6, 0.1, 2.4, 0.5, 'pillar'], [-3.52, 4.1, 2.6, 0.1, 2.4, 0.5, 'pillar'],
+      [3.52, 4.1, -6.0, 0.1, 2.4, 0.8, 'pillar'], [-3.52, 4.1, -6.0, 0.1, 2.4, 0.8, 'pillar'],
+      [0, 6.5, -2.2, 7.2, 0.35, 8.4, 'roof'],
+      [0, 4.1, 4.9, 7.3, 0.2, 5.2, 'body'],
+      [0, 6.0, -7.0, 7.0, 0.3, 1.2, 'roof'],                  // Dachspoiler
+      [-2.6, 3.1, 7.85, 2.2, 0.4, 0.15, 'light'], [2.6, 3.1, 7.85, 2.2, 0.4, 0.15, 'light'],
+      [-2.8, 3.2, -7.85, 2.0, 0.4, 0.15, 'rear'], [2.8, 3.2, -7.85, 2.0, 0.4, 0.15, 'rear'],
+      [0, 1.3, 7.9, 2.2, 0.8, 0.1, 'plate'], [0, 1.3, -7.9, 2.2, 0.8, 0.1, 'plate'],
     ],
-    siren: [0, 4.8, -1.6, 1.8, 0.6, 1.2],
-    wheels: { size: [1.5, 2.4, 2.6], positions: [[-3.7, 4.6], [3.7, 4.6], [-3.7, -4.4], [3.7, -4.4]] },
+    siren: [0, 6.85, -1.2, 1.8, 0.55, 1.0],
+    wheels: { size: [1.7, 3.0, 3.0], positions: [[-3.75, 5.0], [3.75, 5.0], [-3.75, -4.8], [3.75, -4.8]] },
   },
 
   transporter: {
-    name: 'Gefangenen-Transporter',
-    vMax: 19, accel: 12, turnRate: 2.2, grip: 6, drag: 0.08,
-    mass: 2, hp: 60, ramPower: 1.3,
-    circles: [[0, 1.4], [0, -1.2]], circleRadius: 1.1,
+    name: 'Ranger-Truck',
+    vMax: 19, accel: 12, turnRate: 2.2, grip: 6.5, drag: 0.08,
+    mass: 2, hp: 60, ramPower: 1.3, offroad: true,
+    circles: [[0, 1.5], [0, -1.3]], circleRadius: 1.15,
     palette: {
-      body: 0xf1f3f7, stripe: 0x2357c9, glass: 0x2a3d5c, tire: 0x1e1e24,
-      rim: 0xb9c0cc, light: 0xfff6b0, rear: 0xff3b3b, bumper: 0x2b2f38, grille: 0x8b93a3,
+      body: 0x3d6b45, canvas: 0xb8a77a, frame: 0x2a2d25, glass: 0x26303d, stripe: 0xf2b134,
+      tire: 0x1b1b1f, rim: 0x6d6f62, light: 0xfff6d0, rear: 0xff3b3b, under: 0x24272e, trim: 0x2b2f38, plate: 0xf4f4ee,
     },
     model: [
-      [0, 1.2, -1.5, 8, 7.4, 15, 'body'],             // Laderaum
-      [0, 1.2, 7.4, 8, 4.8, 3.0, 'body'],             // Fahrerhaus vorne
-      [0, 3.6, -1.5, 8.1, 1.0, 15.1, 'stripe'],
-      [0, 2.6, 7.4, 8.1, 0.6, 3.1, 'stripe'],
-      [0, 3.4, 8.95, 7.0, 2.2, 0.15, 'glass'],
-      [0, 6.0, 5.9, 7.2, 2.0, 0.15, 'glass'],
-      [0, 1.4, 9.0, 4.0, 1.4, 0.2, 'grille'],
-      [0, 0.9, 9.2, 8.4, 1.2, 0.6, 'bumper'],
-      [0, 0.9, -9.2, 8.4, 1.2, 0.6, 'bumper'],
-      [-2.8, 2.6, 9.05, 1.4, 0.8, 0.2, 'light'], [2.8, 2.6, 9.05, 1.4, 0.8, 0.2, 'light'],
-      [-3.0, 2.4, -9.05, 1.2, 1.2, 0.2, 'rear'], [3.0, 2.4, -9.05, 1.2, 1.2, 0.2, 'rear'],
-      [3.95, 5.4, -1.5, 0.2, 1.4, 9, 'glass'], [-3.95, 5.4, -1.5, 0.2, 1.4, 9, 'glass'],   // vergitterte Fensterbänder
+      [0, 1.4, -1, 7.6, 1.2, 19, 'frame'],
+      [0, 2.6, 6.2, 8.0, 5.0, 5.2, 'body'],                   // Fahrerhaus
+      [0, 5.0, 8.85, 7.0, 2.2, 0.15, 'glass'], [4.05, 5.0, 6.4, 0.15, 2.0, 3.0, 'glass'], [-4.05, 5.0, 6.4, 0.15, 2.0, 3.0, 'glass'],
+      [0, 7.6, 6.2, 8.2, 0.35, 5.4, 'body'],
+      [0, 2.6, 8.82, 6.0, 1.6, 0.15, 'trim'],
+      [0, 2.6, -3.0, 8.2, 1.6, 12.4, 'body'],                 // Ladefläche
+      [0, 4.2, -3.0, 8.2, 4.6, 12.4, 'canvas'],               // Plane
+      [0, 8.8, -3.0, 7.6, 0.4, 11.8, 'canvas'],
+      [4.15, 2.9, -3.0, 0.1, 0.5, 12.4, 'stripe'], [-4.15, 2.9, -3.0, 0.1, 0.5, 12.4, 'stripe'],
+      [-2.8, 3.6, 8.86, 1.4, 0.7, 0.15, 'light'], [2.8, 3.6, 8.86, 1.4, 0.7, 0.15, 'light'],
+      [-3.2, 2.9, -9.25, 1.0, 0.9, 0.15, 'rear'], [3.2, 2.9, -9.25, 1.0, 0.9, 0.15, 'rear'],
+      [0, 1.0, 9.1, 8.4, 1.4, 0.6, 'frame'],
     ],
-    siren: [0, 8.6, 4.5, 2.6, 0.9, 1.6],
-    wheels: { size: [1.6, 3.0, 3.0], positions: [[-3.9, 6.4], [3.9, 6.4], [-3.9, -5.8], [3.9, -5.8]] },
+    siren: [0, 7.95, 6.2, 2.6, 0.8, 1.4],
+    wheels: { size: [1.8, 3.6, 3.6], positions: [[-4.0, 6.2], [4.0, 6.2], [-4.0, -3.2], [4.0, -3.2], [-4.0, -7.2], [4.0, -7.2]] },
   },
 
   jeep: {

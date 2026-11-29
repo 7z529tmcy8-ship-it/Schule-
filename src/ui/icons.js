@@ -9,7 +9,7 @@ const PATHS = {
     <rect x="10.4" y="8.2" width="3.2" height="7.6" rx=".6" fill="#fff1b8"/>`,
 
   cop: `<path d="M3 15.5v-3.2l2.2-.6 2.4-3.8h8.2l2.6 3.8 2.6.7v3.1z" fill="#f4f6fa" ${S}/>
-    <path d="M3.4 13.4h17.2" stroke="#2357c9" stroke-width="2"/>
+    <path d="M3.4 13.4h17.2" stroke="#2f5d3a" stroke-width="2"/>
     <path d="M8.4 8.4h7.1l1.8 3H6.6z" fill="#35506e"/>
     <rect x="9.6" y="5.6" width="2.4" height="2" fill="#ff3b3b" stroke="${INK}" stroke-width="1.2"/>
     <rect x="12" y="5.6" width="2.4" height="2" fill="#2f7bff" stroke="${INK}" stroke-width="1.2"/>

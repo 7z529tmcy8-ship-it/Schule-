@@ -14,9 +14,9 @@ function buildHeliMesh() {
   const body = mergeGeometries([
     colorBox(0, 0, 0, 2.4, 2.0, 4.2, 0xf4f6fa),
     colorBox(0, 0.9, 1.4, 2.2, 1.0, 1.6, 0x35506e),            // Cockpit-Scheibe
-    colorBox(0, 0.6, -3.6, 0.7, 0.7, 4.2, 0x1f2f57),           // Heckausleger
-    colorBox(0, 0.6, -5.6, 0.2, 1.8, 0.9, 0x1f2f57),           // Leitwerk
-    colorBox(0, 0.15, 0, 2.5, 0.5, 4.3, 0x2357c9),             // blauer Streifen
+    colorBox(0, 0.6, -3.6, 0.7, 0.7, 4.2, 0x2f5d3a),           // Heckausleger
+    colorBox(0, 0.6, -5.6, 0.2, 1.8, 0.9, 0x2f5d3a),           // Leitwerk
+    colorBox(0, 0.15, 0, 2.5, 0.5, 4.3, 0x2f5d3a),             // blauer Streifen
     colorBox(-1.1, -0.7, 0, 0.15, 0.15, 3.6, 0x333333), colorBox(1.1, -0.7, 0, 0.15, 0.15, 3.6, 0x333333),   // Kufen
     colorBox(-1.1, -0.6, 1, 0.12, 0.6, 0.12, 0x333333), colorBox(1.1, -0.6, 1, 0.12, 0.6, 0.12, 0x333333),
     colorBox(-1.1, -0.6, -1, 0.12, 0.6, 0.12, 0x333333), colorBox(1.1, -0.6, -1, 0.12, 0.6, 0.12, 0x333333),

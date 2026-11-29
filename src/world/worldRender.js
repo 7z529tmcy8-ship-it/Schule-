@@ -37,28 +37,21 @@ function buildGround(c) {
       if (type === T.ICE && ((i * 5 + j) % 3 === 0)) q.quad(x0 + 0.6, z0 + 0.6, x0 + 3.0, z0 + 0.85, 0.02, 0xffffff);
     }
   }
-  // Mittellinien (gestrichelt, in der Wüste gelb), nicht auf Kreuzungen
-  const mark = c.biome === BIOME.DESERT ? 0xf2c14e : MARK;
-  const mx = ox + (c.rc + 1) * TILE, mz = oz + (c.rr + 1) * TILE;
-  for (let k = 0; k < CHUNK; k++) {
-    if (k < c.rr - 1 || k > c.rr + 2) q.quad(mx - 0.15, oz + k * TILE + 0.8, mx + 0.15, oz + k * TILE + 3.2, 0.02, mark);
-    if (k < c.rc - 1 || k > c.rc + 2) q.quad(ox + k * TILE + 0.8, mz - 0.15, ox + k * TILE + 3.2, mz + 0.15, 0.02, mark);
+  // Erdpisten: zwei dunklere Reifenspuren je Fahrspur statt Mittellinie, kein Bordstein
+  const rx0 = ox + c.rc * TILE, rz0 = oz + c.rr * TILE;
+  const track = shade(GROUND_COLOR[c.biome][T.ROAD][0], 0.82);
+  const ridge = shade(GROUND_COLOR[c.biome][T.ROAD][0], 1.12);
+  for (const lane of [1.3, 2.7, 5.3, 6.7]) {
+    q.quad(rx0 + lane - 0.3, oz, rx0 + lane + 0.3, rz0, 0.012, track);
+    q.quad(rx0 + lane - 0.3, rz0 + 2 * TILE, rx0 + lane + 0.3, oz + CHUNK_M, 0.012, track);
+    q.quad(ox, rz0 + lane - 0.3, rx0, rz0 + lane + 0.3, 0.012, track);
+    q.quad(rx0 + 2 * TILE, rz0 + lane - 0.3, ox + CHUNK_M, rz0 + lane + 0.3, 0.012, track);
   }
-  // Bordsteinkante
-  const rx0 = ox + c.rc * TILE, rx1 = ox + (c.rc + 2) * TILE;
-  const rz0 = oz + c.rr * TILE, rz1 = oz + (c.rr + 2) * TILE;
-  for (let k = 0; k < CHUNK; k++) {
-    const a = k * TILE;
-    const curb = c.tileBiome[k * CHUNK + c.rc] === BIOME.JUNGLE ? 0x6f5a3a : 0xe9e6de;
-    if (k < c.rr || k > c.rr + 1) {
-      q.quad(rx0 - 0.25, oz + a, rx0, oz + a + TILE, 0.03, curb);
-      q.quad(rx1, oz + a, rx1 + 0.25, oz + a + TILE, 0.03, curb);
-    }
-    if (k < c.rc || k > c.rc + 1) {
-      q.quad(ox + a, rz0 - 0.25, ox + a + TILE, rz0, 0.03, curb);
-      q.quad(ox + a, rz1, ox + a + TILE, rz1 + 0.25, 0.03, curb);
-    }
-  }
+  // heller Mittelstreifen aus aufgeworfener Erde
+  q.quad(rx0 + 3.75, oz, rx0 + 4.25, rz0, 0.01, ridge);
+  q.quad(rx0 + 3.75, rz0 + 2 * TILE, rx0 + 4.25, oz + CHUNK_M, 0.01, ridge);
+  q.quad(ox, rz0 + 3.75, rx0, rz0 + 4.25, 0.01, ridge);
+  q.quad(rx0 + 2 * TILE, rz0 + 3.75, ox + CHUNK_M, rz0 + 4.25, 0.01, ridge);
   // Boden-Deko
   for (const d of c.decor) {
     const { x, z } = d;
@@ -68,6 +61,10 @@ function buildGround(c) {
         const dx = ((n * 37 + d.c * 97) % 10) / 10 * 1.6 - 0.8, dz = ((n * 53 + d.c * 71) % 10) / 10 * 1.6 - 0.8;
         q.box(x + dx, 0, z + dz, 0.25, 0.3, 0.25, cols[(n + Math.floor(d.c * 10)) % cols.length]);
       }
+    } else if (d.kind === 'drypatch') {
+      const col = d.c > 0.5 ? 0xc9ad55 : 0xe2cc7a;
+      q.quad(x - 1.0, z - 0.7, x + 1.0, z + 0.7, 0.01, col);
+      q.box(x + 0.6, 0, z - 0.3, 0.2, 0.5, 0.2, 0xb8a050);
     } else if (d.kind === 'lily') {
       q.quad(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 0.03, 0x5aa83f);
       if (d.c > 0.6) q.box(x + 0.2, 0.03, z, 0.3, 0.15, 0.3, 0xffb6d0);
@@ -196,7 +193,37 @@ function hut(q, b) {
   q.box(cx + w / 4, h + 0.5, cz - d / 4, 0.8, 2.0, 0.8, 0x8a8a8a);
 }
 
-const BUILD = { city: cityBuilding, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut };
+// Savanne: Rundhütte mit spitzem Strohdach (rund angenähert durch zwei gekreuzte Quader)
+function rondavel(q, b) {
+  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
+  const r = Math.min(b.w, b.d) - 1.4, h = 2.6;
+  q.box(cx, 0, cz, r, h, r * 0.7, b.color);
+  q.box(cx, 0, cz, r * 0.7, h, r, b.color);
+  q.box(cx, 0.4, cz, r + 0.05, 0.3, r * 0.7 + 0.05, shade(b.color, 0.75));   // Zierband
+  q.box(cx, 0, cz + r / 2 + 0.02, 1.0, 1.9, 0.05, 0x3a2a1a);                 // Tür
+  const thatch = [0xc9a24a, 0xb8913e, 0xd4ae58, 0xb08a3a];
+  for (let k = 0; k < 5; k++) {
+    const w = (r + 1.2) * (1 - k * 0.19);
+    q.box(cx, h + k * 0.55, cz, w, 0.55, w * 0.75, thatch[k % 4]);
+    q.box(cx, h + k * 0.55, cz, w * 0.75, 0.55, w, thatch[(k + 1) % 4]);
+  }
+  q.box(cx, h + 2.75, cz, 0.25, 0.8, 0.25, 0x6b4a2a);
+}
+
+// Savanne: Holz-Lodge auf Stelzen mit Aussichtsdeck
+function lodge(q, b) {
+  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
+  const w = b.w - 1.2, d = b.d - 1.2;
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) q.box(cx + sx * (w / 2 - 0.3), 0, cz + sz * (d / 2 - 0.3), 0.4, 1.4, 0.4, 0x6b4a2a);
+  q.box(cx, 1.4, cz, w + 0.4, 0.3, d + 0.4, 0x8b6a3a);
+  q.box(cx - w / 6, 1.7, cz - d / 6, w * 0.6, 2.4, d * 0.6, 0x9c7448);
+  q.box(cx - w / 6, 2.6, cz - d / 6 + d * 0.3 + 0.02, w * 0.4, 0.8, 0.05, 0x35506e);
+  q.box(cx, 1.7, cz + d / 2 + 0.1, w + 0.4, 0.8, 0.15, 0x6b4a2a);              // Geländer
+  q.box(cx - w / 6, 4.1, cz - d / 6, w * 0.8, 0.35, d * 0.8, 0x5a7a3a);       // Grasdach
+  q.box(cx - w / 6, 4.45, cz - d / 6, w * 0.6, 0.3, d * 0.6, 0x6b8a44);
+}
+
+const BUILD = { city: cityBuilding, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge };
 
 // ---------------------------------------------------------------- Einzel-Hindernisse
 function obstacle(q, t) {
@@ -262,6 +289,43 @@ function obstacle(q, t) {
     case 'rock':
       q.box(x, 0, z, 2.0 * s, 1.3 * s, 1.7 * s, 0xb07a52);
       q.box(x + 0.4 * s, 1.1 * s, z - 0.2 * s, 1.2 * s, 0.7 * s, 1.0 * s, 0xc48a5e);
+      break;
+    case 'acacia': {
+      // Schirmakazie: schlanker, gegabelter Stamm, flache breite Krone
+      q.box(x, 0, z, 0.45 * s, 2.6 * s, 0.45 * s, 0x6b5340);
+      q.box(x + 0.5 * s, 2.3 * s, z, 1.1 * s, 0.35 * s, 0.35 * s, 0x6b5340);
+      q.box(x - 0.4 * s, 2.6 * s, z + 0.3 * s, 0.9 * s, 0.35 * s, 0.35 * s, 0x6b5340);
+      q.box(x, 3.0 * s, z, 0.35 * s, 0.9 * s, 0.35 * s, 0x6b5340);
+      // Krone aus versetzten, flachen Lagen → wirkt ausgefranst statt eckig
+      q.box(x + 0.3 * s, 3.7 * s, z + 0.2 * s, 4.6 * s, 0.45 * s, 3.0 * s, 0x5f7f34);
+      q.box(x - 0.2 * s, 3.8 * s, z - 0.3 * s, 3.0 * s, 0.45 * s, 4.2 * s, 0x6a8a3a);
+      q.box(x + 1.2 * s, 3.95 * s, z - 0.6 * s, 2.2 * s, 0.4 * s, 1.8 * s, 0x7a9a44);
+      q.box(x - 1.0 * s, 4.0 * s, z + 0.9 * s, 2.0 * s, 0.4 * s, 1.6 * s, 0x7a9a44);
+      q.box(x + 0.1 * s, 4.15 * s, z, 2.2 * s, 0.35 * s, 2.0 * s, 0x86a64c);
+      break;
+    }
+    case 'baobab':
+      // Affenbrotbaum: dicker Stamm, kurze Äste mit kleinen Blattbüscheln
+      q.box(x, 0, z, 2.2 * s, 4.2 * s, 2.0 * s, 0x9a8070);
+      q.box(x, 0, z, 2.6 * s, 1.2 * s, 2.4 * s, 0x8a7060);
+      for (const [dx, dz, h] of [[0.9, 0, 1.3], [-0.9, 0.4, 1.0], [0.1, -0.9, 1.4], [-0.3, 0.9, 0.9]]) {
+        q.box(x + dx * s, 4.2 * s, z + dz * s, 0.4 * s, h * s, 0.4 * s, 0x8a7060);
+        q.box(x + dx * s, (4.2 + h) * s, z + dz * s, 1.3 * s, 0.6 * s, 1.3 * s, 0x6f8a3a);
+      }
+      break;
+    case 'termite':
+      // Termitenhügel aus roter Erde
+      q.box(x, 0, z, 1.8 * s, 1.2 * s, 1.6 * s, 0xb5653a);
+      q.box(x + 0.15 * s, 1.2 * s, z, 1.2 * s, 1.2 * s, 1.1 * s, 0xc0703f);
+      q.box(x - 0.1 * s, 2.4 * s, z + 0.1 * s, 0.7 * s, 1.1 * s, 0.7 * s, 0xb5653a);
+      q.box(x + 0.5 * s, 0.8 * s, z - 0.6 * s, 0.6 * s, 1.4 * s, 0.6 * s, 0xa95a32);
+      break;
+    case 'kopje':
+      // Felsgruppe aus runden Granitblöcken
+      q.box(x, 0, z, 2.6 * s, 1.4 * s, 2.2 * s, 0x9b9184);
+      q.box(x + 0.5 * s, 1.4 * s, z - 0.2 * s, 1.6 * s, 1.1 * s, 1.5 * s, 0xaaa092);
+      q.box(x - 0.8 * s, 0, z + 0.9 * s, 1.3 * s, 0.9 * s, 1.2 * s, 0x8c8275);
+      q.box(x + 0.3 * s, 2.5 * s, z - 0.1 * s, 0.9 * s, 0.6 * s, 0.8 * s, 0xb5ab9c);
       break;
     case 'deadtree':
       q.box(x, 0, z, 0.4 * s, 2.6 * s, 0.4 * s, 0x8a7a66);

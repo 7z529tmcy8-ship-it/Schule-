@@ -5,7 +5,7 @@ export const CFG = {
 
   camera: {
     fov: 30,
-    distance: 58,        // Abstand Kamera → Auto
+    distance: 70,        // Abstand Kamera → Auto
     pitchDeg: 60,        // Neigung nach unten
     yawDeg: 45,          // Drehung (schräge Iso-Ansicht)
     lookAhead: 0.45,     // Sekunden Vorausschau

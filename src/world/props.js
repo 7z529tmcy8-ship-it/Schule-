@@ -2,29 +2,21 @@ import * as THREE from 'three';
 import { createBoxBuilder } from '../render/geo.js';
 import { CHUNK_M } from './tiles.js';
 
-// Zerstörbare Kleinteile (Laternen, Hydranten, Bänke, Mülltonnen, Farne, Kisten, Fässer, Kakteen, Schneemänner, Eisblöcke).
+// Zerstörbare Kleinteile (hohes Gras, Pfähle, Farne, Kisten, Fässer, Kakteen, Schneemänner, Eisblöcke).
 // Sie halten Fahrzeuge kaum auf: Beim Treffen zerbrechen sie in Trümmer.
 // Grafik: pro Art ein InstancedMesh (ein Zeichenbefehl je Art).
 
 const KINDS = {
-  lamp: {
-    r: 0.45, colors: [0x3a3f4b, 0xfff2b0],
-    draw: q => { q.box(0, 0, 0, 0.25, 4.4, 0.25, 0x3a3f4b); q.box(0, 4.2, 0.5, 0.2, 0.2, 1.1, 0x3a3f4b); q.box(0, 3.9, 1.0, 0.6, 0.35, 0.6, 0xfff2b0); },
-  },
-  hydrant: {
-    r: 0.45, colors: [0xe53935, 0xcfd4dc],
-    draw: q => { q.box(0, 0, 0, 0.55, 0.8, 0.55, 0xe53935); q.box(0, 0.8, 0, 0.35, 0.25, 0.35, 0xc62828); q.box(0, 0.45, 0, 0.8, 0.2, 0.2, 0xcfd4dc); },
-  },
-  bench: {
-    r: 0.8, colors: [0x8b5a2b, 0x3a3f4b],
+  tallgrass: {
+    r: 0.6, colors: [0xd8c068, 0xb8a050],
     draw: q => {
-      q.box(0, 0.45, 0, 1.8, 0.15, 0.55, 0x8b5a2b); q.box(0, 0.6, -0.3, 1.8, 0.5, 0.12, 0x8b5a2b);
-      q.box(-0.75, 0, 0, 0.15, 0.45, 0.5, 0x3a3f4b); q.box(0.75, 0, 0, 0.15, 0.45, 0.5, 0x3a3f4b);
+      q.box(0, 0, 0, 0.25, 1.3, 0.25, 0xd8c068); q.box(0.3, 0, 0.1, 0.22, 1.0, 0.22, 0xc9b05a);
+      q.box(-0.25, 0, -0.15, 0.22, 1.1, 0.22, 0xe2cc7a); q.box(0.05, 0, 0.35, 0.2, 0.8, 0.2, 0xb8a050);
     },
   },
-  trash: {
-    r: 0.45, colors: [0x2f9d4a, 0x3a3f4b],
-    draw: q => { q.box(0, 0, 0, 0.6, 0.9, 0.6, 0x2f9d4a); q.box(0, 0.9, 0, 0.7, 0.12, 0.7, 0x23783a); },
+  post: {
+    r: 0.45, colors: [0x8b6a3a, 0xe8e2d0],
+    draw: q => { q.box(0, 0, 0, 0.3, 1.4, 0.3, 0x8b6a3a); q.box(0, 1.0, 0.16, 0.5, 0.3, 0.06, 0xe8e2d0); },
   },
   fern: {
     r: 0.7, colors: [0x3d9a36, 0x2f7a2c],

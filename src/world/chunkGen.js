@@ -13,25 +13,25 @@ export function roadColumn(seed, cx) { return 3 + (hash(seed ^ 0x51ed, cx, 0) % 
 export function roadRow(seed, cz) { return 3 + (hash(seed ^ 0x2c1b, 0, cz) % 9); }
 
 const WORLD_SCALE = 10 * CHUNK;   // ein "Rauschfeld" ≈ 10 Chunks (640 m) → große Gebiete
-const START_CITY = 2 * CHUNK;     // rund um den Start (±2 Chunks) immer Stadt
+const START_AREA = 2 * CHUNK;     // rund um den Start (±2 Chunks) immer Savanne – offen und übersichtlich
 
-// Welt an einer globalen Kachelposition
+// Welt an einer globalen Kachelposition: Dschungel und Savanne sind die Hauptwelten,
+// Wüste (sehr heiß) und Eiswelt (sehr kalt) kommen seltener an den Rändern vor.
 export function biomeAtTile(seed, ti, tj) {
-  if (Math.abs(ti) < START_CITY && Math.abs(tj) < START_CITY) return BIOME.CITY;
+  if (Math.abs(ti) < START_AREA && Math.abs(tj) < START_AREA) return BIOME.SAVANNA;
   const jitter = (valueNoise(seed ^ 0x5151, ti / 3, tj / 3) - 0.5) * 0.06;     // ausgefranste Ränder
-  const urban = fbm(seed ^ 0x1234, ti / WORLD_SCALE, tj / WORLD_SCALE, 2) + jitter;
-  if (urban > 0.58) return BIOME.CITY;
-  const temp = fbm(seed ^ 0x9876, ti / (WORLD_SCALE * 1.2), tj / (WORLD_SCALE * 1.2), 2) + jitter;
-  if (temp < 0.42) return BIOME.ICE;
-  if (temp > 0.58) return BIOME.DESERT;
-  return BIOME.JUNGLE;
+  const temp = fbm(seed ^ 0x9876, ti / (WORLD_SCALE * 1.3), tj / (WORLD_SCALE * 1.3), 2) + jitter;
+  if (temp < 0.34) return BIOME.ICE;
+  if (temp > 0.66) return BIOME.DESERT;
+  const wet = fbm(seed ^ 0x1234, ti / WORLD_SCALE, tj / WORLD_SCALE, 2) + jitter;
+  return wet > 0.5 ? BIOME.JUNGLE : BIOME.SAVANNA;
 }
 
 // Einstellungen je Welt
 const CFG = [
-  // Stadt
-  { ground: T.GRASS, build: 0.55, maxFloors: 7, plaza: 0.15, obst: [['tree', 1]], obstChance: 0.3, styles: ['city'],
-    colors: [0xe8d9c4, 0xc9d6df, 0xf2b8a2, 0xa9c2a0, 0xd7c08a, 0xb7b0d6, 0xf3efe6, 0xe5a96f] },
+  // Savanne: weite Grasflächen, Schirmakazien, Baobabs, Termitenhügel, Felsen, Rundhütten
+  { ground: T.GRASS, build: 0.03, maxFloors: 1, plaza: 0, obst: [['acacia', 0.5], ['baobab', 0.12], ['termite', 0.23], ['kopje', 0.15]], obstChance: 0.11,
+    styles: ['rondavel', 'rondavel', 'lodge'], colors: [0xc98a5a, 0xb87a4a, 0xd49a68] },
   // Dschungel
   { ground: T.GRASS, build: 0.05, maxFloors: 1, plaza: 0, obst: [['jungletree', 0.55], ['palm', 0.3], ['bush', 0.15]], obstChance: 0.42,
     styles: ['temple', 'stilt', 'stilt'], colors: [0x9a9a88, 0xc2a15a] },
@@ -88,7 +88,9 @@ export function generateChunk(seed, cx, cz) {
     const k = at(i, j);
     if (!isGround(k) || isStart(i, j)) continue;
     const b = tileBiome[k], gx = ox + i, gz = oz + j;
-    if (b === BIOME.JUNGLE) {
+    if (b === BIOME.SAVANNA) {
+      if (fbm(seed ^ 0x7777, gx / 8, gz / 8, 2) > 0.78) tiles[k] = T.WATER;   // Wasserloch
+    } else if (b === BIOME.JUNGLE) {
       const n = fbm(seed ^ 0x4242, gx / 22, gz / 22, 3);
       if (Math.abs(n - 0.5) < 0.035) tiles[k] = T.WATER;                       // schmale, gewundene Flüsse
       else if (fbm(seed ^ 0x7777, gx / 8, gz / 8, 2) > 0.74) tiles[k] = T.WATER;  // Tümpel
@@ -116,8 +118,8 @@ export function generateChunk(seed, cx, cz) {
     if (rand() > cfg.build) continue;
     const style = cfg.styles[Math.floor(rand() * cfg.styles.length)];
     const big = style === 'temple' || style === 'mesa';
-    const w = big ? 2 + Math.floor(rand() * 2) : 1 + Math.floor(rand() * (b === BIOME.CITY ? 3 : 2));
-    const d = big ? 2 + Math.floor(rand() * 2) : 1 + Math.floor(rand() * (b === BIOME.CITY ? 3 : 2));
+    const w = big ? 2 + Math.floor(rand() * 2) : 1 + Math.floor(rand() * 2);
+    const d = big ? 2 + Math.floor(rand() * 2) : 1 + Math.floor(rand() * 2);
     if (!fits(i, j, w, d)) continue;
     const floors = 1 + Math.floor(rand() * rand() * cfg.maxFloors);
     const bd = {
@@ -140,13 +142,14 @@ export function generateChunk(seed, cx, cz) {
     if (isStart(i, j)) continue;
     const shore = nearWater(i, j);
     let chance = cfg.obstChance;
-    if (shore && b !== BIOME.ICE) chance = 0.55;             // Ufer sind bewachsen
+    if (shore && b !== BIOME.ICE) chance = b === BIOME.SAVANNA ? 0.3 : 0.55;   // Ufer sind bewachsen
     if (rand() > chance) continue;
     let kind = pickWeighted(cfg.obst, rand());
     if (shore && b === BIOME.DESERT) kind = 'palm';           // Oase mit Palmen
+    if (shore && b === BIOME.SAVANNA) kind = 'acacia';
     const x = (ox + i + 0.5) * TILE + (rand() - 0.5) * 1.4;
     const z = (oz + j + 0.5) * TILE + (rand() - 0.5) * 1.4;
-    const r = kind === 'rock' ? 0.9 : kind === 'jungletree' ? 0.7 : kind === 'bush' ? 0.8 : kind === 'crystal' ? 0.7 : 0.5;
+    const r = { rock: 0.9, jungletree: 0.7, bush: 0.8, crystal: 0.7, baobab: 1.0, termite: 0.8, kopje: 1.1 }[kind] ?? 0.5;
     const id = solids.length;
     solids.push({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r, kind });
     trees.push({ x, z, kind, size: 0.85 + rand() * 0.45, rot: rand() });
@@ -169,14 +172,10 @@ export function generateChunk(seed, cx, cz) {
     const jx = () => (rand() - 0.5) * 2.4;
     const side = isStart(i, j) ? null : roadSide(i, j);
     const free = solidAt[k] < 0 && !isStart(i, j);
-    if (b === BIOME.CITY) {
-      if (side) {
-        const r = rand();
-        if (r < 0.28) addProp('lamp', x + side[0] * 1.4, z + side[1] * 1.4, Math.atan2(side[0], side[1]));
-        else if (r < 0.34) addProp('hydrant', x + side[0] * 1.2, z + side[1] * 1.2);
-        else if (r < 0.40) addProp('bench', x - side[0] * 1.0, z - side[1] * 1.0, Math.atan2(side[0], side[1]));
-        else if (r < 0.44) addProp('trash', x - side[0] * 1.2, z - side[1] * 1.2);
-      } else if (t === T.GRASS && free && rand() < 0.25) decor.push({ kind: 'flowers', x: x + jx(), z: z + jx(), c: rand() });
+    if (b === BIOME.SAVANNA) {
+      if (side && rand() < 0.06) addProp('post', x - side[0] * 0.8, z - side[1] * 0.8);
+      else if ((t === T.GRASS || t === T.WALK) && free && rand() < 0.14) addProp('tallgrass', x + jx(), z + jx(), rand() * 6);
+      if (t === T.GRASS && rand() < 0.35) decor.push({ kind: 'drypatch', x: x + jx(), z: z + jx(), c: rand() });
     } else if (b === BIOME.JUNGLE) {
       if (side && rand() < 0.12) addProp('crate', x - side[0] * 1.0, z - side[1] * 1.0, rand() * 3);
       else if (t === T.GRASS && free && rand() < 0.16) addProp('fern', x + jx(), z + jx(), rand() * 6);

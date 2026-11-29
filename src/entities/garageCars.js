@@ -272,10 +272,11 @@ export function addGarageCars(VEHICLES) {
   Object.assign(VEHICLES, GARAGE_CARS);
   const s = VEHICLES.streife;
   VEHICLES.polizeiklau = {
-    name: 'Polizeiauto (geklaut)', tier: 'epic', desc: 'Schnell und wendig. Verwirrt die Polizei – kommt in Etappe 9.',
+    name: 'Ranger-SUV (geklaut)', tier: 'epic', desc: 'Geländegängig, schnell und wendig. Verwirrt die Ranger – kommt in Etappe 9.',
     vMax: 25, accel: 22, turnRate: 3.2, grip: 5.5, drag: 0.08, mass: 1, hp: 100, ability: 'tarnung',
     circles: s.circles, circleRadius: s.circleRadius,
-    palette: { ...s.palette, body: 0x23272f, stripe: 0xffd21f, hood: 0x111317 },
+    palette: { ...s.palette, body: 0x23272f, band: 0x111317, stripe: 0xffd21f },
+    offroad: true,
     model: s.model, siren: s.siren, wheels: s.wheels,
   };
   VEHICLES.knubbel.tier = 'start';

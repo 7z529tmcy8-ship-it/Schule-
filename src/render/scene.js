@@ -23,7 +23,7 @@ export function createScene(container) {
   sun.castShadow = true;
   sun.shadow.mapSize.set(CFG.render.shadowSize, CFG.render.shadowSize);
   const s = sun.shadow.camera;
-  s.left = -45; s.right = 45; s.top = 45; s.bottom = -45; s.near = 1; s.far = 160;
+  s.left = -60; s.right = 60; s.top = 60; s.bottom = -60; s.near = 1; s.far = 180;
   sun.shadow.bias = -0.0005;
   scene.add(sun, sun.target);
   const sunOffset = new THREE.Vector3(-30, 60, 18);

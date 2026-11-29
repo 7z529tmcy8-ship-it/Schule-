@@ -6,6 +6,7 @@ import { BIOME } from '../world/tiles.js';
 const N = 500, BOX = 70, H = 26;
 
 const LOOK = {
+  [BIOME.SAVANNA]: { color: 0xfff0b0, size: 0.16, fall: 0.15, drift: 2.5, opacity: 0.45 },
   [BIOME.ICE]: { color: 0xffffff, size: 0.35, fall: 3.5, drift: 1.2, opacity: 0.9 },
   [BIOME.DESERT]: { color: 0xe8c48a, size: 0.22, fall: 0.3, drift: 7, opacity: 0.55 },
   [BIOME.JUNGLE]: { color: 0xd8ff6a, size: 0.28, fall: -0.2, drift: 0.8, opacity: 0.8 },
