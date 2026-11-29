@@ -71,9 +71,10 @@ export function buildVehicleMesh(type, { xrayOutline = true } = {}) {
 
   const wh = type.wheels.size[1];
   const wheelGeo = geos.wheel;
-  const wheels = type.wheels.positions.map(([x, z]) => {
+  const wheels = type.wheels.positions.map(([x, z, scale = 1]) => {
     const pivot = new THREE.Group();                 // lenkt (Drehung um y)
-    pivot.position.set(x * UNIT, (wh / 2) * UNIT, z * UNIT);
+    pivot.position.set(x * UNIT, (wh / 2) * scale * UNIT, z * UNIT);
+    pivot.scale.setScalar(scale);
     const wheel = new THREE.Mesh(wheelGeo, material); // rollt (Drehung um x)
     wheel.castShadow = true;
     wheel.renderOrder = 2;
@@ -97,6 +98,7 @@ export function syncVehicleMesh(mesh, v, alpha) {
   const speedFrac = Math.min(1, Math.abs(v.speed) / v.type.vMax);
   mesh.body.rotation.z = -v.steer * speedFrac * 0.07;
   mesh.body.rotation.x = v.brake && v.speed > 2 ? 0.04 : 0;
+  if (v.type.hover) mesh.body.position.y = 0.5 + Math.sin(performance.now() / 300) * 0.15;   // Ufo schwebt
 
   for (const w of mesh.wheels) {
     if (w.front) w.pivot.rotation.y = -v.steer * 0.45;

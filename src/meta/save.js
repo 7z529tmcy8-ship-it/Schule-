@@ -7,6 +7,9 @@ const DEFAULTS = () => ({
   best: 0,
   bestTime: 0,
   bestLevel: 1,
+  owned: ['knubbel'],
+  selected: 'knubbel',
+  boxesSincePity: 0,
   stats: { runs: 0, copsDestroyed: 0, timePlayed: 0, coinsCollected: 0 },
   settings: { sound: true, shake: true },
 });

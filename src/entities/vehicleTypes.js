@@ -1,3 +1,5 @@
+import { addGarageCars } from './garageCars.js';
+
 // Werte und Klötzchen-Modelle der Fahrzeuge.
 // Modell-Einträge: [x, y, z, breite, höhe, tiefe, farbe] in Klötzchen (1 Klötzchen = 0,25 m).
 // x/z = Mitte des Quaders, y = Unterkante. +z = vorne.
@@ -144,3 +146,5 @@ export const VEHICLES = {
     wheels: { size: [1.8, 3.4, 3.4], positions: [[-4.1, 4.6], [4.1, 4.6], [-4.1, -4.6], [4.1, -4.6]] },
   },
 };
+
+addGarageCars(VEHICLES);

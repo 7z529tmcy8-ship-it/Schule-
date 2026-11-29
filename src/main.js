@@ -17,6 +17,7 @@ import { createWanted } from './police/wanted.js';
 import { createCoins } from './world/coins.js';
 import { createPopups } from './ui/popups.js';
 import { loadSave, writeSave } from './meta/save.js';
+import { GARAGE_ORDER, TIERS, ensureGarage, buyCar, openBox, priceOf, statBars, BOX_PRICE } from './meta/garage.js';
 
 const $ = id => document.getElementById(id);
 const ui = {
@@ -34,7 +35,7 @@ ui.fps.hidden = !debug;
 const view = createScene($('game'));
 const cam = createFollowCamera(view.camera);
 const skids = createSkidmarks(view.scene, CFG.render.skidMarks);
-const type = VEHICLES.knubbel;
+let type = VEHICLES.knubbel;
 let playerMesh = null;
 const particles = createParticles(view.scene, CFG.render.particles);
 const police = createPolice(view.scene, {
@@ -46,6 +47,8 @@ const wanted = createWanted(level => showLevelUp(level));
 const coins = createCoins(view.scene, () => world, { magnet: CFG.coins.magnet });
 const popups = createPopups($('popups'), view.camera);
 const save = loadSave();
+ensureGarage(save);
+type = VEHICLES[save.selected];
 const fmt = n => Math.floor(n).toLocaleString('de-DE');
 
 let world, worldView, player;
@@ -61,9 +64,7 @@ function newRun(seed = newSeed()) {
   wanted.reset();
   lastLevelShown = -1;
   particles.clear();
-  playerMesh?.group.removeFromParent();
-  playerMesh = buildVehicleMesh(type);
-  view.scene.add(playerMesh.group);
+  setPlayerMesh();
   world = createWorld(seed);
   worldView = createWorldRenderer(view.scene, world, CFG.world.viewRadius);
   const s = world.startPoint();
@@ -75,6 +76,12 @@ function newRun(seed = newSeed()) {
   worldView.update(player.x, player.z, 99);   // Startbereich komplett bauen
   updateHp();
   if (window.__bj) Object.assign(window.__bj, { player, world });
+}
+
+function setPlayerMesh() {
+  playerMesh?.group.removeFromParent();
+  playerMesh = buildVehicleMesh(type);
+  view.scene.add(playerMesh.group);
 }
 
 // ---------- Schaden ----------
@@ -196,7 +203,8 @@ function wreck() {
   const final = Math.floor(score);
   const bonus = Math.floor(final / CFG.score.pointsPerBonusCoin);
   const record = final > save.best;
-  save.coins += runCoins + bonus;
+  const mulExtra = Math.round((runCoins + bonus) * ((type.coinMul ?? 1) - 1));   // Taxi: +10 %
+  save.coins += runCoins + bonus + mulExtra;
   save.best = Math.max(save.best, final);
   save.bestTime = Math.max(save.bestTime, Math.floor(runTime));
   save.bestLevel = Math.max(save.bestLevel, wanted.level + 1);
@@ -213,7 +221,7 @@ function wreck() {
     <div class="row"><span>⏱ Zeit</span><b>${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</b></div>
     <div class="row"><span>🚓 Zerstört</span><b>${copsDestroyed}${bestCombo > 1 ? ` · beste Kombo ×${bestCombo}` : ''}</b></div>
     <div class="row"><span>🚨 Fahndungsstufe</span><b>${wanted.level + 1}</b></div>
-    <div class="row"><span>🪙 Münzen</span><b>+${runCoins} <small>(+${bonus} Bonus)</small></b></div>
+    <div class="row"><span>🪙 Münzen</span><b>+${runCoins} <small>(+${bonus} Bonus${mulExtra ? `, +${mulExtra} ${type.name}` : ''})</small></b></div>
     <div class="row"><span>🪙 Kontostand</span><b>${fmt(save.coins)}</b></div>`;
 
   ui.hint.classList.add('gone');
@@ -242,6 +250,7 @@ function update(dt) {
     if (impact > 0) hit(impactDamage(impact), impact);
     if (impact > 8) particles.sparks(player.x, player.z, 5);
     runTime += dt;
+    if (type.regen && player.hp < type.hp) { player.hp = Math.min(type.hp, player.hp + type.regen * dt); updateHp(); }
     score += CFG.score.perSecond * (wanted.level + 1) * dt;
     wanted.update(dt);
     for (const c of coins.collect(player)) {
@@ -297,7 +306,8 @@ function render(alpha, dt) {
   police.render(alpha);
   if (!loop.paused) { particles.update(dt); burnEffects(dt); }
   const pos = playerMesh.group.position;
-  cam.update({ ...player, x: pos.x, z: pos.z }, dt);
+  if (state === 'menu') cam.orbit(player, clock);
+  else cam.update({ ...player, x: pos.x, z: pos.z }, dt);
   view.followSun(pos.x, pos.z);
   worldView.update(pos.x, pos.z, 2);
   coins.render(pos.x, pos.z, clock);
@@ -318,6 +328,85 @@ initInput(view.renderer.domElement);
 newRun();
 loop.start();
 
+// ---------- Garage ----------
+let gIdx = Math.max(0, GARAGE_ORDER.indexOf(save.selected));
+const gEl = { name: $('gName'), tier: $('gTier'), count: $('gCount'), desc: $('gDesc'), stats: $('gStats'), go: $('btnGo'), buy: $('btnBuy'), box: $('btnBox') };
+
+function previewCar(id) {
+  type = VEHICLES[id];
+  player = createVehicle(type, player.x, player.z, player.yaw);
+  setPlayerMesh();
+  updateHp();
+  if (window.__bj) window.__bj.player = player;
+}
+
+function renderGarage() {
+  const id = GARAGE_ORDER[gIdx], t = VEHICLES[id], tier = TIERS[t.tier];
+  const owned = save.owned.includes(id);
+  gEl.name.textContent = owned ? t.name : `🔒 ${t.name}`;
+  gEl.tier.textContent = tier.name;
+  gEl.tier.style.background = tier.color;
+  gEl.count.textContent = `${gIdx + 1} / ${GARAGE_ORDER.length} · ${save.owned.length} freigeschaltet`;
+  gEl.desc.textContent = t.desc;
+  gEl.stats.innerHTML = statBars(t).map(([n, v]) => `<span>${n}</span><div class="bar"><i style="width:${Math.round(Math.min(1, v) * 100)}%"></i></div>`).join('');
+  gEl.go.hidden = !owned;
+  gEl.buy.hidden = owned;
+  if (!owned) {
+    const price = priceOf(id);
+    gEl.buy.textContent = `Kaufen · ${fmt(price)} 🪙`;
+    gEl.buy.disabled = save.coins < price;
+  }
+  gEl.box.textContent = `🎁 Kiste · ${BOX_PRICE} 🪙`;
+  gEl.box.disabled = save.coins < BOX_PRICE;
+  if (type !== t) previewCar(id);
+  showRecords();
+}
+
+function browse(step) {
+  gIdx = (gIdx + step + GARAGE_ORDER.length) % GARAGE_ORDER.length;
+  renderGarage();
+}
+
+function selectIfOwned() {
+  const id = GARAGE_ORDER[gIdx];
+  if (!save.owned.includes(id)) return false;
+  save.selected = id;
+  writeSave(save);
+  return true;
+}
+
+$('gPrev').addEventListener('click', () => browse(-1));
+$('gNext').addEventListener('click', () => browse(1));
+$('btnBuy').addEventListener('click', () => {
+  if (buyCar(save, GARAGE_ORDER[gIdx])) { selectIfOwned(); writeSave(save); renderGarage(); cam.addShake(0.3); }
+});
+
+const boxUi = { screen: $('boxScreen'), anim: $('boxAnim'), result: $('boxResult'), ok: $('btnBoxOk') };
+let boxGot = null;
+$('btnBox').addEventListener('click', () => {
+  const r = openBox(save);
+  if (!r) return;
+  writeSave(save);
+  boxGot = r;
+  boxUi.screen.hidden = false;
+  boxUi.result.innerHTML = '';
+  boxUi.ok.hidden = true;
+  boxUi.anim.className = 'box-anim shake';
+  setTimeout(() => {
+    boxUi.anim.className = 'box-anim open';
+    const t = VEHICLES[r.id], tier = TIERS[r.tier];
+    boxUi.result.innerHTML = `<span class="tier" style="background:${tier.color}">${tier.name}</span><b>${t.name}</b>` +
+      (r.duplicate ? `<span>Hast du schon – ${50} 🪙 zurück</span>` : '<span>NEU freigeschaltet! 🎉</span>');
+    boxUi.ok.hidden = false;
+  }, 1300);
+});
+boxUi.ok.addEventListener('click', () => {
+  boxUi.screen.hidden = true;
+  gIdx = GARAGE_ORDER.indexOf(boxGot.id);
+  selectIfOwned();
+  renderGarage();
+});
+
 // ---------- Bildschirme ----------
 function showRecords() {
   ui.records.innerHTML = save.best > 0
@@ -332,11 +421,14 @@ function toMenu() {
   ui.wrecked.hidden = true;
   ui.hud.hidden = true;
   ui.start.hidden = false;
-  showRecords();
+  gIdx = Math.max(0, GARAGE_ORDER.indexOf(save.selected));
+  renderGarage();
 }
+renderGarage();
 
 function startDriving() {
   if (state === 'play') return;
+  if (state === 'menu' && !selectIfOwned()) return;      // gesperrtes Auto: erst kaufen
   if (state === 'wrecked') newRun();
   ui.start.hidden = true;
   ui.wrecked.hidden = true;
@@ -359,6 +451,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) setPa
 window.addEventListener('keydown', e => {
   if (e.code === 'KeyP' || e.code === 'Escape') setPaused(!loop.paused);
   if (e.code === 'Enter' && state !== 'play') startDriving();
+  if (state === 'menu' && e.code === 'ArrowLeft') browse(-1);
+  if (state === 'menu' && e.code === 'ArrowRight') browse(1);
 });
 
 // ---------- Test-Haken (für automatische Tests) ----------

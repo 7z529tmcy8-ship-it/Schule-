@@ -42,13 +42,38 @@
     <div class="touch-side right" id="sideR"></div>
   </div>
 
-  <!-- Startbildschirm -->
-  <div class="screen" id="start">
-    <h1>BLOCK<span>JAGD</span></h1>
-    <p class="sub">Etappe 5 · Punkte und Münzen</p>
-    <div class="records" id="records"></div>
-    <button class="big" id="btnGo">▶ Losfahren</button>
-    <p class="note">Die Polizei ist hinter dir her! Lock die Verfolger in Häuser und Bäume, bis sie explodieren. Sammle Münzen 🪙, zerstöre mehrere Verfolger kurz hintereinander für Kombos – und überlebe so lange wie möglich.</p>
+  <!-- Startbildschirm mit Garage -->
+  <div class="screen menu" id="start">
+    <div class="menu-top">
+      <h1>BLOCK<span>JAGD</span></h1>
+      <div class="records" id="records"></div>
+    </div>
+    <div class="garage-card">
+      <div class="g-nav">
+        <button class="g-arrow" id="gPrev" aria-label="Vorheriges Auto">◀</button>
+        <div class="g-title">
+          <span class="tier" id="gTier"></span>
+          <b id="gName"></b>
+          <small id="gCount"></small>
+        </div>
+        <button class="g-arrow" id="gNext" aria-label="Nächstes Auto">▶</button>
+      </div>
+      <p class="g-desc" id="gDesc"></p>
+      <div class="g-stats" id="gStats"></div>
+      <div class="btn-row">
+        <button class="big" id="btnGo">▶ Losfahren</button>
+        <button class="big buy" id="btnBuy" hidden></button>
+        <button class="big ghost" id="btnBox">🎁 Kiste</button>
+      </div>
+      <p class="g-odds">Kiste 100 🪙: Gewöhnlich 60 % · Selten 28 % · Episch 10 % · Legendär 2 %<br>Spätestens jede 10. Kiste mindestens Episch · Doppelt = 50 🪙 zurück</p>
+    </div>
+  </div>
+
+  <!-- Kiste öffnen -->
+  <div class="screen" id="boxScreen" hidden>
+    <div class="box-anim" id="boxAnim">🎁</div>
+    <div class="box-result" id="boxResult"></div>
+    <button class="big" id="btnBoxOk" hidden>Ansehen</button>
   </div>
 
   <!-- Totalschaden -->

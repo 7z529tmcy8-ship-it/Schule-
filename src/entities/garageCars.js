@@ -1,0 +1,250 @@
+// Die Fahrzeuge für die Garage (außer dem Start-Auto "Knubbel", das steht in vehicleTypes.js).
+// Modelle: Listen von Quadern [x, y, z, breite, höhe, tiefe, farbe] in Klötzchen (0,25 m).
+// Viele Autos nutzen die Vorlage car(), dazu kommen eigene Teile.
+//
+// Werte: vMax (Höchsttempo m/s), accel, turnRate, grip (niedrig = driftet), mass, hp.
+// Extras: offroad (Gras bremst nicht), ramPower (Rammschaden ×), regen (hp pro Sekunde), coinMul (Münzen ×).
+// "ability" = Sonderfähigkeit, die erst in Etappe 9 eingebaut wird (wird in der Garage schon angezeigt).
+
+const BASE_PAL = { glass: 0x2a3d5c, tire: 0x1e1e24, rim: 0xd8dde6, light: 0xfff6b0, rear: 0xff3b3b, bumper: 0x3a3f4b };
+
+// Vorlage für ein normales Auto mit Kabine
+function car({ w = 7, l = 13, y = 1.2, h = 2.4, cabW = w - 0.8, cabL = 6.6, cabH = 2.6, cabZ = -1 } = {}) {
+  const top = y + h;
+  return [
+    [0, y, 0, w, h, l, 'body'],
+    [0, y - 0.3, l / 2 + 0.1, w + 0.4, 1.2, 0.6, 'bumper'],
+    [0, y - 0.3, -l / 2 - 0.1, w + 0.4, 1.2, 0.6, 'bumper'],
+    [0, top, cabZ, cabW, cabH, cabL, 'body'],
+    [0, top + cabH, cabZ, cabW + 0.2, 0.4, cabL + 0.2, 'roof'],
+    [0, top + 0.2, cabZ + cabL / 2 + 0.05, cabW - 0.8, cabH - 0.6, 0.15, 'glass'],
+    [0, top + 0.2, cabZ - cabL / 2 - 0.05, cabW - 0.8, cabH - 0.8, 0.15, 'glass'],
+    [cabW / 2 + 0.05, top + 0.3, cabZ, 0.15, cabH - 0.8, cabL - 1.4, 'glass'],
+    [-cabW / 2 - 0.05, top + 0.3, cabZ, 0.15, cabH - 0.8, cabL - 1.4, 'glass'],
+    [-(w / 2 - 1.2), top - 1.2, l / 2 + 0.05, 1.6, 0.8, 0.2, 'light'],
+    [w / 2 - 1.2, top - 1.2, l / 2 + 0.05, 1.6, 0.8, 0.2, 'light'],
+    [-(w / 2 - 1.2), top - 1.2, -l / 2 - 0.05, 1.4, 0.7, 0.2, 'rear'],
+    [w / 2 - 1.2, top - 1.2, -l / 2 - 0.05, 1.4, 0.7, 0.2, 'rear'],
+  ];
+}
+
+// Vorlage für einen Kastenwagen (hoher Aufbau, Frontscheibe vorne oben)
+function van({ w = 7.6, l = 16, y = 1.2, h = 6 } = {}) {
+  return [
+    [0, y, 0, w, h, l, 'body'],
+    [0, y - 0.3, l / 2 + 0.1, w + 0.4, 1.2, 0.6, 'bumper'],
+    [0, y - 0.3, -l / 2 - 0.1, w + 0.4, 1.2, 0.6, 'bumper'],
+    [0, y + h - 3, l / 2 + 0.05, w - 1, 2.2, 0.15, 'glass'],
+    [w / 2 + 0.05, y + h - 2.8, l / 2 - 2, 0.15, 1.8, 2.6, 'glass'],
+    [-w / 2 - 0.05, y + h - 2.8, l / 2 - 2, 0.15, 1.8, 2.6, 'glass'],
+    [-(w / 2 - 1.2), y + 1.0, l / 2 + 0.05, 1.6, 0.8, 0.2, 'light'],
+    [w / 2 - 1.2, y + 1.0, l / 2 + 0.05, 1.6, 0.8, 0.2, 'light'],
+    [-(w / 2 - 1.2), y + 1.0, -l / 2 - 0.05, 1.2, 1.2, 0.2, 'rear'],
+    [w / 2 - 1.2, y + 1.0, -l / 2 - 0.05, 1.2, 1.2, 0.2, 'rear'],
+  ];
+}
+
+const wheels4 = (x, zf, zr = -zf, size = [1.4, 2.6, 2.6]) => ({ size, positions: [[-x, zf], [x, zf], [-x, zr], [x, zr]] });
+const two = (r = 0.9, d = 0.9) => ({ circles: [[0, d], [0, -d]], circleRadius: r });
+
+export const GARAGE_CARS = {
+  lieferflitzer: {
+    name: 'Lieferflitzer', tier: 'common', desc: 'Robuster Kastenwagen. Langsam, hält aber viel aus.',
+    vMax: 20, accel: 14, turnRate: 2.7, grip: 6.5, drag: 0.08, mass: 1.5, hp: 140, ...two(1.0, 1.1),
+    palette: { ...BASE_PAL, body: 0xf2f2ee, stripe: 0xff7a1a },
+    model: [...van(), [0, 3.2, 0, 7.7, 0.8, 16.1, 'stripe']],
+    wheels: wheels4(3.9, 5.2, -5),
+  },
+
+  pickup: {
+    name: 'Pick-up', tier: 'common', desc: 'Geländegängig: Gras bremst ihn nicht.',
+    vMax: 22, accel: 17, turnRate: 3.0, grip: 6.5, drag: 0.08, mass: 1.3, hp: 115, offroad: true, ...two(0.95, 1.0),
+    palette: { ...BASE_PAL, body: 0xd6453d, roof: 0xb8362f, bed: 0x3a2f2a },
+    model: [
+      ...car({ w: 7.4, l: 15, h: 2.6, cabL: 5, cabZ: 2.4 }),
+      [3.5, 3.8, -3.6, 0.4, 1.2, 7.4, 'body'], [-3.5, 3.8, -3.6, 0.4, 1.2, 7.4, 'body'],
+      [0, 3.8, -7.3, 7.4, 1.2, 0.4, 'body'], [0, 3.8, -3.6, 6.6, 0.15, 7, 'bed'],
+    ],
+    wheels: wheels4(3.8, 4.6, -4.6, [1.6, 3, 3]),
+  },
+
+  taxi: {
+    name: 'Taxi', tier: 'common', desc: '+10 % Münzen am Ende jeder Runde.',
+    vMax: 22.5, accel: 18, turnRate: 3.2, grip: 6, drag: 0.08, mass: 1, hp: 95, coinMul: 1.1, ...two(),
+    palette: { ...BASE_PAL, body: 0xffd21f, roof: 0xffd21f, stripe: 0x1d1d1d, sign: 0xffffff },
+    model: [...car({ l: 14 }), [0, 2.4, 0, 7.1, 0.5, 14.1, 'stripe'], [0, 6.6, -1, 2.6, 1, 1.2, 'sign']],
+    wheels: wheels4(3.6, 4.2),
+  },
+
+  eiswagen: {
+    name: 'Eiswagen', tier: 'common', desc: 'Langsam und gemütlich. Sonderfähigkeit (Melodie lenkt ab) kommt in Etappe 9.',
+    vMax: 19, accel: 14, turnRate: 2.7, grip: 6.5, drag: 0.08, mass: 1.5, hp: 130, ability: 'melodie', ...two(1.0, 1.1),
+    palette: { ...BASE_PAL, body: 0xffc2d4, stripe: 0xffffff, cone: 0xd9a066, scoop: 0xff6fa0 },
+    model: [
+      ...van(), [0, 3.0, 0, 7.7, 0.8, 16.1, 'stripe'],
+      [3.85, 3.6, -2, 0.15, 2.2, 5, 'glass'],
+      [0, 7.2, -2, 1.6, 2.2, 1.6, 'cone'], [0, 9.4, -2, 2.4, 2, 2.4, 'scoop'],
+    ],
+    wheels: wheels4(3.9, 5.2, -5),
+  },
+
+  rallye: {
+    name: 'Rallye-Kiste', tier: 'rare', desc: 'Lenkt blitzschnell und driftet lange.',
+    vMax: 24, accel: 21, turnRate: 3.8, grip: 4.2, drag: 0.08, mass: 1, hp: 85, ...two(),
+    palette: { ...BASE_PAL, body: 0x1e88e5, roof: 0x1e88e5, stripe: 0xffffff, spoiler: 0x16334f },
+    model: [
+      ...car({ w: 7.2 }),
+      [0, 3.6, 4.0, 2, 0.12, 4.8, 'stripe'], [0, 6.6, -1, 2, 0.12, 6.8, 'stripe'],
+      [0, 6.6, -5.6, 6.8, 0.4, 1.2, 'spoiler'],
+      [-1.2, 6.6, 1.8, 1, 0.8, 0.4, 'light'], [1.2, 6.6, 1.8, 1, 0.8, 0.4, 'light'],
+    ],
+    wheels: wheels4(3.7, 4.2),
+  },
+
+  sportwagen: {
+    name: 'Sportwagen', tier: 'rare', desc: 'Der Schnellste – aber sehr empfindlich.',
+    vMax: 28, accel: 24, turnRate: 3.4, grip: 5, drag: 0.08, mass: 0.9, hp: 70, ...two(0.9, 1.0),
+    palette: { ...BASE_PAL, body: 0xe63946, roof: 0xc92d39, spoiler: 0x222222 },
+    model: [
+      ...car({ w: 7.4, l: 15, y: 1.0, h: 1.8, cabH: 1.6, cabL: 5.5, cabZ: -1.5 }),
+      [0, 3.6, -7.0, 7.0, 0.4, 1.4, 'spoiler'], [-2.6, 2.8, -7.0, 0.5, 0.8, 0.5, 'spoiler'], [2.6, 2.8, -7.0, 0.5, 0.8, 0.5, 'spoiler'],
+    ],
+    wheels: wheels4(3.8, 4.8, -4.6, [1.5, 2.4, 2.6]),
+  },
+
+  traktor: {
+    name: 'Traktor', tier: 'rare', desc: 'Langsam, riesig robust, schiebt alles weg. Gras egal.',
+    vMax: 15, accel: 10, turnRate: 2.4, grip: 8, drag: 0.08, mass: 2.5, hp: 220, offroad: true, ...two(1.0, 0.9),
+    palette: { ...BASE_PAL, body: 0x3e9b3e, cab: 0x2f7a2f, roof: 0xf2f2ee, pipe: 0x555555, rim: 0xffd21f },
+    model: [
+      [0, 2.5, 3, 4.4, 3, 7, 'body'],
+      [0, 2.0, -2.8, 6, 2.6, 5.4, 'cab'],
+      [0, 4.6, -2.8, 5.6, 4.6, 0.3, 'glass'], [2.85, 4.6, -2.8, 0.3, 4.4, 5, 'glass'], [-2.85, 4.6, -2.8, 0.3, 4.4, 5, 'glass'],
+      [0, 4.6, -0.2, 5.6, 4.4, 0.3, 'glass'],
+      [0, 9.2, -2.8, 6.8, 0.5, 6, 'roof'],
+      [1.4, 5.5, 5.2, 0.6, 3, 0.6, 'pipe'],
+      [-1.4, 3.6, 6.55, 1.2, 0.8, 0.2, 'light'], [1.4, 3.6, 6.55, 1.2, 0.8, 0.2, 'light'],
+    ],
+    wheels: { size: [1.8, 3.2, 3.2], positions: [[-2.9, 4.6, 0.8], [2.9, 4.6, 0.8], [-4, -3, 1.55], [4, -3, 1.55]] },
+  },
+
+  rettungswagen: {
+    name: 'Rettungswagen', tier: 'rare', desc: 'Repariert sich während der Fahrt selbst (+2 Leben pro Sekunde).',
+    vMax: 21, accel: 15, turnRate: 2.8, grip: 6, drag: 0.08, mass: 1.6, hp: 120, regen: 2, ...two(1.05, 1.2),
+    palette: { ...BASE_PAL, body: 0xf7f7f2, stripe: 0xe53935, cross: 0xe53935 },
+    model: [
+      ...van({ l: 17, h: 6.5 }), [0, 3.0, 0, 7.7, 0.8, 17.1, 'stripe'],
+      [3.85, 4.6, -2, 0.15, 2.2, 0.7, 'cross'], [3.85, 5.35, -2, 0.15, 0.7, 2.2, 'cross'],
+      [-3.85, 4.6, -2, 0.15, 2.2, 0.7, 'cross'], [-3.85, 5.35, -2, 0.15, 0.7, 2.2, 'cross'],
+    ],
+    siren: [0, 7.7, 6, 2.2, 0.8, 1.2],
+    wheels: wheels4(3.9, 5.6, -5.4),
+  },
+
+  schulbus: {
+    name: 'Schulbus', tier: 'rare', desc: 'Sehr schwer und lang. Wer ihn rammt, hat verloren.',
+    vMax: 18, accel: 11, turnRate: 2.0, grip: 6.5, drag: 0.08, mass: 3, hp: 200, ramPower: 1.4,
+    circles: [[0, 2.4], [0, 0], [0, -2.4]], circleRadius: 1.1,
+    palette: { ...BASE_PAL, body: 0xffc107, stripe: 0x1d1d1d },
+    model: [
+      [0, 1.4, -1.5, 8, 8, 24, 'body'],
+      [0, 1.4, 12.2, 7.4, 4, 3.4, 'body'],
+      [4.05, 5.6, -1.5, 0.15, 2, 21, 'glass'], [-4.05, 5.6, -1.5, 0.15, 2, 21, 'glass'],
+      [0, 5.6, 10.55, 7, 2.6, 0.15, 'glass'],
+      [4.05, 3.6, -1.5, 0.15, 0.5, 24.1, 'stripe'], [-4.05, 3.6, -1.5, 0.15, 0.5, 24.1, 'stripe'],
+      [0, 1.0, 14, 8.4, 1.2, 0.6, 'bumper'], [0, 1.0, -13.6, 8.4, 1.2, 0.6, 'bumper'],
+      [-2.6, 2.8, 13.95, 1.4, 0.8, 0.2, 'light'], [2.6, 2.8, 13.95, 1.4, 0.8, 0.2, 'light'],
+      [-3, 2.8, -13.55, 1.2, 1.2, 0.2, 'rear'], [3, 2.8, -13.55, 1.2, 1.2, 0.2, 'rear'],
+    ],
+    wheels: wheels4(4.1, 9, -8.5, [1.6, 3, 3]),
+  },
+
+  muscle: {
+    name: 'Muscle-Car', tier: 'epic', desc: 'Schnell und bullig. Nitro-Turbo kommt in Etappe 9.',
+    vMax: 26, accel: 22, turnRate: 3.0, grip: 5, drag: 0.08, mass: 1.2, hp: 110, ability: 'nitro', ...two(0.95, 1.1),
+    palette: { ...BASE_PAL, body: 0x2b2b2b, roof: 0x222222, stripe: 0xff8c1a, scoop: 0x111111 },
+    model: [
+      ...car({ w: 7.6, l: 16, cabL: 5.5, cabZ: -2 }),
+      [-0.9, 3.6, 4.4, 0.9, 0.12, 6, 'stripe'], [0.9, 3.6, 4.4, 0.9, 0.12, 6, 'stripe'],
+      [-0.9, 6.6, -2, 0.9, 0.12, 5.7, 'stripe'], [0.9, 6.6, -2, 0.9, 0.12, 5.7, 'stripe'],
+      [0, 3.6, 3.2, 2.6, 0.9, 2.6, 'scoop'],
+    ],
+    wheels: wheels4(3.9, 5, -4.8, [1.6, 2.8, 2.8]),
+  },
+
+  monstertruck: {
+    name: 'Monstertruck', tier: 'epic', desc: 'Riesenräder, rammt mit voller Wucht. Gras egal.',
+    vMax: 22, accel: 16, turnRate: 2.7, grip: 7, drag: 0.08, mass: 3, hp: 180, ramPower: 2.5, offroad: true, ...two(1.25, 0.9),
+    palette: { ...BASE_PAL, body: 0x7b2cbf, roof: 0x5a1f8f, frame: 0x2a2a2a, flame: 0xffb627, rim: 0xb0b0b0 },
+    model: [
+      [0, 3.4, 0, 4, 2, 12, 'frame'],
+      ...car({ w: 8, l: 14, y: 5, h: 2.6, cabL: 5, cabZ: 1 }),
+      [4.05, 5.6, 3.5, 0.15, 1.2, 5, 'flame'], [-4.05, 5.6, 3.5, 0.15, 1.2, 5, 'flame'],
+    ],
+    wheels: wheels4(5, 4.4, -4.4, [2.6, 6, 6]),
+  },
+
+  feuerwehr: {
+    name: 'Feuerwehr', tier: 'epic', desc: 'Schwer und robust. Wasserwerfer kommt in Etappe 9.',
+    vMax: 20, accel: 13, turnRate: 2.3, grip: 6.5, drag: 0.08, mass: 2.6, hp: 190, ability: 'wasser',
+    circles: [[0, 1.7], [0, -1.5]], circleRadius: 1.1,
+    palette: { ...BASE_PAL, body: 0xd62828, stripe: 0xf7f7f2, ladder: 0xcfd4dc },
+    model: [
+      [0, 1.4, -2.5, 8, 5, 16, 'body'],
+      [0, 1.4, 8, 8, 7.2, 5, 'body'],
+      [0, 5.4, 10.55, 7, 2.6, 0.15, 'glass'], [4.05, 5.6, 8.5, 0.15, 2.2, 2.6, 'glass'], [-4.05, 5.6, 8.5, 0.15, 2.2, 2.6, 'glass'],
+      [4.05, 3.0, 0, 0.15, 0.7, 21, 'stripe'], [-4.05, 3.0, 0, 0.15, 0.7, 21, 'stripe'],
+      [0, 6.4, -2.5, 3.2, 0.6, 15, 'ladder'],
+      [-1.4, 7.0, -2.5, 0.4, 0.5, 15, 'ladder'], [1.4, 7.0, -2.5, 0.4, 0.5, 15, 'ladder'],
+      [0, 1.0, 10.8, 8.4, 1.2, 0.6, 'bumper'], [0, 1.0, -10.8, 8.4, 1.2, 0.6, 'bumper'],
+      [-2.6, 2.6, 10.55, 1.4, 0.8, 0.2, 'light'], [2.6, 2.6, 10.55, 1.4, 0.8, 0.2, 'light'],
+    ],
+    siren: [0, 8.6, 8, 2.4, 0.8, 1.4],
+    wheels: wheels4(4.1, 7.5, -6.5, [1.6, 3, 3]),
+  },
+
+  minipanzer: {
+    name: 'Mini-Panzer', tier: 'legendary', desc: 'Fast unzerstörbar, rammt alles platt. Kanone kommt in Etappe 9.',
+    vMax: 17, accel: 12, turnRate: 2.6, grip: 9, drag: 0.08, mass: 4, hp: 300, ramPower: 3, offroad: true, ability: 'kanone',
+    ...two(1.25, 0.9),
+    palette: { ...BASE_PAL, body: 0x6b7b3a, track: 0x2a2a26, barrel: 0x4c5a2a, hatch: 0x55632c },
+    model: [
+      [0, 1.4, 0, 8, 3, 14, 'body'],
+      [4.6, 0, 0, 2, 3.2, 15, 'track'], [-4.6, 0, 0, 2, 3.2, 15, 'track'],
+      [0, 4.4, -1, 6, 2.6, 7, 'body'],
+      [0, 5.2, 6, 1.2, 1.2, 9, 'barrel'],
+      [1.2, 7.0, -2, 2, 0.5, 2, 'hatch'],
+    ],
+    wheels: { size: [1.4, 2.6, 2.6], positions: [] },
+  },
+
+  ufo: {
+    name: 'Hover-Ufo', tier: 'legendary', desc: 'Schwebt und gleitet. Über Wasser schweben kommt in Etappe 9.',
+    vMax: 26, accel: 20, turnRate: 3.6, grip: 3.5, drag: 0.08, mass: 1, hp: 120, hover: true, ability: 'schweben',
+    circles: [[0, 0]], circleRadius: 1.45,
+    palette: { ...BASE_PAL, body: 0xc9d1dc, body2: 0x8a94a3, glass: 0x7fe3ff, light: 0x7dff8a },
+    model: [
+      [0, 1.4, 0, 8, 0.8, 8, 'body2'],
+      [0, 2.0, 0, 12, 1.2, 12, 'body'],
+      [0, 3.2, 0, 5, 2.6, 5, 'glass'],
+      [5.6, 2.2, 0, 0.8, 0.8, 0.8, 'light'], [-5.6, 2.2, 0, 0.8, 0.8, 0.8, 'light'],
+      [0, 2.2, 5.6, 0.8, 0.8, 0.8, 'light'], [0, 2.2, -5.6, 0.8, 0.8, 0.8, 'light'],
+    ],
+    wheels: { size: [1, 1, 1], positions: [] },
+  },
+};
+
+// Das "geklaute Polizeiauto" nutzt das Modell des Streifenwagens, aber eigene Farben und Spieler-Werte
+export function addGarageCars(VEHICLES) {
+  Object.assign(VEHICLES, GARAGE_CARS);
+  const s = VEHICLES.streife;
+  VEHICLES.polizeiklau = {
+    name: 'Polizeiauto (geklaut)', tier: 'epic', desc: 'Schnell und wendig. Verwirrt die Polizei – kommt in Etappe 9.',
+    vMax: 25, accel: 22, turnRate: 3.2, grip: 5.5, drag: 0.08, mass: 1, hp: 100, ability: 'tarnung',
+    circles: s.circles, circleRadius: s.circleRadius,
+    palette: { ...s.palette, body: 0x23272f, stripe: 0xffd21f, hood: 0x111317 },
+    model: s.model, siren: s.siren, wheels: s.wheels,
+  };
+  VEHICLES.knubbel.tier = 'start';
+  VEHICLES.knubbel.desc = 'Dein erstes Auto: klein, flink, ausgewogen.';
+}

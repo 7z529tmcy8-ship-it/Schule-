@@ -16,6 +16,16 @@ export function createFollowCamera(camera) {
 
   return {
     snap(v) { target.set(v.x, 0, v.z); this.update(v, 0); },
+    // Startbildschirm: Kamera kreist nah um das Auto
+    orbit(v, time) {
+      // Abstand nach Fahrzeuggröße (längste Ausdehnung des Modells in Metern)
+      const t = v.type;
+      t._size ??= Math.max(...t.model.map(([x, y, z, w, h, d]) => Math.max(Math.abs(z) + d / 2, Math.abs(x) + w / 2, y + h))) * 0.25;
+      const a = time * 0.35 + 0.8, d = 12 + t._size * 4.2, pitch = 24 * DEG;
+      camera.position.set(v.x + Math.sin(a) * Math.cos(pitch) * d, Math.sin(pitch) * d, v.z + Math.cos(a) * Math.cos(pitch) * d);
+      camera.lookAt(v.x, -d * 0.07, v.z);
+      target.set(v.x, 0, v.z);
+    },
     addShake(amount) { shake = Math.min(1.5, shake + amount); },
     update(v, dt) {
       const tx = v.x + v.vx * C.lookAhead, tz = v.z + v.vz * C.lookAhead;
