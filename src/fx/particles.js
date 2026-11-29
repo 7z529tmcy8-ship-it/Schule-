@@ -74,9 +74,6 @@ export function createParticles(scene, max) {
           pick([0xffffff, 0xcfeaff, 0x8cc6f0]));
       }
     },
-    bubble(x, z) {
-      spawn(x + rnd(-0.8, 0.8), 0.1, z + rnd(-0.8, 0.8), 0, rnd(0.5, 1.5), 0, rnd(0.4, 0.8), rnd(0.15, 0.3), 0.5, -1, 0xd8f0ff);
-    },
     sparks(x, z, n = 6) {
       for (let k = 0; k < n; k++) {
         const a = Math.random() * Math.PI * 2, s = rnd(3, 8);

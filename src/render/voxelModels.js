@@ -92,7 +92,7 @@ export function syncVehicleMesh(mesh, v, alpha) {
   const x = v.prevX + (v.x - v.prevX) * alpha;
   const z = v.prevZ + (v.z - v.prevZ) * alpha;
   const yaw = v.prevYaw + (v.yaw - v.prevYaw) * alpha;
-  mesh.group.position.set(x, v.sink ? -v.sink : v.wade ? -0.35 : 0, z);   // im Wasser etwas eingetaucht
+  mesh.group.position.set(x, v.wade ? -0.35 : 0, z);   // im Wasser etwas eingetaucht
   mesh.group.rotation.y = yaw;
 
   // Neigen: in Kurven nach außen, beim Bremsen nach vorne

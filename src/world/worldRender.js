@@ -107,29 +107,6 @@ function buildGround(c) {
 }
 
 // ---------------------------------------------------------------- Gebäude
-function cityBuilding(q, b) {
-  const FLOOR = 3;
-  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
-  const w = b.w - 0.6, d = b.d - 0.6;
-  const h = b.floors * FLOOR + 0.6;
-  q.box(cx, 0, cz, w - 0.3, h, d - 0.3, GLASS);                       // Glas-Kern
-  q.box(cx, 0, cz, w, 1.0, d, b.color);                                // Sockel
-  for (let f = 1; f <= b.floors; f++) q.box(cx, f * FLOOR - 0.9, cz, w, 1.5, d, b.color);   // Bänder
-  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) q.box(cx + sx * (w / 2 - 0.4), 0, cz + sz * (d / 2 - 0.4), 0.8, h, 0.8, b.color);
-  q.box(cx, h, cz, w + 0.2, 0.4, d + 0.2, shade(b.color, 0.82));      // Dachkante
-  // Markise über dem Eingang (Laden im Erdgeschoss)
-  const aw = [0xe53935, 0x2f7bff, 0x2f9d4a, 0xffb627][b.side];
-  if (b.roof < 0.6) {
-    if (b.side % 2 === 0) q.box(cx, 2.4, cz + (b.side ? -1 : 1) * (d / 2 + 0.5), Math.min(w - 1, 4), 0.25, 1.1, aw);
-    else q.box(cx + (b.side === 1 ? 1 : -1) * (w / 2 + 0.5), 2.4, cz, 1.1, 0.25, Math.min(d - 1, 4), aw);
-  }
-  // Dachaufbauten: Lüftung, Wassertank, Antenne, Dachgarten
-  if (b.roof > 0.5) q.box(cx + (b.roof - 0.75) * w, h + 0.4, cz, 1.6, 1.2, 1.6, 0x9aa1ab);
-  if (b.roof > 0.85) { q.box(cx, h + 0.4, cz - d / 4, 1.3, 2.2, 1.3, 0x8b6a4e); q.box(cx, h + 2.6, cz - d / 4, 1.5, 0.3, 1.5, 0x6b4a2e); }
-  if (b.floors >= 4 && b.seed > 0.5) q.box(cx - w / 4, h + 0.4, cz + d / 4, 0.15, 3.5, 0.15, 0x555b66);
-  if (b.seed < 0.25 && w > 5) { q.box(cx, h + 0.4, cz, w - 1.5, 0.3, d - 1.5, 0x6fbf4f); q.box(cx + 1, h + 0.7, cz + 1, 0.9, 0.9, 0.9, 0x4f9d3a); }
-}
-
 function templeBuilding(q, b) {
   const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
   const stone = [0x9a9a88, 0xa8a894, 0x8c8c7a], moss = 0x5f8a3a;
@@ -290,17 +267,12 @@ function windmill(q, b) {
   q.box(cx + 1.4, 0, cz + 1.4, 1.6, 1.0, 1.6, 0x8a9aa8); // Wassertrog
 }
 
-const BUILD = { farmhouse, windmill, city: cityBuilding, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge };
+const BUILD = { farmhouse, windmill, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge };
 
 // ---------------------------------------------------------------- Einzel-Hindernisse
 function obstacle(q, t) {
   const s = t.size, x = t.x, z = t.z;
   switch (t.kind) {
-    case 'tree':
-      q.box(x, 0, z, 0.6 * s, 1.6 * s, 0.6 * s, 0x8a5a3b);
-      q.box(x, 1.3 * s, z, 2.6 * s, 2.2 * s, 2.6 * s, 0x4f9d3a);
-      q.box(x, 3.3 * s, z, 1.6 * s, 1.1 * s, 1.6 * s, 0x63b84a);
-      break;
     case 'jungletree': {
       // hoher Urwaldriese mit breiter, gestufter Krone und Lianen
       q.box(x, 0, z, 0.9 * s, 6.5 * s, 0.9 * s, 0x6b4a2e);

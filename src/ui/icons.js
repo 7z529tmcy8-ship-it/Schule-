@@ -39,14 +39,7 @@ const PATHS = {
   crash: `<path d="M12 1.8l2.3 5.1 5.1-2.6-1.6 5.5 5.4 1.6-5 2.7 2.8 4.9-5.6-.9-.9 5.6L12 18.8l-3.6 4.1-.9-5.6-5.6.9 2.8-4.9-5-2.7 5.4-1.6-1.6-5.5 5.1 2.6z" fill="#ff7a1a" ${S}/>
     <path d="M12 7.4l1.3 2.9 3-.9-1.4 2.8 2.6 1.7-3.1.4.3 3.1-2.7-1.7-2.7 1.7.3-3.1-3.1-.4 2.6-1.7-1.4-2.8 3 .9z" fill="#ffe066"/>`,
 
-  wave: `<path d="M2 9.5c2.5-2.4 5-2.4 7.5 0s5 2.4 7.5 0 3.8-2.1 5-1.2" fill="none" stroke="#2f7bff" stroke-width="2.4" stroke-linecap="round"/>
-    <path d="M2 15c2.5-2.4 5-2.4 7.5 0s5 2.4 7.5 0 3.8-2.1 5-1.2" fill="none" stroke="#3d8fd6" stroke-width="2.4" stroke-linecap="round"/>
-    <path d="M4 20c2-1.6 4-1.6 6 0s4 1.6 6 0" fill="none" stroke="#8cc6f0" stroke-width="2.2" stroke-linecap="round"/>`,
 
-  tire: `<circle cx="12" cy="12" r="9" fill="#2b2f38" ${S}/>
-    <circle cx="12" cy="12" r="4.2" fill="#cfd4dc" ${S}/>
-    <path d="M17.5 3.2l-3.2 5.4" stroke="#cfd4dc" stroke-width="2" stroke-linecap="round"/>
-    <path d="M15.2 2.6h4.4" stroke="#cfd4dc" stroke-width="2" stroke-linecap="round"/>`,
 
   lock: `<path d="M8 10.4V7.6a4 4 0 0 1 8 0v2.8" fill="none" ${S} stroke-width="2.2"/>
     <rect x="5" y="10.2" width="14" height="10.2" rx="1.6" fill="#ffc93c" ${S}/>
@@ -71,9 +64,6 @@ const PATHS = {
   coin2: `<circle cx="9" cy="13" r="6.6" fill="#e0a420" ${S}/>
     <circle cx="14.6" cy="10.4" r="6.6" fill="#ffc93c" ${S}/>
     <path d="M12.6 7.6h3.2M14.2 7.6v5.8" stroke="#8a5a00" stroke-width="1.8" stroke-linecap="round"/>`,
-  paint: `<path d="M13.6 3.2 20.8 10.4l-7.6 7.6-7.2-7.2z" fill="#9b4dff" ${S}/>
-    <path d="M6 10.8 3.6 13.2c-1 1 .2 3.6 1.8 3.4l1.2 4.2 2.6-.8-.8-4" fill="#c9a0ff" ${S}/>
-    <path d="M10.8 6.4l6.8 6.8" stroke="#e8d6ff" stroke-width="1.6" stroke-linecap="round"/>`,
   star: `<path d="M12 2.4l2.9 6.2 6.7.8-5 4.6 1.4 6.7L12 17.3l-6 3.4 1.4-6.7-5-4.6 6.7-.8z" fill="#ffc93c" ${S}/>`,
 };
 

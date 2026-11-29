@@ -30,6 +30,10 @@ import { GARAGE_ORDER, TIERS, ensureGarage, buyCar, openBox, priceOf, statBars, 
   GOLD_BOX_PRICE, GOLD_ODDS, BOX_ODDS, BOOSTERS, BOOSTER_MAX, buyBooster, PAINTS, buyPaint, dailyDeal, buyDeal } from './meta/garage.js';
 
 hydrateIcons();
+// Steuerungs-Hinweis passend zum Gerät (Touch oder Tastatur)
+document.getElementById('hint').innerHTML = matchMedia('(pointer: coarse)').matches
+  ? 'Halte <b>links</b> oder <b>rechts</b> gedrückt zum Lenken<br><small>Beide Seiten gleichzeitig = bremsen</small>'
+  : 'Lenken mit <b>←</b> und <b>→</b><br><small><b>↓</b> = bremsen · <b>P</b> = Pause</small>';
 const $ = id => document.getElementById(id);
 const ui = {
   hud: $('hud'), fps: $('fps'), hint: $('hint'), score: $('score'), coins: $('coins'),
@@ -90,7 +94,7 @@ const fmt = n => Math.floor(n).toLocaleString('de-DE');
 let world, worldView, player;
 let state = 'menu';          // menu | play | wrecked
 let drivenTime = 0, runTime = 0, distance = 0, copsDestroyed = 0;
-let score = 0, runCoins = 0, combo = 0, lastKill = -99, nearMisses = 0, bestCombo = 0;
+let score = 0, runCoins = 0, combo = 0, lastKill = -99, bestCombo = 0;
 
 const newSeed = () => (params.get('seed') ? Number(params.get('seed')) : (Math.random() * 2 ** 31) | 0);
 
@@ -108,7 +112,7 @@ function newRun(seed = newSeed()) {
   const s = world.startPoint();
   player = createVehicle(type, s.x, s.z, s.yaw);
   runTime = 0; distance = 0; copsDestroyed = 0; updateBusted();
-  score = 0; runCoins = 0; combo = 0; lastKill = -99; nearMisses = 0; bestCombo = 0;
+  score = 0; runCoins = 0; combo = 0; lastKill = -99; bestCombo = 0;
   coins.reset(); props.reset(); tumbleweeds.clear(); updateScoreHud(true);
   cam.snap(player);
   worldView.update(player.x, player.z, 99);   // Startbereich komplett bauen
@@ -163,8 +167,6 @@ function updateWantedHud() {
   ui.heatfill.style.transform = `scaleX(${wanted.progress})`;
 }
 
-const LEVEL_TEXT = ['', 'Sport-SUVs im Anmarsch!', 'Ranger-Trucks und Straßensperren!', 'Die Gelände-Jeeps kommen!',
-  'Ranger-Hubschrauber mit Nagelbändern!', 'Die Armee rückt mit Panzern an!'];
 function showLevelUp(level) {
   police.onLevelUp(CFG.wanted.levels[level]);
   // kein Banner mehr – nur die Blaulicht-Anzeige oben blinkt kurz auf
@@ -175,7 +177,6 @@ function showLevelUp(level) {
   clearTimeout(bannerTimer);
   bannerTimer = setTimeout(() => pill.classList.remove('pulse'), 1600);
   cam.addShake(0.3);
-  void LEVEL_TEXT;
 }
 
 function updateBusted() { ui.busted.innerHTML = `${icon('cop')} ${copsDestroyed}`; }
@@ -213,7 +214,6 @@ function copDestroyedScore(v) {
   // Knapp vorbei: war gerade ganz nah am Spieler, hat ihn aber nicht selbst gerammt
   if (runTime - (v.closeT ?? -99) < 1 && runTime - (v.playerHitT ?? -99) > 1) {
     score += S.nearMiss * lvl;
-    nearMisses++;
   }
 }
 
@@ -262,24 +262,6 @@ function blastAt(x, z, E, source) {
   heli.blast(x, z, E.radius, E.damage);
 }
 
-// Ins Wasser gefahren: versinkt (ohne Explosion)
-function sinkVehicle(v) {
-  if (v.dead) return;
-  v.dead = true;
-  v.hp = 0;
-  v.sink = 0;
-  particles.splash(v.x, v.z);
-  if (v === player) { player.hp = 0; updateHp(); wreck('sunk'); }
-  else {
-    police.markWrecked(v, true);
-    if (state === 'play') {
-      copsDestroyed++; updateBusted();
-      wanted.add(heatFor(v.type));
-      copDestroyedScore(v);
-    }
-  }
-}
-
 function allVehicles() { return [player, ...police.list.map(c => c.v)]; }
 
 function hit(damage, impact) {
@@ -292,9 +274,9 @@ function hit(damage, impact) {
   if (player.hp <= 0) destroyVehicle(player);
 }
 
-function wreck(reason = 'crash') {
+function wreck() {
   state = 'wrecked';
-  $('wreckTitle').innerHTML = reason === 'sunk' ? `Versunken! ${icon('wave')}` : `Totalschaden! ${icon('crash')}`;
+  $('wreckTitle').innerHTML = `Totalschaden! ${icon('crash')}`;
   loop.setTimeScale(0.25);                      // kurze Zeitlupe
 
   // Ergebnis berechnen und speichern
@@ -343,7 +325,6 @@ function update(dt) {
   const px = player.x, pz = player.z;
   stepVehicle(player, dt, world.groundAt(player.x, player.z));
   if (player.dead) { player.vx *= 0.96; player.vz *= 0.96; }
-  if (player.sink != null) { player.sink = Math.min(4, player.sink + dt * 1.4); player.vx *= 0.9; player.vz *= 0.9; }
 
   const impact = collideWithWorld(player, world);
   if (state === 'play') {
@@ -426,8 +407,7 @@ function burnEffects(dt) {
   if (fxTimer < 0.08) return;
   fxTimer = 0;
   for (const v of allVehicles()) {
-    if (v.sink != null) { if (v.sink < 2) particles.bubble(v.x, v.z); }
-    else if (v.dead) { particles.smoke(v.x, v.z, true); if (Math.random() < 0.6) particles.flame(v.x, v.z); }
+    if (v.dead) { particles.smoke(v.x, v.z, true); if (Math.random() < 0.6) particles.flame(v.x, v.z); }
     else if (v.hp < v.type.hp * 0.4 && Math.random() < 0.5) particles.smoke(v.x, v.z, v.hp < v.type.hp * 0.2);
   }
 }
@@ -490,7 +470,7 @@ let menuView = 'main';          // main | garage | settings
 let gTab = 'info';
 const gEl = {
   name: $('gName'), tier: $('gTier'), count: $('gCount'), desc: $('gDesc'), stats: $('gStats'), coins: $('gCoins'),
-  go: $('btnGo'), buy: $('btnBuy'), box: $('btnBox'), info: $('gInfo'), tune: $('gTune'),
+  go: $('btnGo'), buy: $('btnBuy'), info: $('gInfo'), tune: $('gTune'),
 };
 
 function previewCar(id) {
@@ -545,8 +525,6 @@ function renderGarage() {
     gEl.buy.innerHTML = `Kaufen · ${fmt(price)} ${icon('coin')}`;
     gEl.buy.disabled = save.coins < price;
   }
-  gEl.box.innerHTML = `${icon('gift')} Kiste · ${BOX_PRICE} ${icon('coin')}`;
-  gEl.box.disabled = save.coins < BOX_PRICE;
   gEl.coins.innerHTML = `${icon('coin')} ${fmt(save.coins)}`;
   // Sammlungs-Leiste: ein Kästchen pro Auto (Farbe = Seltenheit, gefüllt = freigeschaltet)
   $('gDots').innerHTML = GARAGE_ORDER.map((cid, k) =>
@@ -622,7 +600,6 @@ const boxShow = createBoxShow($('boxShow'), {
     else showScreen(boxOrigin === 'shop' ? 'shop' : 'garage');
   },
 });
-$('btnBox').addEventListener('click', () => openCrate('wood'));
 
 // ---------- Shop ----------
 let shopTab = 'deals';

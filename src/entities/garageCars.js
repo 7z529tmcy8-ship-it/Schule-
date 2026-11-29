@@ -4,7 +4,6 @@
 //
 // Werte: vMax (Höchsttempo m/s), accel, turnRate, grip (niedrig = driftet), mass, hp.
 // Extras: offroad (Gras bremst nicht), ramPower (Rammschaden ×), regen (hp pro Sekunde), coinMul (Münzen ×).
-// "ability" = Sonderfähigkeit, die erst in Etappe 9 eingebaut wird (wird in der Garage schon angezeigt).
 
 const BASE_PAL = {
   glass: 0x2a3d5c, tire: 0x1e1e24, rim: 0xd8dde6, light: 0xfff6b0, rear: 0xff3b3b, bumper: 0x3a3f4b,
@@ -172,8 +171,8 @@ export const GARAGE_CARS = {
   },
 
   muscle: {
-    name: 'Muscle-Car', tier: 'epic', desc: 'Schnell und bullig. Nitro-Turbo kommt in Etappe 9.',
-    vMax: 26, accel: 22, turnRate: 3.0, grip: 5, drag: 0.08, mass: 1.2, hp: 110, ability: 'nitro', ...two(0.95, 1.1),
+    name: 'Muscle-Car', tier: 'epic', desc: 'Bullig und schnell: hohe Beschleunigung und robuster als die Sportwagen.',
+    vMax: 26, accel: 22, turnRate: 3.0, grip: 5, drag: 0.08, mass: 1.2, hp: 110, ...two(0.95, 1.1),
     palette: { ...BASE_PAL, body: 0x2b2b2b, roof: 0x222222, stripe: 0xff8c1a, scoop: 0x111111 },
     model: [
       ...car({ w: 7.6, l: 16, cabL: 5.5, cabZ: -2 }),
@@ -197,8 +196,8 @@ export const GARAGE_CARS = {
   },
 
   feuerwehr: {
-    name: 'Feuerwehr', tier: 'epic', desc: 'Schwer und robust. Wasserwerfer kommt in Etappe 9.',
-    vMax: 20, accel: 13, turnRate: 2.3, grip: 6.5, drag: 0.08, mass: 2.6, hp: 190, ability: 'wasser',
+    name: 'Feuerwehr', tier: 'epic', desc: 'Schwer und robust: schiebt Verfolger beim Rammen einfach zur Seite.',
+    vMax: 20, accel: 13, turnRate: 2.3, grip: 6.5, drag: 0.08, mass: 2.6, hp: 190, ramPower: 1.6,
     circles: [[0, 1.7], [0, -1.5]], circleRadius: 1.1,
     palette: { ...BASE_PAL, body: 0xd62828, stripe: 0xf7f7f2, ladder: 0xcfd4dc },
     model: [
@@ -397,8 +396,8 @@ export const GARAGE_CARS = {
   },
 
   minipanzer: {
-    name: 'Mini-Panzer', tier: 'legendary', desc: 'Fast unzerstörbar, rammt alles platt. Kanone kommt in Etappe 9.',
-    vMax: 17, accel: 12, turnRate: 2.6, grip: 9, drag: 0.08, mass: 4, hp: 300, ramPower: 3, offroad: true, ability: 'kanone',
+    name: 'Mini-Panzer', tier: 'legendary', desc: 'Fast unzerstörbar und rammt alles platt – dafür sehr langsam.',
+    vMax: 17, accel: 12, turnRate: 2.6, grip: 9, drag: 0.08, mass: 4, hp: 300, ramPower: 3, offroad: true,
     ...two(1.25, 0.9),
     palette: { ...BASE_PAL, body: 0x6b7b3a, track: 0x2a2a26, barrel: 0x4c5a2a, hatch: 0x55632c },
     model: [
@@ -412,8 +411,8 @@ export const GARAGE_CARS = {
   },
 
   ufo: {
-    name: 'Hover-Ufo', tier: 'legendary', desc: 'Schwebt und gleitet – auch übers Wasser, ohne zu versinken.',
-    vMax: 26, accel: 20, turnRate: 3.6, grip: 3.5, drag: 0.08, mass: 1, hp: 120, hover: true,
+    name: 'Hover-Ufo', tier: 'legendary', desc: 'Schwebt lautlos: Wasser, Sand und Schnee bremsen es nicht.',
+    vMax: 26, accel: 20, turnRate: 3.6, grip: 3.5, drag: 0.08, mass: 1, hp: 120, hover: true, glide: true,
     circles: [[0, 0]], circleRadius: 1.45,
     palette: { ...BASE_PAL, body: 0xc9d1dc, body2: 0x8a94a3, glass: 0x7fe3ff, light: 0x7dff8a },
     model: [
@@ -432,8 +431,8 @@ export function addGarageCars(VEHICLES) {
   Object.assign(VEHICLES, GARAGE_CARS);
   const s = VEHICLES.streife;
   VEHICLES.polizeiklau = {
-    name: 'Ranger-SUV (geklaut)', tier: 'epic', desc: 'Geländegängig, schnell und wendig. Verwirrt die Ranger – kommt in Etappe 9.',
-    vMax: 25, accel: 22, turnRate: 3.2, grip: 5.5, drag: 0.08, mass: 1, hp: 100, ability: 'tarnung',
+    name: 'Ranger-SUV (geklaut)', tier: 'epic', desc: 'Das Fahrzeug der Ranger: geländegängig, schnell und wendig.',
+    vMax: 25, accel: 22, turnRate: 3.2, grip: 5.5, drag: 0.08, mass: 1, hp: 100,
     circles: s.circles, circleRadius: s.circleRadius,
     palette: { ...s.palette, body: 0x23272f, band: 0x111317, stripe: 0xffd21f },
     offroad: true,
