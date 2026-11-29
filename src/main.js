@@ -14,13 +14,17 @@ import { collideVehicles, vehicleDamage } from './entities/vehicleCollision.js';
 import { createParticles } from './fx/particles.js';
 import { createPolice } from './police/police.js';
 import { createWanted } from './police/wanted.js';
+import { createCoins } from './world/coins.js';
+import { createPopups } from './ui/popups.js';
+import { loadSave, writeSave } from './meta/save.js';
 
 const $ = id => document.getElementById(id);
 const ui = {
-  hud: $('hud'), speed: $('speed'), fps: $('fps'), hint: $('hint'),
+  hud: $('hud'), fps: $('fps'), hint: $('hint'), score: $('score'), coins: $('coins'), combo: $('combo'),
+  records: $('records'), result: $('result'),
   busted: $('busted'), sirens: $('sirens'), heatfill: $('heatfill'), banner: $('banner'), hpbar: $('hpbar'), hpfill: $('hpfill'), hptext: $('hptext'), hitFlash: $('hitFlash'),
   sideL: $('sideL'), sideR: $('sideR'),
-  start: $('start'), pause: $('pause'), wrecked: $('wrecked'), wreckStats: $('wreckStats'),
+  start: $('start'), pause: $('pause'), wrecked: $('wrecked'),
 };
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
@@ -39,10 +43,15 @@ const police = createPolice(view.scene, {
 });
 
 const wanted = createWanted(level => showLevelUp(level));
+const coins = createCoins(view.scene, () => world, { magnet: CFG.coins.magnet });
+const popups = createPopups($('popups'), view.camera);
+const save = loadSave();
+const fmt = n => Math.floor(n).toLocaleString('de-DE');
 
 let world, worldView, player;
 let state = 'menu';          // menu | play | wrecked
 let drivenTime = 0, runTime = 0, distance = 0, copsDestroyed = 0;
+let score = 0, runCoins = 0, combo = 0, lastKill = -99, nearMisses = 0, bestCombo = 0;
 
 const newSeed = () => (params.get('seed') ? Number(params.get('seed')) : (Math.random() * 2 ** 31) | 0);
 
@@ -60,6 +69,8 @@ function newRun(seed = newSeed()) {
   const s = world.startPoint();
   player = createVehicle(type, s.x, s.z, s.yaw);
   runTime = 0; distance = 0; copsDestroyed = 0; updateBusted();
+  score = 0; runCoins = 0; combo = 0; lastKill = -99; nearMisses = 0; bestCombo = 0;
+  coins.reset(); updateScoreHud(true);
   cam.snap(player);
   worldView.update(player.x, player.z, 99);   // Startbereich komplett bauen
   updateHp();
@@ -105,6 +116,33 @@ function showLevelUp(level) {
 
 function updateBusted() { ui.busted.textContent = `🚓 ${copsDestroyed}`; }
 
+// ---------- Punkte und Münzen ----------
+let shownScore = -1, shownCoins = -1;
+function updateScoreHud(force) {
+  const s = Math.floor(score);
+  if (force || s !== shownScore) { ui.score.textContent = fmt(s); shownScore = s; }
+  if (force || runCoins !== shownCoins) { ui.coins.textContent = `🪙 ${runCoins}`; shownCoins = runCoins; }
+  const comboOn = combo > 1 && runTime - lastKill < CFG.score.comboWindow;
+  ui.combo.classList.toggle('on', comboOn);
+  if (comboOn) ui.combo.textContent = `Kombo ×${combo}`;
+}
+
+function copDestroyedScore(v) {
+  const S = CFG.score, lvl = wanted.level + 1;
+  combo = runTime - lastKill < S.comboWindow ? Math.min(S.comboMax, combo + 1) : 1;
+  lastKill = runTime;
+  bestCombo = Math.max(bestCombo, combo);
+  const pts = (v.type.mass >= 2 ? S.perHeavy : S.perCop) * lvl * combo;
+  score += pts;
+  popups.show(v.x, v.z, `+${pts}${combo > 1 ? ` <small>×${combo}</small>` : ''}`, combo > 2 ? 'big' : '');
+  // Knapp vorbei: war gerade ganz nah am Spieler, hat ihn aber nicht selbst gerammt
+  if (runTime - (v.closeT ?? -99) < 1 && runTime - (v.playerHitT ?? -99) > 1) {
+    score += S.nearMiss * lvl;
+    nearMisses++;
+    setTimeout(() => popups.show(player.x, player.z, `Knapp! +${S.nearMiss * lvl}`), 250);
+  }
+}
+
 // Fahrzeug explodiert: Partikel, Wackeln, Druckwelle (kann Kettenreaktionen auslösen)
 function destroyVehicle(v) {
   if (v.dead) return;
@@ -121,6 +159,7 @@ function destroyVehicle(v) {
     police.markWrecked(v);
     if (state === 'play') {
       copsDestroyed++; updateBusted();
+      copDestroyedScore(v);
       wanted.add(v.type.mass >= 2 ? CFG.wanted.perHeavy : CFG.wanted.perCop);
     }
   }
@@ -152,9 +191,34 @@ function hit(damage, impact) {
 function wreck() {
   state = 'wrecked';
   loop.setTimeScale(0.25);                      // kurze Zeitlupe
+
+  // Ergebnis berechnen und speichern
+  const final = Math.floor(score);
+  const bonus = Math.floor(final / CFG.score.pointsPerBonusCoin);
+  const record = final > save.best;
+  save.coins += runCoins + bonus;
+  save.best = Math.max(save.best, final);
+  save.bestTime = Math.max(save.bestTime, Math.floor(runTime));
+  save.bestLevel = Math.max(save.bestLevel, wanted.level + 1);
+  save.stats.runs++;
+  save.stats.copsDestroyed += copsDestroyed;
+  save.stats.timePlayed += Math.floor(runTime);
+  save.stats.coinsCollected += runCoins;
+  writeSave(save);
+
+  const t = Math.floor(runTime);
+  ui.result.innerHTML = `
+    <div class="row total"><span>Punkte</span><b>${fmt(final)}${record ? '<span class="new">NEU!</span>' : ''}</b></div>
+    <div class="row"><span>Bestwert</span><b>${fmt(save.best)}</b></div>
+    <div class="row"><span>⏱ Zeit</span><b>${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</b></div>
+    <div class="row"><span>🚓 Zerstört</span><b>${copsDestroyed}${bestCombo > 1 ? ` · beste Kombo ×${bestCombo}` : ''}</b></div>
+    <div class="row"><span>🚨 Fahndungsstufe</span><b>${wanted.level + 1}</b></div>
+    <div class="row"><span>🪙 Münzen</span><b>+${runCoins} <small>(+${bonus} Bonus)</small></b></div>
+    <div class="row"><span>🪙 Kontostand</span><b>${fmt(save.coins)}</b></div>`;
+
+  ui.hint.classList.add('gone');
   setTimeout(() => {
     loop.setTimeScale(1);
-    ui.wreckStats.innerHTML = `🚓 ${copsDestroyed} Polizeiautos geschrottet<br>🚨 Fahndungsstufe ${wanted.level + 1} · ${Math.floor(runTime)} s überlebt · ${Math.round(distance)} m`;
     ui.wrecked.hidden = false;
   }, 900);
 }
@@ -178,7 +242,13 @@ function update(dt) {
     if (impact > 0) hit(impactDamage(impact), impact);
     if (impact > 8) particles.sparks(player.x, player.z, 5);
     runTime += dt;
+    score += CFG.score.perSecond * (wanted.level + 1) * dt;
     wanted.update(dt);
+    for (const c of coins.collect(player)) {
+      runCoins++;
+      particles.sparks(c.x, c.z, 5);
+      popups.show(c.x, c.z, '+1 🪙', 'coin');
+    }
     distance += Math.hypot(player.x - px, player.z - pz);
   }
 
@@ -195,13 +265,17 @@ function update(dt) {
       for (const [self, other] of [[a, b], [b, a]]) {
         if (self.dead) continue;
         const dmg = vehicleDamage(imp, self, other);
+        if (other === player) self.playerHitT = runTime;   // vom Spieler gerammt → kein "Knapp!"
         if (self === player) { if (state === 'play') hit(dmg, imp); }
         else if (dmg > 0) { self.hp -= dmg; if (self.hp <= 0) destroyVehicle(self); }
       }
     }
   }
 
-  for (const v of all) skids.update(v);
+  for (const v of all) {
+    skids.update(v);
+    if (v !== player && !v.dead && Math.abs(v.x - player.x) < 5 && Math.abs(v.z - player.z) < 5) v.closeT = runTime;
+  }
 }
 
 // Rauch und Flammen: Wracks brennen, beschädigter Spieler qualmt
@@ -216,8 +290,9 @@ function burnEffects(dt) {
   }
 }
 
-let lastSpeedText = '';
+let clock = 0;
 function render(alpha, dt) {
+  if (!loop.paused) clock += dt;
   syncVehicleMesh(playerMesh, player, alpha);
   police.render(alpha);
   if (!loop.paused) { particles.update(dt); burnEffects(dt); }
@@ -225,13 +300,13 @@ function render(alpha, dt) {
   cam.update({ ...player, x: pos.x, z: pos.z }, dt);
   view.followSun(pos.x, pos.z);
   worldView.update(pos.x, pos.z, 2);
+  coins.render(pos.x, pos.z, clock);
   view.render();
 
-  // HUD nur ändern, wenn sich etwas ändert
-  const kmh = `${Math.round(Math.abs(player.speed) * 3.6)} km/h`;
-  if (kmh !== lastSpeedText) { ui.speed.textContent = kmh; lastSpeedText = kmh; }
-  if (debug) ui.fps.textContent = `${loop.fps} FPS · ${worldView.count} Chunks · ${police.alive} Polizei · Hitze ${Math.round(wanted.heat)}`;
+  // HUD
+  if (debug) ui.fps.textContent = `${loop.fps} FPS · ${Math.round(Math.abs(player.speed) * 3.6)} km/h · ${worldView.count} Chunks · ${police.alive} Polizei · Hitze ${Math.round(wanted.heat)}`;
   updateWantedHud();
+  updateScoreHud();
   const input = state === 'play' ? readInput() : { left: false, right: false };
   ui.sideL.classList.toggle('on', input.left);
   ui.sideR.classList.toggle('on', input.right);
@@ -244,6 +319,22 @@ newRun();
 loop.start();
 
 // ---------- Bildschirme ----------
+function showRecords() {
+  ui.records.innerHTML = save.best > 0
+    ? `<span class="pill">🏆 Bestwert ${fmt(save.best)}</span><span class="pill">🪙 ${fmt(save.coins)}</span>`
+    : `<span class="pill">🪙 ${fmt(save.coins)}</span>`;
+}
+showRecords();
+
+function toMenu() {
+  newRun();
+  state = 'menu';
+  ui.wrecked.hidden = true;
+  ui.hud.hidden = true;
+  ui.start.hidden = false;
+  showRecords();
+}
+
 function startDriving() {
   if (state === 'play') return;
   if (state === 'wrecked') newRun();
@@ -261,6 +352,7 @@ function setPaused(p) {
 
 $('btnGo').addEventListener('click', startDriving);
 $('btnAgain').addEventListener('click', startDriving);
+$('btnMenu').addEventListener('click', toMenu);
 $('btnPause').addEventListener('click', () => setPaused(true));
 $('btnResume').addEventListener('click', () => setPaused(false));
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
@@ -275,5 +367,8 @@ window.__bj = {
   start: startDriving, setInput: setInputOverride, newRun,
   get state() { return state; },
   get copsDestroyed() { return copsDestroyed; },
+  get score() { return score; },
+  get runCoins() { return runCoins; },
+  save, coins,
   teleport(x, z, yaw = 0) { Object.assign(player, { x, z, yaw, prevX: x, prevZ: z, prevYaw: yaw, vx: 0, vz: 0 }); cam.snap(player); },
 };

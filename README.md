@@ -9,7 +9,8 @@ Hier entsteht ein Verfolgungsjagd-Spiel für den Browser (iPad, Handy, PC): Mit 
 - ✅ **Etappe 2 – Welt:** endlose Klötzchen-Stadt aus Chunks (64 × 64 m, mit Seed), Straßenraster mit Gehwegen, Häusern, Parks und Bäumen; Zusammenstöße mit Schaden, Lebensbalken, Totalschaden; Gras bremst; Umriss des Autos hinter Häusern
 - ✅ **Etappe 3 – Erste Polizei:** bis zu 3 Streifenwagen mit Blaulicht jagen dich (KI mit Vorhersage, Fühlern und Zurücksetzen), rammen dich, krachen in Häuser und explodieren; Druckwelle mit Kettenreaktion, brennende Wracks, Funken, Rauch bei Schaden, Zähler für zerstörte Polizeiautos
 - ✅ **Etappe 4 – Fahndungsstufen:** Hitze steigt mit Zeit und Zerstörung; Stufe 1 Streifenwagen · 2 + Abfangjäger · 3 + Gefangenen-Transporter und Straßensperren · 4 + Gelände-Jeeps (rammen fast tödlich); Blaulicht-Anzeige mit Fortschrittsbalken und Stufen-Banner
-- ⏳ Etappe 5 – Punkte, Münzen, Bestwert
+- ✅ **Etappe 5 – Punkte und Münzen:** Punkte fürs Überleben (× Stufe) und für Zerstörungen (× Stufe × Kombo bis ×5), „Knapp!“-Bonus, Münzen auf dem Mittelstreifen und in engen Gassen, Bonus-Münzen am Ende, Ergebnis-Bildschirm mit Bestwert, Speichern im Browser
+- ⏳ Etappe 6 – Garage mit Fahrzeugen
 
 **Steuerung:** linke/rechte Bildschirmhälfte gedrückt halten (oder ← →), beide Seiten bzw. ↓ = bremsen/rückwärts, P = Pause. `?debug` an die Adresse hängen zeigt die FPS, `?seed=123` erzeugt immer dieselbe Stadt.
 

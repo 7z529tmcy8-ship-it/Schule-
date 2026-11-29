@@ -63,6 +63,18 @@ export const CFG = {
     roadblockRelease: 16,       // ab diesem Abstand fährt die Sperre los
   },
 
+  score: {
+    perSecond: 1,          // × Fahndungsstufe
+    perCop: 10,            // × Fahndungsstufe × Kombo
+    perHeavy: 20,          // Transporter / Jeep, × Stufe × Kombo
+    nearMiss: 5,           // Verfolger crasht, kurz nachdem er dir ganz nah war (ohne dich zu treffen)
+    comboWindow: 3,        // Sekunden für die nächste Zerstörung in der Kombo
+    comboMax: 5,
+    pointsPerBonusCoin: 20,
+  },
+
+  coins: { magnet: 1.5 },
+
   explosion: { radius: 6, push: 14, damage: 18 },
 
   world: {

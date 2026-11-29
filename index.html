@@ -19,19 +19,24 @@
     <div class="hit-flash" id="hitFlash"></div>
     <div class="hud-top">
       <div class="hud-left">
-        <div class="hud-row"><div class="pill" id="speed">0 km/h</div><div class="pill" id="busted">🚓 0</div></div>
+        <div class="pill score" id="score">0</div>
         <div class="hpbar" id="hpbar"><div class="hpfill" id="hpfill"></div><span id="hptext">100</span></div>
+        <div class="combo" id="combo"></div>
       </div>
       <div class="hud-right">
-        <div class="wanted pill">
-          <div class="sirens" id="sirens"></div>
-          <div class="heatbar"><div class="heatfill" id="heatfill"></div></div>
+        <div class="hud-row">
+          <div class="wanted pill">
+            <div class="sirens" id="sirens"></div>
+            <div class="heatbar"><div class="heatfill" id="heatfill"></div></div>
+          </div>
+          <button class="pill btn-pause" id="btnPause" aria-label="Pause">⏸</button>
         </div>
-        <button class="pill btn-pause" id="btnPause" aria-label="Pause">⏸</button>
+        <div class="hud-row"><div class="pill small" id="coins">🪙 0</div><div class="pill small" id="busted">🚓 0</div></div>
       </div>
     </div>
     <div class="pill fps" id="fps" hidden></div>
     <div class="banner" id="banner"></div>
+    <div id="popups"></div>
     <div class="hint" id="hint">Halte <b>links</b> oder <b>rechts</b> gedrückt zum Lenken<br><small>Beide Seiten = bremsen · Tastatur: ← → ↓</small></div>
     <div class="touch-side left" id="sideL"></div>
     <div class="touch-side right" id="sideR"></div>
@@ -40,16 +45,20 @@
   <!-- Startbildschirm -->
   <div class="screen" id="start">
     <h1>BLOCK<span>JAGD</span></h1>
-    <p class="sub">Etappe 4 · Fahndungsstufen</p>
+    <p class="sub">Etappe 5 · Punkte und Münzen</p>
+    <div class="records" id="records"></div>
     <button class="big" id="btnGo">▶ Losfahren</button>
-    <p class="note">Die Polizei ist hinter dir her! Lock die Verfolger in Häuser und Bäume, bis sie explodieren. Je länger du durchhältst und je mehr du zerstörst, desto höher die Fahndungsstufe 🚨 – und desto härter die Jagd.</p>
+    <p class="note">Die Polizei ist hinter dir her! Lock die Verfolger in Häuser und Bäume, bis sie explodieren. Sammle Münzen 🪙, zerstöre mehrere Verfolger kurz hintereinander für Kombos – und überlebe so lange wie möglich.</p>
   </div>
 
   <!-- Totalschaden -->
   <div class="screen" id="wrecked" hidden>
     <h2>Totalschaden! 💥</h2>
-    <p class="sub" id="wreckStats"></p>
-    <button class="big" id="btnAgain">↻ Nochmal</button>
+    <div class="result" id="result"></div>
+    <div class="btn-row">
+      <button class="big" id="btnAgain">↻ Nochmal</button>
+      <button class="big ghost" id="btnMenu">Menü</button>
+    </div>
   </div>
 
   <!-- Pause -->

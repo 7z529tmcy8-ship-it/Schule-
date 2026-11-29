@@ -73,5 +73,33 @@ export function generateChunk(seed, cx, cz) {
     }
   }
 
-  return { cx, cz, tiles, solidAt, solids, buildings, trees, rc, rr };
+  // 4. Münzen
+  const coins = [];
+  const addCoin = (x, z) => coins.push({ x, z, id: `${cx},${cz},${coins.length}` });
+  const nearCross = (k, r) => k >= r - 2 && k <= r + 3;
+  // a) Reihen auf dem Mittelstreifen (nicht auf Kreuzungen)
+  for (const vertical of [true, false]) {
+    if (rand() > (vertical ? 0.7 : 0.5)) continue;
+    const k0 = Math.floor(rand() * (CHUNK - 5));
+    const cross = vertical ? rr : rc;
+    if (nearCross(k0, cross) || nearCross(k0 + 4, cross)) continue;
+    const mid = vertical ? (ox + rc + 1) * TILE : (oz + rr + 1) * TILE;
+    for (let n = 0; n < 6; n++) {
+      const along = (vertical ? oz : ox) * TILE + k0 * TILE + 2 + n * 3;
+      if (vertical) addCoin(mid, along); else addCoin(along, mid);
+    }
+  }
+  // b) Riskante Stellen: enge Gassen zwischen zwei Häusern
+  let risky = 0;
+  const lot = (i, j) => i >= 0 && j >= 0 && i < CHUNK && j < CHUNK && tiles[at(i, j)] === T.LOT;
+  for (let j = 0; j < CHUNK && risky < 4; j++) {
+    for (let i = 0; i < CHUNK && risky < 4; i++) {
+      const t = tiles[at(i, j)];
+      if ((t !== T.GRASS && t !== T.PLAZA) || solidAt[at(i, j)] >= 0) continue;
+      const alley = (lot(i - 1, j) && lot(i + 1, j)) || (lot(i, j - 1) && lot(i, j + 1));
+      if (alley && rand() < 0.6) { addCoin((ox + i + 0.5) * TILE, (oz + j + 0.5) * TILE); risky++; }
+    }
+  }
+
+  return { cx, cz, tiles, solidAt, solids, buildings, trees, coins, rc, rr };
 }
