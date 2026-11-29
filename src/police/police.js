@@ -11,6 +11,7 @@ export function createPolice(scene, hooks) {
   const cops = [];
   let spawnTimer = P.firstSpawn;
   let roadblockTimer = nextRoadblock();
+  let tankTimer = 2;
 
   function nextRoadblock() { return W.roadblockEvery[0] + Math.random() * (W.roadblockEvery[1] - W.roadblockEvery[0]); }
 
@@ -87,6 +88,11 @@ export function createPolice(scene, hooks) {
           spawnTimer = level.spawnEvery;
           if (alive < level.maxCops) trySpawn(player, world, level.mix);
         }
+        const tanks = cops.filter(c => !c.v.dead && c.v.type.cannon).length;
+        if ((level.tanks ?? 0) > tanks) {
+          tankTimer -= dt;
+          if (tankTimer <= 0) { tankTimer = 6; trySpawn(player, world, { panzer: 1 }); }
+        }
         if (level.roadblocks) {
           roadblockTimer -= dt;
           if (roadblockTimer <= 0) {
@@ -110,6 +116,11 @@ export function createPolice(scene, hooks) {
           if (!active || Math.hypot(dx, dz) < W.roadblockRelease || passed) v.parked = false;
         } else if (active) {
           thinkCop(v, player, world, dt);
+          if (v.type.cannon) {
+            v.cannonT = (v.cannonT ?? 2) - dt;
+            const d = Math.hypot(player.x - v.x, player.z - v.z);
+            if (v.cannonT <= 0 && d < CFG.tank.range && d > 8) { v.cannonT = CFG.tank.fireEvery; hooks.onFire(v); }
+          }
         } else {
           v.steerInput = 0; v.brake = true;    // Spieler kaputt → Polizei hält an
         }
@@ -131,6 +142,7 @@ export function createPolice(scene, hooks) {
     // Neue Fahndungsstufe: gibt es jetzt Straßensperren, kommt die erste bald
     onLevelUp(level) {
       if (level.roadblocks) roadblockTimer = Math.min(roadblockTimer, 4);
+      if (level.tanks) tankTimer = Math.min(tankTimer, 3);
     },
 
     // Ein Verfolger wurde zerstört (egal wodurch)
@@ -152,6 +164,7 @@ export function createPolice(scene, hooks) {
       for (const c of [...cops]) remove(c);
       spawnTimer = P.firstSpawn;
       roadblockTimer = nextRoadblock();
+      tankTimer = 2;
     },
   };
 }

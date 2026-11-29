@@ -14,6 +14,8 @@ import { collideVehicles, vehicleDamage } from './entities/vehicleCollision.js';
 import { createParticles } from './fx/particles.js';
 import { createPolice } from './police/police.js';
 import { createWanted } from './police/wanted.js';
+import { createHeli } from './police/heli.js';
+import { createShells } from './police/shells.js';
 import { createCoins } from './world/coins.js';
 import { createProps, PROP_POINTS } from './world/props.js';
 import { createPopups } from './ui/popups.js';
@@ -43,6 +45,24 @@ const police = createPolice(view.scene, {
   onWallHit(v, impact) { if (impact > 8) particles.sparks(v.x, v.z, 4); },
   onDestroyed: v => destroyVehicle(v),
   onSunk: v => sinkVehicle(v),
+  onFire(v) {
+    // Panzer zielt dorthin, wo der Spieler beim Einschlag sein wird
+    const t = CFG.tank.flight;
+    shells.fire(v.x, v.z, player.x + player.vx * t, player.z + player.vz * t);
+  },
+});
+const heli = createHeli(view.scene, particles, {
+  onHeliCrash(x, z) {
+    particles.explosion(x, z, [0xf4f6fa, 0x1f2f57, 0x333333]);
+    blastAt(x, z, CFG.explosion, null);
+    shakeFrom(x, z, 1.6);
+    if (state === 'play') bigKill(x, z, 'Hubschrauber');
+  },
+});
+const shells = createShells(view.scene, particles, (x, z) => {
+  particles.explosion(x, z, [0x5a5a5a, 0x3a3a3a, 0x8a7a5c]);
+  shakeFrom(x, z, 1.3);
+  blastAt(x, z, CFG.tank.blast, null);
 });
 
 const wanted = createWanted(level => showLevelUp(level));
@@ -64,6 +84,8 @@ const newSeed = () => (params.get('seed') ? Number(params.get('seed')) : (Math.r
 function newRun(seed = newSeed()) {
   worldView?.clear();
   police.clear();
+  heli?.clear();
+  shells?.clear();
   wanted.reset();
   lastLevelShown = -1;
   particles.clear();
@@ -105,14 +127,15 @@ let lastLevelShown = -1, bannerTimer = 0;
 function updateWantedHud() {
   if (wanted.level !== lastLevelShown) {
     lastLevelShown = wanted.level;
-    const max = 6;   // Stufen 5 und 6 kommen in Etappe 8
+    const max = 6;
     ui.sirens.innerHTML = Array.from({ length: max }, (_, i) =>
       `<span class="${i <= wanted.level ? 'on' : ''}${i >= wanted.maxLevel ? ' locked' : ''}">🚨</span>`).join('');
   }
   ui.heatfill.style.transform = `scaleX(${wanted.progress})`;
 }
 
-const LEVEL_TEXT = ['', 'Abfangjäger im Anmarsch!', 'Transporter und Straßensperren!', 'Die Gelände-Jeeps kommen!'];
+const LEVEL_TEXT = ['', 'Abfangjäger im Anmarsch!', 'Transporter und Straßensperren!', 'Die Gelände-Jeeps kommen!',
+  'Hubschrauber mit Nagelbändern!', 'Die Armee rückt mit Panzern an!'];
 function showLevelUp(level) {
   police.onLevelUp(CFG.wanted.levels[level]);
   ui.banner.innerHTML = `<b>FAHNDUNGSSTUFE ${level + 1}</b><span>${LEVEL_TEXT[level] ?? ''}</span>`;
@@ -137,12 +160,28 @@ function updateScoreHud(force) {
   if (comboOn) ui.combo.textContent = `Kombo ×${combo}`;
 }
 
-function copDestroyedScore(v) {
-  const S = CFG.score, lvl = wanted.level + 1;
-  combo = runTime - lastKill < S.comboWindow ? Math.min(S.comboMax, combo + 1) : 1;
+const heatFor = t => (t.big ? CFG.wanted.perBig : t.mass >= 2 ? CFG.wanted.perHeavy : CFG.wanted.perCop);
+
+function bumpCombo() {
+  combo = runTime - lastKill < CFG.score.comboWindow ? Math.min(CFG.score.comboMax, combo + 1) : 1;
   lastKill = runTime;
   bestCombo = Math.max(bestCombo, combo);
-  const pts = (v.type.mass >= 2 ? S.perHeavy : S.perCop) * lvl * combo;
+}
+
+// Hubschrauber abgestürzt (Panzer laufen über copDestroyedScore)
+function bigKill(x, z, name) {
+  bumpCombo();
+  const pts = CFG.bigPoints * combo;
+  score += pts;
+  copsDestroyed++; updateBusted();
+  wanted.add(CFG.wanted.perBig);
+  popups.show(x, z, `${name}! +${pts}`, 'big');
+}
+
+function copDestroyedScore(v) {
+  const S = CFG.score, lvl = wanted.level + 1;
+  bumpCombo();
+  const pts = v.type.big ? CFG.bigPoints * combo : (v.type.mass >= 2 ? S.perHeavy : S.perCop) * lvl * combo;
   score += pts;
   popups.show(v.x, v.z, `+${pts}${combo > 1 ? ` <small>×${combo}</small>` : ''}`, combo > 2 ? 'big' : '');
   // Knapp vorbei: war gerade ganz nah am Spieler, hat ihn aber nicht selbst gerammt
@@ -170,20 +209,32 @@ function destroyVehicle(v) {
     if (state === 'play') {
       copsDestroyed++; updateBusted();
       copDestroyedScore(v);
-      wanted.add(v.type.mass >= 2 ? CFG.wanted.perHeavy : CFG.wanted.perCop);
+      wanted.add(heatFor(v.type));
     }
   }
+  blastAt(v.x, v.z, E, v);
+}
 
+function shakeFrom(x, z, strength) {
+  const d = Math.hypot(x - player.x, z - player.z);
+  cam.addShake(Math.max(0, strength - d / 30));
+}
+
+// Druckwelle: schubst und beschädigt Fahrzeuge (und den Hubschrauber) im Umkreis
+function blastAt(x, z, E, source) {
   for (const u of allVehicles()) {
-    if (u === v) continue;
-    const dx = u.x - v.x, dz = u.z - v.z, d = Math.hypot(dx, dz);
-    if (d > E.radius || d < 1e-3) continue;
+    if (u === source) continue;
+    const dx = u.x - x, dz = u.z - z, d = Math.hypot(dx, dz);
+    if (d > E.radius) continue;
     const f = 1 - d / E.radius;
-    u.vx += (dx / d) * E.push * f; u.vz += (dz / d) * E.push * f;
+    const nx = d > 1e-3 ? dx / d : 1, nz = d > 1e-3 ? dz / d : 0;
+    const m = u.type.mass * (u.massMul || 1);
+    u.vx += nx * E.push * f / Math.sqrt(m); u.vz += nz * E.push * f / Math.sqrt(m);
     if (u.dead) continue;
-    if (u === player) hit(E.damage * f, 10);
+    if (u === player) { if (state === 'play') hit(E.damage * f, 10); }
     else { u.hp -= E.damage * f; if (u.hp <= 0) destroyVehicle(u); }
   }
+  heli.blast(x, z, E.radius, E.damage);
 }
 
 // Ins Wasser gefahren: versinkt (ohne Explosion)
@@ -198,7 +249,7 @@ function sinkVehicle(v) {
     police.markWrecked(v, true);
     if (state === 'play') {
       copsDestroyed++; updateBusted();
-      wanted.add(v.type.mass >= 2 ? CFG.wanted.perHeavy : CFG.wanted.perCop);
+      wanted.add(heatFor(v.type));
       copDestroyedScore(v);
     }
   }
@@ -286,6 +337,8 @@ function update(dt) {
   }
 
   police.update(dt, player, world, state === 'play', wanted.cfg);
+  heli.update(dt, player, state === 'play', wanted.cfg);
+  shells.update(dt);
 
   // Fahrzeug gegen Fahrzeug (jedes Paar einmal)
   const all = allVehicles();
@@ -304,6 +357,13 @@ function update(dt) {
       }
     }
   }
+
+  // Nagelbänder
+  heli.checkStrips(all, (v, dmg) => {
+    particles.sparks(v.x, v.z, 8);
+    if (v === player) { if (state === 'play') { hit(dmg, 6); popups.show(v.x, v.z, 'Platten! 🛞'); } }
+    else { v.hp -= dmg; if (v.hp <= 0) destroyVehicle(v); }
+  });
 
   // Kleinteile umfahren (Spieler und Polizei)
   for (const v of all) {
@@ -339,6 +399,7 @@ function render(alpha, dt) {
   if (!loop.paused) clock += dt;
   syncVehicleMesh(playerMesh, player, alpha);
   police.render(alpha);
+  if (!loop.paused) heli.render(dt);
   if (!loop.paused) { particles.update(dt); burnEffects(dt); }
   const pos = playerMesh.group.position;
   if (state === 'menu') cam.orbit(player, clock);
@@ -493,7 +554,7 @@ window.addEventListener('keydown', e => {
 
 // ---------- Test-Haken (für automatische Tests) ----------
 window.__bj = {
-  player, world, loop, cfg: CFG, police, wanted,
+  player, world, loop, cfg: CFG, police, wanted, heli, shells,
   start: startDriving, setInput: setInputOverride, newRun,
   get state() { return state; },
   get copsDestroyed() { return copsDestroyed; },

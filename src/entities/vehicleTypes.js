@@ -147,4 +147,24 @@ export const VEHICLES = {
   },
 };
 
+// Armee-Panzer (Fahndungsstufe 6): langsam, sehr robust, schießt Granaten
+VEHICLES.panzer = {
+  name: 'Panzer',
+  vMax: 11, accel: 7, turnRate: 1.5, grip: 9, drag: 0.08,
+  mass: 6, hp: 300, ramPower: 3, offroad: true, cannon: true, big: true,
+  circles: [[0, 1.4], [0, -1.4]], circleRadius: 1.5,
+  palette: { body: 0x56643a, track: 0x2a2a26, barrel: 0x3f4a2a, hatch: 0x48552f, star: 0xf4f6fa, tire: 0x2a2a26, rim: 0x2a2a26, light: 0xfff6b0 },
+  model: [
+    [0, 1.6, 0, 11, 3.4, 18, 'body'],
+    [5.6, 0, 0, 2.4, 3.8, 19, 'track'], [-5.6, 0, 0, 2.4, 3.8, 19, 'track'],
+    [0, 5.0, -1.5, 8, 3, 9, 'body'],
+    [0, 6.0, 7, 1.4, 1.4, 11, 'barrel'],
+    [0, 5.8, 12.6, 2, 2, 1.2, 'barrel'],
+    [2, 8.0, -3, 2.4, 0.6, 2.4, 'hatch'],
+    [-4.05, 5.6, -1.5, 0.15, 1.6, 1.6, 'star'], [4.05, 5.6, -1.5, 0.15, 1.6, 1.6, 'star'],
+    [-3.5, 3.6, 9.05, 1.2, 0.8, 0.2, 'light'], [3.5, 3.6, 9.05, 1.2, 0.8, 0.2, 'light'],
+  ],
+  wheels: { size: [1, 1, 1], positions: [] },
+};
+
 addGarageCars(VEHICLES);

@@ -57,7 +57,10 @@ export const CFG = {
       { heat: 30, maxCops: 6, spawnEvery: 2.0, mix: { streife: 0.6, abfang: 0.4 } },
       { heat: 80, maxCops: 9, spawnEvery: 1.5, mix: { streife: 0.4, abfang: 0.25, transporter: 0.35 }, roadblocks: true },
       { heat: 150, maxCops: 12, spawnEvery: 1.1, mix: { streife: 0.3, abfang: 0.2, transporter: 0.2, jeep: 0.3 }, roadblocks: true },
+      { heat: 250, maxCops: 14, spawnEvery: 1.0, mix: { streife: 0.3, abfang: 0.2, transporter: 0.2, jeep: 0.3 }, roadblocks: true, heli: 1 },
+      { heat: 400, maxCops: 16, spawnEvery: 0.9, mix: { streife: 0.25, abfang: 0.25, transporter: 0.2, jeep: 0.3 }, roadblocks: true, heli: 1, tanks: 2 },
     ],
+    perBig: 25,            // Hubschrauber / Panzer zerstört
     roadblockEvery: [12, 18],   // Sekunden (zufällig dazwischen)
     roadblockAhead: 50,         // so weit vor dem Spieler
     roadblockRelease: 16,       // ab diesem Abstand fährt die Sperre los
@@ -74,6 +77,18 @@ export const CFG = {
   },
 
   coins: { magnet: 1.5 },
+
+  heli: {
+    hp: 60, height: 15, speed: 26, follow: 1.6,
+    dropEvery: 6,          // Nagelband alle x Sekunden
+    respawn: 20,           // nach Abschuss kommt ein neuer
+  },
+  spikes: { length: 7, width: 1.2, life: 14, damage: 12, flatTime: 3 },
+  tank: {
+    fireEvery: 4, range: 50, flight: 1.2,   // Granate fliegt 1,2 s; so lange ist der Warnkreis sichtbar
+    blast: { radius: 4.5, push: 18, damage: 55 },
+  },
+  bigPoints: 100,          // Hubschrauber / Panzer zerstört
 
   explosion: { radius: 6, push: 14, damage: 18 },
 

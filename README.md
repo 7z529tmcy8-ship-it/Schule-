@@ -12,7 +12,8 @@ Hier entsteht ein Verfolgungsjagd-Spiel für den Browser (iPad, Handy, PC): Mit 
 - ✅ **Etappe 5 – Punkte und Münzen:** Punkte fürs Überleben (× Stufe) und für Zerstörungen (× Stufe × Kombo bis ×5), „Knapp!“-Bonus, Münzen auf dem Mittelstreifen und in engen Gassen, Bonus-Münzen am Ende, Ergebnis-Bildschirm mit Bestwert, Speichern im Browser
 - ✅ **Etappe 6 – Garage:** 16 Fahrzeuge (Start, Gewöhnlich, Selten, Episch, Legendär) mit eigenen Werten und Klötzchen-Modellen, Startbildschirm mit kreisender Kamera, Direktkauf (250/600/1.500/4.000 🪙) und Überraschungs-Kiste (100 🪙, offene Wahrscheinlichkeiten, Mitleids-Regel, Doppelte = 50 🪙 zurück); erste Extras: Gelände (Gras egal), Rammkraft, Selbstreparatur, Taxi +10 % Münzen
 - ✅ **Etappe 7 – Mehr Welt:** 4 Gebiete (Stadt, Land, Wüste, Schnee) über großflächiges Rauschen, eigene Häuser (Scheunen, Lehmhäuser, Holzhütten) und Hindernisse (Bäume, Tannen, Kakteen, Felsen); Seen: Wasser lässt dich versinken (auch die Polizei), Eis ist spiegelglatt, Straßen im Schnee rutschig; zerstörbare Kleinteile (Laternen, Hydranten, Bänke, Zäune, Heuballen, Kakteen, Schneemänner) mit Trümmern und +1 Punkt
-- ⏳ Etappe 8 – Hubschrauber und Panzer (Stufe 5–6)
+- ✅ **Etappe 8 – Großkaliber:** Stufe 5: Polizei-Hubschrauber mit Suchscheinwerfer wirft Nagelbänder (Schaden + Platten); nur Explosionen holen ihn runter. Stufe 6: Armee-Panzer schießen Granaten im Bogen, ein roter Warnkreis zeigt 1,2 s vorher den Einschlag; Granaten treffen auch die Polizei, Kettenexplosionen
+- ⏳ Etappe 9 – Sonderfähigkeiten der Fahrzeuge, Missionen
 
 **Steuerung:** linke/rechte Bildschirmhälfte gedrückt halten (oder ← →), beide Seiten bzw. ↓ = bremsen/rückwärts, P = Pause. `?debug` an die Adresse hängen zeigt die FPS, `?seed=123` erzeugt immer dieselbe Stadt.
 

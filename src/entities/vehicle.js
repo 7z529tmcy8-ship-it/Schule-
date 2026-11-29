@@ -30,7 +30,9 @@ export function stepVehicle(v, dt, ground = CFG.ground) {
   // 2. Tempo in Fahrtrichtung: Gas oder Bremse
   let fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
   const speed = v.vx * fx + v.vz * fz;
-  const vMax = t.vMax * ground.speedMul;
+  // Platter Reifen (Nagelband): weniger Grip und Tempo für ein paar Sekunden
+  const flat = v.flatT > 0 ? (v.flatT -= dt, true) : false;
+  const vMax = t.vMax * ground.speedMul * (flat ? 0.75 : 1);
   let target = speed;
   if (v.parked) {
     // geparkt (Straßensperre): stehen bleiben, nicht rückwärts fahren
@@ -55,7 +57,7 @@ export function stepVehicle(v, dt, ground = CFG.ground) {
   fx = Math.sin(v.yaw); fz = Math.cos(v.yaw);
   const fwd = v.vx * fx + v.vz * fz + dSpeed;
   let lx = v.vx - fx * (fwd - dSpeed), lz = v.vz - fz * (fwd - dSpeed);
-  const keep = Math.exp(-t.grip * ground.grip * dt);
+  const keep = Math.exp(-t.grip * ground.grip * (flat ? 0.45 : 1) * dt);
   const lost = Math.hypot(lx, lz) * (1 - keep);
   lx *= keep; lz *= keep;
   // Ein Teil des abgebauten Seitwärts-Tempos geht in Vorwärts-Tempo über (Arcade: Kurven bremsen weniger)
