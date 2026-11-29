@@ -113,7 +113,9 @@ export function createPolice(scene, hooks) {
         } else {
           v.steerInput = 0; v.brake = true;    // Spieler kaputt → Polizei hält an
         }
+        if (v.sink != null) { v.sink = Math.min(4, v.sink + dt * 1.4); v.vx *= 0.9; v.vz *= 0.9; }
         stepVehicle(v, dt, world.groundAt(v.x, v.z));
+        if (!v.dead && !v.type.hover && world.isWater(v.x, v.z)) { hooks.onSunk(v); }
         if (v.dead) { v.vx *= 0.96; v.vz *= 0.96; }   // Wrack rollt schnell aus
         const impact = collideWithWorld(v, world);
         if (impact > 0) hooks.onWallHit(v, impact);
@@ -132,13 +134,14 @@ export function createPolice(scene, hooks) {
     },
 
     // Ein Verfolger wurde zerstört (egal wodurch)
-    markWrecked(v) {
+    markWrecked(v, sunk = false) {
       const c = cops.find(c => c.v === v);
       if (!c) return;
       v.dead = true;
       v.parked = false;
       v.massMul = 2.5;        // Wracks sind schwer zu verschieben → gute Hindernisse
-      wreckVehicleMesh(c.mesh);
+      if (sunk) { v.sink = 0; if (c.mesh.sirens) c.mesh.sirens.on = false; c.wreck = P.wreckTime - 2.5; }
+      else wreckVehicleMesh(c.mesh);
     },
 
     render(alpha) {

@@ -61,6 +61,22 @@ export function createParticles(scene, max) {
         spawn(x, 1, z, Math.cos(a) * s, rnd(6, 14), Math.sin(a) * s, rnd(1.2, 2), rnd(0.25, 0.6), 0, 25, pick(debrisColors));
       }
     },
+    debris(x, z, colors, n = 8) {
+      for (let k = 0; k < n; k++) {
+        const a = Math.random() * Math.PI * 2, s = rnd(3, 9);
+        spawn(x, rnd(0.5, 1.5), z, Math.cos(a) * s, rnd(4, 9), Math.sin(a) * s, rnd(0.8, 1.4), rnd(0.2, 0.45), 0, 22, pick(colors));
+      }
+    },
+    splash(x, z, n = 22) {
+      for (let k = 0; k < n; k++) {
+        const a = Math.random() * Math.PI * 2, s = rnd(1, 5);
+        spawn(x + rnd(-1, 1), 0.3, z + rnd(-1, 1), Math.cos(a) * s, rnd(5, 11), Math.sin(a) * s, rnd(0.6, 1.1), rnd(0.25, 0.55), 0.3, 20,
+          pick([0xffffff, 0xcfeaff, 0x8cc6f0]));
+      }
+    },
+    bubble(x, z) {
+      spawn(x + rnd(-0.8, 0.8), 0.1, z + rnd(-0.8, 0.8), 0, rnd(0.5, 1.5), 0, rnd(0.4, 0.8), rnd(0.15, 0.3), 0.5, -1, 0xd8f0ff);
+    },
     sparks(x, z, n = 6) {
       for (let k = 0; k < n; k++) {
         const a = Math.random() * Math.PI * 2, s = rnd(3, 8);

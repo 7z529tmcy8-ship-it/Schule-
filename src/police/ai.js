@@ -23,7 +23,7 @@ export function initCopBrain(cop) {
 function freeDistance(world, x, z, angle, maxLen) {
   const dx = Math.sin(angle), dz = Math.cos(angle);
   for (let d = 1.5; d <= maxLen; d += 1) {
-    if (world.blockedAt(x + dx * d, z + dz * d)) return d;
+    if (world.dangerAt(x + dx * d, z + dz * d)) return d;
   }
   return maxLen;
 }

@@ -15,6 +15,7 @@ import { createParticles } from './fx/particles.js';
 import { createPolice } from './police/police.js';
 import { createWanted } from './police/wanted.js';
 import { createCoins } from './world/coins.js';
+import { createProps, PROP_POINTS } from './world/props.js';
 import { createPopups } from './ui/popups.js';
 import { loadSave, writeSave } from './meta/save.js';
 import { GARAGE_ORDER, TIERS, ensureGarage, buyCar, openBox, priceOf, statBars, BOX_PRICE } from './meta/garage.js';
@@ -41,10 +42,12 @@ const particles = createParticles(view.scene, CFG.render.particles);
 const police = createPolice(view.scene, {
   onWallHit(v, impact) { if (impact > 8) particles.sparks(v.x, v.z, 4); },
   onDestroyed: v => destroyVehicle(v),
+  onSunk: v => sinkVehicle(v),
 });
 
 const wanted = createWanted(level => showLevelUp(level));
 const coins = createCoins(view.scene, () => world, { magnet: CFG.coins.magnet });
+const props = createProps(view.scene, () => world);
 const popups = createPopups($('popups'), view.camera);
 const save = loadSave();
 ensureGarage(save);
@@ -71,7 +74,7 @@ function newRun(seed = newSeed()) {
   player = createVehicle(type, s.x, s.z, s.yaw);
   runTime = 0; distance = 0; copsDestroyed = 0; updateBusted();
   score = 0; runCoins = 0; combo = 0; lastKill = -99; nearMisses = 0; bestCombo = 0;
-  coins.reset(); updateScoreHud(true);
+  coins.reset(); props.reset(); updateScoreHud(true);
   cam.snap(player);
   worldView.update(player.x, player.z, 99);   // Startbereich komplett bauen
   updateHp();
@@ -183,6 +186,24 @@ function destroyVehicle(v) {
   }
 }
 
+// Ins Wasser gefahren: versinkt (ohne Explosion)
+function sinkVehicle(v) {
+  if (v.dead) return;
+  v.dead = true;
+  v.hp = 0;
+  v.sink = 0;
+  particles.splash(v.x, v.z);
+  if (v === player) { player.hp = 0; updateHp(); wreck('sunk'); }
+  else {
+    police.markWrecked(v, true);
+    if (state === 'play') {
+      copsDestroyed++; updateBusted();
+      wanted.add(v.type.mass >= 2 ? CFG.wanted.perHeavy : CFG.wanted.perCop);
+      copDestroyedScore(v);
+    }
+  }
+}
+
 function allVehicles() { return [player, ...police.list.map(c => c.v)]; }
 
 function hit(damage, impact) {
@@ -195,8 +216,9 @@ function hit(damage, impact) {
   if (player.hp <= 0) destroyVehicle(player);
 }
 
-function wreck() {
+function wreck(reason = 'crash') {
   state = 'wrecked';
+  $('wreckTitle').textContent = reason === 'sunk' ? 'Versunken! 🌊' : 'Totalschaden! 💥';
   loop.setTimeScale(0.25);                      // kurze Zeitlupe
 
   // Ergebnis berechnen und speichern
@@ -245,6 +267,8 @@ function update(dt) {
   const px = player.x, pz = player.z;
   stepVehicle(player, dt, world.groundAt(player.x, player.z));
   if (player.dead) { player.vx *= 0.96; player.vz *= 0.96; }
+  if (player.sink != null) { player.sink = Math.min(4, player.sink + dt * 1.4); player.vx *= 0.9; player.vz *= 0.9; }
+  if (state === 'play' && !type.hover && world.isWater(player.x, player.z)) sinkVehicle(player);
   const impact = collideWithWorld(player, world);
   if (state === 'play') {
     if (impact > 0) hit(impactDamage(impact), impact);
@@ -281,6 +305,16 @@ function update(dt) {
     }
   }
 
+  // Kleinteile umfahren (Spieler und Polizei)
+  for (const v of all) {
+    if (v.dead) continue;
+    for (const pr of props.hit(v)) {
+      particles.debris(pr.x, pr.z, pr.colors);
+      v.vx *= 0.9; v.vz *= 0.9;
+      if (v === player && state === 'play') score += PROP_POINTS * (wanted.level + 1);
+    }
+  }
+
   for (const v of all) {
     skids.update(v);
     if (v !== player && !v.dead && Math.abs(v.x - player.x) < 5 && Math.abs(v.z - player.z) < 5) v.closeT = runTime;
@@ -294,7 +328,8 @@ function burnEffects(dt) {
   if (fxTimer < 0.08) return;
   fxTimer = 0;
   for (const v of allVehicles()) {
-    if (v.dead) { particles.smoke(v.x, v.z, true); if (Math.random() < 0.6) particles.flame(v.x, v.z); }
+    if (v.sink != null) { if (v.sink < 2) particles.bubble(v.x, v.z); }
+    else if (v.dead) { particles.smoke(v.x, v.z, true); if (Math.random() < 0.6) particles.flame(v.x, v.z); }
     else if (v.hp < v.type.hp * 0.4 && Math.random() < 0.5) particles.smoke(v.x, v.z, v.hp < v.type.hp * 0.2);
   }
 }
@@ -311,6 +346,7 @@ function render(alpha, dt) {
   view.followSun(pos.x, pos.z);
   worldView.update(pos.x, pos.z, 2);
   coins.render(pos.x, pos.z, clock);
+  props.render(pos.x, pos.z);
   view.render();
 
   // HUD

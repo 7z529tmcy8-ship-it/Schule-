@@ -19,9 +19,11 @@ function buildGround(c) {
   for (let j = 0; j < CHUNK; j++) {
     for (let i = 0; i < CHUNK; i++) {
       const type = c.tiles[j * CHUNK + i];
-      const color = GROUND_COLOR[type][(i + j + c.cx + c.cz) & 1];
+      const color = GROUND_COLOR[c.biome][type][(i + j + c.cx + c.cz) & 1];
       const x0 = ox + i * TILE, z0 = oz + j * TILE;
       q.quad(x0, z0, x0 + TILE, z0 + TILE, 0, color);
+      if (type === T.WATER && ((i * 7 + j * 3) % 5 === 0)) q.quad(x0 + 0.8, z0 + 1.6, x0 + 2.6, z0 + 1.9, 0.02, 0x8cc6f0);   // Wellen-Glanz
+      if (type === T.ICE && ((i * 5 + j) % 4 === 0)) q.quad(x0 + 0.6, z0 + 0.6, x0 + 3.2, z0 + 0.9, 0.02, 0xffffff);
     }
   }
   // Mittellinien (gestrichelt), nicht auf Kreuzungen
@@ -50,10 +52,63 @@ function buildGround(c) {
   return mesh;
 }
 
+// Häuser außerhalb der Stadt: Scheune/Bauernhaus, Lehmhaus, Holzhütte
+function buildSmallHouse(parts, b) {
+  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
+  const w = b.w - 0.8, d = b.d - 0.8;
+  const h = b.floors * 3 + 0.4;
+  const dark = darker(b.color, 0.75);
+  parts.push(colorBox(cx, 0, cz, w, h, d, b.color));
+  // Tür und Fenster
+  parts.push(colorBox(cx, 0, cz + d / 2 + 0.05, 1.2, 2.0, 0.15, dark));
+  for (const sx of [-1, 1]) parts.push(colorBox(cx + sx * w / 4, 1.3, cz + d / 2 + 0.05, 0.9, 0.9, 0.15, GLASS));
+  if (b.style === 'farm') {
+    // Satteldach in Stufen + weiße Kanten
+    for (let k = 0; k < 3; k++) parts.push(colorBox(cx, h + k * 0.6, cz, w + 0.4 - k * (w / 3), 0.6, d + 0.4, k === 2 ? 0xf2efe6 : 0x5a3a2a));
+    parts.push(colorBox(cx, 0, cz + d / 2 + 0.06, w, 0.3, 0.15, 0xf2efe6));
+  } else if (b.style === 'adobe') {
+    // Flachdach mit Brüstung und Holzbalken
+    parts.push(colorBox(cx, h, cz, w, 0.5, d, darker(b.color, 0.9)));
+    for (let k = -1; k <= 1; k++) parts.push(colorBox(cx + k * w / 3, h - 0.8, cz + d / 2 + 0.3, 0.3, 0.3, 0.6, 0x6b4a2a));
+  } else {
+    // Hütte: dickes Schneedach + Kamin
+    parts.push(colorBox(cx, h, cz, w + 0.8, 0.5, d + 0.8, 0x6b4a2a));
+    parts.push(colorBox(cx, h + 0.5, cz, w + 0.6, 0.8, d + 0.6, 0xffffff));
+    parts.push(colorBox(cx + w / 4, h + 0.5, cz - d / 4, 0.8, 2.0, 0.8, 0x8a8a8a));
+  }
+}
+
+// Feste Einzel-Hindernisse
+function buildObstacle(parts, t) {
+  const s = t.size;
+  if (t.kind === 'tree') {
+    parts.push(colorBox(t.x, 0, t.z, 0.6 * s, 1.6 * s, 0.6 * s, 0x8a5a3b));
+    parts.push(colorBox(t.x, 1.3 * s, t.z, 2.6 * s, 2.2 * s, 2.6 * s, 0x4f9d3a));
+    parts.push(colorBox(t.x, 3.3 * s, t.z, 1.6 * s, 1.1 * s, 1.6 * s, 0x63b84a));
+  } else if (t.kind === 'pine') {
+    parts.push(colorBox(t.x, 0, t.z, 0.6 * s, 1.2 * s, 0.6 * s, 0x6b4a2a));
+    const layers = [[2.8, 0.9], [2.1, 2.1], [1.3, 3.2]];
+    for (const [w, y] of layers) {
+      parts.push(colorBox(t.x, y * s, t.z, w * s, 1.1 * s, w * s, 0x2f6b3a));
+      parts.push(colorBox(t.x, (y + 1.1) * s, t.z, (w - 0.5) * s, 0.25 * s, (w - 0.5) * s, 0xffffff));
+    }
+  } else if (t.kind === 'cactus') {
+    parts.push(colorBox(t.x, 0, t.z, 0.8 * s, 3.2 * s, 0.8 * s, 0x4f9d4a));
+    parts.push(colorBox(t.x + 0.8 * s, 1.2 * s, t.z, 0.9 * s, 0.5 * s, 0.5 * s, 0x4f9d4a));
+    parts.push(colorBox(t.x + 1.05 * s, 1.2 * s, t.z, 0.45 * s, 1.5 * s, 0.45 * s, 0x5aad54));
+    parts.push(colorBox(t.x - 0.7 * s, 1.8 * s, t.z, 0.7 * s, 0.45 * s, 0.45 * s, 0x4f9d4a));
+    parts.push(colorBox(t.x - 0.9 * s, 1.8 * s, t.z, 0.45 * s, 1.1 * s, 0.45 * s, 0x5aad54));
+  } else if (t.kind === 'rock') {
+    parts.push(colorBox(t.x, 0, t.z, 2.0 * s, 1.3 * s, 1.7 * s, 0x9b8a74));
+    parts.push(colorBox(t.x + 0.4 * s, 1.1 * s, t.z - 0.2 * s, 1.2 * s, 0.7 * s, 1.0 * s, 0xab9a82));
+  }
+}
+
 function buildObjects(c) {
   const parts = [];
   const FLOOR = 3;
   for (const b of c.buildings) {
+    if (b.style !== 'city') { buildSmallHouse(parts, b); continue; }
     const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
     const w = b.w - 0.6, d = b.d - 0.6;
     const h = b.floors * FLOOR + 0.6;
@@ -72,12 +127,7 @@ function buildObjects(c) {
     if (b.roof > 0.5) parts.push(colorBox(cx + (b.roof - 0.75) * w, h + 0.4, cz, 1.6, 1.2, 1.6, 0x9aa1ab));
     if (b.roof > 0.85) parts.push(colorBox(cx, h + 0.4, cz - d / 4, 1.2, 2.2, 1.2, 0x8b6a4e));
   }
-  for (const t of c.trees) {
-    const s = t.size;
-    parts.push(colorBox(t.x, 0, t.z, 0.6 * s, 1.6 * s, 0.6 * s, 0x8a5a3b));
-    parts.push(colorBox(t.x, 1.3 * s, t.z, 2.6 * s, 2.2 * s, 2.6 * s, 0x4f9d3a));
-    parts.push(colorBox(t.x, 3.3 * s, t.z, 1.6 * s, 1.1 * s, 1.6 * s, 0x63b84a));
-  }
+  for (const t of c.trees) buildObstacle(parts, t);
   if (!parts.length) return null;
   const geo = mergeGeometries(parts);
   parts.forEach(p => p.dispose());

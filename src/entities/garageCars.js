@@ -219,8 +219,8 @@ export const GARAGE_CARS = {
   },
 
   ufo: {
-    name: 'Hover-Ufo', tier: 'legendary', desc: 'Schwebt und gleitet. Über Wasser schweben kommt in Etappe 9.',
-    vMax: 26, accel: 20, turnRate: 3.6, grip: 3.5, drag: 0.08, mass: 1, hp: 120, hover: true, ability: 'schweben',
+    name: 'Hover-Ufo', tier: 'legendary', desc: 'Schwebt und gleitet – auch übers Wasser, ohne zu versinken.',
+    vMax: 26, accel: 20, turnRate: 3.6, grip: 3.5, drag: 0.08, mass: 1, hp: 120, hover: true,
     circles: [[0, 0]], circleRadius: 1.45,
     palette: { ...BASE_PAL, body: 0xc9d1dc, body2: 0x8a94a3, glass: 0x7fe3ff, light: 0x7dff8a },
     model: [
