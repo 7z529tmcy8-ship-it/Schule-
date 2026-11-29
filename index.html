@@ -108,22 +108,20 @@
     <div class="maps-card" id="mapList"></div>
   </div>
 
-  <!-- Shop -->
-  <div class="screen menu" id="shop" hidden>
-    <div class="menu-top garage-top">
+  <!-- Shop (eigenes Vollbild-Menü) -->
+  <div class="screen shop-full" id="shop" hidden>
+    <div class="shop-top">
       <button class="pill back" id="btnShopBack"><i data-icon="left"></i> Menü</button>
       <h2 class="screen-title">Shop</h2>
       <span class="pill" id="shopCoins"></span>
     </div>
-    <div class="shop-card">
-      <div class="g-tabs four" id="shopTabs">
-        <button class="g-tab on" data-tab="deals">Angebote</button>
-        <button class="g-tab" data-tab="boxes">Kisten</button>
-        <button class="g-tab" data-tab="boost">Booster</button>
-        <button class="g-tab" data-tab="paint">Lack</button>
-      </div>
-      <div class="shop-body" id="shopBody"></div>
-    </div>
+    <nav class="shop-nav" id="shopNav">
+      <button data-sec="bundles">Pakete</button>
+      <button data-sec="boxes">Kisten</button>
+      <button data-sec="boost">Booster</button>
+      <button data-sec="paint">Lack</button>
+    </nav>
+    <div class="shop-scroll" id="shopBody"></div>
   </div>
 
   <!-- Optionen -->

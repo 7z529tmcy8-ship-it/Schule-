@@ -49,13 +49,23 @@ export const GOLD_BOX_PRICE = 400;
 export const GOLD_ODDS = [['rare', 0.70], ['epic', 0.25], ['legendary', 0.05]];
 
 // Überraschungs-Kiste mit offenen Wahrscheinlichkeiten und Mitleids-Regel
-// Geschenk: eine legendäre Kiste gratis, einmal pro Spielstand
-export const giftAvailable = save => !save.giftLegend;
+// Geschenke: legendäre Kisten gratis, jede einmal pro Spielstand
+export const GIFTS = [
+  { id: 'legend1', name: 'Legendäre Kiste', desc: 'Garantiert ein legendäres Auto' },
+  { id: 'legend2', name: 'Legendäre Kiste', desc: 'Zweites Geschenk: wieder garantiert legendär' },
+];
+const giftsClaimed = save => {
+  if (save.giftLegend && !save.gifts.includes('legend1')) save.gifts.push('legend1');   // alter Spielstand
+  return save.gifts;
+};
+export const openGifts = save => GIFTS.filter(g => !giftsClaimed(save).includes(g.id));
+export const giftAvailable = save => openGifts(save).length > 0;
 
-export function openBox(save, rand = Math.random, kind = 'wood') {
+export function openBox(save, rand = Math.random, kind = 'wood', giftId = null) {
   if (kind === 'gift') {
-    if (!giftAvailable(save)) return null;
-    save.giftLegend = true;
+    const gift = openGifts(save).find(g => g.id === giftId) ?? openGifts(save)[0];
+    if (!gift) return null;
+    save.gifts.push(gift.id);
     const all = GARAGE_ORDER.filter(id => VEHICLES[id].tier === 'legendary');
     const fresh = all.filter(id => !save.owned.includes(id));
     const pool = fresh.length ? fresh : all;               // möglichst ein Auto, das man noch nicht hat
@@ -134,6 +144,71 @@ export function buyDeal(save) {
   save.coins -= d.price;
   save.owned.push(d.id);
   return d.id;
+}
+
+// ---------------------------------------------------------------- Wochen-Pakete
+// Drei Pakete pro Woche (Wechsel montags 0 Uhr Ortszeit). Sie werden beim ersten Anschauen der Woche
+// ausgewürfelt und gespeichert, damit sich der Inhalt nach einem Kauf nicht mehr ändert.
+const DAY = 86400000;
+const localMs = now => now - new Date(now).getTimezoneOffset() * 60000;
+export const weekOf = (now = Date.now()) => Math.floor((Math.floor(localMs(now) / DAY) + 3) / 7);   // Tag 0 (1.1.1970) war Donnerstag
+export const msToNextWeek = (now = Date.now()) => ((weekOf(now) + 1) * 7 - 3) * DAY - localMs(now);
+const roundPrice = x => Math.round(x / 10) * 10;
+const BUNDLE_OFF = 0.7;                                          // Pakete kosten 30 % weniger als einzeln
+
+function rng(seed) {                                             // kleiner, reproduzierbarer Zufall pro Woche
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const pick = (r, list) => list[Math.floor(r() * list.length)];
+
+function makeBundles(save, week) {
+  const r = rng(week * 7919 + 17);
+  const out = [];
+  // 1) Auto-Paket: ein noch fehlendes Auto (Selten/Episch) + passende Lackfarbe
+  const cars = GARAGE_ORDER.filter(id => !save.owned.includes(id) && ['rare', 'epic'].includes(VEHICLES[id].tier));
+  const paints = PAINTS.filter(pt => pt.hex && !save.paints.includes(pt.hex) && pt.price < 600);
+  if (cars.length) {
+    const car = pick(r, cars), paint = paints.length ? pick(r, paints).hex : null;
+    const full = priceOf(car) + (paint ? PAINTS.find(pt => pt.hex === paint).price : 0);
+    out.push({ key: 'car', title: 'Auto-Paket', theme: VEHICLES[car].tier, car, paint, items: [], full, price: roundPrice(full * BUNDLE_OFF) });
+  }
+  // 2) Booster-Paket: je Woche eine andere Mischung
+  const mixes = [{ shield: 2, magnet: 2, double: 2 }, { double: 4, magnet: 2 }, { shield: 4, magnet: 2 }, { shield: 2, double: 3 }];
+  const mix = pick(r, mixes);
+  const bFull = Object.entries(mix).reduce((a, [k, n]) => a + BOOSTERS.find(b => b.key === k).price * n, 0);
+  out.push({ key: 'boost', title: 'Booster-Paket', theme: 'boost', items: Object.entries(mix), full: bFull, price: roundPrice(bFull * BUNDLE_OFF) });
+  // 3) Kisten-Paket: Goldkiste + ein paar Booster
+  const extra = pick(r, BOOSTERS).key;
+  const kFull = GOLD_BOX_PRICE + BOOSTERS.find(b => b.key === extra).price * 2;
+  out.push({ key: 'crate', title: 'Kisten-Paket', theme: 'crate', crate: 'gold', items: [[extra, 2]], full: kFull, price: roundPrice(kFull * BUNDLE_OFF) });
+  return out;
+}
+
+export function weeklyBundles(save, now = Date.now()) {
+  const week = weekOf(now);
+  if (!save.bundles || save.bundles.week !== week) save.bundles = { week, list: makeBundles(save, week), bought: [] };
+  return save.bundles;
+}
+
+// Kauft ein Paket; gibt das Paket zurück (bei Kisten-Paketen öffnet main.js danach die Kiste)
+export function buyBundle(save, key) {
+  const w = weeklyBundles(save);
+  const b = w.list.find(x => x.key === key);
+  if (!b || w.bought.includes(key) || save.coins < b.price) return null;
+  if (b.car && save.owned.includes(b.car)) return null;          // inzwischen anders freigeschaltet
+  save.coins -= b.price;
+  w.bought.push(key);
+  if (b.car) save.owned.push(b.car);
+  if (b.paint && !save.paints.includes(b.paint)) save.paints.push(b.paint);
+  for (const [k, n] of b.items) save.boosters[k] = Math.min(BOOSTER_MAX, (save.boosters[k] ?? 0) + n);
+  return b;
+}
+
+// Kiste aus einem Paket: schon bezahlt, daher kostenlos öffnen
+export function openPaidBox(save, kind) {
+  save.coins += kind === 'gold' ? GOLD_BOX_PRICE : BOX_PRICE;
+  return openBox(save, Math.random, kind);
 }
 
 // Lackierte Modelle (einmal je Auto + Farbe erzeugt und wiederverwendet)

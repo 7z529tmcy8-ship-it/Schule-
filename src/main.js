@@ -31,7 +31,8 @@ import { LANDMARKS } from './world/hannover.js';
 import { loadSave, writeSave } from './meta/save.js';
 import { GARAGE_ORDER, TIERS, ensureGarage, buyCar, openBox, priceOf, statBars, BOX_PRICE, BOX_REFUND,
   UPGRADES, UPGRADE_MAX, levelsOf, upgradeCost, buyUpgrade, tunedType,
-  GOLD_BOX_PRICE, GOLD_ODDS, BOX_ODDS, BOOSTERS, BOOSTER_MAX, buyBooster, PAINTS, buyPaint, dailyDeal, buyDeal, giftAvailable } from './meta/garage.js';
+  GOLD_BOX_PRICE, GOLD_ODDS, BOX_ODDS, BOOSTERS, BOOSTER_MAX, buyBooster, PAINTS, buyPaint, dailyDeal, buyDeal, giftAvailable, openGifts, weeklyBundles, buyBundle, openPaidBox, msToNextWeek } from './meta/garage.js';
+import { carThumb } from './ui/carThumb.js';
 
 hydrateIcons();
 // Steuerungs-Hinweis passend zum Gerät (Touch oder Tastatur) und zum Steuermodus
@@ -618,9 +619,9 @@ $('btnBuy').addEventListener('click', () => {
 });
 
 let boxOrigin = 'garage';
-function openCrate(kind) {
+function openCrate(kind, giftId = null) {
   sfx.unlock();
-  const r = openBox(save, Math.random, kind);
+  const r = kind.startsWith('paid-') ? openPaidBox(save, kind.slice(5)) : openBox(save, Math.random, kind, giftId);
   if (!r) return;
   writeSave(save);
   const t = VEHICLES[r.id], tier = TIERS[r.tier];
@@ -671,69 +672,93 @@ $('mapList').addEventListener('click', e => {
 $('btnMap').addEventListener('click', () => { sfx.unlock(); sfx.click(); showScreen('maps'); });
 $('btnMapsBack').addEventListener('click', () => { sfx.click(); showScreen('main'); });
 
-// ---------- Shop ----------
-let shopTab = 'deals';
+// ---------- Shop (Vollbild, Kacheln) ----------
 const pct = odds => odds.map(([t, p]) => `${TIERS[t].name} ${Math.round(p * 100)} %`).join(' · ');
-function buyBtn(act, price, extra = '', disabled = false) {
-  return `<button class="shop-buy" data-buy="${act}" ${extra} ${disabled || save.coins < price ? 'disabled' : ''}>${fmt(price)} ${icon('coin')}</button>`;
+const boosterOf = k => BOOSTERS.find(b => b.key === k);
+const paintName = hex => PAINTS.find(p => p.hex === hex)?.name ?? '';
+const hexCss = hex => `#${hex.toString(16).padStart(6, '0')}`;
+function priceBtn(act, price, attrs = '', disabled = false) {
+  return `<button class="tile-buy" data-buy="${act}" ${attrs} ${disabled || save.coins < price ? 'disabled' : ''}>${fmt(price)} ${icon('coin')}</button>`;
 }
-
-// Geschenk-Kiste (einmalig, gratis, garantiert legendär)
-const giftItem = () => giftAvailable(save) ? `<div class="shop-item gift">
-    <div class="si-icon">${icon('gift')}</div>
-    <div class="si-text"><span class="si-tag" style="background:${TIERS.legendary.color}">Geschenk</span>
-      <strong>Legendäre Kiste</strong><small>Garantiert ein legendäres Auto · einmalig</small></div>
-    <button class="shop-buy free" data-buy="gift">Gratis</button></div>` : '';
+function tile({ theme, tag, title, sub, art, off, buy, done }) {
+  return `<article class="tile t-${theme}${done ? ' done' : ''}">
+    <div class="tile-art">${art}${off ? `<span class="tile-off">−${off} %</span>` : ''}</div>
+    <div class="tile-info">${tag ? `<span class="tile-tag">${tag}</span>` : ''}<b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</div>
+    ${done ? '<div class="tile-done">Gekauft</div>' : buy}
+  </article>`;
+}
+const carArt = (id, paint = null) => `<img class="tile-car" alt="" src="${carThumb(VEHICLES[id], paint)}">`;
+const iconArt = (...names) => `<div class="tile-icons n${names.length}">${names.map(n => icon(n)).join('')}</div>`;
+function countdown() {
+  const ms = msToNextWeek(), d = Math.floor(ms / 86400000), h = Math.floor(ms / 3600000) % 24, m = Math.floor(ms / 60000) % 60;
+  return d > 0 ? `${d} T ${h} Std` : `${h} Std ${m} Min`;
+}
+const section = (id, title, extra, body, cls = '') =>
+  `<section class="shop-sec" data-sec="${id}"><h3>${title}${extra ? `<span>${extra}</span>` : ''}</h3><div class="tiles ${cls}">${body}</div></section>`;
 
 function renderShop() {
   $('shopCoins').innerHTML = `${icon('coin')} ${fmt(save.coins)}`;
-  for (const b of document.querySelectorAll('#shopTabs .g-tab')) b.classList.toggle('on', b.dataset.tab === shopTab);
-  const body = $('shopBody');
-  if (shopTab === 'deals') {
-    const d = dailyDeal(save);
-    const deal = d ? (() => {
-      const t = VEHICLES[d.id], tier = TIERS[t.tier];
-      return `<div class="shop-item hot">
-        <div class="si-icon">${icon('star')}</div>
-        <div class="si-text"><span class="si-tag" style="background:${tier.color}">${tier.name}</span>
-          <strong>${t.name}</strong><small><span class="old">${fmt(priceOf(d.id))}</span> −30 % · nur heute</small></div>
-        ${buyBtn('deal', d.price)}</div>`;
-    })() : `<p class="shop-note">Du hast schon alle Autos – stark!</p>`;
-    body.innerHTML = `${giftItem()}<p class="paint-head">Tagesangebot</p>${deal}
-      <div class="shop-item"><div class="si-icon">${icon('gift')}</div>
-        <div class="si-text"><strong>Goldkiste</strong><small>Keine gewöhnlichen Autos</small></div>${buyBtn('gold', GOLD_BOX_PRICE)}</div>
-      <p class="shop-note">Morgen gibt es ein neues Tagesangebot.</p>`;
-  } else if (shopTab === 'boxes') {
-    body.innerHTML = `${giftItem()}
-      <div class="shop-item"><div class="si-icon">${icon('gift')}</div>
-        <div class="si-text"><strong>Holzkiste</strong><small>${pct(BOX_ODDS)}</small></div>${buyBtn('wood', BOX_PRICE)}</div>
-      <div class="shop-item hot"><div class="si-icon">${icon('gift')}</div>
-        <div class="si-text"><strong>Goldkiste</strong><small>${pct(GOLD_ODDS)}</small></div>${buyBtn('gold', GOLD_BOX_PRICE)}</div>
-      <p class="shop-note">Spätestens jede 10. Kiste ist mindestens Episch · Doppelte Autos = ${BOX_REFUND} Münzen zurück · nur Spielmünzen</p>`;
-  } else if (shopTab === 'boost') {
-    body.innerHTML = BOOSTERS.map(b => {
-      const have = save.boosters[b.key] ?? 0;
-      return `<div class="shop-item"><div class="si-icon">${icon(b.icon)}</div>
-        <div class="si-text"><strong>${b.name}</strong><small>${b.desc}</small><small>Vorrat: <b>${have}</b> / ${BOOSTER_MAX}</small></div>
-        ${buyBtn('boost', b.price, `data-key="${b.key}"`, have >= BOOSTER_MAX)}</div>`;
-    }).join('') + `<p class="shop-note">Booster werden beim nächsten Losfahren automatisch benutzt (je einer pro Runde).</p>`;
-  } else {
-    const id = save.selected, cur = save.carPaint[id] ?? 0;
-    body.innerHTML = `<p class="paint-head">Lackierung für: ${VEHICLES[id].name}</p>
-      <div class="paint-grid">${PAINTS.map(pt => {
-        const owned = save.paints.includes(pt.hex);
-        const style = pt.hex ? `background:#${pt.hex.toString(16).padStart(6, '0')}` : '';
-        return `<button class="swatch${pt.hex ? '' : ' original'}${cur === pt.hex ? ' cur' : ''}" data-paint="${pt.hex}" style="${style}" aria-label="${pt.name}">
-          ${owned ? '' : `<span class="lock">${fmt(pt.price)}</span>`}</button>`;
-      }).join('')}</div>
-      <p class="shop-note">Gekaufte Farben kannst du für alle deine Autos benutzen. Das gewählte Auto änderst du in der Garage.</p>`;
-  }
+  const parts = [];
+  // Geschenke
+  const gifts = openGifts(save);
+  if (gifts.length) parts.push(section('gifts', 'Geschenke', 'gratis', gifts.map(g => tile({
+    theme: 'gift', tag: 'Geschenk', title: g.name, sub: g.desc, art: iconArt('gift'),
+    buy: `<button class="tile-buy free" data-buy="gift" data-gift="${g.id}">Gratis</button>`,
+  })).join('')));
+  // Wochen-Pakete
+  const w = weeklyBundles(save);
+  writeSave(save);
+  parts.push(section('bundles', 'Wochen-Pakete', `Neu in <b id="shopCountdown">${countdown()}</b>`, w.list.map(b => {
+    const done = w.bought.includes(b.key);
+    const off = Math.round((1 - b.price / b.full) * 100);
+    const old = `<s>${fmt(b.full)}</s>`;
+    if (b.key === 'car') {
+      const t = VEHICLES[b.car], tier = TIERS[t.tier];
+      return tile({ theme: t.tier, tag: tier.name, title: b.title, done, off,
+        sub: `${t.name}${b.paint ? ` + Lack ${paintName(b.paint)}` : ''} · ${old}`,
+        art: carArt(b.car, b.paint) + (b.paint ? `<span class="tile-swatch" style="background:${hexCss(b.paint)}"></span>` : ''),
+        buy: priceBtn('bundle', b.price, `data-key="${b.key}"`, save.owned.includes(b.car)) });
+    }
+    const list = b.items.map(([k, n]) => `${n}× ${boosterOf(k).name}`).join(' · ');
+    return tile({ theme: b.key === 'crate' ? 'crate' : 'boost', tag: 'Paket', title: b.title, done, off,
+      sub: `${b.crate ? 'Goldkiste · ' : ''}${list} · ${old}`,
+      art: b.crate ? iconArt('gift', b.items[0][0] === 'double' ? 'coin2' : boosterOf(b.items[0][0]).icon) : iconArt(...b.items.map(([k]) => boosterOf(k).icon)),
+      buy: priceBtn('bundle', b.price, `data-key="${b.key}"`) });
+  }).join('')));
+  // Tagesangebot + Kisten
+  const d = dailyDeal(save);
+  const deal = d ? (() => {
+    const t = VEHICLES[d.id], tier = TIERS[t.tier];
+    return tile({ theme: t.tier, tag: `${tier.name} · nur heute`, title: t.name, sub: `<s>${fmt(priceOf(d.id))}</s>`, off: 30,
+      art: carArt(d.id), buy: priceBtn('deal', d.price) });
+  })() : '';
+  parts.push(section('boxes', 'Tagesangebot & Kisten', '', deal +
+    tile({ theme: 'wood', title: 'Holzkiste', sub: pct(BOX_ODDS), art: iconArt('gift'), buy: priceBtn('wood', BOX_PRICE) }) +
+    tile({ theme: 'crate', title: 'Goldkiste', sub: pct(GOLD_ODDS), art: iconArt('gift'), buy: priceBtn('gold', GOLD_BOX_PRICE) })));
+  // Booster
+  parts.push(section('boost', 'Booster', 'je einer pro Runde', BOOSTERS.map(b => {
+    const have = save.boosters[b.key] ?? 0;
+    return tile({ theme: 'boost', title: b.name, sub: `${b.desc} · Vorrat ${have}/${BOOSTER_MAX}`, art: iconArt(b.icon),
+      buy: priceBtn('boost', b.price, `data-key="${b.key}"`, have >= BOOSTER_MAX) });
+  }).join('')));
+  // Lack
+  const id = save.selected, cur = save.carPaint[id] ?? 0;
+  parts.push(section('paint', 'Lack', `für ${VEHICLES[id].name}`, `<div class="paint-grid">${PAINTS.map(pt => {
+    const owned = save.paints.includes(pt.hex);
+    const style = pt.hex ? `background:${hexCss(pt.hex)}` : '';
+    return `<button class="swatch${pt.hex ? '' : ' original'}${cur === pt.hex ? ' cur' : ''}" data-paint="${pt.hex}" style="${style}" aria-label="${pt.name}">
+      ${owned ? '' : `<span class="lock">${fmt(pt.price)}</span>`}</button>`;
+  }).join('')}</div>`, 'wide'));
+  parts.push(`<p class="shop-note">Nur Spielmünzen · doppelte Autos aus Kisten = ${BOX_REFUND} Münzen zurück · spätestens jede 10. Kiste mindestens Episch</p>`);
+  $('shopBody').innerHTML = parts.join('');
 }
+setInterval(() => { const el = document.getElementById('shopCountdown'); if (el && !ui.shop.hidden) el.textContent = countdown(); }, 30000);
 
-$('shopTabs').addEventListener('click', e => {
-  const b = e.target.closest('[data-tab]');
+$('shopNav').addEventListener('click', e => {
+  const b = e.target.closest('[data-sec]');
   if (!b) return;
-  shopTab = b.dataset.tab; sfx.click(); renderShop();
+  sfx.click();
+  $('shopBody').querySelector(`.shop-sec[data-sec="${b.dataset.sec}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 $('shopBody').addEventListener('click', e => {
   const sw = e.target.closest('[data-paint]');
@@ -746,20 +771,28 @@ $('shopBody').addEventListener('click', e => {
     if (hex) save.carPaint[save.selected] = hex; else delete save.carPaint[save.selected];
     writeSave(save);
     previewCar(save.selected);
-    cam.addShake(0.2);
     renderShop();
     return;
   }
   const b = e.target.closest('[data-buy]');
   if (!b || b.disabled) return;
   const act = b.dataset.buy;
-  if (act === 'wood' || act === 'gold' || act === 'gift') { openCrate(act); return; }
+  if (act === 'wood' || act === 'gold') { openCrate(act); return; }
+  if (act === 'gift') { openCrate('gift', b.dataset.gift); return; }
   if (act === 'deal') {
     const id = buyDeal(save);
     if (!id) return;
     save.selected = id; writeSave(save);
-    sfx.unlock(); sfx.fanfare(2); cam.addShake(0.4);
+    sfx.unlock(); sfx.fanfare(2);
     previewCar(id);
+  }
+  if (act === 'bundle') {
+    const got = buyBundle(save, b.dataset.key);
+    if (!got) return;
+    if (got.car) save.selected = got.car;
+    writeSave(save);
+    sfx.unlock(); sfx.fanfare(got.car ? 2 : 1);
+    if (got.crate) { openCrate('paid-' + got.crate); return; }
   }
   if (act === 'boost' && buyBooster(save, b.dataset.key)) { writeSave(save); sfx.unlock(); sfx.coin(); }
   renderShop();

@@ -15,7 +15,9 @@ const DEFAULTS = () => ({
   paints: [0],           // gekaufte Lackfarben (0 = Original)
   carPaint: {},          // { autoId: Farbe }
   map: 'world',          // gewählte Karte
-  giftLegend: false,     // Gratis-Legendärkiste schon abgeholt?
+  giftLegend: false,     // (alt) erste Gratis-Kiste abgeholt
+  gifts: [],             // abgeholte Geschenke (ids)
+  bundles: {},           // Wochen-Pakete { week, list, bought }
   mapBest: {},           // Bestwert je Karte
   stats: { runs: 0, copsDestroyed: 0, timePlayed: 0, coinsCollected: 0 },
   settings: { sound: true, shake: true, stick: true },
