@@ -30,7 +30,7 @@ export const charred = new THREE.MeshLambertMaterial({ color: 0x3a3532 });
 const geoCache = new WeakMap();   // gleiche Fahrzeugtypen teilen sich die Geometrie
 
 export function buildVehicleMesh(type, { xrayOutline = true } = {}) {
-  type = type.__base ?? type;          // getunte Fahrzeuge nutzen das Modell des Originals
+  type = type.__mesh ?? type.__base ?? type;   // lackiert → eigenes Modell, getunt → Modell des Originals
   const p = type.palette;
   let geos = geoCache.get(type);
   if (!geos) {

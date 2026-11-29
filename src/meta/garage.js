@@ -44,15 +44,21 @@ export function buyCar(save, id) {
   return true;
 }
 
+// Goldkiste: keine gewöhnlichen Autos
+export const GOLD_BOX_PRICE = 400;
+export const GOLD_ODDS = [['rare', 0.70], ['epic', 0.25], ['legendary', 0.05]];
+
 // Überraschungs-Kiste mit offenen Wahrscheinlichkeiten und Mitleids-Regel
-export function openBox(save, rand = Math.random) {
-  if (save.coins < BOX_PRICE) return null;
-  save.coins -= BOX_PRICE;
+export function openBox(save, rand = Math.random, kind = 'wood') {
+  const price = kind === 'gold' ? GOLD_BOX_PRICE : BOX_PRICE;
+  if (save.coins < price) return null;
+  save.coins -= price;
   let tier;
   if (save.boxesSincePity >= PITY_AFTER) tier = rand() < 0.83 ? 'epic' : 'legendary';
   else {
     let r = rand();
-    tier = BOX_ODDS.find(([, p]) => (r -= p) < 0)?.[0] ?? 'common';
+    const odds = kind === 'gold' ? GOLD_ODDS : BOX_ODDS;
+    tier = odds.find(([, p]) => (r -= p) < 0)?.[0] ?? odds[0][0];
   }
   save.boxesSincePity = (tier === 'epic' || tier === 'legendary') ? 0 : save.boxesSincePity + 1;
 
@@ -61,7 +67,72 @@ export function openBox(save, rand = Math.random) {
   const duplicate = save.owned.includes(id);
   if (duplicate) save.coins += BOX_REFUND;
   else save.owned.push(id);
-  return { id, tier, duplicate };
+  return { id, tier, duplicate, kind };
+}
+
+// ---------------------------------------------------------------- Shop: Booster, Lackierungen, Tagesangebot
+export const BOOSTERS = [
+  { key: 'shield', name: 'Schutzschild', desc: '+50 % Leben für eine Runde', price: 120, icon: 'shield' },
+  { key: 'magnet', name: 'Münzmagnet', desc: 'Münzen aus 4 m Entfernung einsammeln', price: 80, icon: 'magnet' },
+  { key: 'double', name: 'Doppelte Münzen', desc: 'Jede eingesammelte Münze zählt doppelt', price: 150, icon: 'coin2' },
+];
+export const BOOSTER_MAX = 9;
+
+export function buyBooster(save, key) {
+  const b = BOOSTERS.find(x => x.key === key);
+  if (!b || save.coins < b.price || (save.boosters[key] ?? 0) >= BOOSTER_MAX) return false;
+  save.coins -= b.price;
+  save.boosters[key] = (save.boosters[key] ?? 0) + 1;
+  return true;
+}
+
+export const PAINTS = [
+  { hex: 0, name: 'Original', price: 0 },
+  { hex: 0xe53935, name: 'Feuerrot', price: 150 }, { hex: 0xff8a1a, name: 'Orange', price: 150 },
+  { hex: 0xffd21f, name: 'Sonnengelb', price: 150 }, { hex: 0x7bc142, name: 'Limette', price: 150 },
+  { hex: 0x2f7a3a, name: 'Waldgrün', price: 150 }, { hex: 0x2fb8c0, name: 'Türkis', price: 150 },
+  { hex: 0x2f7bff, name: 'Himmelblau', price: 150 }, { hex: 0x1f2f57, name: 'Nachtblau', price: 150 },
+  { hex: 0x9b4dff, name: 'Lila', price: 150 }, { hex: 0xff6fa0, name: 'Pink', price: 150 },
+  { hex: 0xf2f2ee, name: 'Perlweiß', price: 150 }, { hex: 0x23262d, name: 'Schwarz', price: 200 },
+  { hex: 0xd4a72c, name: 'Gold', price: 600 },
+];
+
+export function buyPaint(save, hex) {
+  const p = PAINTS.find(x => x.hex === hex);
+  if (!p || save.paints.includes(hex) || save.coins < p.price) return false;
+  save.coins -= p.price;
+  save.paints.push(hex);
+  return true;
+}
+
+// Tagesangebot: jeden Tag ein anderes (noch nicht freigeschaltetes) Auto 30 % billiger
+export function dailyDeal(save, now = Date.now()) {
+  const day = Math.floor(now / 86400000);
+  const pool = GARAGE_ORDER.filter(id => id !== 'knubbel' && !save.owned.includes(id));
+  if (!pool.length) return null;
+  const id = pool[(day * 2654435761 >>> 0) % pool.length];
+  return { id, price: Math.round(priceOf(id) * 0.7 / 10) * 10, day };
+}
+
+export function buyDeal(save) {
+  const d = dailyDeal(save);
+  if (!d || save.coins < d.price) return null;
+  save.coins -= d.price;
+  save.owned.push(d.id);
+  return d.id;
+}
+
+// Lackierte Modelle (einmal je Auto + Farbe erzeugt und wiederverwendet)
+const paintCache = new Map();
+function paintedModel(id, hex) {
+  const key = `${id}:${hex}`;
+  if (!paintCache.has(key)) {
+    const base = VEHICLES[id];
+    const t = Object.create(base);
+    t.palette = { ...base.palette, body: hex };
+    paintCache.set(key, t);
+  }
+  return paintCache.get(key);
 }
 
 // ---------------------------------------------------------------- Tuning
@@ -91,8 +162,10 @@ export function buyUpgrade(save, id, key) {
 export function tunedType(id, save) {
   const base = VEHICLES[id];
   const lv = levelsOf(save, id);
-  if (!lv.engine && !lv.handling && !lv.armor) return base;
+  const paint = save.carPaint?.[id];
+  if (!lv.engine && !lv.handling && !lv.armor && !paint) return base;
   const t = Object.create(base);
+  if (paint) t.__mesh = paintedModel(id, paint);
   t.__base = base;
   t.vMax = base.vMax * (1 + 0.03 * lv.engine);
   t.accel = base.accel * (1 + 0.06 * lv.engine);

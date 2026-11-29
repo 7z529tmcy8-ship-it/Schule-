@@ -55,5 +55,6 @@ export function createCoins(scene, getWorld, { max = 500, radius = 2, magnet = 1
     },
 
     reset() { collected.clear(); },
+    setMagnet(m) { magnet = m; },
   };
 }

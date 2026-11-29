@@ -21,6 +21,7 @@
       <div class="hud-left">
         <div class="pill score" id="score">0</div>
         <div class="hpbar" id="hpbar"><div class="hpfill" id="hpfill"></div><span id="hptext">100</span></div>
+        <div class="boosts" id="boosts"></div>
       </div>
       <div class="hud-right">
         <div class="hud-row">
@@ -51,9 +52,10 @@
         <span><i data-icon="play"></i> Spielen</span>
         <small id="playCar"></small>
       </button>
-      <div class="menu-row">
-        <button class="big ghost" id="btnGarage"><i data-icon="wrench"></i> Garage</button>
-        <button class="big ghost" id="btnSettings"><i data-icon="gear"></i> Optionen</button>
+      <div class="menu-row three">
+        <button class="big ghost" id="btnGarage"><i data-icon="wrench"></i><span>Garage</span></button>
+        <button class="big ghost shop-btn" id="btnShop"><i data-icon="bag"></i><span>Shop</span><b class="badge" id="shopBadge" hidden></b></button>
+        <button class="big ghost" id="btnSettings"><i data-icon="gear"></i><span>Optionen</span></button>
       </div>
     </div>
   </div>
@@ -91,6 +93,24 @@
         <button class="big ghost" id="btnBox"></button>
       </div>
       <p class="g-odds">Kiste 100 <i data-icon="coin"></i>: Gewöhnlich 60 % · Selten 28 % · Episch 10 % · Legendär 2 %<br>Spätestens jede 10. Kiste mindestens Episch · Doppelt = 50 <i data-icon="coin"></i> zurück</p>
+    </div>
+  </div>
+
+  <!-- Shop -->
+  <div class="screen menu" id="shop" hidden>
+    <div class="menu-top garage-top">
+      <button class="pill back" id="btnShopBack"><i data-icon="left"></i> Menü</button>
+      <h2 class="screen-title">Shop</h2>
+      <span class="pill" id="shopCoins"></span>
+    </div>
+    <div class="shop-card">
+      <div class="g-tabs four" id="shopTabs">
+        <button class="g-tab on" data-tab="deals">Angebote</button>
+        <button class="g-tab" data-tab="boxes">Kisten</button>
+        <button class="g-tab" data-tab="boost">Booster</button>
+        <button class="g-tab" data-tab="paint">Lack</button>
+      </div>
+      <div class="shop-body" id="shopBody"></div>
     </div>
   </div>
 

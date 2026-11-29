@@ -12,7 +12,7 @@ const GLASS = 0x35506e;
 const MARK = 0xf4f1e8;
 
 const tmp = new THREE.Color(), tmp2 = new THREE.Color();
-const BIOME_GROUND = [T.GRASS, T.GRASS, T.SAND, T.SNOW];   // Grundboden je Welt (Savanne, Dschungel, Wüste, Eis)
+const BIOME_GROUND = [T.GRASS, T.GRASS, T.SAND, T.SNOW, T.GRASS];   // Grundboden je Welt (Savanne, Dschungel, Wüste, Eis, Prärie)
 const blendHex = (a, b, t) => tmp.setHex(a).lerp(tmp2.setHex(b), t).getHex();
 const shade = (hex, f) => tmp.setHex(hex).multiplyScalar(f).getHex();
 
@@ -72,6 +72,15 @@ function buildGround(c) {
         const dx = ((n * 37 + d.c * 97) % 10) / 10 * 1.6 - 0.8, dz = ((n * 53 + d.c * 71) % 10) / 10 * 1.6 - 0.8;
         q.box(x + dx, 0, z + dz, 0.25, 0.3, 0.25, cols[(n + Math.floor(d.c * 10)) % cols.length]);
       }
+    } else if (d.kind === 'wildflowers') {
+      const cols = [0xffe14d, 0xffffff, 0xb36bff, 0xff8a3a];
+      for (let n = 0; n < 5; n++) {
+        const dx = ((n * 41 + d.c * 89) % 10) / 10 * 2 - 1, dz = ((n * 59 + d.c * 67) % 10) / 10 * 2 - 1;
+        q.box(x + dx, 0, z + dz, 0.22, 0.35, 0.22, cols[(n + Math.floor(d.c * 7)) % cols.length]);
+      }
+    } else if (d.kind === 'grasstuft') {
+      q.box(x, 0, z, 0.5, 0.45, 0.3, 0x8aa852);
+      q.box(x + 0.3, 0, z + 0.2, 0.3, 0.6, 0.3, 0x96b45c);
     } else if (d.kind === 'drypatch') {
       const col = d.c > 0.5 ? 0xc9ad55 : 0xe2cc7a;
       q.quad(x - 1.0, z - 0.7, x + 1.0, z + 0.7, 0.01, col);
@@ -234,7 +243,54 @@ function lodge(q, b) {
   q.box(cx - w / 6, 4.45, cz - d / 6, w * 0.6, 0.3, d * 0.6, 0x6b8a44);
 }
 
-const BUILD = { city: cityBuilding, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge };
+// Prärie: rote Scheune mit Satteldach (in Stufen), weißen Kanten und Silo
+function farmhouse(q, b) {
+  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
+  const w = b.w - 2.0, d = b.d - 1.4, h = 4.2;
+  const red = 0xb5442f, white = 0xf2efe6, roof = 0x4a3a32;
+  q.box(cx - 1, 0, cz, w, h, d, red);
+  for (let k = 0; k < 4; k++) q.box(cx - 1, h + k * 0.7, cz, w + 0.4 - k * (w / 4), 0.7, d + 0.4, k === 3 ? white : roof);
+  q.box(cx - 1, 0, cz + d / 2 + 0.02, 2.6, 3.0, 0.08, white);                 // Scheunentor mit Kreuz
+  q.box(cx - 1, 0, cz + d / 2 + 0.06, 2.2, 2.6, 0.06, 0x8a2f22);
+  q.box(cx - 1, 1.3, cz + d / 2 + 0.1, 2.4, 0.2, 0.05, white);
+  q.box(cx - 1, h - 0.3, cz + d / 2 + 0.02, w, 0.3, 0.08, white);
+  // Silo
+  const sx = cx + w / 2 + 0.4;
+  q.box(sx, 0, cz - d / 4, 2.2, 7.0, 2.2, 0xcfd4dc);
+  q.box(sx, 0, cz - d / 4, 1.6, 7.0, 2.4, 0xc4c9d1);
+  q.box(sx, 7.0, cz - d / 4, 1.8, 0.8, 1.8, 0x9aa1ab);
+  q.box(sx, 7.8, cz - d / 4, 1.0, 0.5, 1.0, 0x9aa1ab);
+}
+
+// Prärie: Holz-Windrad (Gitterturm + Rad aus Flügeln + Wetterfahne)
+function windmill(q, b) {
+  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
+  const wood = 0x8b6a3a, dark = 0x5a4428;
+  const H = 9;
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    for (let k = 0; k < 6; k++) {                       // schräge Beine aus Stufen
+      const t = k / 6, o = 1.4 * (1 - t) + 0.35;
+      q.box(cx + sx * o, k * (H / 6), cz + sz * o, 0.3, H / 6 + 0.05, 0.3, wood);
+    }
+  }
+  for (const y of [2, 4.5, 7]) {                        // Querstreben
+    const o = 1.4 * (1 - y / H) + 0.35;
+    q.box(cx, y, cz - o, o * 2, 0.18, 0.18, dark); q.box(cx, y, cz + o, o * 2, 0.18, 0.18, dark);
+    q.box(cx - o, y, cz, 0.18, 0.18, o * 2, dark); q.box(cx + o, y, cz, 0.18, 0.18, o * 2, dark);
+  }
+  q.box(cx, H, cz, 1.0, 0.8, 1.6, dark);                // Nabe/Gehäuse
+  // Rad: Flügel im Kreis (feste Stellung)
+  for (let k = 0; k < 8; k++) {
+    const a = k / 8 * Math.PI * 2;
+    q.box(cx + Math.cos(a) * 1.6, H + 0.4 + Math.sin(a) * 1.6 - 0.25, cz + 1.0, 0.5, 0.5, 0.12, k % 2 ? 0xe9e2d0 : 0xd8cfb8);
+    q.box(cx + Math.cos(a) * 0.9, H + 0.4 + Math.sin(a) * 0.9 - 0.1, cz + 0.95, 0.25, 0.25, 0.1, 0xb0a890);
+  }
+  q.box(cx, H + 0.2, cz - 1.6, 0.15, 0.15, 2.2, dark);  // Fahne
+  q.box(cx, H - 0.4, cz - 2.6, 0.1, 1.4, 1.2, 0xb5442f);
+  q.box(cx + 1.4, 0, cz + 1.4, 1.6, 1.0, 1.6, 0x8a9aa8); // Wassertrog
+}
+
+const BUILD = { farmhouse, windmill, city: cityBuilding, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge };
 
 // ---------------------------------------------------------------- Einzel-Hindernisse
 function obstacle(q, t) {
@@ -337,6 +393,31 @@ function obstacle(q, t) {
       q.box(x + 0.5 * s, 1.4 * s, z - 0.2 * s, 1.6 * s, 1.1 * s, 1.5 * s, 0xaaa092);
       q.box(x - 0.8 * s, 0, z + 0.9 * s, 1.3 * s, 0.9 * s, 1.2 * s, 0x8c8275);
       q.box(x + 0.3 * s, 2.5 * s, z - 0.1 * s, 0.9 * s, 0.6 * s, 0.8 * s, 0xb5ab9c);
+      break;
+    case 'oak':
+      // einzelne, breite Eiche
+      q.box(x, 0, z, 0.8 * s, 2.6 * s, 0.8 * s, 0x6b4a2e);
+      q.box(x + 0.5 * s, 2.0 * s, z, 1.2 * s, 0.4 * s, 0.4 * s, 0x6b4a2e);
+      q.box(x, 2.4 * s, z, 4.4 * s, 2.0 * s, 4.0 * s, 0x5a8f3a);
+      q.box(x + 0.6 * s, 3.8 * s, z - 0.4 * s, 3.2 * s, 1.4 * s, 3.0 * s, 0x6aa244);
+      q.box(x - 1.2 * s, 3.0 * s, z + 1.0 * s, 1.8 * s, 1.2 * s, 1.6 * s, 0x6aa244);
+      break;
+    case 'boulder':
+      q.box(x, 0, z, 2.4 * s, 1.5 * s, 2.0 * s, 0x9a9890);
+      q.box(x - 0.3 * s, 1.4 * s, z + 0.2 * s, 1.6 * s, 0.6 * s, 1.4 * s, 0xaaa8a0);
+      q.box(x + 0.5 * s, 0, z - 0.8 * s, 1.0 * s, 0.6 * s, 0.9 * s, 0x6f8a48);   // Moos
+      break;
+    case 'cairn':
+      // Steinmännchen
+      q.box(x, 0, z, 1.6 * s, 0.6 * s, 1.4 * s, 0x8f8c84);
+      q.box(x + 0.1 * s, 0.6 * s, z, 1.2 * s, 0.5 * s, 1.0 * s, 0xa19e95);
+      q.box(x - 0.1 * s, 1.1 * s, z + 0.1 * s, 0.9 * s, 0.45 * s, 0.8 * s, 0x8f8c84);
+      q.box(x, 1.55 * s, z, 0.6 * s, 0.4 * s, 0.55 * s, 0xb0ada4);
+      break;
+    case 'shrub':
+      q.box(x, 0, z, 2.0 * s, 1.0 * s, 1.8 * s, 0x6f9a44);
+      q.box(x + 0.3 * s, 0.8 * s, z - 0.2 * s, 1.3 * s, 0.6 * s, 1.2 * s, 0x7fae4c);
+      q.box(x - 0.5 * s, 0.7 * s, z + 0.5 * s, 0.3, 0.3, 0.3, 0xffe14d);
       break;
     case 'deadtree':
       q.box(x, 0, z, 0.4 * s, 2.6 * s, 0.4 * s, 0x8a7a66);

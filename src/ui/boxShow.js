@@ -467,6 +467,12 @@ export function createBoxShow(root, { onPreview, onFinish, shake }) {
       if (!three) setup(); else root.prepend(three.canvas);
       root.insertBefore(three.canvas, root.querySelector('.bx-hint'));
       resize();
+      // Goldkiste: goldene Planken statt Holz
+      const gold = res.kind === 'gold';
+      three.mats.wood.color.setHex(gold ? 0xe8a91e : 0x9a6638);
+      three.mats.woodLight.color.setHex(gold ? 0xffc93c : 0xb37a45);
+      three.mats.woodDark.color.setHex(gold ? 0xb07a10 : 0x6b4426);
+      for (const m of [three.mats.wood, three.mats.woodLight, three.mats.woodDark]) { m.metalness = gold ? 0.7 : 0; m.roughness = gold ? 0.3 : 0.85; m.emissive.setHex(gold ? 0x3a2600 : 0x000000); }
       buildCrate();
       setGlow('#ffffff', 0.25);
       three.beam.material.opacity = 0;

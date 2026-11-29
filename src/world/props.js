@@ -7,6 +7,17 @@ import { CHUNK_M } from './tiles.js';
 // Grafik: pro Art ein InstancedMesh (ein Zeichenbefehl je Art).
 
 const KINDS = {
+  fence: {
+    r: 1.1, colors: [0xc9a46a, 0xa8834f],
+    draw: q => {
+      q.box(0, 0, -1.7, 0.2, 1.2, 0.2, 0xa8834f); q.box(0, 0, 0, 0.2, 1.2, 0.2, 0xa8834f); q.box(0, 0, 1.7, 0.2, 1.2, 0.2, 0xa8834f);
+      q.box(0, 0.4, 0, 0.12, 0.15, 3.8, 0xc9a46a); q.box(0, 0.85, 0, 0.12, 0.15, 3.8, 0xc9a46a);
+    },
+  },
+  hay: {
+    r: 0.8, colors: [0xe8c547, 0xd4ad34],
+    draw: q => { q.box(0, 0, 0, 1.4, 1.2, 1.4, 0xe8c547); q.box(0, 0.5, 0, 1.42, 0.14, 1.42, 0xc99a2e); q.box(0, 0, 0, 0.14, 1.22, 1.42, 0xc99a2e); },
+  },
   tallgrass: {
     r: 0.6, colors: [0xd8c068, 0xb8a050],
     draw: q => {

@@ -11,6 +11,9 @@ const DEFAULTS = () => ({
   selected: 'knubbel',
   boxesSincePity: 0,
   upgrades: {},          // { autoId: { engine, handling, armor } }
+  boosters: {},          // { shield, magnet, double }: Anzahl gekaufter Booster
+  paints: [0],           // gekaufte Lackfarben (0 = Original)
+  carPaint: {},          // { autoId: Farbe }
   stats: { runs: 0, copsDestroyed: 0, timePlayed: 0, coinsCollected: 0 },
   settings: { sound: true, shake: true },
 });

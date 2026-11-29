@@ -16,9 +16,9 @@ export const T = {
 };
 
 // Themenwelten (als Zahl pro Kachel gespeichert)
-export const BIOME = { SAVANNA: 0, JUNGLE: 1, DESERT: 2, ICE: 3 };
-export const BIOME_KEY = ['savanna', 'jungle', 'desert', 'ice'];
-export const BIOME_NAME = ['Savanne', 'Dschungel', 'Wüste', 'Eiswelt'];
+export const BIOME = { SAVANNA: 0, JUNGLE: 1, DESERT: 2, ICE: 3, PRAIRIE: 4 };
+export const BIOME_KEY = ['savanna', 'jungle', 'desert', 'ice', 'prairie'];
+export const BIOME_NAME = ['Savanne', 'Dschungel', 'Wüste', 'Eiswelt', 'Prärie'];
 
 // Untergrund-Werte: grip = Haftung, drag = Bremswirkung, speedMul = Anteil vom Höchsttempo
 export const GROUND = {
@@ -35,6 +35,7 @@ export const GROUND = {
 // Sonderfälle je Welt
 export const ICE_ROAD = { grip: 0.75, drag: 1, speedMul: 1 };              // Straßen in der Eiswelt sind glatt
 export const JUNGLE_GROUND = { grip: 0.75, drag: 6, speedMul: 0.78 };     // dichter, matschiger Boden
+export const PRAIRIE_GROUND = { grip: 0.85, drag: 2.5, speedMul: 0.92 };  // kurzes Gras: fast so schnell wie die Piste
 
 // Bodenfarben je Welt [Ton A, Ton B] (leichtes Schachbrett)
 export const GROUND_COLOR = [
@@ -62,6 +63,12 @@ export const GROUND_COLOR = [
     [T.PLAZA]: [0xe6edf3, 0xdee7ee], [T.GRASS]: [0xe9f1f6, 0xe2ebf1], [T.WATER]: [0x2f6fa8, 0x2c69a0],
     [T.SAND]: [0xeed39a, 0xe8cb8e], [T.SNOW]: [0xf6fafc, 0xedf3f7], [T.ICE]: [0xa9dcf2, 0x9fd5ee],
   },
+  // Prärie: grün-goldenes Grasland, helle Erdpisten
+  {
+    [T.ROAD]: [0x9c7a50, 0x9c7a50], [T.WALK]: [0xb4b86e, 0xadb166], [T.LOT]: [0x9a8a64, 0x9a8a64],
+    [T.PLAZA]: [0xb8a878, 0xb0a070], [T.GRASS]: [0xa9c46a, 0xa1bc62], [T.WATER]: [0x4f9fc9, 0x4b98c1],
+    [T.SAND]: [0xd9c48a, 0xd2bd82], [T.SNOW]: [0xf4f8fb, 0xe9f0f5], [T.ICE]: [0xbfe6f5, 0xb3def0],
+  },
 ];
 
 // Himmel, Nebel und Licht je Welt (wird beim Fahren weich überblendet)
@@ -70,4 +77,5 @@ export const ATMOSPHERE = [
   { sky: 0x8fcfa8, sun: 0xfff6c8, sunI: 1.6, hemiSky: 0xd8ffe0, hemiGround: 0x3f5a2a, hemiI: 1.2, fogNear: 105, fogFar: 230 },   // Dschungel
   { sky: 0xf7c98c, sun: 0xffdca0, sunI: 2.2, hemiSky: 0xfff0d6, hemiGround: 0xb08850, hemiI: 1.1, fogNear: 125, fogFar: 260 },   // Wüste
   { sky: 0xcfe4f2, sun: 0xf2f7ff, sunI: 1.7, hemiSky: 0xf2f8ff, hemiGround: 0x8aa0b4, hemiI: 1.3, fogNear: 100, fogFar: 230 },   // Eiswelt
+  { sky: 0x9fd2f2, sun: 0xfff6e0, sunI: 2.0, hemiSky: 0xe6f6ff, hemiGround: 0x7a8a4a, hemiI: 1.15, fogNear: 140, fogFar: 280 },  // Prärie
 ];

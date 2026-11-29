@@ -61,6 +61,19 @@ const PATHS = {
   gear: `<path d="M10.2 2.6h3.6l.5 2.4 1.8.8 2-1.4 2.6 2.6-1.4 2 .8 1.8 2.4.5v3.6l-2.4.5-.8 1.8 1.4 2-2.6 2.6-2-1.4-1.8.8-.5 2.4h-3.6l-.5-2.4-1.8-.8-2 1.4-2.6-2.6 1.4-2-.8-1.8-2.4-.5v-3.6l2.4-.5.8-1.8-1.4-2 2.6-2.6 2 1.4 1.8-.8z" fill="#cfd4dc" ${S}/>
     <circle cx="12" cy="12" r="3.2" fill="#fff8ec" ${S}/>`,
   wrench: `<path d="M14.6 3.2a5 5 0 0 0-4.8 6.6l-6.4 6.4a1.9 1.9 0 0 0 2.7 2.7l6.4-6.4a5 5 0 0 0 6.6-4.8l-3 3-2.6-.6-.6-2.6z" fill="#cfd4dc" ${S}/>`,
+  bag: `<path d="M5 8.5h14l-1.2 11.2a1.6 1.6 0 0 1-1.6 1.4H7.8a1.6 1.6 0 0 1-1.6-1.4z" fill="#ff6d4f" ${S}/>
+    <path d="M8.6 10.6V7.2a3.4 3.4 0 0 1 6.8 0v3.4" fill="none" ${S} stroke-width="2"/>
+    <path d="M7.6 12.5h8.8" stroke="#ffd0c8" stroke-width="1.6" stroke-linecap="round"/>`,
+  shield: `<path d="M12 2.6 4.6 5.4v5.8c0 4.6 3.1 8.2 7.4 10.2 4.3-2 7.4-5.6 7.4-10.2V5.4z" fill="#2f9d4a" ${S}/>
+    <path d="M12 5.2v13.6M7.2 7.4c0 3.8.6 6.6 4.8 9" stroke="#bff0c8" stroke-width="1.6" fill="none" stroke-linecap="round"/>`,
+  magnet: `<path d="M5 4.5h4.4v8a2.6 2.6 0 0 0 5.2 0v-8H19v8a7 7 0 0 1-14 0z" fill="#e53935" ${S}/>
+    <path d="M5 4.5h4.4v3.4H5zM14.6 4.5H19v3.4h-4.4z" fill="#cfd4dc" ${S}/>`,
+  coin2: `<circle cx="9" cy="13" r="6.6" fill="#e0a420" ${S}/>
+    <circle cx="14.6" cy="10.4" r="6.6" fill="#ffc93c" ${S}/>
+    <path d="M12.6 7.6h3.2M14.2 7.6v5.8" stroke="#8a5a00" stroke-width="1.8" stroke-linecap="round"/>`,
+  paint: `<path d="M13.6 3.2 20.8 10.4l-7.6 7.6-7.2-7.2z" fill="#9b4dff" ${S}/>
+    <path d="M6 10.8 3.6 13.2c-1 1 .2 3.6 1.8 3.4l1.2 4.2 2.6-.8-.8-4" fill="#c9a0ff" ${S}/>
+    <path d="M10.8 6.4l6.8 6.8" stroke="#e8d6ff" stroke-width="1.6" stroke-linecap="round"/>`,
   star: `<path d="M12 2.4l2.9 6.2 6.7.8-5 4.6 1.4 6.7L12 17.3l-6 3.4 1.4-6.7-5-4.6 6.7-.8z" fill="#ffc93c" ${S}/>`,
 };
 

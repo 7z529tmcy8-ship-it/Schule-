@@ -1,5 +1,5 @@
 import { generateChunk, startTile } from './chunkGen.js';
-import { T, TILE, CHUNK, CHUNK_M, GROUND, ICE_ROAD, JUNGLE_GROUND, BIOME } from './tiles.js';
+import { T, TILE, CHUNK, CHUNK_M, GROUND, ICE_ROAD, JUNGLE_GROUND, PRAIRIE_GROUND, BIOME } from './tiles.js';
 
 // Welt-Daten: erzeugt Chunks bei Bedarf und beantwortet Fragen wie
 // "Welche Kachel liegt hier?" oder "Welche Hindernisse sind in der Nähe?"
@@ -40,6 +40,7 @@ export function createWorld(seed) {
       const t = tileInfo(x, z);
       if (t.type === T.ROAD && t.biome === BIOME.ICE) return ICE_ROAD;
       if (t.type === T.GRASS && t.biome === BIOME.JUNGLE) return JUNGLE_GROUND;
+      if (t.type === T.GRASS && t.biome === BIOME.PRAIRIE) return PRAIRIE_GROUND;
       return GROUND[t.type];
     },
     biomeAt: (x, z) => tileInfo(x, z).biome,

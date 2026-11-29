@@ -22,16 +22,19 @@ import { icon, hydrateIcons } from './ui/icons.js';
 import { createBoxShow } from './ui/boxShow.js';
 import { sfx } from './audio/sfx.js';
 import { createWeather } from './fx/weather.js';
+import { createTumbleweeds } from './fx/tumbleweeds.js';
 import { ATMOSPHERE } from './world/tiles.js';
 import { loadSave, writeSave } from './meta/save.js';
 import { GARAGE_ORDER, TIERS, ensureGarage, buyCar, openBox, priceOf, statBars, BOX_PRICE, BOX_REFUND,
-  UPGRADES, UPGRADE_MAX, levelsOf, upgradeCost, buyUpgrade, tunedType } from './meta/garage.js';
+  UPGRADES, UPGRADE_MAX, levelsOf, upgradeCost, buyUpgrade, tunedType,
+  GOLD_BOX_PRICE, GOLD_ODDS, BOX_ODDS, BOOSTERS, BOOSTER_MAX, buyBooster, PAINTS, buyPaint, dailyDeal, buyDeal } from './meta/garage.js';
 
 hydrateIcons();
 const $ = id => document.getElementById(id);
 const ui = {
   hud: $('hud'), fps: $('fps'), hint: $('hint'), score: $('score'), coins: $('coins'),
-  records: $('records'), result: $('result'), mainMenu: $('mainMenu'), garage: $('garage'), settings: $('settings'),
+  records: $('records'), result: $('result'), mainMenu: $('mainMenu'), garage: $('garage'), settings: $('settings'), shop: $('shop'),
+  boosts: $('boosts'),
   busted: $('busted'), sirens: $('sirens'), heatfill: $('heatfill'), banner: $('banner'), hpbar: $('hpbar'), hpfill: $('hpfill'), hptext: $('hptext'), hitFlash: $('hitFlash'),
   sideL: $('sideL'), sideR: $('sideR'),
   pause: $('pause'), wrecked: $('wrecked'),
@@ -76,6 +79,7 @@ const wanted = createWanted(level => showLevelUp(level));
 const coins = createCoins(view.scene, () => world, { magnet: CFG.coins.magnet });
 const props = createProps(view.scene, () => world);
 const weather = createWeather(view.scene);
+const tumbleweeds = createTumbleweeds(view.scene, particles);
 const save = loadSave();
 ensureGarage(save);
 writeSave(save);
@@ -105,7 +109,7 @@ function newRun(seed = newSeed()) {
   player = createVehicle(type, s.x, s.z, s.yaw);
   runTime = 0; distance = 0; copsDestroyed = 0; updateBusted();
   score = 0; runCoins = 0; combo = 0; lastKill = -99; nearMisses = 0; bestCombo = 0;
-  coins.reset(); props.reset(); updateScoreHud(true);
+  coins.reset(); props.reset(); tumbleweeds.clear(); updateScoreHud(true);
   cam.snap(player);
   worldView.update(player.x, player.z, 99);   // Startbereich komplett bauen
   warmup = 3;
@@ -119,13 +123,28 @@ function setPlayerMesh() {
   view.scene.add(playerMesh.group);
 }
 
+// ---------- Booster (im Shop gekauft, gelten für eine Runde) ----------
+let boost = { shield: false, magnet: false, double: false };
+const runMaxHp = () => Math.round(type.hp * (boost.shield ? 1.5 : 1));
+function useBoosters() {
+  boost = { shield: false, magnet: false, double: false };
+  for (const b of BOOSTERS) {
+    if ((save.boosters[b.key] ?? 0) > 0) { save.boosters[b.key]--; boost[b.key] = true; }
+  }
+  writeSave(save);
+  coins.setMagnet(boost.magnet ? 4 : CFG.coins.magnet);
+  player.hp = runMaxHp();
+  lastHp = -1; updateHp();
+  ui.boosts.innerHTML = BOOSTERS.filter(b => boost[b.key]).map(b => icon(b.icon)).join('');
+}
+
 // ---------- Schaden ----------
 let lastHp = -1;
 function updateHp() {
   const hp = Math.max(0, Math.round(player.hp));
   if (hp === lastHp) return;
   lastHp = hp;
-  const f = hp / type.hp;
+  const f = hp / runMaxHp();
   ui.hpfill.style.transform = `scaleX(${f})`;
   ui.hptext.textContent = hp;
   ui.hpbar.classList.toggle('mid', f <= 0.6 && f > 0.3);
@@ -331,11 +350,11 @@ function update(dt) {
     if (impact > 0) hit(impactDamage(impact), impact);
     if (impact > 8) particles.sparks(player.x, player.z, 5);
     runTime += dt;
-    if (type.regen && player.hp < type.hp) { player.hp = Math.min(type.hp, player.hp + type.regen * dt); updateHp(); }
+    if (type.regen && player.hp < runMaxHp()) { player.hp = Math.min(runMaxHp(), player.hp + type.regen * dt); updateHp(); }
     score += CFG.score.perSecond * (wanted.level + 1) * dt;
     wanted.update(dt);
     for (const c of coins.collect(player)) {
-      runCoins++;
+      runCoins += boost.double ? 2 : 1;
       particles.sparks(c.x, c.z, 5);
     }
     distance += Math.hypot(player.x - px, player.z - pz);
@@ -379,6 +398,10 @@ function update(dt) {
       if (v === player && state === 'play') score += PROP_POINTS * (wanted.level + 1);
     }
   }
+
+  // Steppenläufer (Prärie)
+  const weeds = tumbleweeds.update(dt, player, all, world.biomeAt(player.x, player.z), world);
+  if (weeds && state === 'play') score += 2 * weeds * (wanted.level + 1);
 
   // Durch Wasser fahren: Auto taucht etwas ein, es spritzt
   for (const v of all) {
@@ -577,6 +600,17 @@ $('btnBuy').addEventListener('click', () => {
   if (buyCar(save, GARAGE_ORDER[gIdx])) { selectIfOwned(); writeSave(save); previewCar(GARAGE_ORDER[gIdx]); renderGarage(); cam.addShake(0.3); sfx.unlock(); sfx.fanfare(0); }
 });
 
+let boxOrigin = 'garage';
+function openCrate(kind) {
+  sfx.unlock();
+  const r = openBox(save, Math.random, kind);
+  if (!r) return;
+  writeSave(save);
+  const t = VEHICLES[r.id], tier = TIERS[r.tier];
+  boxOrigin = menuView;
+  ui.garage.hidden = ui.shop.hidden = true;
+  boxShow.open({ ...r, name: t.name, tierName: tier.name, color: tier.color, refund: BOX_REFUND });
+}
 const boxShow = createBoxShow($('boxShow'), {
   onPreview: id => { gIdx = GARAGE_ORDER.indexOf(id); previewCar(id); },
   shake: a => cam.addShake(a),
@@ -585,18 +619,99 @@ const boxShow = createBoxShow($('boxShow'), {
     selectIfOwned();
     previewCar(r.id);
     if (act === 'drive') startDriving();
-    else showScreen('garage');
+    else showScreen(boxOrigin === 'shop' ? 'shop' : 'garage');
   },
 });
-$('btnBox').addEventListener('click', () => {
-  sfx.unlock();
-  const r = openBox(save);
-  if (!r) return;
-  writeSave(save);
-  const t = VEHICLES[r.id], tier = TIERS[r.tier];
-  ui.garage.hidden = true;
-  boxShow.open({ ...r, name: t.name, tierName: tier.name, color: tier.color, refund: BOX_REFUND });
+$('btnBox').addEventListener('click', () => openCrate('wood'));
+
+// ---------- Shop ----------
+let shopTab = 'deals';
+const pct = odds => odds.map(([t, p]) => `${TIERS[t].name} ${Math.round(p * 100)} %`).join(' · ');
+function buyBtn(act, price, extra = '', disabled = false) {
+  return `<button class="shop-buy" data-buy="${act}" ${extra} ${disabled || save.coins < price ? 'disabled' : ''}>${fmt(price)} ${icon('coin')}</button>`;
+}
+
+function renderShop() {
+  $('shopCoins').innerHTML = `${icon('coin')} ${fmt(save.coins)}`;
+  for (const b of document.querySelectorAll('#shopTabs .g-tab')) b.classList.toggle('on', b.dataset.tab === shopTab);
+  const body = $('shopBody');
+  if (shopTab === 'deals') {
+    const d = dailyDeal(save);
+    const deal = d ? (() => {
+      const t = VEHICLES[d.id], tier = TIERS[t.tier];
+      return `<div class="shop-item hot">
+        <div class="si-icon">${icon('star')}</div>
+        <div class="si-text"><span class="si-tag" style="background:${tier.color}">${tier.name}</span>
+          <strong>${t.name}</strong><small><span class="old">${fmt(priceOf(d.id))}</span> −30 % · nur heute</small></div>
+        ${buyBtn('deal', d.price)}</div>`;
+    })() : `<p class="shop-note">Du hast schon alle Autos – stark!</p>`;
+    body.innerHTML = `<p class="paint-head">Tagesangebot</p>${deal}
+      <div class="shop-item"><div class="si-icon">${icon('gift')}</div>
+        <div class="si-text"><strong>Goldkiste</strong><small>Keine gewöhnlichen Autos</small></div>${buyBtn('gold', GOLD_BOX_PRICE)}</div>
+      <p class="shop-note">Morgen gibt es ein neues Tagesangebot.</p>`;
+  } else if (shopTab === 'boxes') {
+    body.innerHTML = `
+      <div class="shop-item"><div class="si-icon">${icon('gift')}</div>
+        <div class="si-text"><strong>Holzkiste</strong><small>${pct(BOX_ODDS)}</small></div>${buyBtn('wood', BOX_PRICE)}</div>
+      <div class="shop-item hot"><div class="si-icon">${icon('gift')}</div>
+        <div class="si-text"><strong>Goldkiste</strong><small>${pct(GOLD_ODDS)}</small></div>${buyBtn('gold', GOLD_BOX_PRICE)}</div>
+      <p class="shop-note">Spätestens jede 10. Kiste ist mindestens Episch · Doppelte Autos = ${BOX_REFUND} Münzen zurück · nur Spielmünzen</p>`;
+  } else if (shopTab === 'boost') {
+    body.innerHTML = BOOSTERS.map(b => {
+      const have = save.boosters[b.key] ?? 0;
+      return `<div class="shop-item"><div class="si-icon">${icon(b.icon)}</div>
+        <div class="si-text"><strong>${b.name}</strong><small>${b.desc}</small><small>Vorrat: <b>${have}</b> / ${BOOSTER_MAX}</small></div>
+        ${buyBtn('boost', b.price, `data-key="${b.key}"`, have >= BOOSTER_MAX)}</div>`;
+    }).join('') + `<p class="shop-note">Booster werden beim nächsten Losfahren automatisch benutzt (je einer pro Runde).</p>`;
+  } else {
+    const id = save.selected, cur = save.carPaint[id] ?? 0;
+    body.innerHTML = `<p class="paint-head">Lackierung für: ${VEHICLES[id].name}</p>
+      <div class="paint-grid">${PAINTS.map(pt => {
+        const owned = save.paints.includes(pt.hex);
+        const style = pt.hex ? `background:#${pt.hex.toString(16).padStart(6, '0')}` : '';
+        return `<button class="swatch${pt.hex ? '' : ' original'}${cur === pt.hex ? ' cur' : ''}" data-paint="${pt.hex}" style="${style}" aria-label="${pt.name}">
+          ${owned ? '' : `<span class="lock">${fmt(pt.price)}</span>`}</button>`;
+      }).join('')}</div>
+      <p class="shop-note">Gekaufte Farben kannst du für alle deine Autos benutzen. Das gewählte Auto änderst du in der Garage.</p>`;
+  }
+}
+
+$('shopTabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-tab]');
+  if (!b) return;
+  shopTab = b.dataset.tab; sfx.click(); renderShop();
 });
+$('shopBody').addEventListener('click', e => {
+  const sw = e.target.closest('[data-paint]');
+  if (sw) {
+    const hex = Number(sw.dataset.paint);
+    if (!save.paints.includes(hex)) {
+      if (!buyPaint(save, hex)) return;
+      sfx.unlock(); sfx.coin(); sfx.fanfare(0);
+    } else sfx.click();
+    if (hex) save.carPaint[save.selected] = hex; else delete save.carPaint[save.selected];
+    writeSave(save);
+    previewCar(save.selected);
+    cam.addShake(0.2);
+    renderShop();
+    return;
+  }
+  const b = e.target.closest('[data-buy]');
+  if (!b || b.disabled) return;
+  const act = b.dataset.buy;
+  if (act === 'wood' || act === 'gold') { openCrate(act); return; }
+  if (act === 'deal') {
+    const id = buyDeal(save);
+    if (!id) return;
+    save.selected = id; writeSave(save);
+    sfx.unlock(); sfx.fanfare(2); cam.addShake(0.4);
+    previewCar(id);
+  }
+  if (act === 'boost' && buyBooster(save, b.dataset.key)) { writeSave(save); sfx.unlock(); sfx.coin(); }
+  renderShop();
+});
+$('btnShop').addEventListener('click', () => { sfx.unlock(); sfx.click(); showScreen('shop'); });
+$('btnShopBack').addEventListener('click', () => { sfx.click(); showScreen('main'); });
 
 // Startmenü
 function showRecords() {
@@ -604,6 +719,10 @@ function showRecords() {
     `<span class="pill">${icon('coin')} ${fmt(save.coins)}</span>` +
     (save.bestLevel > 1 ? `<span class="pill">${icon('siren')} Stufe ${save.bestLevel}</span>` : '');
   $('playCar').textContent = `mit ${VEHICLES[save.selected].name}`;
+  // Hinweis-Punkt am Shop-Knopf: Tagesangebot ist bezahlbar
+  const d = dailyDeal(save);
+  $('shopBadge').hidden = !(d && save.coins >= d.price);
+  $('shopBadge').textContent = '!';
 }
 
 function showScreen(name) {
@@ -611,6 +730,8 @@ function showScreen(name) {
   ui.mainMenu.hidden = name !== 'main';
   ui.garage.hidden = name !== 'garage';
   ui.settings.hidden = name !== 'settings';
+  ui.shop.hidden = name !== 'shop';
+  if (name === 'shop') { if (previewId !== save.selected) previewCar(save.selected); renderShop(); }
   if (name === 'main') {
     if (previewId !== save.selected) { gIdx = GARAGE_ORDER.indexOf(save.selected); previewCar(save.selected); }
     showRecords();
@@ -666,7 +787,8 @@ function startDriving() {
     previewCar(save.selected);        // mit Tuning-Werten des gewählten Autos losfahren
   }
   if (state === 'wrecked') newRun();
-  ui.mainMenu.hidden = ui.garage.hidden = ui.settings.hidden = true;
+  useBoosters();
+  ui.mainMenu.hidden = ui.garage.hidden = ui.settings.hidden = ui.shop.hidden = true;
   ui.wrecked.hidden = true;
   ui.hud.hidden = false;
   state = 'play';
