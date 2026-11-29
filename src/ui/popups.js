@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-// Kurze Text-Einblendungen an einer Stelle in der Welt ("+30 ×2", "+1 🪙" …)
+// Kurze Text-Einblendungen an einer Stelle in der Welt ("+30 ×2", "+1 Münze" …)
 export function createPopups(container, camera) {
   const v = new THREE.Vector3();
   return {

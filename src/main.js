@@ -19,9 +19,13 @@ import { createShells } from './police/shells.js';
 import { createCoins } from './world/coins.js';
 import { createProps, PROP_POINTS } from './world/props.js';
 import { createPopups } from './ui/popups.js';
+import { icon, hydrateIcons } from './ui/icons.js';
+import { createBoxShow } from './ui/boxShow.js';
+import { sfx } from './audio/sfx.js';
 import { loadSave, writeSave } from './meta/save.js';
-import { GARAGE_ORDER, TIERS, ensureGarage, buyCar, openBox, priceOf, statBars, BOX_PRICE } from './meta/garage.js';
+import { GARAGE_ORDER, TIERS, ensureGarage, buyCar, openBox, priceOf, statBars, BOX_PRICE, BOX_REFUND } from './meta/garage.js';
 
+hydrateIcons();
 const $ = id => document.getElementById(id);
 const ui = {
   hud: $('hud'), fps: $('fps'), hint: $('hint'), score: $('score'), coins: $('coins'), combo: $('combo'),
@@ -129,7 +133,7 @@ function updateWantedHud() {
     lastLevelShown = wanted.level;
     const max = 6;
     ui.sirens.innerHTML = Array.from({ length: max }, (_, i) =>
-      `<span class="${i <= wanted.level ? 'on' : ''}${i >= wanted.maxLevel ? ' locked' : ''}">🚨</span>`).join('');
+      `<span class="${i <= wanted.level ? 'on' : ''}${i >= wanted.maxLevel ? ' locked' : ''}">${icon('siren')}</span>`).join('');
   }
   ui.heatfill.style.transform = `scaleX(${wanted.progress})`;
 }
@@ -147,14 +151,14 @@ function showLevelUp(level) {
   cam.addShake(0.4);
 }
 
-function updateBusted() { ui.busted.textContent = `🚓 ${copsDestroyed}`; }
+function updateBusted() { ui.busted.innerHTML = `${icon('cop')} ${copsDestroyed}`; }
 
 // ---------- Punkte und Münzen ----------
 let shownScore = -1, shownCoins = -1;
 function updateScoreHud(force) {
   const s = Math.floor(score);
   if (force || s !== shownScore) { ui.score.textContent = fmt(s); shownScore = s; }
-  if (force || runCoins !== shownCoins) { ui.coins.textContent = `🪙 ${runCoins}`; shownCoins = runCoins; }
+  if (force || runCoins !== shownCoins) { ui.coins.innerHTML = `${icon('coin')} ${runCoins}`; shownCoins = runCoins; }
   const comboOn = combo > 1 && runTime - lastKill < CFG.score.comboWindow;
   ui.combo.classList.toggle('on', comboOn);
   if (comboOn) ui.combo.textContent = `Kombo ×${combo}`;
@@ -269,7 +273,7 @@ function hit(damage, impact) {
 
 function wreck(reason = 'crash') {
   state = 'wrecked';
-  $('wreckTitle').textContent = reason === 'sunk' ? 'Versunken! 🌊' : 'Totalschaden! 💥';
+  $('wreckTitle').innerHTML = reason === 'sunk' ? `Versunken! ${icon('wave')}` : `Totalschaden! ${icon('crash')}`;
   loop.setTimeScale(0.25);                      // kurze Zeitlupe
 
   // Ergebnis berechnen und speichern
@@ -291,11 +295,11 @@ function wreck(reason = 'crash') {
   ui.result.innerHTML = `
     <div class="row total"><span>Punkte</span><b>${fmt(final)}${record ? '<span class="new">NEU!</span>' : ''}</b></div>
     <div class="row"><span>Bestwert</span><b>${fmt(save.best)}</b></div>
-    <div class="row"><span>⏱ Zeit</span><b>${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</b></div>
-    <div class="row"><span>🚓 Zerstört</span><b>${copsDestroyed}${bestCombo > 1 ? ` · beste Kombo ×${bestCombo}` : ''}</b></div>
-    <div class="row"><span>🚨 Fahndungsstufe</span><b>${wanted.level + 1}</b></div>
-    <div class="row"><span>🪙 Münzen</span><b>+${runCoins} <small>(+${bonus} Bonus${mulExtra ? `, +${mulExtra} ${type.name}` : ''})</small></b></div>
-    <div class="row"><span>🪙 Kontostand</span><b>${fmt(save.coins)}</b></div>`;
+    <div class="row"><span>${icon('clock')} Zeit</span><b>${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</b></div>
+    <div class="row"><span>${icon('cop')} Zerstört</span><b>${copsDestroyed}${bestCombo > 1 ? ` · beste Kombo ×${bestCombo}` : ''}</b></div>
+    <div class="row"><span>${icon('siren')} Fahndungsstufe</span><b>${wanted.level + 1}</b></div>
+    <div class="row"><span>${icon('coin')} Münzen</span><b>+${runCoins} <small>(+${bonus} Bonus${mulExtra ? `, +${mulExtra} ${type.name}` : ''})</small></b></div>
+    <div class="row"><span>${icon('coin')} Kontostand</span><b>${fmt(save.coins)}</b></div>`;
 
   ui.hint.classList.add('gone');
   setTimeout(() => {
@@ -331,7 +335,7 @@ function update(dt) {
     for (const c of coins.collect(player)) {
       runCoins++;
       particles.sparks(c.x, c.z, 5);
-      popups.show(c.x, c.z, '+1 🪙', 'coin');
+      popups.show(c.x, c.z, `+1 ${icon('coin')}`, 'coin');
     }
     distance += Math.hypot(player.x - px, player.z - pz);
   }
@@ -361,7 +365,7 @@ function update(dt) {
   // Nagelbänder
   heli.checkStrips(all, (v, dmg) => {
     particles.sparks(v.x, v.z, 8);
-    if (v === player) { if (state === 'play') { hit(dmg, 6); popups.show(v.x, v.z, 'Platten! 🛞'); } }
+    if (v === player) { if (state === 'play') { hit(dmg, 6); popups.show(v.x, v.z, `Platten! ${icon('tire')}`); } }
     else { v.hp -= dmg; if (v.hp <= 0) destroyVehicle(v); }
   });
 
@@ -440,7 +444,7 @@ function previewCar(id) {
 function renderGarage() {
   const id = GARAGE_ORDER[gIdx], t = VEHICLES[id], tier = TIERS[t.tier];
   const owned = save.owned.includes(id);
-  gEl.name.textContent = owned ? t.name : `🔒 ${t.name}`;
+  gEl.name.innerHTML = owned ? t.name : `${icon('lock')} ${t.name}`;
   gEl.tier.textContent = tier.name;
   gEl.tier.style.background = tier.color;
   gEl.count.textContent = `${gIdx + 1} / ${GARAGE_ORDER.length} · ${save.owned.length} freigeschaltet`;
@@ -450,10 +454,10 @@ function renderGarage() {
   gEl.buy.hidden = owned;
   if (!owned) {
     const price = priceOf(id);
-    gEl.buy.textContent = `Kaufen · ${fmt(price)} 🪙`;
+    gEl.buy.innerHTML = `Kaufen · ${fmt(price)} ${icon('coin')}`;
     gEl.buy.disabled = save.coins < price;
   }
-  gEl.box.textContent = `🎁 Kiste · ${BOX_PRICE} 🪙`;
+  gEl.box.innerHTML = `${icon('gift')} Kiste · ${BOX_PRICE} ${icon('coin')}`;
   gEl.box.disabled = save.coins < BOX_PRICE;
   if (type !== t) previewCar(id);
   showRecords();
@@ -475,40 +479,35 @@ function selectIfOwned() {
 $('gPrev').addEventListener('click', () => browse(-1));
 $('gNext').addEventListener('click', () => browse(1));
 $('btnBuy').addEventListener('click', () => {
-  if (buyCar(save, GARAGE_ORDER[gIdx])) { selectIfOwned(); writeSave(save); renderGarage(); cam.addShake(0.3); }
+  if (buyCar(save, GARAGE_ORDER[gIdx])) { selectIfOwned(); writeSave(save); renderGarage(); cam.addShake(0.3); sfx.fanfare(0); }
 });
 
-const boxUi = { screen: $('boxScreen'), anim: $('boxAnim'), result: $('boxResult'), ok: $('btnBoxOk') };
-let boxGot = null;
+const boxShow = createBoxShow($('boxShow'), {
+  onPreview: id => { gIdx = GARAGE_ORDER.indexOf(id); previewCar(id); },
+  shake: a => cam.addShake(a),
+  onFinish(r, act) {
+    ui.start.hidden = false;
+    gIdx = GARAGE_ORDER.indexOf(r.id);
+    selectIfOwned();
+    renderGarage();
+    if (act === 'drive') startDriving();
+  },
+});
 $('btnBox').addEventListener('click', () => {
+  sfx.unlock();
   const r = openBox(save);
   if (!r) return;
   writeSave(save);
-  boxGot = r;
-  boxUi.screen.hidden = false;
-  boxUi.result.innerHTML = '';
-  boxUi.ok.hidden = true;
-  boxUi.anim.className = 'box-anim shake';
-  setTimeout(() => {
-    boxUi.anim.className = 'box-anim open';
-    const t = VEHICLES[r.id], tier = TIERS[r.tier];
-    boxUi.result.innerHTML = `<span class="tier" style="background:${tier.color}">${tier.name}</span><b>${t.name}</b>` +
-      (r.duplicate ? `<span>Hast du schon – ${50} 🪙 zurück</span>` : '<span>NEU freigeschaltet! 🎉</span>');
-    boxUi.ok.hidden = false;
-  }, 1300);
-});
-boxUi.ok.addEventListener('click', () => {
-  boxUi.screen.hidden = true;
-  gIdx = GARAGE_ORDER.indexOf(boxGot.id);
-  selectIfOwned();
-  renderGarage();
+  const t = VEHICLES[r.id], tier = TIERS[r.tier];
+  ui.start.hidden = true;
+  boxShow.open({ ...r, name: t.name, tierName: tier.name, color: tier.color, refund: BOX_REFUND });
 });
 
 // ---------- Bildschirme ----------
 function showRecords() {
   ui.records.innerHTML = save.best > 0
-    ? `<span class="pill">🏆 Bestwert ${fmt(save.best)}</span><span class="pill">🪙 ${fmt(save.coins)}</span>`
-    : `<span class="pill">🪙 ${fmt(save.coins)}</span>`;
+    ? `<span class="pill">${icon('trophy')} Bestwert ${fmt(save.best)}</span><span class="pill">${icon('coin')} ${fmt(save.coins)}</span>`
+    : `<span class="pill">${icon('coin')} ${fmt(save.coins)}</span>`;
 }
 showRecords();
 

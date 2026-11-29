@@ -29,9 +29,9 @@
             <div class="sirens" id="sirens"></div>
             <div class="heatbar"><div class="heatfill" id="heatfill"></div></div>
           </div>
-          <button class="pill btn-pause" id="btnPause" aria-label="Pause">⏸</button>
+          <button class="pill btn-pause" id="btnPause" aria-label="Pause"><i data-icon="pause"></i></button>
         </div>
-        <div class="hud-row"><div class="pill small" id="coins">🪙 0</div><div class="pill small" id="busted">🚓 0</div></div>
+        <div class="hud-row"><div class="pill small" id="coins"></div><div class="pill small" id="busted"></div></div>
       </div>
     </div>
     <div class="pill fps" id="fps" hidden></div>
@@ -50,38 +50,34 @@
     </div>
     <div class="garage-card">
       <div class="g-nav">
-        <button class="g-arrow" id="gPrev" aria-label="Vorheriges Auto">◀</button>
+        <button class="g-arrow" id="gPrev" aria-label="Vorheriges Auto"><i data-icon="left"></i></button>
         <div class="g-title">
           <span class="tier" id="gTier"></span>
           <b id="gName"></b>
           <small id="gCount"></small>
         </div>
-        <button class="g-arrow" id="gNext" aria-label="Nächstes Auto">▶</button>
+        <button class="g-arrow" id="gNext" aria-label="Nächstes Auto"><i data-icon="right"></i></button>
       </div>
       <p class="g-desc" id="gDesc"></p>
       <div class="g-stats" id="gStats"></div>
       <div class="btn-row">
-        <button class="big" id="btnGo">▶ Losfahren</button>
+        <button class="big" id="btnGo"><i data-icon="play"></i> Losfahren</button>
         <button class="big buy" id="btnBuy" hidden></button>
-        <button class="big ghost" id="btnBox">🎁 Kiste</button>
+        <button class="big ghost" id="btnBox"></button>
       </div>
-      <p class="g-odds">Kiste 100 🪙: Gewöhnlich 60 % · Selten 28 % · Episch 10 % · Legendär 2 %<br>Spätestens jede 10. Kiste mindestens Episch · Doppelt = 50 🪙 zurück</p>
+      <p class="g-odds">Kiste 100 <i data-icon="coin"></i>: Gewöhnlich 60 % · Selten 28 % · Episch 10 % · Legendär 2 %<br>Spätestens jede 10. Kiste mindestens Episch · Doppelt = 50 <i data-icon="coin"></i> zurück</p>
     </div>
   </div>
 
-  <!-- Kiste öffnen -->
-  <div class="screen" id="boxScreen" hidden>
-    <div class="box-anim" id="boxAnim">🎁</div>
-    <div class="box-result" id="boxResult"></div>
-    <button class="big" id="btnBoxOk" hidden>Ansehen</button>
-  </div>
+  <!-- Kiste öffnen (Inhalt baut src/ui/boxShow.js) -->
+  <div class="boxshow" id="boxShow" hidden></div>
 
   <!-- Totalschaden -->
   <div class="screen" id="wrecked" hidden>
-    <h2 id="wreckTitle">Totalschaden! 💥</h2>
+    <h2 id="wreckTitle"></h2>
     <div class="result" id="result"></div>
     <div class="btn-row">
-      <button class="big" id="btnAgain">↻ Nochmal</button>
+      <button class="big" id="btnAgain"><i data-icon="again"></i> Nochmal</button>
       <button class="big ghost" id="btnMenu">Menü</button>
     </div>
   </div>
@@ -89,7 +85,7 @@
   <!-- Pause -->
   <div class="screen" id="pause" hidden>
     <h2>Pause</h2>
-    <button class="big" id="btnResume">▶ Weiter</button>
+    <button class="big" id="btnResume"><i data-icon="play"></i> Weiter</button>
   </div>
 
   <script type="module" src="src/main.js"></script>
