@@ -24,24 +24,53 @@ const xray = new THREE.MeshBasicMaterial({ color: 0x2b3346, depthFunc: THREE.Gre
 
 // Baut aus der Quader-Liste ein Fahrzeug:
 // group (dreht mit yaw) → body (neigt sich in Kurven) + Räder (vordere lenken)
-export function buildVehicleMesh(type) {
+// Wrack-Material: verkohlt
+export const charred = new THREE.MeshLambertMaterial({ color: 0x3a3532 });
+
+const geoCache = new WeakMap();   // gleiche Fahrzeugtypen teilen sich die Geometrie
+
+export function buildVehicleMesh(type, { xrayOutline = true } = {}) {
   const p = type.palette;
-  const bodyGeo = mergeGeometries(type.model.map(([x, y, z, w, h, d, c]) => box(x, y, z, w, h, d, p[c])));
-  const body = new THREE.Mesh(bodyGeo, material);
+  let geos = geoCache.get(type);
+  if (!geos) {
+    const [ww, wh, wd] = type.wheels.size;
+    geos = {
+      body: mergeGeometries(type.model.map(([x, y, z, w, h, d, c]) => box(x, y, z, w, h, d, p[c]))),
+      wheel: mergeGeometries([
+        box(0, -wh / 2, 0, ww, wh, wd, p.tire),
+        box(0, -wh / 4, 0, ww + 0.1, wh / 2, wd / 2, p.rim),
+      ]),
+    };
+    geoCache.set(type, geos);
+  }
+  const body = new THREE.Mesh(geos.body, material);
   body.castShadow = true;
   body.renderOrder = 2;
-  const ghost = new THREE.Mesh(bodyGeo, xray);
-  ghost.renderOrder = 1;
-  body.add(ghost);
+  if (xrayOutline) {
+    const ghost = new THREE.Mesh(geos.body, xray);
+    ghost.renderOrder = 1;
+    body.add(ghost);
+  }
 
   const group = new THREE.Group();
   group.add(body);
 
-  const [ww, wh, wd] = type.wheels.size;
-  const wheelGeo = mergeGeometries([
-    box(0, -wh / 2, 0, ww, wh, wd, p.tire),
-    box(0, -wh / 4, 0, ww + 0.1, wh / 2, wd / 2, p.rim),
-  ]);
+  // Blaulicht-Balken: zwei Lampen mit eigenem Material (blinken abwechselnd)
+  let sirens = null;
+  if (type.siren) {
+    const [x, y, z, w, h, d] = type.siren;
+    const red = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
+    const blue = new THREE.MeshBasicMaterial({ color: 0x2a6bff });
+    const geo = new THREE.BoxGeometry(w * UNIT, h * UNIT, d * UNIT);
+    const l = new THREE.Mesh(geo, red), r = new THREE.Mesh(geo, blue);
+    l.position.set((x + w / 2) * UNIT, (y + h / 2) * UNIT, z * UNIT);
+    r.position.set((x - w / 2) * UNIT, (y + h / 2) * UNIT, z * UNIT);
+    body.add(l, r);
+    sirens = { red, blue, phase: Math.random() * 10, on: true };
+  }
+
+  const wh = type.wheels.size[1];
+  const wheelGeo = geos.wheel;
   const wheels = type.wheels.positions.map(([x, z]) => {
     const pivot = new THREE.Group();                 // lenkt (Drehung um y)
     pivot.position.set(x * UNIT, (wh / 2) * UNIT, z * UNIT);
@@ -53,7 +82,7 @@ export function buildVehicleMesh(type) {
     return { pivot, wheel, front: z > 0 };
   });
 
-  return { group, body, wheels };
+  return { group, body, wheels, sirens };
 }
 
 // Darstellung an den Fahrzeug-Zustand anpassen
@@ -73,4 +102,23 @@ export function syncVehicleMesh(mesh, v, alpha) {
     if (w.front) w.pivot.rotation.y = -v.steer * 0.45;
     w.wheel.rotation.x = v.wheelSpin;
   }
+
+  if (mesh.sirens) {
+    const s = mesh.sirens;
+    const on = s.on && Math.floor(performance.now() / 180 + s.phase) % 2 === 0;
+    s.red.color.setHex(!s.on ? 0x333333 : on ? 0xff2a2a : 0x5a1010);
+    s.blue.color.setHex(!s.on ? 0x333333 : on ? 0x10204a : 0x2a6bff);
+  }
+}
+
+// Wrack: verkohlt, Blaulicht aus
+export function wreckVehicleMesh(mesh) {
+  mesh.body.material = charred;
+  for (const w of mesh.wheels) w.wheel.material = charred;
+  if (mesh.sirens) mesh.sirens.on = false;
+}
+
+export function disposeVehicleMesh(mesh) {
+  mesh.group.removeFromParent();
+  if (mesh.sirens) { mesh.sirens.red.dispose(); mesh.sirens.blue.dispose(); }
 }

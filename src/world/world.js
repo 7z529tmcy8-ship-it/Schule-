@@ -38,6 +38,21 @@ export function createWorld(seed) {
     tileAt: (x, z) => tileInfo(x, z).type,
     groundAt: (x, z) => GROUND[tileInfo(x, z).type],
 
+    // Liegt dieser Punkt in einem festen Hindernis? (für KI-Fühler)
+    blockedAt(x, z) {
+      const t = tileInfo(x, z);
+      if (t.solid < 0) return false;
+      const s = t.c.solids[t.solid];
+      return x > s.minX && x < s.maxX && z > s.minZ && z < s.maxZ;
+    },
+
+    // Kann hier ein Fahrzeug erscheinen? (Straße, Gehweg oder Platz, nichts Festes in der Nähe)
+    spawnable(x, z) {
+      const t = tileInfo(x, z);
+      if (t.type !== T.ROAD && t.type !== T.WALK && t.type !== T.PLAZA) return false;
+      return this.solidsNear(x, z, 2.5).length === 0;
+    },
+
     // Alle festen Hindernisse, deren Kacheln den Kreis (x, z, r) berühren könnten
     solidsNear(x, z, r) {
       seen.clear(); out.length = 0;
