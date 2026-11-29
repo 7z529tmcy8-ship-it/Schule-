@@ -807,6 +807,17 @@ function startDriving() {
   ui.wrecked.hidden = true;
   ui.hud.hidden = false;
   state = 'play';
+  showStartInfo();
+}
+
+// Zu Rundenbeginn kurz anzeigen, wo man startet (Stadtkarte: immer derselbe Ort)
+let startInfoTimer = 0;
+function showStartInfo() {
+  const m = mapById(save.map), el = $('startInfo');
+  el.innerHTML = m.start ? `<small>Start · ${m.name}</small><b>${m.start}</b>` : `<small>Karte</small><b>${m.name}</b>`;
+  el.classList.add('show');
+  clearTimeout(startInfoTimer);
+  startInfoTimer = setTimeout(() => el.classList.remove('show'), 2600);
 }
 
 function setPaused(p) {
