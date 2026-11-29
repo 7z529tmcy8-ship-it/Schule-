@@ -590,6 +590,14 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 .tile-done { background: #8a93a6; cursor: default; box-shadow: none; }
 .tile.done .tile-art { filter: grayscale(.6) brightness(.85); }
 .tile.done .tile-off { display: none; }
+.tile.pop { animation: tile-pop .55s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes tile-pop { 0% { transform: scale(1); } 30% { transform: scale(1.07) rotate(-1.5deg); box-shadow: 0 0 0 6px #ffd24a, 0 6px 0 var(--ink); } 100% { transform: scale(1); } }
+#shopCoins.bump { animation: coin-bump .45s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes coin-bump { 35% { transform: scale(1.18); background: #fff1b8; } }
+.coin-fly { position: fixed; width: 22px; height: 22px; pointer-events: none; z-index: 60; animation: coin-fly .6s cubic-bezier(.5, -0.4, .6, 1) both; }
+.coin-fly .ic { width: 22px; height: 22px; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .35)); }
+@keyframes coin-fly { from { transform: translate(0, 0) scale(1); opacity: 1; } 80% { opacity: 1; } to { transform: translate(var(--dx), var(--dy)) scale(.6) rotate(240deg); opacity: 0; } }
+.tile:active { transform: scale(.985); }
 .tiles.wide .paint-grid { grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); max-width: 620px; margin: 0 auto; row-gap: 22px; }
 
 .t-gift { --c1: #ffd24a; --c2: #ff8a1a; }

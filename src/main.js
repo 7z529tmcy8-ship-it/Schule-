@@ -680,8 +680,8 @@ const hexCss = hex => `#${hex.toString(16).padStart(6, '0')}`;
 function priceBtn(act, price, attrs = '', disabled = false) {
   return `<button class="tile-buy" data-buy="${act}" ${attrs} ${disabled || save.coins < price ? 'disabled' : ''}>${fmt(price)} ${icon('coin')}</button>`;
 }
-function tile({ theme, tag, title, sub, art, off, buy, done }) {
-  return `<article class="tile t-${theme}${done ? ' done' : ''}">
+function tile({ id, theme, tag, title, sub, art, off, buy, done }) {
+  return `<article class="tile t-${theme}${done ? ' done' : ''}" data-tile="${id}">
     <div class="tile-art">${art}${off ? `<span class="tile-off">−${off} %</span>` : ''}</div>
     <div class="tile-info">${tag ? `<span class="tile-tag">${tag}</span>` : ''}<b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</div>
     ${done ? '<div class="tile-done">Gekauft</div>' : buy}
@@ -696,13 +696,46 @@ function countdown() {
 const section = (id, title, extra, body, cls = '') =>
   `<section class="shop-sec" data-sec="${id}"><h3>${title}${extra ? `<span>${extra}</span>` : ''}</h3><div class="tiles ${cls}">${body}</div></section>`;
 
-function renderShop() {
-  $('shopCoins').innerHTML = `${icon('coin')} ${fmt(save.coins)}`;
+// Kauf-Feedback: Münzen fliegen vom Konto zum Knopf, der Zähler läuft herunter, die Kachel springt
+let shopShownCoins = null;
+function setShopCoins(animate) {
+  const el = $('shopCoins'), to = save.coins, from = shopShownCoins ?? to;
+  shopShownCoins = to;
+  if (!animate || from === to) { el.innerHTML = `${icon('coin')} ${fmt(to)}`; return; }
+  const t0 = performance.now(), dur = 450;
+  el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+  const step = now => {
+    const k = Math.min(1, (now - t0) / dur), v = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)));
+    el.innerHTML = `${icon('coin')} ${fmt(v)}`;
+    if (k < 1 && shopShownCoins === to) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function purchaseFx(tileId, fromRect) {
+  const tileEl = $('shopBody').querySelector(`[data-tile="${tileId}"]`);
+  if (tileEl) { tileEl.classList.add('pop'); setTimeout(() => tileEl.classList.remove('pop'), 600); }
+  if (!fromRect) return;
+  const pill = $('shopCoins').getBoundingClientRect();
+  for (let i = 0; i < 7; i++) {
+    const c = document.createElement('i');
+    c.className = 'coin-fly';
+    c.innerHTML = icon('coin');
+    c.style.left = `${pill.left + pill.width * 0.25}px`; c.style.top = `${pill.top + pill.height / 2 - 11}px`;
+    c.style.setProperty('--dx', `${fromRect.left + fromRect.width / 2 - pill.left - pill.width * 0.25 + (Math.random() - 0.5) * 40}px`);
+    c.style.setProperty('--dy', `${fromRect.top + fromRect.height / 2 - pill.top - pill.height / 2 + (Math.random() - 0.5) * 20}px`);
+    c.style.animationDelay = `${i * 0.04}s`;
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 900);
+  }
+}
+
+function renderShop(animateCoins = false) {
+  setShopCoins(animateCoins);
   const parts = [];
   // Geschenke
   const gifts = openGifts(save);
   if (gifts.length) parts.push(section('gifts', 'Geschenke', 'gratis', gifts.map(g => tile({
-    theme: 'gift', tag: 'Geschenk', title: g.name, sub: g.desc, art: iconArt('gift'),
+    id: `gift-${g.id}`, theme: 'gift', tag: 'Geschenk', title: g.name, sub: g.desc, art: iconArt('gift'),
     buy: `<button class="tile-buy free" data-buy="gift" data-gift="${g.id}">Gratis</button>`,
   })).join('')));
   // Wochen-Pakete
@@ -714,13 +747,13 @@ function renderShop() {
     const old = `<s>${fmt(b.full)}</s>`;
     if (b.key === 'car') {
       const t = VEHICLES[b.car], tier = TIERS[t.tier];
-      return tile({ theme: t.tier, tag: tier.name, title: b.title, done, off,
+      return tile({ id: 'bundle-car', theme: t.tier, tag: tier.name, title: b.title, done, off,
         sub: `${t.name}${b.paint ? ` + Lack ${paintName(b.paint)}` : ''} · ${old}`,
         art: carArt(b.car, b.paint) + (b.paint ? `<span class="tile-swatch" style="background:${hexCss(b.paint)}"></span>` : ''),
         buy: priceBtn('bundle', b.price, `data-key="${b.key}"`, save.owned.includes(b.car)) });
     }
     const list = b.items.map(([k, n]) => `${n}× ${boosterOf(k).name}`).join(' · ');
-    return tile({ theme: b.key === 'crate' ? 'crate' : 'boost', tag: 'Paket', title: b.title, done, off,
+    return tile({ id: `bundle-${b.key}`, theme: b.key === 'crate' ? 'crate' : 'boost', tag: 'Paket', title: b.title, done, off,
       sub: `${b.crate ? 'Goldkiste · ' : ''}${list} · ${old}`,
       art: b.crate ? iconArt('gift', b.items[0][0] === 'double' ? 'coin2' : boosterOf(b.items[0][0]).icon) : iconArt(...b.items.map(([k]) => boosterOf(k).icon)),
       buy: priceBtn('bundle', b.price, `data-key="${b.key}"`) });
@@ -729,16 +762,16 @@ function renderShop() {
   const d = dailyDeal(save);
   const deal = d ? (() => {
     const t = VEHICLES[d.id], tier = TIERS[t.tier];
-    return tile({ theme: t.tier, tag: `${tier.name} · nur heute`, title: t.name, sub: `<s>${fmt(priceOf(d.id))}</s>`, off: 30,
+    return tile({ id: 'deal', theme: t.tier, tag: `${tier.name} · nur heute`, title: t.name, sub: `<s>${fmt(priceOf(d.id))}</s>`, off: 30,
       art: carArt(d.id), buy: priceBtn('deal', d.price) });
   })() : '';
   parts.push(section('boxes', 'Tagesangebot & Kisten', '', deal +
-    tile({ theme: 'wood', title: 'Holzkiste', sub: pct(BOX_ODDS), art: iconArt('gift'), buy: priceBtn('wood', BOX_PRICE) }) +
-    tile({ theme: 'crate', title: 'Goldkiste', sub: pct(GOLD_ODDS), art: iconArt('gift'), buy: priceBtn('gold', GOLD_BOX_PRICE) })));
+    tile({ id: 'wood', theme: 'wood', title: 'Holzkiste', sub: pct(BOX_ODDS), art: iconArt('gift'), buy: priceBtn('wood', BOX_PRICE) }) +
+    tile({ id: 'gold', theme: 'crate', title: 'Goldkiste', sub: pct(GOLD_ODDS), art: iconArt('gift'), buy: priceBtn('gold', GOLD_BOX_PRICE) })));
   // Booster
   parts.push(section('boost', 'Booster', 'je einer pro Runde', BOOSTERS.map(b => {
     const have = save.boosters[b.key] ?? 0;
-    return tile({ theme: 'boost', title: b.name, sub: `${b.desc} · Vorrat ${have}/${BOOSTER_MAX}`, art: iconArt(b.icon),
+    return tile({ id: `boost-${b.key}`, theme: 'boost', title: b.name, sub: `${b.desc} · Vorrat ${have}/${BOOSTER_MAX}`, art: iconArt(b.icon),
       buy: priceBtn('boost', b.price, `data-key="${b.key}"`, have >= BOOSTER_MAX) });
   }).join('')));
   // Lack
@@ -771,12 +804,13 @@ $('shopBody').addEventListener('click', e => {
     if (hex) save.carPaint[save.selected] = hex; else delete save.carPaint[save.selected];
     writeSave(save);
     previewCar(save.selected);
-    renderShop();
+    renderShop(true);
     return;
   }
   const b = e.target.closest('[data-buy]');
   if (!b || b.disabled) return;
   const act = b.dataset.buy;
+  const tileId = b.closest('[data-tile]')?.dataset.tile, rect = b.getBoundingClientRect(), before = save.coins;
   if (act === 'wood' || act === 'gold') { openCrate(act); return; }
   if (act === 'gift') { openCrate('gift', b.dataset.gift); return; }
   if (act === 'deal') {
@@ -795,7 +829,8 @@ $('shopBody').addEventListener('click', e => {
     if (got.crate) { openCrate('paid-' + got.crate); return; }
   }
   if (act === 'boost' && buyBooster(save, b.dataset.key)) { writeSave(save); sfx.unlock(); sfx.coin(); }
-  renderShop();
+  renderShop(true);
+  if (save.coins < before) purchaseFx(tileId, rect);
 });
 $('btnShop').addEventListener('click', () => { sfx.unlock(); sfx.click(); showScreen('shop'); });
 $('btnShopBack').addEventListener('click', () => { sfx.click(); showScreen('main'); });

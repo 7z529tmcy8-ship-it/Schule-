@@ -3,16 +3,38 @@ import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 
 export const UNIT = 0.25;   // 1 Klötzchen = 0,25 m
 
-// Einen Quader mit Vertex-Farbe erzeugen
-function box(x, y, z, w, h, d, color) {
+const plain = g => g.index ? g.toNonIndexed() : g;
+
+// Einen Quader mit Vertex-Farbe erzeugen. Unterkante etwas dunkler, Oberkante etwas heller:
+// das wirkt wie weiches Umgebungslicht und gibt den Klötzchen mehr Tiefe.
+function box(x, y, z, w, h, d, color, shade = true) {
   const g = new THREE.BoxGeometry(w * UNIT, h * UNIT, d * UNIT);
   g.translate(x * UNIT, (y + h / 2) * UNIT, z * UNIT);
   const c = new THREE.Color(color);
-  const n = g.attributes.position.count;
-  const col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+  const pos = g.attributes.position, n = pos.count;
+  const col = new Float32Array(n * 3), yMid = (y + h / 2) * UNIT;
+  for (let i = 0; i < n; i++) {
+    const k = !shade ? 1 : pos.getY(i) < yMid ? (h > 0.6 ? 0.8 : 0.9) : 1.05;
+    col[i * 3] = Math.min(1, c.r * k); col[i * 3 + 1] = Math.min(1, c.g * k); col[i * 3 + 2] = Math.min(1, c.b * k);
+  }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return g;
+}
+
+// Lichtreflex auf einer Scheibe: schräger heller Streifen knapp vor der Glasfläche
+function glassGlint([x, y, z, w, h, d], color) {
+  const thin = Math.min(w, h, d), hi = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.5).getHex();
+  const out = [];
+  if (thin === d) {          // Front- oder Heckscheibe
+    const zz = z + Math.sign(z || 1) * (d / 2 + 0.03);
+    out.push(box(x - w * 0.18, y + h * 0.1, zz, w * 0.14, h * 0.8, 0.04, hi, false), box(x + w * 0.02, y + h * 0.25, zz, w * 0.06, h * 0.6, 0.04, hi, false));
+  } else if (thin === w) {   // Seitenscheibe
+    const xx = x + Math.sign(x || 1) * (w / 2 + 0.03);
+    out.push(box(xx, y + h * 0.1, z + d * 0.15, 0.04, h * 0.8, d * 0.12, hi, false));
+  } else {                   // Glaskuppel / Dachfenster
+    out.push(box(x - w * 0.2, y + h + 0.03, z, w * 0.15, 0.04, d * 0.7, hi, false));
+  }
+  return out;
 }
 
 // Materialien je Teil-Art (Farben kommen weiter aus den Vertex-Farben, daher teilen sich alle Autos dieselben):
@@ -48,11 +70,18 @@ function cyl(r, w, color, segs = 14) {
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return g.toNonIndexed();
 }
-const plain = g => g.index ? g.toNonIndexed() : g;
+
 function wheelGeometry(ww, wh, p) {
   const r = wh / 2 * UNIT, w = ww * UNIT;
   const rimC = new THREE.Color(p.rim), dark = rimC.clone().multiplyScalar(0.55).getHex();
-  const tire = mergeGeometries([cyl(r, w, p.tire), cyl(r * 0.86, w + 0.02, 0x15151a)]);   // Flanke etwas dunkler
+  const treads = [];                                                                       // Profilblöcke rundum
+  const tc = new THREE.Color(p.tire).multiplyScalar(1.25).getHex();
+  for (let i = 0; i < 12; i++) {
+    const g = plain(box(0, (wh / 2) - 0.12, 0, ww * 0.92, 0.24, Math.max(0.35, wh * 0.16), tc, false));
+    g.rotateX(i * Math.PI / 6);
+    treads.push(g);
+  }
+  const tire = mergeGeometries([cyl(r * 0.97, w, p.tire), cyl(r * 0.86, w + 0.02, 0x15151a), ...treads]);   // Flanke dunkler
   const spokes = [];
   for (let a = 0; a < 3; a++) {
     const g = plain(box(0, -0.12 / UNIT / 2, 0, ww + 0.16, 0.12 / UNIT, wh * 0.56, dark));
@@ -74,7 +103,12 @@ function glowTexture() {
   return (glowTex = new THREE.CanvasTexture(c));
 }
 
+const blobGeo = new THREE.PlaneGeometry(1, 1);
+const blobMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false });
+let blobReady = false;
+
 export function buildVehicleMesh(type, { xrayOutline = true } = {}) {
+  if (!blobReady) { blobMat.map = glowTexture(); blobMat.needsUpdate = true; blobReady = true; }
   type = type.__mesh ?? type.__base ?? type;   // lackiert → eigenes Modell, getunt → Modell des Originals
   const p = type.palette;
   let geos = geoCache.get(type);
@@ -82,7 +116,10 @@ export function buildVehicleMesh(type, { xrayOutline = true } = {}) {
     const [ww, wh] = type.wheels.size;
     // Quader nach Material-Art sortieren und als Gruppen zusammenfügen (ein Mesh, wenige Draw-Calls)
     const parts = [[], [], [], [], [], []];
-    for (const [x, y, z, w, h, d, c] of type.model) parts[groupOf(c)].push(plain(box(x, y, z, w, h, d, p[c])));
+    for (const [x, y, z, w, h, d, c] of type.model) {
+      parts[groupOf(c)].push(plain(box(x, y, z, w, h, d, p[c], groupOf(c) !== 3 && groupOf(c) !== 4)));
+      if (c === 'glass' && Math.min(w, h, d) < 0.5) parts[1].push(...glassGlint([x, y, z, w, h, d], p.glass).map(plain));
+    }
     const used = parts.map((list, i) => [i, list]).filter(([, list]) => list.length);
     geos = {
       body: mergeGeometries(used.map(([, list]) => mergeGeometries(list)), true),
@@ -133,6 +170,18 @@ export function buildVehicleMesh(type, { xrayOutline = true } = {}) {
     group.add(pivot);
     return { pivot, wheel, front: z > 0 };
   });
+
+  // Weicher Kontaktschatten unter dem Auto (macht es "schwerer" und verbindet es mit dem Boden)
+  if (!type.hover) {
+    let ex = 0, ez = 0;
+    for (const [x, , z, w, , d] of type.model) { ex = Math.max(ex, Math.abs(x) + w / 2); ez = Math.max(ez, Math.abs(z) + d / 2); }
+    const blob = new THREE.Mesh(blobGeo, blobMat);
+    blob.scale.set(ex * 2.5 * UNIT, ez * 2.3 * UNIT, 1);
+    blob.rotation.x = -Math.PI / 2;
+    blob.position.y = 0.025;
+    blob.renderOrder = 1;
+    group.add(blob);
+  }
 
   // Neon-Unterbodenbeleuchtung: weicher Lichtfleck auf dem Boden
   let underglow = null;

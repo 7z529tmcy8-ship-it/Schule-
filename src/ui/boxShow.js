@@ -14,11 +14,22 @@ import { buildVehicleMesh } from '../render/voxelModels.js';
 const TAPS = 3;
 const TIER_LEVEL = { common: 0, rare: 1, epic: 2, legendary: 3 };
 const S = 0.25;   // Kisten-Maßstab (Klötzchen → Meter)
+const CRATE_LOOKS = {
+  wood: { wood: 0x9a6638, woodLight: 0xb37a45, woodDark: 0x6b4426, woodHi: 0xd3a06a, trim: 0x59616d, rivet: 0xd8b050, metal: 0, emissive: 0x000000,
+    chips: ['#b37a45', '#9a6638', '#6b4426'] },
+  gold: { wood: 0xe8a91e, woodLight: 0xffc93c, woodDark: 0xb07a10, woodHi: 0xfff0b0, trim: 0xf1ede2, rivet: 0xffffff, metal: 0.7, emissive: 0x3a2600,
+    chips: ['#ffc93c', '#e8a91e', '#b07a10'] },
+  legend: { wood: 0x3a2a52, woodLight: 0x4a3768, woodDark: 0x21172f, woodHi: 0x8a6cc0, trim: 0xffb627, rivet: 0xfff0b0, metal: 0.3, emissive: 0x120a20,
+    chips: ['#4a3768', '#ffb627', '#8a6cc0'] },
+};
 
 // ---------------------------------------------------------------- Kisten-Modell
+// Planken mit hellen Oberkanten (wirkt abgerundet) und Maserung, Eckpfosten mit Metallkappen und Nieten,
+// je Wand ein gefasster Edelstein, der beim Antippen in der Farbe der Seltenheit aufleuchtet.
 function makeCrate(mats) {
   const W = 12, H = 10, T = 0.9;            // Breite, Höhe, Plankendicke (Klötzchen)
   const crate = new THREE.Group();
+  const gems = [];
   const add = (parent, mat, x, y, z, w, h, d) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w * S, h * S, d * S), mat);
     m.position.set(x * S, y * S, z * S);
@@ -26,6 +37,24 @@ function makeCrate(mats) {
     parent.add(m);
     return m;
   };
+  // Gefasster Edelstein: Metallring + funkelndes Oktaeder (leuchtet mit der Glüh-Farbe)
+  const gem = (parent, x, y, z, r, facing = 'z') => {
+    const g = new THREE.Group();
+    g.position.set(x * S, y * S, z * S);
+    const bezel = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.35 * S, r * 1.45 * S, 0.35 * S, 12), mats.trim);
+    if (facing === 'z') bezel.rotation.x = Math.PI / 2;
+    bezel.castShadow = true;
+    const stone = new THREE.Mesh(new THREE.OctahedronGeometry(r * S, 0), mats.gem);
+    stone.position[facing] = 0.35 * S;
+    if (facing === 'z') stone.scale.set(1, 1.25, 0.6); else stone.scale.set(1, 0.6, 1);
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(r * 0.55 * S, 0), mats.glow);
+    core.position.copy(stone.position);
+    g.add(bezel, stone, core);
+    parent.add(g);
+    gems.push(stone);
+    return g;
+  };
+  const rand = (() => { let a = 7; return () => (a = (a * 16807) % 2147483647) / 2147483647; })();
 
   // Boden
   add(crate, mats.woodDark, 0, 0.5, 0, W, 1, W);
@@ -34,32 +63,47 @@ function makeCrate(mats) {
   const walls = [];
   for (let k = 0; k < 4; k++) {
     const hinge = new THREE.Group();
-    const ang = k * Math.PI / 2;
-    hinge.rotation.y = ang;
+    hinge.rotation.y = k * Math.PI / 2;
     const pivot = new THREE.Group();       // Drehpunkt an der Unterkante außen
     pivot.position.set(0, 1 * S, (W / 2) * S);
     hinge.add(pivot);
     const wall = new THREE.Group();
     wall.position.set(0, 0, -T / 2 * S);
     pivot.add(wall);
-    // Planken (abwechselnd hell/dunkel) mit glühenden Fugen dazwischen
+    const front = T / 2;
+    // Planken mit heller Oberkante, Maserung und glühenden Fugen dazwischen
     const planks = 4, ph = (H - 1) / planks;
     for (let p = 0; p < planks; p++) {
-      add(wall, p % 2 ? mats.wood : mats.woodLight, 0, ph * p + ph / 2, 0, W - 0.4, ph - 0.25, T);
-      if (p > 0) add(wall, mats.glow, 0, ph * p, -0.05, W - 1.6, 0.18, T + 0.12);
+      const y0 = ph * p, dz = (rand() - 0.5) * 0.12;
+      add(wall, p % 2 ? mats.wood : mats.woodLight, 0, y0 + ph / 2, dz, W - 0.4, ph - 0.25, T);
+      add(wall, mats.woodHi, 0, y0 + ph - 0.32, front + dz + 0.03, W - 0.6, 0.16, 0.08);        // Lichtkante
+      add(wall, mats.woodDark, 0, y0 + 0.2, front + dz + 0.03, W - 0.6, 0.1, 0.06);            // Schattenkante
+      for (let g = 0; g < 2; g++) {                                                              // Maserung
+        const len = 2 + rand() * 3, gx = (rand() - 0.5) * (W - 4 - len);
+        add(wall, mats.woodDark, gx, y0 + ph * (0.35 + g * 0.25), front + dz + 0.04, len, 0.09, 0.05);
+      }
+      if (p > 0) add(wall, mats.glow, 0, y0, -0.05, W - 1.6, 0.18, T + 0.12);
     }
-    // Diagonale Strebe + Metallecken + Nieten
-    const brace = add(wall, mats.woodDark, 0, H / 2 - 0.5, T / 2 + 0.15, 1.1, H * 1.05, 0.35);
+    // Diagonale Strebe mit Nieten an den Enden
+    const brace = add(wall, mats.woodDark, 0, H / 2 - 0.5, front + 0.2, 1.1, H * 1.02, 0.4);
     brace.rotation.z = Math.atan2(W - 2, H - 2);
-    for (const sx of [-1, 1]) {
-      add(wall, mats.metal, sx * (W / 2 - 0.6), H / 2 - 0.5, T / 2 + 0.2, 1.3, H - 0.8, 0.3);
-      for (const y of [1.2, H - 2.2]) add(wall, mats.gold, sx * (W / 2 - 0.6), y, T / 2 + 0.4, 0.45, 0.45, 0.2);
+    for (const s of [-1, 1]) add(wall, mats.rivet, s * (W / 2 - 2.4), H / 2 - 0.5 - s * (H / 2 - 1.8), front + 0.5, 0.45, 0.45, 0.2);   // oben links / unten rechts
+    // Eckpfosten (nur links, so ist jede Ecke genau einmal besetzt) mit Metallkappen und Nieten
+    add(wall, mats.woodDark, -(W / 2 - 0.1), H / 2 - 0.5, front + 0.1, 1.5, H - 0.2, 1.4);
+    for (const y of [0.6, H - 1.6]) {
+      add(wall, mats.trim, -(W / 2 - 0.1), y, front + 0.15, 1.75, 1.3, 1.6);
+      add(wall, mats.rivet, -(W / 2 - 0.1), y, front + 0.98, 0.4, 0.4, 0.15);
     }
+    // Metallband quer mit Nieten
+    add(wall, mats.trim, 0, H - 2.6, front + 0.12, W - 1.6, 0.6, 0.16);
+    for (const x of [-3.4, -1.2, 1.2, 3.4]) add(wall, mats.rivet, x, H - 2.6, front + 0.24, 0.3, 0.3, 0.12);
+    // Edelstein in der Mitte
+    gem(wall, 0, 3.0, front + 0.45, 0.95);
     // Risse (erscheinen beim Antippen)
     const cracks = [];
     for (let c = 0; c < 3; c++) {
       const g = new THREE.Group();
-      g.position.set((c - 1) * 3.2 * S, (3 + c * 1.6) * S, (T / 2 + 0.05) * S);
+      g.position.set((c - 1) * 3.2 * S, (3 + c * 1.6) * S, (front + 0.08) * S);
       for (let s = 0; s < 3; s++) {
         const seg = add(g, mats.glow, s * 0.6, -s * 0.9, 0, 0.25, 1.4, 0.1);
         seg.rotation.z = (s % 2 ? 0.7 : -0.5) + c * 0.3;
@@ -72,24 +116,42 @@ function makeCrate(mats) {
     walls.push({ pivot, cracks });
   }
 
-  // Deckel mit Griffen und goldenem Emblem
+  // Deckel: drei Bretter, Metallbänder, Kordelgriffe und großer Edelstein in der Mitte
   const lid = new THREE.Group();
   lid.position.y = H * S;
-  add(lid, mats.wood, 0, 0.6, 0, W + 0.6, 1.2, W + 0.6);
-  add(lid, mats.woodLight, 0, 1.25, 0, W - 1.2, 0.2, W - 1.2);
-  add(lid, mats.metal, 0, 1.3, 0, W + 0.7, 0.35, 1.4);
-  add(lid, mats.metal, 0, 1.3, 0, 1.4, 0.35, W + 0.7);
-  add(lid, mats.gold, 0, 1.6, 0, 2.6, 0.6, 2.6);
-  add(lid, mats.glow, 0, 1.95, 0, 1.4, 0.3, 1.4);
-  for (const sx of [-1, 1]) add(lid, mats.metal, sx * (W / 2 - 1.8), 1.8, 0, 0.5, 0.8, 3.2);
+  add(lid, mats.woodDark, 0, 0.4, 0, W + 0.6, 0.8, W + 0.6);
+  for (let b = 0; b < 3; b++) {
+    const z = (b - 1) * (W / 3);
+    add(lid, b % 2 ? mats.woodLight : mats.wood, 0, 1.0, z, W + 0.2, 0.7, W / 3 - 0.3);
+    add(lid, mats.woodHi, 0, 1.37, z - W / 6 + 0.45, W, 0.06, 0.3);
+  }
+  for (const x of [-(W / 2 - 1.4), W / 2 - 1.4]) {
+    add(lid, mats.trim, x, 1.25, 0, 1.2, 0.4, W + 0.8);
+    for (const z of [-(W / 2 - 0.8), 0, W / 2 - 0.8]) add(lid, mats.rivet, x, 1.5, z, 0.35, 0.15, 0.35);
+  }
+  for (const sx of [-1, 1]) {                                                    // Kordelgriffe an den Seiten
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(1.3 * S, 0.22 * S, 6, 12, Math.PI), mats.trim);
+    handle.position.set(sx * (W / 2 + 0.5) * S, 0.4 * S, 0);
+    handle.rotation.set(Math.PI, Math.PI / 2, 0);
+    handle.castShadow = true;
+    lid.add(handle);
+  }
+  gem(lid, 0, 1.45, 0, 1.35, 'y');
   add(lid, mats.glow, 0, 0.05, 0, W + 0.2, 0.15, W + 0.2);                    // Lichtspalt unter dem Deckel
   crate.add(lid);
 
-  // Schloss vorne
-  const lock = add(crate, mats.gold, 0, H - 1.5, W / 2 + 0.7, 2.2, 2.4, 0.6);
-  add(crate, mats.metal, 0, H - 1.9, W / 2 + 1.05, 0.6, 0.9, 0.15);
+  // Vorhängeschloss vorne
+  const lock = new THREE.Group();
+  lock.position.set(0, (H - 0.9) * S, (W / 2 + 0.9) * S);
+  add(lock, mats.trim, 0, -1.8, 0, 2.2, 1.8, 0.8);
+  add(lock, mats.woodDark, 0, -1.3, 0.42, 0.4, 0.6, 0.05);                     // Schlüsselloch
+  const shackle = new THREE.Mesh(new THREE.TorusGeometry(0.85 * S, 0.24 * S, 6, 14, Math.PI), mats.trim);
+  shackle.position.y = -0.3 * S;
+  shackle.castShadow = true;
+  lock.add(shackle);
+  crate.add(lock);
 
-  return { crate, walls, lid, lock, height: H * S };
+  return { crate, walls, lid, lock, gems, height: H * S };
 }
 
 function makePedestal(mats) {
@@ -126,8 +188,10 @@ export function createBoxShow(root, { onPreview, onFinish, shake }) {
       wood: new THREE.MeshStandardMaterial({ color: 0x9a6638, roughness: 0.85 }),
       woodLight: new THREE.MeshStandardMaterial({ color: 0xb37a45, roughness: 0.85 }),
       woodDark: new THREE.MeshStandardMaterial({ color: 0x6b4426, roughness: 0.9 }),
-      metal: new THREE.MeshStandardMaterial({ color: 0x8e98a4, metalness: 0.75, roughness: 0.35 }),
-      gold: new THREE.MeshStandardMaterial({ color: 0xffc23c, metalness: 0.85, roughness: 0.25, emissive: 0x3a2400 }),
+      woodHi: new THREE.MeshStandardMaterial({ color: 0xc99460, roughness: 0.7 }),
+      trim: new THREE.MeshStandardMaterial({ color: 0x5c6470, metalness: 0.8, roughness: 0.32 }),
+      rivet: new THREE.MeshStandardMaterial({ color: 0xd8b050, metalness: 0.9, roughness: 0.25 }),
+      gem: new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.2, roughness: 0.08, transparent: true, opacity: 0.75, emissive: 0x222222 }),
       glow: new THREE.MeshBasicMaterial({ color: glowColor, transparent: true, opacity: 0.35 }),
       stone: new THREE.MeshStandardMaterial({ color: 0x2a3348, roughness: 0.7 }),
       stoneLight: new THREE.MeshStandardMaterial({ color: 0x3a4660, roughness: 0.6 }),
@@ -251,6 +315,8 @@ export function createBoxShow(root, { onPreview, onFinish, shake }) {
   // ---------------------------------------------------------------- Ablauf
   function setGlow(color, strength) {
     three.glowColor.set(color);
+    three.mats.gem.color.set(color);
+    three.mats.gem.emissive.set(color).multiplyScalar(0.35 + strength * 0.4);
     three.mats.glow.opacity = strength;
     three.rimLight.color.set(color);
     three.rimLight.intensity = strength * 40;
@@ -290,7 +356,7 @@ export function createBoxShow(root, { onPreview, onFinish, shake }) {
     sfx.crack(taps);
     shake?.(0.2 + taps * 0.12);
     three.burst(10 + taps * 8, 0, 1.6, 0, 3 + taps, taps >= 2 ? [res.color, '#ffffff', '#ffe066'] : ['#ffffff', '#ffe9b0', '#c89060']);
-    three.burst(8 + taps * 3, 0, 2.4, 1.6, 3 + taps * 0.6, res.kind === 'gold' ? ['#ffc93c', '#b07a10'] : ['#b37a45', '#6b4426'], 1.3, 3);   // Holzsplitter (länglich, wirbeln)
+    three.burst(8 + taps * 3, 0, 2.4, 1.6, 3 + taps * 0.6, (CRATE_LOOKS[res.kind] ?? CRATE_LOOKS.wood).chips, 1.3, 3);   // Holzsplitter (länglich, wirbeln)
     three.shockwave(taps >= 2 ? res.color : '#ffffff', 1.6 + taps * 0.4, 0.45);
     root.querySelector('.bx-hint').textContent = taps < TAPS ? `Noch ${TAPS - taps}× tippen!` : '';
     root.dataset.charge = taps;
@@ -313,10 +379,11 @@ export function createBoxShow(root, { onPreview, onFinish, shake }) {
     shake?.(1.0);
     const c = three.crate;
     c.lid.userData.v = { y: 9, rx: -6 + Math.random() * 2, rz: 3 };
+    c.lock.userData.v = { y: 6, z: 5, rx: 9 };
     setGlow(res.color, 1);
     three.beam.material.color.set(res.color);
     three.burst(70, 0, 1.8, 0, 7, [res.color, '#ffffff', '#ffe066', res.color], 1.4);
-    three.burst(24, 0, 1.2, 0, 6, res.kind === 'gold' ? ['#ffc93c', '#e8a91e', '#b07a10', '#8e98a4'] : ['#b37a45', '#9a6638', '#6b4426', '#8e98a4'], 1.7, 3);
+    three.burst(24, 0, 1.2, 0, 6, [...(CRATE_LOOKS[res.kind] ?? CRATE_LOOKS.wood).chips, '#8e98a4'], 1.7, 3);
     three.shockwave(res.color, 7, 0.9);
     setTimeout(() => three.shockwave('#ffffff', 5, 0.7), 120);
     slowmo = 0.45;                              // kurz Zeitlupe, dann wieder normal
@@ -443,7 +510,13 @@ export function createBoxShow(root, { onPreview, onFinish, shake }) {
       const wob = Math.sin(t * 38);
       c.crate.rotation.x = jolt.rx * wob;
       c.crate.rotation.z = jolt.rz * wob;
-      c.crate.scale.set(1 + jolt.s * 0.6, 1 - jolt.s, 1 + jolt.s * 0.6);
+      const breathe = phase === 'tap' ? Math.sin(t * 3.2) * 0.012 : 0;      // wartet "atmend" aufs Antippen
+      c.crate.scale.set(1 + jolt.s * 0.6 + breathe, 1 - jolt.s - breathe, 1 + jolt.s * 0.6 + breathe);
+      for (const g of c.gems) g.rotation.y += dt * (1.2 + taps * 1.5);
+      if (Math.random() < dt * (1.5 + taps * 2)) {                          // Glitzern an Kanten und Steinen
+        const side = Math.random() < 0.5 ? 1 : -1;
+        three.burst(1, side * (Math.random() * 1.5), 0.6 + Math.random() * 2.2, 1.7 * (Math.random() < 0.5 ? 1 : -1), 0.6, ['#ffffff', '#fff3c0'], 1.3);
+      }
       lidRattle *= Math.exp(-dt * 6);
       c.lid.position.y = c.height + Math.abs(Math.sin(t * 45)) * lidRattle * 0.35;
       c.lid.rotation.z = Math.sin(t * 31) * lidRattle * 0.06;
@@ -472,7 +545,12 @@ export function createBoxShow(root, { onPreview, onFinish, shake }) {
       const openK = Math.min(1, phaseT / 0.7);
       const ease = 1 - Math.pow(1 - openK, 3);
       for (const w of c.walls) w.pivot.rotation.x = ease * (Math.PI / 2 + 0.05);
-      c.lock.visible = openK < 0.2;
+      const kv = c.lock.userData.v;                       // Schloss springt nach vorne weg
+      if (kv) {
+        kv.y -= 14 * dt;
+        c.lock.position.y += kv.y * dt; c.lock.position.z += kv.z * dt; c.lock.rotation.x += kv.rx * dt;
+        if (c.lock.position.y < -6) { c.lock.visible = false; c.lock.userData.v = null; }
+      }
       const beam = three.beam.material;
       beam.opacity = phase === 'open' ? Math.min(0.55, phaseT * 1.5) : 0.25 + Math.sin(t * 3) * 0.06;
       three.beam.rotation.y += dt;
@@ -547,12 +625,11 @@ export function createBoxShow(root, { onPreview, onFinish, shake }) {
       if (!three) setup(); else root.prepend(three.canvas);
       root.insertBefore(three.canvas, root.querySelector('.bx-hint'));
       resize();
-      // Goldkiste: goldene Planken statt Holz
-      const gold = res.kind === 'gold';
-      three.mats.wood.color.setHex(gold ? 0xe8a91e : 0x9a6638);
-      three.mats.woodLight.color.setHex(gold ? 0xffc93c : 0xb37a45);
-      three.mats.woodDark.color.setHex(gold ? 0xb07a10 : 0x6b4426);
-      for (const m of [three.mats.wood, three.mats.woodLight, three.mats.woodDark]) { m.metalness = gold ? 0.7 : 0; m.roughness = gold ? 0.3 : 0.85; m.emissive.setHex(gold ? 0x3a2600 : 0x000000); }
+      // Kistenart: Holz (Eisenbeschläge), Gold (Weißgold, Perlmutt), Geschenk (dunkles Holz, Goldbeschläge)
+      const look = CRATE_LOOKS[res.kind] ?? CRATE_LOOKS.wood;
+      const m = three.mats;
+      for (const k of ['wood', 'woodLight', 'woodDark', 'woodHi', 'trim', 'rivet']) m[k].color.setHex(look[k]);
+      for (const k of ['wood', 'woodLight', 'woodDark', 'woodHi']) { m[k].metalness = look.metal; m[k].roughness = look.metal ? 0.35 : 0.85; m[k].emissive.setHex(look.emissive); }
       buildCrate();
       setGlow('#ffffff', 0.25);
       three.beam.material.opacity = 0;

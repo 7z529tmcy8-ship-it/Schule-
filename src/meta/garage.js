@@ -72,7 +72,7 @@ export function openBox(save, rand = Math.random, kind = 'wood', giftId = null) 
     const id = pool[Math.floor(rand() * pool.length)];
     const duplicate = save.owned.includes(id);
     if (duplicate) save.coins += BOX_REFUND; else save.owned.push(id);
-    return { id, tier: 'legendary', duplicate, kind: 'gold' };   // sieht aus wie die Goldkiste
+    return { id, tier: 'legendary', duplicate, kind: 'legend' };  // eigene Optik: dunkles Holz, Goldbeschläge
   }
   const price = kind === 'gold' ? GOLD_BOX_PRICE : BOX_PRICE;
   if (save.coins < price) return null;
