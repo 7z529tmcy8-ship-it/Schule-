@@ -22,6 +22,8 @@ import { createPopups } from './ui/popups.js';
 import { icon, hydrateIcons } from './ui/icons.js';
 import { createBoxShow } from './ui/boxShow.js';
 import { sfx } from './audio/sfx.js';
+import { createWeather } from './fx/weather.js';
+import { ATMOSPHERE } from './world/tiles.js';
 import { loadSave, writeSave } from './meta/save.js';
 import { GARAGE_ORDER, TIERS, ensureGarage, buyCar, openBox, priceOf, statBars, BOX_PRICE, BOX_REFUND } from './meta/garage.js';
 
@@ -72,9 +74,11 @@ const shells = createShells(view.scene, particles, (x, z) => {
 const wanted = createWanted(level => showLevelUp(level));
 const coins = createCoins(view.scene, () => world, { magnet: CFG.coins.magnet });
 const props = createProps(view.scene, () => world);
+const weather = createWeather(view.scene);
 const popups = createPopups($('popups'), view.camera);
 const save = loadSave();
 ensureGarage(save);
+writeSave(save);
 type = VEHICLES[save.selected];
 const fmt = n => Math.floor(n).toLocaleString('de-DE');
 
@@ -103,8 +107,9 @@ function newRun(seed = newSeed()) {
   coins.reset(); props.reset(); updateScoreHud(true);
   cam.snap(player);
   worldView.update(player.x, player.z, 99);   // Startbereich komplett bauen
+  warmup = 3;
   updateHp();
-  if (window.__bj) Object.assign(window.__bj, { player, world });
+  if (window.__bj) Object.assign(window.__bj, { player, world, worldView });
 }
 
 function setPlayerMesh() {
@@ -398,6 +403,21 @@ function burnEffects(dt) {
   }
 }
 
+// Flüssige Bildrate: Wenn das Gerät länger als 2 s unter ~50 Bildern pro Sekunde bleibt,
+// wird die Auflösung schrittweise gesenkt (bis auf 1×). Mit ?hd abschaltbar.
+const camProbe = { x: 0, z: 0, vx: 0, vz: 0, type: null };
+let ftAvg = 1 / 60, slowTime = 0, warmup = 3;
+function adaptResolution(dt) {
+  if (params.has('hd') || state !== 'play' || loop.paused || dt <= 0) return;
+  if (warmup > 0) { warmup -= dt; return; }
+  ftAvg += (Math.min(dt, 0.1) - ftAvg) * 0.05;
+  slowTime = ftAvg > 1 / 50 ? slowTime + dt : 0;
+  if (slowTime > 2 && view.pixelRatio > 1) {
+    view.setPixelRatio(Math.max(1, view.pixelRatio - 0.25));
+    slowTime = 0; warmup = 1.5;
+  }
+}
+
 let clock = 0;
 function render(alpha, dt) {
   if (!loop.paused) clock += dt;
@@ -407,15 +427,20 @@ function render(alpha, dt) {
   if (!loop.paused) { particles.update(dt); burnEffects(dt); }
   const pos = playerMesh.group.position;
   if (state === 'menu') cam.orbit(player, clock);
-  else cam.update({ ...player, x: pos.x, z: pos.z }, dt);
+  else { camProbe.x = pos.x; camProbe.z = pos.z; camProbe.vx = player.vx; camProbe.vz = player.vz; camProbe.type = player.type; cam.update(camProbe, dt); }
   view.followSun(pos.x, pos.z);
-  worldView.update(pos.x, pos.z, 2);
+  worldView.update(pos.x, pos.z, 1);
+  // Themenwelt: Himmel, Licht und Wetter weich überblenden
+  const biome = world.biomeAt(pos.x, pos.z);
+  view.atmosphere(ATMOSPHERE[biome], Math.min(dt, 0.1));
+  if (!loop.paused) weather.update(Math.min(dt, 0.05), pos.x, pos.z, biome);
+  adaptResolution(dt);
   coins.render(pos.x, pos.z, clock);
   props.render(pos.x, pos.z);
   view.render();
 
   // HUD
-  if (debug) ui.fps.textContent = `${loop.fps} FPS · ${Math.round(Math.abs(player.speed) * 3.6)} km/h · ${worldView.count} Chunks · ${police.alive} Polizei · Hitze ${Math.round(wanted.heat)}`;
+  if (debug) ui.fps.textContent = `${loop.fps} FPS · ×${view.pixelRatio.toFixed(2)} · ${Math.round(Math.abs(player.speed) * 3.6)} km/h · ${worldView.count} Chunks · ${police.alive} Polizei · Hitze ${Math.round(wanted.heat)}`;
   updateWantedHud();
   updateScoreHud();
   const input = state === 'play' ? readInput() : { left: false, right: false };
@@ -553,7 +578,8 @@ window.addEventListener('keydown', e => {
 
 // ---------- Test-Haken (für automatische Tests) ----------
 window.__bj = {
-  player, world, loop, cfg: CFG, police, wanted, heli, shells,
+  player, world, loop, cfg: CFG, police, wanted, heli, shells, view,
+  get worldView() { return worldView; },
   start: startDriving, setInput: setInputOverride, newRun,
   get state() { return state; },
   get copsDestroyed() { return copsDestroyed; },

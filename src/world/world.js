@@ -1,5 +1,5 @@
 import { generateChunk, roadColumn, roadRow } from './chunkGen.js';
-import { T, TILE, CHUNK, CHUNK_M, GROUND, SNOW_ROAD, BIOME } from './tiles.js';
+import { T, TILE, CHUNK, CHUNK_M, GROUND, ICE_ROAD, JUNGLE_GROUND, BIOME } from './tiles.js';
 
 // Welt-Daten: erzeugt Chunks bei Bedarf und beantwortet Fragen wie
 // "Welche Kachel liegt hier?" oder "Welche Hindernisse sind in der Nähe?"
@@ -26,7 +26,7 @@ export function createWorld(seed) {
     const cx = Math.floor(ti / CHUNK), cz = Math.floor(tj / CHUNK);
     const c = chunk(cx, cz);
     const idx = (tj - cz * CHUNK) * CHUNK + (ti - cx * CHUNK);
-    return { c, idx, type: c.tiles[idx], solid: c.solidAt[idx] };
+    return { c, idx, type: c.tiles[idx], solid: c.solidAt[idx], biome: c.tileBiome[idx] };
   }
 
   const seen = new Set();
@@ -38,10 +38,11 @@ export function createWorld(seed) {
     tileAt: (x, z) => tileInfo(x, z).type,
     groundAt(x, z) {
       const t = tileInfo(x, z);
-      if (t.type === T.ROAD && t.c.biome === BIOME.SNOW) return SNOW_ROAD;
+      if (t.type === T.ROAD && t.biome === BIOME.ICE) return ICE_ROAD;
+      if (t.type === T.GRASS && t.biome === BIOME.JUNGLE) return JUNGLE_GROUND;
       return GROUND[t.type];
     },
-    biomeAt: (x, z) => tileInfo(x, z).c.biome,
+    biomeAt: (x, z) => tileInfo(x, z).biome,
     isWater: (x, z) => tileInfo(x, z).type === T.WATER,
 
     // Gefahr für die KI: festes Hindernis oder Wasser

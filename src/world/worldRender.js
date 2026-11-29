@@ -1,43 +1,55 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
-import { colorBox, createQuadBuilder } from '../render/geo.js';
-import { T, TILE, CHUNK, CHUNK_M, GROUND_COLOR } from './tiles.js';
+import { createBoxBuilder } from '../render/geo.js';
+import { T, TILE, CHUNK, CHUNK_M, GROUND_COLOR, BIOME } from './tiles.js';
 
 // Baut aus den Chunk-Daten die Grafik: pro Chunk ein Boden-Mesh und ein Objekt-Mesh.
-// Neue Chunks werden nach und nach gebaut (max. 2 pro Bild), damit nichts ruckelt.
+// Alles wird mit dem schnellen Quader-Sammler gebaut und pro Bild höchstens ein Chunk,
+// damit beim Fahren nichts ruckelt.
 
 const groundMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 const objMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-const GLASS = new THREE.Color(0x35506e);
+const GLASS = 0x35506e;
 const MARK = 0xf4f1e8;
 
-function darker(hex, f = 0.82) { return new THREE.Color(hex).multiplyScalar(f); }
+const tmp = new THREE.Color();
+const shade = (hex, f) => tmp.setHex(hex).multiplyScalar(f).getHex();
 
+// ---------------------------------------------------------------- Boden
 function buildGround(c) {
-  const q = createQuadBuilder();
+  const q = createBoxBuilder();
   const ox = c.cx * CHUNK_M, oz = c.cz * CHUNK_M;
   for (let j = 0; j < CHUNK; j++) {
     for (let i = 0; i < CHUNK; i++) {
-      const type = c.tiles[j * CHUNK + i];
-      const color = GROUND_COLOR[c.biome][type][(i + j + c.cx + c.cz) & 1];
+      const k = j * CHUNK + i, type = c.tiles[k], b = c.tileBiome[k];
+      const color = GROUND_COLOR[b][type][(i + j + c.cx + c.cz) & 1];
       const x0 = ox + i * TILE, z0 = oz + j * TILE;
       q.quad(x0, z0, x0 + TILE, z0 + TILE, 0, color);
-      if (type === T.WATER && ((i * 7 + j * 3) % 5 === 0)) q.quad(x0 + 0.8, z0 + 1.6, x0 + 2.6, z0 + 1.9, 0.02, 0x8cc6f0);   // Wellen-Glanz
-      if (type === T.ICE && ((i * 5 + j) % 4 === 0)) q.quad(x0 + 0.6, z0 + 0.6, x0 + 3.2, z0 + 0.9, 0.02, 0xffffff);
+      if (type === T.WATER) {
+        // Uferschaum an Kanten zu Land + Wellen-Glanz
+        const isW = (a, d) => a < 0 || d < 0 || a >= CHUNK || d >= CHUNK || c.tiles[d * CHUNK + a] === T.WATER;
+        const foam = b === BIOME.ICE ? 0xe8f4fb : 0xd8f0f6;
+        if (!isW(i - 1, j)) q.quad(x0, z0, x0 + 0.45, z0 + TILE, 0.015, foam);
+        if (!isW(i + 1, j)) q.quad(x0 + TILE - 0.45, z0, x0 + TILE, z0 + TILE, 0.015, foam);
+        if (!isW(i, j - 1)) q.quad(x0, z0, x0 + TILE, z0 + 0.45, 0.015, foam);
+        if (!isW(i, j + 1)) q.quad(x0, z0 + TILE - 0.45, x0 + TILE, z0 + TILE, 0.015, foam);
+        if ((i * 7 + j * 3) % 4 === 0) q.quad(x0 + 0.8, z0 + 1.6, x0 + 2.6, z0 + 1.85, 0.02, shade(color, 1.35));
+      }
+      if (type === T.ICE && ((i * 5 + j) % 3 === 0)) q.quad(x0 + 0.6, z0 + 0.6, x0 + 3.0, z0 + 0.85, 0.02, 0xffffff);
     }
   }
-  // Mittellinien (gestrichelt), nicht auf Kreuzungen
+  // Mittellinien (gestrichelt, in der Wüste gelb), nicht auf Kreuzungen
+  const mark = c.biome === BIOME.DESERT ? 0xf2c14e : MARK;
   const mx = ox + (c.rc + 1) * TILE, mz = oz + (c.rr + 1) * TILE;
   for (let k = 0; k < CHUNK; k++) {
-    if (k < c.rr - 1 || k > c.rr + 2) q.quad(mx - 0.15, oz + k * TILE + 0.8, mx + 0.15, oz + k * TILE + 3.2, 0.02, MARK);
-    if (k < c.rc - 1 || k > c.rc + 2) q.quad(ox + k * TILE + 0.8, mz - 0.15, ox + k * TILE + 3.2, mz + 0.15, 0.02, MARK);
+    if (k < c.rr - 1 || k > c.rr + 2) q.quad(mx - 0.15, oz + k * TILE + 0.8, mx + 0.15, oz + k * TILE + 3.2, 0.02, mark);
+    if (k < c.rc - 1 || k > c.rc + 2) q.quad(ox + k * TILE + 0.8, mz - 0.15, ox + k * TILE + 3.2, mz + 0.15, 0.02, mark);
   }
-  // Bordsteinkante: schmaler heller Streifen am Rand der Gehwege zur Straße
-  const curb = 0xe9e6de;
+  // Bordsteinkante
   const rx0 = ox + c.rc * TILE, rx1 = ox + (c.rc + 2) * TILE;
   const rz0 = oz + c.rr * TILE, rz1 = oz + (c.rr + 2) * TILE;
   for (let k = 0; k < CHUNK; k++) {
     const a = k * TILE;
+    const curb = c.tileBiome[k * CHUNK + c.rc] === BIOME.JUNGLE ? 0x6f5a3a : 0xe9e6de;
     if (k < c.rr || k > c.rr + 1) {
       q.quad(rx0 - 0.25, oz + a, rx0, oz + a + TILE, 0.03, curb);
       q.quad(rx1, oz + a, rx1 + 0.25, oz + a + TILE, 0.03, curb);
@@ -47,91 +59,225 @@ function buildGround(c) {
       q.quad(ox + a, rz1, ox + a + TILE, rz1 + 0.25, 0.03, curb);
     }
   }
+  // Boden-Deko
+  for (const d of c.decor) {
+    const { x, z } = d;
+    if (d.kind === 'flowers') {
+      const cols = [0xff6fa0, 0xffd54a, 0xffffff, 0xb36bff, 0xff7a3a];
+      for (let n = 0; n < 4; n++) {
+        const dx = ((n * 37 + d.c * 97) % 10) / 10 * 1.6 - 0.8, dz = ((n * 53 + d.c * 71) % 10) / 10 * 1.6 - 0.8;
+        q.box(x + dx, 0, z + dz, 0.25, 0.3, 0.25, cols[(n + Math.floor(d.c * 10)) % cols.length]);
+      }
+    } else if (d.kind === 'lily') {
+      q.quad(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 0.03, 0x5aa83f);
+      if (d.c > 0.6) q.box(x + 0.2, 0.03, z, 0.3, 0.15, 0.3, 0xffb6d0);
+    } else if (d.kind === 'ripple') {
+      q.quad(x - 1.2, z - 0.08, x + 1.2, z + 0.08, 0.012, 0xf8e2b0);
+      q.quad(x - 0.8, z + 0.5, x + 0.9, z + 0.62, 0.012, 0xdcbc80);
+    } else if (d.kind === 'sanddrift') {
+      q.quad(x - 1.3, z - 0.6, x + 1.3, z + 0.6, 0.025, 0xd8bd88);
+    } else if (d.kind === 'crack') {
+      q.quad(x - 1, z - 0.05, x + 0.6, z + 0.05, 0.022, 0xffffff);
+      q.quad(x + 0.5, z - 0.05, x + 0.6, z + 0.9, 0.022, 0xffffff);
+    } else if (d.kind === 'snowedge') {
+      if (d.c) q.quad(x - 0.3, z - 2, x + 0.3, z + 2, 0.035, 0xffffff);
+      else q.quad(x - 2, z - 0.3, x + 2, z + 0.3, 0.035, 0xffffff);
+    }
+  }
   const mesh = new THREE.Mesh(q.build(), groundMat);
   mesh.receiveShadow = true;
   return mesh;
 }
 
-// Häuser außerhalb der Stadt: Scheune/Bauernhaus, Lehmhaus, Holzhütte
-function buildSmallHouse(parts, b) {
+// ---------------------------------------------------------------- Gebäude
+function cityBuilding(q, b) {
+  const FLOOR = 3;
   const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
-  const w = b.w - 0.8, d = b.d - 0.8;
-  const h = b.floors * 3 + 0.4;
-  const dark = darker(b.color, 0.75);
-  parts.push(colorBox(cx, 0, cz, w, h, d, b.color));
-  // Tür und Fenster
-  parts.push(colorBox(cx, 0, cz + d / 2 + 0.05, 1.2, 2.0, 0.15, dark));
-  for (const sx of [-1, 1]) parts.push(colorBox(cx + sx * w / 4, 1.3, cz + d / 2 + 0.05, 0.9, 0.9, 0.15, GLASS));
-  if (b.style === 'farm') {
-    // Satteldach in Stufen + weiße Kanten
-    for (let k = 0; k < 3; k++) parts.push(colorBox(cx, h + k * 0.6, cz, w + 0.4 - k * (w / 3), 0.6, d + 0.4, k === 2 ? 0xf2efe6 : 0x5a3a2a));
-    parts.push(colorBox(cx, 0, cz + d / 2 + 0.06, w, 0.3, 0.15, 0xf2efe6));
-  } else if (b.style === 'adobe') {
-    // Flachdach mit Brüstung und Holzbalken
-    parts.push(colorBox(cx, h, cz, w, 0.5, d, darker(b.color, 0.9)));
-    for (let k = -1; k <= 1; k++) parts.push(colorBox(cx + k * w / 3, h - 0.8, cz + d / 2 + 0.3, 0.3, 0.3, 0.6, 0x6b4a2a));
-  } else {
-    // Hütte: dickes Schneedach + Kamin
-    parts.push(colorBox(cx, h, cz, w + 0.8, 0.5, d + 0.8, 0x6b4a2a));
-    parts.push(colorBox(cx, h + 0.5, cz, w + 0.6, 0.8, d + 0.6, 0xffffff));
-    parts.push(colorBox(cx + w / 4, h + 0.5, cz - d / 4, 0.8, 2.0, 0.8, 0x8a8a8a));
+  const w = b.w - 0.6, d = b.d - 0.6;
+  const h = b.floors * FLOOR + 0.6;
+  q.box(cx, 0, cz, w - 0.3, h, d - 0.3, GLASS);                       // Glas-Kern
+  q.box(cx, 0, cz, w, 1.0, d, b.color);                                // Sockel
+  for (let f = 1; f <= b.floors; f++) q.box(cx, f * FLOOR - 0.9, cz, w, 1.5, d, b.color);   // Bänder
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) q.box(cx + sx * (w / 2 - 0.4), 0, cz + sz * (d / 2 - 0.4), 0.8, h, 0.8, b.color);
+  q.box(cx, h, cz, w + 0.2, 0.4, d + 0.2, shade(b.color, 0.82));      // Dachkante
+  // Markise über dem Eingang (Laden im Erdgeschoss)
+  const aw = [0xe53935, 0x2f7bff, 0x2f9d4a, 0xffb627][b.side];
+  if (b.roof < 0.6) {
+    if (b.side % 2 === 0) q.box(cx, 2.4, cz + (b.side ? -1 : 1) * (d / 2 + 0.5), Math.min(w - 1, 4), 0.25, 1.1, aw);
+    else q.box(cx + (b.side === 1 ? 1 : -1) * (w / 2 + 0.5), 2.4, cz, 1.1, 0.25, Math.min(d - 1, 4), aw);
+  }
+  // Dachaufbauten: Lüftung, Wassertank, Antenne, Dachgarten
+  if (b.roof > 0.5) q.box(cx + (b.roof - 0.75) * w, h + 0.4, cz, 1.6, 1.2, 1.6, 0x9aa1ab);
+  if (b.roof > 0.85) { q.box(cx, h + 0.4, cz - d / 4, 1.3, 2.2, 1.3, 0x8b6a4e); q.box(cx, h + 2.6, cz - d / 4, 1.5, 0.3, 1.5, 0x6b4a2e); }
+  if (b.floors >= 4 && b.seed > 0.5) q.box(cx - w / 4, h + 0.4, cz + d / 4, 0.15, 3.5, 0.15, 0x555b66);
+  if (b.seed < 0.25 && w > 5) { q.box(cx, h + 0.4, cz, w - 1.5, 0.3, d - 1.5, 0x6fbf4f); q.box(cx + 1, h + 0.7, cz + 1, 0.9, 0.9, 0.9, 0x4f9d3a); }
+}
+
+function templeBuilding(q, b) {
+  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
+  const stone = [0x9a9a88, 0xa8a894, 0x8c8c7a], moss = 0x5f8a3a;
+  let w = b.w - 0.6, d = b.d - 0.6, y = 0;
+  for (let s = 0; s < 4 && w > 2 && d > 2; s++) {
+    q.box(cx, y, cz, w, 1.6, d, stone[s % 3]);
+    if (s < 3) q.box(cx - w / 2 + 0.6 + (b.seed * 2), y + 1.6, cz + d / 2 - 0.6, 1.4, 0.15, 1.2, moss);   // Moos
+    y += 1.6; w -= 2.2; d -= 2.2;
+  }
+  // Schrein oben mit dunklem Eingang
+  q.box(cx, y, cz, 2.4, 2.2, 2.4, 0xb5b39b);
+  q.box(cx, y, cz + 1.21, 1.0, 1.5, 0.05, 0x2a2a22);
+  q.box(cx, y + 2.2, cz, 2.8, 0.4, 2.8, 0x8c8c7a);
+  // Treppe vorne
+  q.box(cx, 0, cz + (b.d - 0.6) / 2 - 1.5, 1.8, y, 3, 0xb8b8a2);
+  // Ranken
+  q.box(cx + (b.w - 0.6) / 2 - 0.1, 0, cz - 1, 0.25, 3.5, 0.25, 0x4c7a2e);
+  q.box(cx - (b.w - 0.6) / 2 + 0.1, 0, cz + 1.4, 0.25, 2.6, 0.25, 0x4c7a2e);
+}
+
+function stiltHut(q, b) {
+  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
+  const w = Math.min(b.w, b.d) - 1.2, d = w;
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) q.box(cx + sx * (w / 2 - 0.3), 0, cz + sz * (d / 2 - 0.3), 0.35, 1.8, 0.35, 0x6b4a2a);
+  q.box(cx, 1.8, cz, w + 0.6, 0.3, d + 0.6, 0x8b6a3a);                     // Plattform
+  q.box(cx, 2.1, cz, w, 2.2, d, 0xc2a15a);                                 // Bambuswände
+  for (let k = -1; k <= 1; k++) q.box(cx + k * w / 3, 2.1, cz + d / 2 + 0.02, 0.12, 2.2, 0.05, 0x9a7a3a);
+  q.box(cx, 2.1, cz + d / 2 + 0.03, 1.0, 1.5, 0.05, 0x3a2a1a);           // Tür
+  for (let k = 0; k < 3; k++) q.box(cx, 4.3 + k * 0.6, cz, w + 1.4 - k * (w / 2.4), 0.6, d + 1.4 - k * (d / 2.4), k % 2 ? 0xc9a24a : 0xb08a3a);   // Strohdach
+  q.box(cx - 0.4, 0, cz + d / 2 + 0.8, 0.9, 1.8, 0.2, 0x8b6a3a);          // Leiter
+}
+
+function mesa(q, b) {
+  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
+  const layers = [0xc0623a, 0xd27a4a, 0xb35635, 0xd98a5a];
+  let w = b.w - 0.4, d = b.d - 0.4, y = 0;
+  const steps = 3 + Math.floor(b.seed * 2);
+  for (let s = 0; s < steps; s++) {
+    const off = (s % 2 ? 0.5 : -0.5) * b.roof;
+    q.box(cx + off, y, cz - off, w, 1.8, d, layers[s % layers.length]);
+    q.box(cx + off, y + 1.8, cz - off, w, 0.12, d, 0xe8a27a);
+    y += 1.8; w *= 0.78; d *= 0.8;
   }
 }
 
-// Feste Einzel-Hindernisse
-function buildObstacle(parts, t) {
-  const s = t.size;
-  if (t.kind === 'tree') {
-    parts.push(colorBox(t.x, 0, t.z, 0.6 * s, 1.6 * s, 0.6 * s, 0x8a5a3b));
-    parts.push(colorBox(t.x, 1.3 * s, t.z, 2.6 * s, 2.2 * s, 2.6 * s, 0x4f9d3a));
-    parts.push(colorBox(t.x, 3.3 * s, t.z, 1.6 * s, 1.1 * s, 1.6 * s, 0x63b84a));
-  } else if (t.kind === 'pine') {
-    parts.push(colorBox(t.x, 0, t.z, 0.6 * s, 1.2 * s, 0.6 * s, 0x6b4a2a));
-    const layers = [[2.8, 0.9], [2.1, 2.1], [1.3, 3.2]];
-    for (const [w, y] of layers) {
-      parts.push(colorBox(t.x, y * s, t.z, w * s, 1.1 * s, w * s, 0x2f6b3a));
-      parts.push(colorBox(t.x, (y + 1.1) * s, t.z, (w - 0.5) * s, 0.25 * s, (w - 0.5) * s, 0xffffff));
+function adobe(q, b) {
+  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
+  const w = b.w - 0.8, d = b.d - 0.8, h = 3.4;
+  q.box(cx, 0, cz, w, h, d, b.color);
+  q.box(cx, h, cz, w, 0.5, d, shade(b.color, 0.9));
+  q.box(cx, h + 0.5, cz, w - 0.5, 0.1, d - 0.5, shade(b.color, 1.08));
+  q.box(cx, 0, cz + d / 2 + 0.02, 1.2, 2.2, 0.05, 0x6b4a2a);              // Tür
+  for (const sx of [-1, 1]) q.box(cx + sx * w / 4, 1.4, cz + d / 2 + 0.02, 0.8, 0.8, 0.05, 0x3a2a1a);
+  for (let k = -1; k <= 1; k++) q.box(cx + k * w / 3, h - 0.7, cz + d / 2 + 0.3, 0.3, 0.3, 0.6, 0x6b4a2a);   // Holzbalken
+  if (b.roof > 0.5) q.box(cx + w / 2 - 0.8, h + 0.5, cz - d / 2 + 0.8, 1.0, 1.0, 1.0, 0x8a6a4a);   // Wassertonne
+}
+
+function igloo(q, b) {
+  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
+  const r = Math.min(b.w, b.d) / 2 - 0.6;
+  const rings = 5;
+  for (let s = 0; s < rings; s++) {
+    const t = s / rings, rr = r * Math.cos(t * Math.PI / 2) * 2, hh = r / rings * 1.1;
+    q.box(cx, s * hh, cz, rr, hh, rr, s % 2 ? 0xf2f8fc : 0xe2eef6);
+  }
+  q.box(cx, r * 1.1, cz, r * 0.45, 0.4, r * 0.45, 0xffffff);
+  // Eingangstunnel
+  q.box(cx, 0, cz + r + 0.4, 1.6, 1.5, 1.8, 0xeaf3f9);
+  q.box(cx, 0, cz + r + 1.32, 0.9, 1.1, 0.05, 0x3a4a5a);
+}
+
+function hut(q, b) {
+  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
+  const w = b.w - 0.8, d = b.d - 0.8, h = 3.2;
+  q.box(cx, 0, cz, w, h, d, b.color);
+  for (let k = 0; k < 4; k++) q.box(cx, 0.4 + k * 0.8, cz + d / 2 + 0.02, w, 0.1, 0.05, shade(b.color, 0.75));   // Balken
+  q.box(cx, 0, cz + d / 2 + 0.03, 1.0, 2.0, 0.05, 0x3a2a1a);
+  q.box(cx + w / 4, 1.3, cz + d / 2 + 0.03, 0.8, 0.8, 0.05, 0xffe08a);    // warmes Fenster
+  q.box(cx, h, cz, w + 0.8, 0.5, d + 0.8, 0x6b4a2a);
+  q.box(cx, h + 0.5, cz, w + 0.6, 0.8, d + 0.6, 0xffffff);                 // Schneedach
+  q.box(cx + w / 4, h + 0.5, cz - d / 4, 0.8, 2.0, 0.8, 0x8a8a8a);
+}
+
+const BUILD = { city: cityBuilding, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut };
+
+// ---------------------------------------------------------------- Einzel-Hindernisse
+function obstacle(q, t) {
+  const s = t.size, x = t.x, z = t.z;
+  switch (t.kind) {
+    case 'tree':
+      q.box(x, 0, z, 0.6 * s, 1.6 * s, 0.6 * s, 0x8a5a3b);
+      q.box(x, 1.3 * s, z, 2.6 * s, 2.2 * s, 2.6 * s, 0x4f9d3a);
+      q.box(x, 3.3 * s, z, 1.6 * s, 1.1 * s, 1.6 * s, 0x63b84a);
+      break;
+    case 'jungletree': {
+      // hoher Urwaldriese mit breiter, gestufter Krone und Lianen
+      q.box(x, 0, z, 0.9 * s, 6.5 * s, 0.9 * s, 0x6b4a2e);
+      q.box(x, 0, z, 1.6 * s, 0.8 * s, 1.6 * s, 0x5a3e26);                       // Brettwurzeln
+      q.box(x, 5.0 * s, z, 5.2 * s, 1.4 * s, 5.2 * s, 0x2f7a2c);
+      q.box(x + 0.6 * s, 6.3 * s, z - 0.4 * s, 3.8 * s, 1.2 * s, 3.8 * s, 0x3d9a36);
+      q.box(x - 0.4 * s, 7.4 * s, z + 0.3 * s, 2.2 * s, 0.9 * s, 2.2 * s, 0x4fb244);
+      q.box(x + 2.2 * s, 2.6 * s, z + 0.8 * s, 0.18, 2.6 * s, 0.18, 0x3f7a2a);    // Lianen
+      q.box(x - 1.9 * s, 3.2 * s, z - 1.6 * s, 0.18, 2.0 * s, 0.18, 0x3f7a2a);
+      break;
     }
-  } else if (t.kind === 'cactus') {
-    parts.push(colorBox(t.x, 0, t.z, 0.8 * s, 3.2 * s, 0.8 * s, 0x4f9d4a));
-    parts.push(colorBox(t.x + 0.8 * s, 1.2 * s, t.z, 0.9 * s, 0.5 * s, 0.5 * s, 0x4f9d4a));
-    parts.push(colorBox(t.x + 1.05 * s, 1.2 * s, t.z, 0.45 * s, 1.5 * s, 0.45 * s, 0x5aad54));
-    parts.push(colorBox(t.x - 0.7 * s, 1.8 * s, t.z, 0.7 * s, 0.45 * s, 0.45 * s, 0x4f9d4a));
-    parts.push(colorBox(t.x - 0.9 * s, 1.8 * s, t.z, 0.45 * s, 1.1 * s, 0.45 * s, 0x5aad54));
-  } else if (t.kind === 'rock') {
-    parts.push(colorBox(t.x, 0, t.z, 2.0 * s, 1.3 * s, 1.7 * s, 0x9b8a74));
-    parts.push(colorBox(t.x + 0.4 * s, 1.1 * s, t.z - 0.2 * s, 1.2 * s, 0.7 * s, 1.0 * s, 0xab9a82));
+    case 'palm': {
+      // gebogener Stamm aus versetzten Stücken + Wedel
+      const lean = (t.rot - 0.5) * 0.6;
+      for (let k = 0; k < 6; k++) q.box(x + lean * k * k * 0.12, k * 0.9 * s, z, 0.55 * s, 0.95 * s, 0.55 * s, k % 2 ? 0x9a7a4a : 0x8a6a3e);
+      const tx = x + lean * 25 * 0.12, ty = 5.4 * s;
+      q.box(tx, ty, z, 1.2 * s, 0.6 * s, 1.2 * s, 0x3d8a2c);
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        q.box(tx + dx * 1.5 * s, ty + 0.1, z + dz * 1.5 * s, dx ? 2.4 * s : 0.7 * s, 0.25, dz ? 2.4 * s : 0.7 * s, 0x4fa83c);
+        q.box(tx + dx * 2.7 * s, ty - 0.35, z + dz * 2.7 * s, dx ? 1.0 * s : 0.6 * s, 0.25, dz ? 1.0 * s : 0.6 * s, 0x5fb848);
+      }
+      q.box(tx + 0.4, ty - 0.4, z + 0.3, 0.4, 0.4, 0.4, 0x6b4a2a);              // Kokosnüsse
+      break;
+    }
+    case 'bush':
+      q.box(x, 0, z, 2.2 * s, 1.2 * s, 2.0 * s, 0x2f7a2c);
+      q.box(x + 0.3, 1.0 * s, z - 0.2, 1.4 * s, 0.8 * s, 1.4 * s, 0x3d9a36);
+      q.box(x - 0.6, 0.9 * s, z + 0.5, 0.35, 0.35, 0.35, 0xff5a6a);              // Blüte
+      break;
+    case 'pine': {
+      q.box(x, 0, z, 0.6 * s, 1.2 * s, 0.6 * s, 0x6b4a2a);
+      const layers = [[2.8, 0.9], [2.1, 2.1], [1.3, 3.2]];
+      for (const [w, y] of layers) {
+        q.box(x, y * s, z, w * s, 1.1 * s, w * s, 0x2f6b3a);
+        q.box(x, (y + 1.1) * s, z, (w - 0.5) * s, 0.25 * s, (w - 0.5) * s, 0xffffff);
+      }
+      break;
+    }
+    case 'crystal':
+      q.box(x, 0, z, 0.9 * s, 3.2 * s, 0.9 * s, 0x9fe3ff);
+      q.box(x + 0.6 * s, 0, z + 0.3 * s, 0.6 * s, 2.0 * s, 0.6 * s, 0xc8f2ff);
+      q.box(x - 0.5 * s, 0, z - 0.4 * s, 0.7 * s, 1.5 * s, 0.7 * s, 0x7fd0f5);
+      q.box(x, 3.2 * s, z, 0.5 * s, 0.6 * s, 0.5 * s, 0xe8fbff);
+      break;
+    case 'cactus':
+      q.box(x, 0, z, 0.8 * s, 3.2 * s, 0.8 * s, 0x4f9d4a);
+      q.box(x + 0.8 * s, 1.2 * s, z, 0.9 * s, 0.5 * s, 0.5 * s, 0x4f9d4a);
+      q.box(x + 1.05 * s, 1.2 * s, z, 0.45 * s, 1.5 * s, 0.45 * s, 0x5aad54);
+      q.box(x - 0.7 * s, 1.8 * s, z, 0.7 * s, 0.45 * s, 0.45 * s, 0x4f9d4a);
+      q.box(x - 0.9 * s, 1.8 * s, z, 0.45 * s, 1.1 * s, 0.45 * s, 0x5aad54);
+      if (t.rot > 0.6) q.box(x, 3.2 * s, z, 0.4, 0.3, 0.4, 0xff6fa0);           // Blüte
+      break;
+    case 'rock':
+      q.box(x, 0, z, 2.0 * s, 1.3 * s, 1.7 * s, 0xb07a52);
+      q.box(x + 0.4 * s, 1.1 * s, z - 0.2 * s, 1.2 * s, 0.7 * s, 1.0 * s, 0xc48a5e);
+      break;
+    case 'deadtree':
+      q.box(x, 0, z, 0.4 * s, 2.6 * s, 0.4 * s, 0x8a7a66);
+      q.box(x + 0.5 * s, 1.6 * s, z, 1.0 * s, 0.25, 0.25, 0x8a7a66);
+      q.box(x + 0.9 * s, 1.6 * s, z, 0.25, 1.0 * s, 0.25, 0x8a7a66);
+      q.box(x - 0.4 * s, 2.1 * s, z, 0.8 * s, 0.22, 0.22, 0x8a7a66);
+      break;
   }
 }
 
 function buildObjects(c) {
-  const parts = [];
-  const FLOOR = 3;
-  for (const b of c.buildings) {
-    if (b.style !== 'city') { buildSmallHouse(parts, b); continue; }
-    const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
-    const w = b.w - 0.6, d = b.d - 0.6;
-    const h = b.floors * FLOOR + 0.6;
-    // Glas-Kern + Geschoss-Bänder in Hausfarbe → wirkt wie Fensterreihen
-    parts.push(colorBox(cx, 0, cz, w - 0.3, h, d - 0.3, GLASS));
-    parts.push(colorBox(cx, 0, cz, w, 1.0, d, b.color));                  // Sockel
-    for (let f = 1; f <= b.floors; f++) {
-      parts.push(colorBox(cx, f * FLOOR - 0.9, cz, w, 1.5, d, b.color));   // Band zwischen Fenstern
-    }
-    // Ecken-Pfeiler, damit es nicht wie ein Aquarium aussieht
-    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-      parts.push(colorBox(cx + sx * (w / 2 - 0.4), 0, cz + sz * (d / 2 - 0.4), 0.8, h, 0.8, b.color));
-    }
-    // Dach: Kante + manchmal Aufbau (Lüftung / Wassertank)
-    parts.push(colorBox(cx, h, cz, w + 0.2, 0.4, d + 0.2, darker(b.color)));
-    if (b.roof > 0.5) parts.push(colorBox(cx + (b.roof - 0.75) * w, h + 0.4, cz, 1.6, 1.2, 1.6, 0x9aa1ab));
-    if (b.roof > 0.85) parts.push(colorBox(cx, h + 0.4, cz - d / 4, 1.2, 2.2, 1.2, 0x8b6a4e));
-  }
-  for (const t of c.trees) buildObstacle(parts, t);
-  if (!parts.length) return null;
-  const geo = mergeGeometries(parts);
-  parts.forEach(p => p.dispose());
-  const mesh = new THREE.Mesh(geo, objMat);
+  const q = createBoxBuilder();
+  for (const b of c.buildings) BUILD[b.style](q, b);
+  for (const t of c.trees) obstacle(q, t);
+  if (q.empty) return null;
+  const mesh = new THREE.Mesh(q.build(), objMat);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   return mesh;
@@ -149,10 +295,9 @@ export function createWorldRenderer(scene, world, radius = 2) {
 
   return {
     // budget = wie viele neue Chunks dieses Bild maximal gebaut werden
-    update(x, z, budget = 2) {
+    update(x, z, budget = 1) {
       const cx = world.chunkCoord(x), cz = world.chunkCoord(z);
       center = { cx, cz };
-      // fehlende Chunks, nächste zuerst
       const want = [];
       for (let i = -radius; i <= radius; i++) {
         for (let j = -radius; j <= radius; j++) {
@@ -160,15 +305,16 @@ export function createWorldRenderer(scene, world, radius = 2) {
           if (!live.has(k)) want.push([i * i + j * j, cx + i, cz + j, k]);
         }
       }
-      want.sort((a, b) => a[0] - b[0]);
-      for (const [, wx, wz, k] of want.slice(0, budget)) {
-        const c = world.chunk(wx, wz);
-        const ground = buildGround(c), objects = buildObjects(c);
-        scene.add(ground);
-        if (objects) scene.add(objects);
-        live.set(k, { ground, objects });
+      if (want.length) {
+        want.sort((a, b) => a[0] - b[0]);
+        for (const [, wx, wz, k] of want.slice(0, budget)) {
+          const c = world.chunk(wx, wz);
+          const ground = buildGround(c), objects = buildObjects(c);
+          scene.add(ground);
+          if (objects) scene.add(objects);
+          live.set(k, { ground, objects });
+        }
       }
-      // zu weit entfernte Chunks entfernen
       for (const k of [...live.keys()]) {
         const [a, b] = k.split(',').map(Number);
         if (Math.abs(a - cx) > radius + 1 || Math.abs(b - cz) > radius + 1) drop(k);

@@ -21,7 +21,7 @@ export function createFollowCamera(camera) {
       // Abstand nach Fahrzeuggröße (längste Ausdehnung des Modells in Metern)
       const t = v.type;
       t._size ??= Math.max(...t.model.map(([x, y, z, w, h, d]) => Math.max(Math.abs(z) + d / 2, Math.abs(x) + w / 2, y + h))) * 0.25;
-      const a = time * 0.35 + 0.8, d = 12 + t._size * 4.2, pitch = 24 * DEG;
+      const a = time * 0.35 + 0.8, d = Math.min(30, 12 + t._size * 3.4), pitch = (24 + Math.max(0, t._size - 4) * 2) * DEG;
       camera.position.set(v.x + Math.sin(a) * Math.cos(pitch) * d, Math.sin(pitch) * d, v.z + Math.cos(a) * Math.cos(pitch) * d);
       camera.lookAt(v.x, -d * 0.07, v.z);
       target.set(v.x, 0, v.z);

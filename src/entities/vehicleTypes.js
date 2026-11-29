@@ -14,10 +14,17 @@ export const VEHICLES = {
     palette: {
       body: 0xffb627, roof: 0xfff1c9, glass: 0x2a3d5c, tire: 0x1e1e24,
       rim: 0xd8dde6, light: 0xfff6b0, rear: 0xff3b3b, bumper: 0x3a3f4b,
+      under: 0x24272e, trim: 0x2b2f38, plate: 0xf4f4ee, stripe: 0xffffff,
     },
     model: [
       // Karosserie
+      [0, 0.7, 0, 6.4, 0.6, 11.4, 'under'],
       [0, 1.2, 0, 7, 2.4, 13, 'body'],
+      [0, 2.1, 0, 7.1, 0.35, 13.1, 'stripe'],                    // Zierstreifen
+      [0, 1.5, 6.56, 3.2, 1.0, 0.15, 'trim'],                    // Kühlergrill
+      [0, 1.0, 6.95, 2.2, 0.8, 0.1, 'plate'], [0, 1.0, -6.95, 2.2, 0.8, 0.1, 'plate'],
+      [3.55, 4.0, 1.6, 0.7, 0.5, 0.45, 'body'], [-3.55, 4.0, 1.6, 0.7, 0.5, 0.45, 'body'],   // Spiegel
+      [3.53, 1.6, -0.6, 0.06, 1.8, 0.12, 'trim'], [-3.53, 1.6, -0.6, 0.06, 1.8, 0.12, 'trim'],
       [0, 0.9, 6.6, 7.4, 1.2, 0.6, 'bumper'],
       [0, 0.9, -6.6, 7.4, 1.2, 0.6, 'bumper'],
       // Kabine
@@ -47,9 +54,14 @@ export const VEHICLES = {
     palette: {
       body: 0xf4f6fa, stripe: 0x2357c9, hood: 0x1d2433, glass: 0x2a3d5c, tire: 0x1e1e24,
       rim: 0xb9c0cc, light: 0xfff6b0, rear: 0xff3b3b, bumper: 0x2b2f38,
+      under: 0x24272e, trim: 0x2b2f38, plate: 0xf4f4ee,
     },
     model: [
+      [0, 0.7, 0, 6.4, 0.6, 12.4, 'under'],
       [0, 1.2, 0, 7, 2.4, 14, 'body'],
+      [0, 1.0, 7.45, 2.2, 0.8, 0.1, 'plate'], [0, 1.0, -7.45, 2.2, 0.8, 0.1, 'plate'],
+      [3.55, 4.0, 1.2, 0.7, 0.5, 0.45, 'body'], [-3.55, 4.0, 1.2, 0.7, 0.5, 0.45, 'body'],
+      [0, 0.6, 7.6, 5.6, 1.6, 0.35, 'trim'],                     // Push-Bar
       [0, 2.0, 0, 7.1, 0.7, 14.1, 'stripe'],          // blauer Seitenstreifen
       [0, 3.6, 4.3, 7, 0.1, 5.2, 'hood'],             // dunkle Motorhaube
       [0, 0.9, 7.1, 7.4, 1.2, 0.6, 'bumper'],

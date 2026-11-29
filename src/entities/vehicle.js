@@ -21,7 +21,8 @@ export function createVehicle(type, x = 0, z = 0, yaw = 0) {
 // Ein Physik-Schritt (Arcade-Physik, nur x/z-Ebene)
 export function stepVehicle(v, dt, ground = CFG.ground) {
   const t = v.type, D = CFG.drive;
-  if (t.offroad) ground = CFG.ground;   // Geländewagen: Gras bremst nicht
+  if (t.offroad && ground.speedMul < 1 && ground.grip > 0.5) ground = CFG.ground;   // Geländewagen: Gras/Sand/Schnee bremsen nicht
+  if (t.iceGrip && ground.grip < 0.85) ground = { ...ground, grip: 0.85 };           // Schneepflug: rutscht nicht
   v.prevX = v.x; v.prevZ = v.z; v.prevYaw = v.yaw;
 
   // 1. Lenkeinschlag weich nachführen

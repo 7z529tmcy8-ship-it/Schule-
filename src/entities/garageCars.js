@@ -6,12 +6,25 @@
 // Extras: offroad (Gras bremst nicht), ramPower (Rammschaden ×), regen (hp pro Sekunde), coinMul (Münzen ×).
 // "ability" = Sonderfähigkeit, die erst in Etappe 9 eingebaut wird (wird in der Garage schon angezeigt).
 
-const BASE_PAL = { glass: 0x2a3d5c, tire: 0x1e1e24, rim: 0xd8dde6, light: 0xfff6b0, rear: 0xff3b3b, bumper: 0x3a3f4b };
+const BASE_PAL = {
+  glass: 0x2a3d5c, tire: 0x1e1e24, rim: 0xd8dde6, light: 0xfff6b0, rear: 0xff3b3b, bumper: 0x3a3f4b,
+  under: 0x24272e, trim: 0x2b2f38, plate: 0xf4f4ee,
+};
 
 // Vorlage für ein normales Auto mit Kabine
 function car({ w = 7, l = 13, y = 1.2, h = 2.4, cabW = w - 0.8, cabL = 6.6, cabH = 2.6, cabZ = -1 } = {}) {
   const top = y + h;
   return [
+    [0, y - 0.5, 0, w - 0.6, 0.6, l - 1.6, 'under'],                         // dunkler Unterboden
+    [0, y + 0.3, l / 2 + 0.06, w * 0.45, h * 0.45, 0.15, 'trim'],            // Kühlergrill
+    [0, y - 0.1, l / 2 + 0.45, 2.2, 0.8, 0.1, 'plate'],                       // Nummernschilder
+    [0, y - 0.1, -l / 2 - 0.45, 2.2, 0.8, 0.1, 'plate'],
+    [w / 2 + 0.03, y, 0, 0.06, 0.45, l - 3, 'trim'],                          // Seitenschweller
+    [-w / 2 - 0.03, y, 0, 0.06, 0.45, l - 3, 'trim'],
+    [w / 2 + 0.04, y + 0.5, cabZ + 0.3, 0.06, h - 0.7, 0.12, 'trim'],        // Türfuge
+    [-w / 2 - 0.04, y + 0.5, cabZ + 0.3, 0.06, h - 0.7, 0.12, 'trim'],
+    [cabW / 2 + 0.45, top + 0.35, cabZ + cabL / 2 - 0.7, 0.7, 0.5, 0.45, 'body'],   // Außenspiegel
+    [-cabW / 2 - 0.45, top + 0.35, cabZ + cabL / 2 - 0.7, 0.7, 0.5, 0.45, 'body'],
     [0, y, 0, w, h, l, 'body'],
     [0, y - 0.3, l / 2 + 0.1, w + 0.4, 1.2, 0.6, 'bumper'],
     [0, y - 0.3, -l / 2 - 0.1, w + 0.4, 1.2, 0.6, 'bumper'],
@@ -48,12 +61,39 @@ const wheels4 = (x, zf, zr = -zf, size = [1.4, 2.6, 2.6]) => ({ size, positions:
 const two = (r = 0.9, d = 0.9) => ({ circles: [[0, d], [0, -d]], circleRadius: r });
 
 export const GARAGE_CARS = {
-  lieferflitzer: {
-    name: 'Lieferflitzer', tier: 'common', desc: 'Robuster Kastenwagen. Langsam, hält aber viel aus.',
-    vMax: 20, accel: 14, turnRate: 2.7, grip: 6.5, drag: 0.08, mass: 1.5, hp: 140, ...two(1.0, 1.1),
-    palette: { ...BASE_PAL, body: 0xf2f2ee, stripe: 0xff7a1a },
-    model: [...van(), [0, 3.2, 0, 7.7, 0.8, 16.1, 'stripe']],
-    wheels: wheels4(3.9, 5.2, -5),
+  buggy: {
+    name: 'Dünenbuggy', tier: 'common', desc: 'Leicht und flink. Sand und Wiese bremsen ihn nicht.',
+    vMax: 23.5, accel: 21, turnRate: 3.5, grip: 4.8, drag: 0.08, mass: 0.8, hp: 75, offroad: true, ...two(0.9, 0.9),
+    palette: { ...BASE_PAL, body: 0xff8a1a, frame: 0x2b2f38, seat: 0x3a2f2a, engine: 0x8a8f99 },
+    model: [
+      [0, 1.0, 0, 5.4, 0.6, 11, 'under'],
+      [0, 1.6, 0, 6, 1.3, 12, 'body'],
+      [0, 2.9, -3.6, 6, 1.4, 4.2, 'body'],
+      [0, 4.3, -4.4, 3.2, 1.2, 2.4, 'engine'], [1.0, 4.3, -5.6, 0.5, 2.2, 0.5, 'frame'], [-1.0, 4.3, -5.6, 0.5, 2.2, 0.5, 'frame'],
+      [0, 2.9, 0.4, 4.4, 1.2, 2.6, 'seat'], [0, 4.1, -0.8, 4.4, 1.6, 0.5, 'seat'],
+      [2.6, 2.9, 2.4, 0.4, 3.7, 0.4, 'frame'], [-2.6, 2.9, 2.4, 0.4, 3.7, 0.4, 'frame'],
+      [2.6, 2.9, -2.1, 0.4, 3.7, 0.4, 'frame'], [-2.6, 2.9, -2.1, 0.4, 3.7, 0.4, 'frame'],
+      [0, 6.5, 0.15, 5.6, 0.4, 4.9, 'frame'],
+      [0, 1.6, 6.6, 4.4, 1.1, 1.6, 'body'], [0, 1.0, 7.6, 6.2, 0.6, 0.5, 'frame'],
+      [-1.2, 6.9, 2.3, 1, 0.7, 0.4, 'light'], [1.2, 6.9, 2.3, 1, 0.7, 0.4, 'light'],
+      [0, 1.8, 7.45, 2.2, 0.8, 0.1, 'plate'],
+    ],
+    wheels: { size: [1.8, 3.2, 3.2], positions: [[-3.5, 4.6, 0.85], [3.5, 4.6, 0.85], [-3.8, -4.3, 1.12], [3.8, -4.3, 1.12]] },
+  },
+
+  safari: {
+    name: 'Safari-Jeep', tier: 'rare', desc: 'Für den Dschungel gebaut: robust, geländegängig, mit Schnorchel.',
+    vMax: 22.5, accel: 18, turnRate: 3.0, grip: 6.5, drag: 0.08, mass: 1.6, hp: 140, offroad: true, ...two(1.0, 1.0),
+    palette: { ...BASE_PAL, body: 0xc8b27a, roof: 0x4f6b3a, rack: 0x3a3f4b, can: 0x2f7a3a, stripe: 0x6b5a3a },
+    model: [
+      ...car({ w: 7.6, l: 14, y: 1.6, h: 3, cabL: 6.6, cabZ: -1.6, cabH: 3 }),
+      [3.9, 3.0, 2.0, 0.15, 0.7, 6, 'stripe'], [-3.9, 3.0, 2.0, 0.15, 0.7, 6, 'stripe'],
+      [4.0, 4.4, 3.4, 0.5, 5.2, 0.5, 'trim'],                    // Schnorchel
+      [0, 2.6, -7.6, 3.2, 3.2, 0.8, 'tire'], [0, 3.6, -8.05, 1.4, 1.2, 0.1, 'rim'],   // Reserverad
+      [0, 8.0, -1.6, 6.8, 0.4, 6.4, 'rack'], [2.2, 8.4, -2.6, 1.6, 1.2, 1.2, 'can'], [-1.8, 8.4, -0.4, 2, 0.9, 1.4, 'can'],
+      [0, 1.2, 7.45, 7.2, 2.4, 0.4, 'trim'],                     // Rammschutz
+    ],
+    wheels: wheels4(3.9, 4.6, -4.6, [1.7, 3.3, 3.3]),
   },
 
   pickup: {
@@ -74,18 +114,6 @@ export const GARAGE_CARS = {
     palette: { ...BASE_PAL, body: 0xffd21f, roof: 0xffd21f, stripe: 0x1d1d1d, sign: 0xffffff },
     model: [...car({ l: 14 }), [0, 2.4, 0, 7.1, 0.5, 14.1, 'stripe'], [0, 6.6, -1, 2.6, 1, 1.2, 'sign']],
     wheels: wheels4(3.6, 4.2),
-  },
-
-  eiswagen: {
-    name: 'Eiswagen', tier: 'common', desc: 'Langsam und gemütlich. Sonderfähigkeit (Melodie lenkt ab) kommt in Etappe 9.',
-    vMax: 19, accel: 14, turnRate: 2.7, grip: 6.5, drag: 0.08, mass: 1.5, hp: 130, ability: 'melodie', ...two(1.0, 1.1),
-    palette: { ...BASE_PAL, body: 0xffc2d4, stripe: 0xffffff, cone: 0xd9a066, scoop: 0xff6fa0 },
-    model: [
-      ...van(), [0, 3.0, 0, 7.7, 0.8, 16.1, 'stripe'],
-      [3.85, 3.6, -2, 0.15, 2.2, 5, 'glass'],
-      [0, 7.2, -2, 1.6, 2.2, 1.6, 'cone'], [0, 9.4, -2, 2.4, 2, 2.4, 'scoop'],
-    ],
-    wheels: wheels4(3.9, 5.2, -5),
   },
 
   rallye: {
@@ -110,22 +138,6 @@ export const GARAGE_CARS = {
       [0, 3.6, -7.0, 7.0, 0.4, 1.4, 'spoiler'], [-2.6, 2.8, -7.0, 0.5, 0.8, 0.5, 'spoiler'], [2.6, 2.8, -7.0, 0.5, 0.8, 0.5, 'spoiler'],
     ],
     wheels: wheels4(3.8, 4.8, -4.6, [1.5, 2.4, 2.6]),
-  },
-
-  traktor: {
-    name: 'Traktor', tier: 'rare', desc: 'Langsam, riesig robust, schiebt alles weg. Gras egal.',
-    vMax: 15, accel: 10, turnRate: 2.4, grip: 8, drag: 0.08, mass: 2.5, hp: 220, offroad: true, ...two(1.0, 0.9),
-    palette: { ...BASE_PAL, body: 0x3e9b3e, cab: 0x2f7a2f, roof: 0xf2f2ee, pipe: 0x555555, rim: 0xffd21f },
-    model: [
-      [0, 2.5, 3, 4.4, 3, 7, 'body'],
-      [0, 2.0, -2.8, 6, 2.6, 5.4, 'cab'],
-      [0, 4.6, -2.8, 5.6, 4.6, 0.3, 'glass'], [2.85, 4.6, -2.8, 0.3, 4.4, 5, 'glass'], [-2.85, 4.6, -2.8, 0.3, 4.4, 5, 'glass'],
-      [0, 4.6, -0.2, 5.6, 4.4, 0.3, 'glass'],
-      [0, 9.2, -2.8, 6.8, 0.5, 6, 'roof'],
-      [1.4, 5.5, 5.2, 0.6, 3, 0.6, 'pipe'],
-      [-1.4, 3.6, 6.55, 1.2, 0.8, 0.2, 'light'], [1.4, 3.6, 6.55, 1.2, 0.8, 0.2, 'light'],
-    ],
-    wheels: { size: [1.8, 3.2, 3.2], positions: [[-2.9, 4.6, 0.8], [2.9, 4.6, 0.8], [-4, -3, 1.55], [4, -3, 1.55]] },
   },
 
   rettungswagen: {
@@ -201,6 +213,27 @@ export const GARAGE_CARS = {
     ],
     siren: [0, 8.6, 8, 2.4, 0.8, 1.4],
     wheels: wheels4(4.1, 7.5, -6.5, [1.6, 3, 3]),
+  },
+
+  schneepflug: {
+    name: 'Schneepflug', tier: 'epic', desc: 'Räumschild vorne schiebt alles weg. Rutscht nicht auf Eis und Schnee.',
+    vMax: 20, accel: 14, turnRate: 2.4, grip: 7, drag: 0.08, mass: 2.8, hp: 210, ramPower: 2.2, offroad: true, iceGrip: true,
+    circles: [[0, 1.6], [0, -1.4]], circleRadius: 1.15,
+    palette: { ...BASE_PAL, body: 0xff8a1a, bed: 0x8a8f99, blade: 0xffc93c, stripe: 0x1d1d1d, beacon: 0xffb627 },
+    model: [
+      [0, 1.0, -1.5, 7, 0.8, 13, 'under'],
+      [0, 1.6, -2, 7.6, 2.4, 12, 'trim'],
+      [0, 1.8, 3.4, 8, 6, 5, 'body'],
+      [0, 4.6, 5.95, 7, 2.4, 0.15, 'glass'], [4.05, 4.6, 3.6, 0.15, 2, 3, 'glass'], [-4.05, 4.6, 3.6, 0.15, 2, 3, 'glass'],
+      [0, 7.8, 3.4, 8.2, 0.4, 5.2, 'body'],
+      [2.6, 8.2, 3.4, 1, 0.8, 1, 'beacon'], [-2.6, 8.2, 3.4, 1, 0.8, 1, 'beacon'],
+      [0, 4.0, -3.8, 8, 3.2, 8.6, 'bed'], [0, 7.2, -3.8, 8.2, 0.3, 8.8, 'trim'],
+      [0, 0.5, 8.4, 11, 3.2, 0.8, 'blade'],
+      [-3.6, 0.8, 8.85, 1.1, 2.6, 0.1, 'stripe'], [0, 0.8, 8.85, 1.1, 2.6, 0.1, 'stripe'], [3.6, 0.8, 8.85, 1.1, 2.6, 0.1, 'stripe'],
+      [2, 1.6, 7.2, 0.6, 0.6, 2.2, 'trim'], [-2, 1.6, 7.2, 0.6, 0.6, 2.2, 'trim'],
+      [-2.8, 3.2, 5.95, 1.2, 0.8, 0.15, 'light'], [2.8, 3.2, 5.95, 1.2, 0.8, 0.15, 'light'],
+    ],
+    wheels: wheels4(4.1, 4.4, -5.2, [1.7, 3.4, 3.4]),
   },
 
   minipanzer: {

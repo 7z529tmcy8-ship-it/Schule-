@@ -2,11 +2,14 @@ import { VEHICLES } from '../entities/vehicleTypes.js';
 
 // Reihenfolge in der Garage
 export const GARAGE_ORDER = [
-  'knubbel', 'lieferflitzer', 'pickup', 'taxi', 'eiswagen',
-  'rallye', 'sportwagen', 'traktor', 'rettungswagen', 'schulbus',
-  'muscle', 'monstertruck', 'feuerwehr', 'polizeiklau',
+  'knubbel', 'buggy', 'pickup', 'taxi',
+  'rallye', 'sportwagen', 'safari', 'rettungswagen', 'schulbus',
+  'muscle', 'monstertruck', 'feuerwehr', 'schneepflug', 'polizeiklau',
   'minipanzer', 'ufo',
 ];
+
+// Aus dem Spiel genommene Fahrzeuge: Wer sie besaß, bekommt den Kaufpreis zurück
+const REMOVED = { lieferflitzer: 250, eiswagen: 250, traktor: 600 };
 
 export const TIERS = {
   start: { name: 'Start', color: '#8a93a6', price: 0 },
@@ -24,6 +27,10 @@ const PITY_AFTER = 9;                   // spätestens jede 10. Kiste mindestens
 export const priceOf = id => TIERS[VEHICLES[id].tier].price;
 
 export function ensureGarage(save) {
+  const refund = save.owned.filter(id => !VEHICLES[id]).reduce((sum, id) => sum + (REMOVED[id] ?? 0), 0);
+  save.owned = save.owned.filter(id => VEHICLES[id]);
+  save.coins += refund;
+  save.refunded = (save.refunded ?? 0) + refund;
   if (!save.owned.includes('knubbel')) save.owned.unshift('knubbel');
   if (!VEHICLES[save.selected] || !save.owned.includes(save.selected)) save.selected = 'knubbel';
 }
