@@ -21,6 +21,7 @@ export function createVehicle(type, x = 0, z = 0, yaw = 0) {
 // Ein Physik-Schritt (Arcade-Physik, nur x/z-Ebene)
 export function stepVehicle(v, dt, ground = CFG.ground) {
   const t = v.type, D = CFG.drive;
+  if (t.offroad) ground = CFG.ground;   // Geländewagen: Gras bremst nicht
   v.prevX = v.x; v.prevZ = v.z; v.prevYaw = v.yaw;
 
   // 1. Lenkeinschlag weich nachführen
@@ -31,7 +32,10 @@ export function stepVehicle(v, dt, ground = CFG.ground) {
   const speed = v.vx * fx + v.vz * fz;
   const vMax = t.vMax * ground.speedMul;
   let target = speed;
-  if (v.brake) {
+  if (v.parked) {
+    // geparkt (Straßensperre): stehen bleiben, nicht rückwärts fahren
+    target = Math.sign(speed) * Math.max(0, Math.abs(speed) - D.brake * dt);
+  } else if (v.brake) {
     // bremsen, danach langsam rückwärts
     target = Math.max(-D.reverseMax, speed - D.brake * dt);
   } else if (speed < vMax) {

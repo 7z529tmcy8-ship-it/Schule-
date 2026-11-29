@@ -22,9 +22,16 @@
         <div class="hud-row"><div class="pill" id="speed">0 km/h</div><div class="pill" id="busted">🚓 0</div></div>
         <div class="hpbar" id="hpbar"><div class="hpfill" id="hpfill"></div><span id="hptext">100</span></div>
       </div>
-      <button class="pill btn-pause" id="btnPause" aria-label="Pause">⏸</button>
+      <div class="hud-right">
+        <div class="wanted pill">
+          <div class="sirens" id="sirens"></div>
+          <div class="heatbar"><div class="heatfill" id="heatfill"></div></div>
+        </div>
+        <button class="pill btn-pause" id="btnPause" aria-label="Pause">⏸</button>
+      </div>
     </div>
     <div class="pill fps" id="fps" hidden></div>
+    <div class="banner" id="banner"></div>
     <div class="hint" id="hint">Halte <b>links</b> oder <b>rechts</b> gedrückt zum Lenken<br><small>Beide Seiten = bremsen · Tastatur: ← → ↓</small></div>
     <div class="touch-side left" id="sideL"></div>
     <div class="touch-side right" id="sideR"></div>
@@ -33,9 +40,9 @@
   <!-- Startbildschirm -->
   <div class="screen" id="start">
     <h1>BLOCK<span>JAGD</span></h1>
-    <p class="sub">Etappe 3 · Die Polizei kommt</p>
+    <p class="sub">Etappe 4 · Fahndungsstufen</p>
     <button class="big" id="btnGo">▶ Losfahren</button>
-    <p class="note">Die Polizei ist hinter dir her! Lock die Streifenwagen in Häuser und Bäume, bis sie explodieren – aber lass dich nicht kaputtrammen.<br>Mehr Fahndungsstufen und Münzen kommen in den nächsten Etappen.</p>
+    <p class="note">Die Polizei ist hinter dir her! Lock die Verfolger in Häuser und Bäume, bis sie explodieren. Je länger du durchhältst und je mehr du zerstörst, desto höher die Fahndungsstufe 🚨 – und desto härter die Jagd.</p>
   </div>
 
   <!-- Totalschaden -->

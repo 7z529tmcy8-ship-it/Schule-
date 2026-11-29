@@ -13,11 +13,12 @@ import { createWorldRenderer } from './world/worldRender.js';
 import { collideVehicles, vehicleDamage } from './entities/vehicleCollision.js';
 import { createParticles } from './fx/particles.js';
 import { createPolice } from './police/police.js';
+import { createWanted } from './police/wanted.js';
 
 const $ = id => document.getElementById(id);
 const ui = {
   hud: $('hud'), speed: $('speed'), fps: $('fps'), hint: $('hint'),
-  busted: $('busted'), hpbar: $('hpbar'), hpfill: $('hpfill'), hptext: $('hptext'), hitFlash: $('hitFlash'),
+  busted: $('busted'), sirens: $('sirens'), heatfill: $('heatfill'), banner: $('banner'), hpbar: $('hpbar'), hpfill: $('hpfill'), hptext: $('hptext'), hitFlash: $('hitFlash'),
   sideL: $('sideL'), sideR: $('sideR'),
   start: $('start'), pause: $('pause'), wrecked: $('wrecked'), wreckStats: $('wreckStats'),
 };
@@ -37,6 +38,8 @@ const police = createPolice(view.scene, {
   onDestroyed: v => destroyVehicle(v),
 });
 
+const wanted = createWanted(level => showLevelUp(level));
+
 let world, worldView, player;
 let state = 'menu';          // menu | play | wrecked
 let drivenTime = 0, runTime = 0, distance = 0, copsDestroyed = 0;
@@ -46,6 +49,8 @@ const newSeed = () => (params.get('seed') ? Number(params.get('seed')) : (Math.r
 function newRun(seed = newSeed()) {
   worldView?.clear();
   police.clear();
+  wanted.reset();
+  lastLevelShown = -1;
   particles.clear();
   playerMesh?.group.removeFromParent();
   playerMesh = buildVehicleMesh(type);
@@ -74,6 +79,30 @@ function updateHp() {
   ui.hpbar.classList.toggle('low', f <= 0.3);
 }
 
+// ---------- Fahndungsanzeige ----------
+let lastLevelShown = -1, bannerTimer = 0;
+function updateWantedHud() {
+  if (wanted.level !== lastLevelShown) {
+    lastLevelShown = wanted.level;
+    const max = 6;   // Stufen 5 und 6 kommen in Etappe 8
+    ui.sirens.innerHTML = Array.from({ length: max }, (_, i) =>
+      `<span class="${i <= wanted.level ? 'on' : ''}${i >= wanted.maxLevel ? ' locked' : ''}">🚨</span>`).join('');
+  }
+  ui.heatfill.style.transform = `scaleX(${wanted.progress})`;
+}
+
+const LEVEL_TEXT = ['', 'Abfangjäger im Anmarsch!', 'Transporter und Straßensperren!', 'Die Gelände-Jeeps kommen!'];
+function showLevelUp(level) {
+  police.onLevelUp(CFG.wanted.levels[level]);
+  ui.banner.innerHTML = `<b>FAHNDUNGSSTUFE ${level + 1}</b><span>${LEVEL_TEXT[level] ?? ''}</span>`;
+  ui.banner.classList.remove('show');
+  void ui.banner.offsetWidth;                  // Animation neu starten
+  ui.banner.classList.add('show');
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => ui.banner.classList.remove('show'), 2600);
+  cam.addShake(0.4);
+}
+
 function updateBusted() { ui.busted.textContent = `🚓 ${copsDestroyed}`; }
 
 // Fahrzeug explodiert: Partikel, Wackeln, Druckwelle (kann Kettenreaktionen auslösen)
@@ -88,7 +117,13 @@ function destroyVehicle(v) {
   cam.addShake(Math.max(0, 1.4 - dPlayer / 30));
 
   if (v === player) { wreckVehicleMesh(playerMesh); wreck(); }
-  else { police.markWrecked(v); if (state === 'play') { copsDestroyed++; updateBusted(); } }
+  else {
+    police.markWrecked(v);
+    if (state === 'play') {
+      copsDestroyed++; updateBusted();
+      wanted.add(v.type.mass >= 2 ? CFG.wanted.perHeavy : CFG.wanted.perCop);
+    }
+  }
 
   for (const u of allVehicles()) {
     if (u === v) continue;
@@ -119,7 +154,7 @@ function wreck() {
   loop.setTimeScale(0.25);                      // kurze Zeitlupe
   setTimeout(() => {
     loop.setTimeScale(1);
-    ui.wreckStats.textContent = `🚓 ${copsDestroyed} Polizeiautos geschrottet · ${Math.floor(runTime)} s überlebt · ${Math.round(distance)} m`;
+    ui.wreckStats.innerHTML = `🚓 ${copsDestroyed} Polizeiautos geschrottet<br>🚨 Fahndungsstufe ${wanted.level + 1} · ${Math.floor(runTime)} s überlebt · ${Math.round(distance)} m`;
     ui.wrecked.hidden = false;
   }, 900);
 }
@@ -143,10 +178,11 @@ function update(dt) {
     if (impact > 0) hit(impactDamage(impact), impact);
     if (impact > 8) particles.sparks(player.x, player.z, 5);
     runTime += dt;
+    wanted.update(dt);
     distance += Math.hypot(player.x - px, player.z - pz);
   }
 
-  police.update(dt, player, world, state === 'play');
+  police.update(dt, player, world, state === 'play', wanted.cfg);
 
   // Fahrzeug gegen Fahrzeug (jedes Paar einmal)
   const all = allVehicles();
@@ -194,7 +230,8 @@ function render(alpha, dt) {
   // HUD nur ändern, wenn sich etwas ändert
   const kmh = `${Math.round(Math.abs(player.speed) * 3.6)} km/h`;
   if (kmh !== lastSpeedText) { ui.speed.textContent = kmh; lastSpeedText = kmh; }
-  if (debug) ui.fps.textContent = `${loop.fps} FPS · ${worldView.count} Chunks · ${police.alive} Polizei`;
+  if (debug) ui.fps.textContent = `${loop.fps} FPS · ${worldView.count} Chunks · ${police.alive} Polizei · Hitze ${Math.round(wanted.heat)}`;
+  updateWantedHud();
   const input = state === 'play' ? readInput() : { left: false, right: false };
   ui.sideL.classList.toggle('on', input.left);
   ui.sideR.classList.toggle('on', input.right);
@@ -234,7 +271,7 @@ window.addEventListener('keydown', e => {
 
 // ---------- Test-Haken (für automatische Tests) ----------
 window.__bj = {
-  player, world, loop, cfg: CFG, police,
+  player, world, loop, cfg: CFG, police, wanted,
   start: startDriving, setInput: setInputOverride, newRun,
   get state() { return state; },
   get copsDestroyed() { return copsDestroyed; },

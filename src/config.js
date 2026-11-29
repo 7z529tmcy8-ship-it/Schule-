@@ -36,9 +36,7 @@ export const CFG = {
   },
 
   police: {
-    maxCops: 3,            // Etappe 3: feste Anzahl (ab Etappe 4 je nach Fahndungsstufe)
     firstSpawn: 2,         // Sekunden bis zum ersten Streifenwagen
-    spawnEvery: 2.5,
     spawnMin: 45, spawnMax: 60,   // Abstand zum Spieler beim Erscheinen
     despawn: 95,           // weiter weg → verschwindet (und kommt neu)
     thinkEvery: 0.2,       // KI denkt nur alle 0,2 s → reagiert absichtlich etwas träge
@@ -46,6 +44,23 @@ export const CFG = {
     feelerFront: 10, feelerSide: 7, feelerAngleDeg: 25,
     stuckTime: 1.2, reverseTime: 1.0,
     wreckTime: 6,          // so lange bleibt ein Wrack liegen
+  },
+
+  // Fahndung: Hitze steigt mit der Zeit und mit Zerstörung, Stufen ab diesen Hitze-Werten.
+  // mix = Wahrscheinlichkeit je Fahrzeugtyp beim Erscheinen
+  wanted: {
+    perSecond: 1,
+    perCop: 8,             // zerstörter Verfolger
+    perHeavy: 12,          // zerstörter Transporter / Jeep
+    levels: [
+      { heat: 0, maxCops: 3, spawnEvery: 2.5, mix: { streife: 1 } },
+      { heat: 30, maxCops: 6, spawnEvery: 2.0, mix: { streife: 0.6, abfang: 0.4 } },
+      { heat: 80, maxCops: 9, spawnEvery: 1.5, mix: { streife: 0.4, abfang: 0.25, transporter: 0.35 }, roadblocks: true },
+      { heat: 150, maxCops: 12, spawnEvery: 1.1, mix: { streife: 0.3, abfang: 0.2, transporter: 0.2, jeep: 0.3 }, roadblocks: true },
+    ],
+    roadblockEvery: [12, 18],   // Sekunden (zufällig dazwischen)
+    roadblockAhead: 50,         // so weit vor dem Spieler
+    roadblockRelease: 16,       // ab diesem Abstand fährt die Sperre los
   },
 
   explosion: { radius: 6, push: 14, damage: 18 },

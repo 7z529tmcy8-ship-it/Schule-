@@ -7,11 +7,52 @@ import { initCopBrain, thinkCop } from './ai.js';
 
 // Verwaltet alle Verfolger: erscheinen lassen, steuern, Wracks, aufräumen.
 export function createPolice(scene, hooks) {
-  const P = CFG.police;
+  const P = CFG.police, W = CFG.wanted;
   const cops = [];
   let spawnTimer = P.firstSpawn;
+  let roadblockTimer = nextRoadblock();
 
-  function trySpawn(player, world) {
+  function nextRoadblock() { return W.roadblockEvery[0] + Math.random() * (W.roadblockEvery[1] - W.roadblockEvery[0]); }
+
+  // Fahrzeugtyp nach den Wahrscheinlichkeiten der aktuellen Stufe ziehen
+  function pickType(mix) {
+    let r = Math.random();
+    for (const [id, p] of Object.entries(mix)) { if ((r -= p) < 0) return VEHICLES[id]; }
+    return VEHICLES.streife;
+  }
+
+  function addCop(type, x, z, yaw, speed) {
+    const v = createVehicle(type, x, z, yaw);
+    v.vx = Math.sin(yaw) * speed; v.vz = Math.cos(yaw) * speed;
+    v.isCop = true;
+    initCopBrain(v);
+    const mesh = buildVehicleMesh(type, { xrayOutline: false });
+    scene.add(mesh.group);
+    const c = { v, mesh, wreck: 0 };
+    cops.push(c);
+    return c;
+  }
+
+  // Straßensperre: 2–3 quergestellte Fahrzeuge vor dem Spieler, die erst losfahren, wenn er nah ist
+  function tryRoadblock(player, world) {
+    const sp = Math.hypot(player.vx, player.vz);
+    if (sp < 8) return false;
+    const hx = player.vx / sp, hz = player.vz / sp;
+    const cx = player.x + hx * W.roadblockAhead, cz = player.z + hz * W.roadblockAhead;
+    const px = -hz, pz = hx;                          // quer zur Fahrtrichtung
+    const yaw = Math.atan2(px, pz);
+    const spots = [-4.5, 0, 4.5].map(o => [cx + px * o, cz + pz * o]).filter(([x, z]) => world.spawnable(x, z));
+    if (spots.length < 2) return false;
+    for (const [x, z] of spots) {
+      const type = Math.random() < 0.35 ? VEHICLES.transporter : VEHICLES.streife;
+      const c = addCop(type, x, z, yaw + (Math.random() < 0.5 ? 0 : Math.PI), 0);
+      c.v.parked = true;
+    }
+    hooks.onRoadblock?.();
+    return true;
+  }
+
+  function trySpawn(player, world, mix) {
     // Bevorzugt vor oder seitlich vom Spieler (60 %), sonst irgendwo im Ring
     const heading = Math.atan2(player.vx, player.vz) || player.yaw;
     for (let attempt = 0; attempt < 16; attempt++) {
@@ -22,13 +63,7 @@ export function createPolice(scene, hooks) {
       if (!world.spawnable(x, z)) continue;
       if (cops.some(c => Math.hypot(c.v.x - x, c.v.z - z) < 6)) continue;
       const yaw = Math.atan2(player.x - x, player.z - z);    // schaut zum Spieler
-      const v = createVehicle(VEHICLES.streife, x, z, yaw);
-      v.vx = Math.sin(yaw) * 10; v.vz = Math.cos(yaw) * 10;  // kommt schon angefahren
-      v.isCop = true;
-      initCopBrain(v);
-      const mesh = buildVehicleMesh(v.type, { xrayOutline: false });
-      scene.add(mesh.group);
-      cops.push({ v, mesh, wreck: 0 });
+      addCop(pickType(mix), x, z, yaw, 10);                 // kommt schon angefahren
       return true;
     }
     return false;
@@ -43,13 +78,20 @@ export function createPolice(scene, hooks) {
     get list() { return cops; },
     get alive() { return cops.filter(c => !c.v.dead).length; },
 
-    update(dt, player, world, active) {
-      // Neue Verfolger
+    update(dt, player, world, active, level) {
+      // Neue Verfolger je nach Fahndungsstufe
       if (active) {
+        const alive = cops.filter(c => !c.v.dead).length;
         spawnTimer -= dt;
         if (spawnTimer <= 0) {
-          spawnTimer = P.spawnEvery;
-          if (cops.filter(c => !c.v.dead).length < P.maxCops) trySpawn(player, world);
+          spawnTimer = level.spawnEvery;
+          if (alive < level.maxCops) trySpawn(player, world, level.mix);
+        }
+        if (level.roadblocks) {
+          roadblockTimer -= dt;
+          if (roadblockTimer <= 0) {
+            roadblockTimer = tryRoadblock(player, world) ? nextRoadblock() : 2;   // klappt's nicht, bald nochmal
+          }
         }
       }
 
@@ -60,6 +102,12 @@ export function createPolice(scene, hooks) {
           v.steerInput = 0; v.brake = true;
           c.wreck += dt;
           if (c.wreck > P.wreckTime) { remove(c); continue; }
+        } else if (v.parked) {
+          // Straßensperre: warten, bis der Spieler nah ist oder vorbeigefahren
+          v.steerInput = 0;
+          const dx = v.x - player.x, dz = v.z - player.z;
+          const passed = dx * player.vx + dz * player.vz < 0;
+          if (!active || Math.hypot(dx, dz) < W.roadblockRelease || passed) v.parked = false;
         } else if (active) {
           thinkCop(v, player, world, dt);
         } else {
@@ -78,11 +126,17 @@ export function createPolice(scene, hooks) {
       }
     },
 
+    // Neue Fahndungsstufe: gibt es jetzt Straßensperren, kommt die erste bald
+    onLevelUp(level) {
+      if (level.roadblocks) roadblockTimer = Math.min(roadblockTimer, 4);
+    },
+
     // Ein Verfolger wurde zerstört (egal wodurch)
     markWrecked(v) {
       const c = cops.find(c => c.v === v);
       if (!c) return;
       v.dead = true;
+      v.parked = false;
       v.massMul = 2.5;        // Wracks sind schwer zu verschieben → gute Hindernisse
       wreckVehicleMesh(c.mesh);
     },
@@ -94,6 +148,7 @@ export function createPolice(scene, hooks) {
     clear() {
       for (const c of [...cops]) remove(c);
       spawnTimer = P.firstSpawn;
+      roadblockTimer = nextRoadblock();
     },
   };
 }
