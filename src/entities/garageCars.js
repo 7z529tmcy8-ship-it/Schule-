@@ -7,7 +7,7 @@
 
 const BASE_PAL = {
   glass: 0x2a3d5c, tire: 0x1e1e24, rim: 0xd8dde6, light: 0xfff6b0, rear: 0xff3b3b, bumper: 0x3a3f4b,
-  under: 0x24272e, trim: 0x2b2f38, plate: 0xf4f4ee,
+  under: 0x24272e, trim: 0x2b2f38, plate: 0xf4f4ee, chrome: 0xc9ced6,
 };
 
 // Vorlage für ein normales Auto mit Kabine
@@ -37,6 +37,13 @@ function car({ w = 7, l = 13, y = 1.2, h = 2.4, cabW = w - 0.8, cabL = 6.6, cabH
     [w / 2 - 1.2, top - 1.2, l / 2 + 0.05, 1.6, 0.8, 0.2, 'light'],
     [-(w / 2 - 1.2), top - 1.2, -l / 2 - 0.05, 1.4, 0.7, 0.2, 'rear'],
     [w / 2 - 1.2, top - 1.2, -l / 2 - 0.05, 1.4, 0.7, 0.2, 'rear'],
+    // Details: B-Säulen teilen die Seitenfenster, Türgriffe, Auspuff, Nebelscheinwerfer
+    [cabW / 2 + 0.14, top + 0.3, cabZ - 0.3, 0.1, cabH - 0.8, 0.45, 'roof'],
+    [-cabW / 2 - 0.14, top + 0.3, cabZ - 0.3, 0.1, cabH - 0.8, 0.45, 'roof'],
+    [w / 2 + 0.07, top - 0.9, cabZ + 1.2, 0.1, 0.22, 0.8, 'chrome'], [-w / 2 - 0.07, top - 0.9, cabZ + 1.2, 0.1, 0.22, 0.8, 'chrome'],
+    [w / 2 + 0.07, top - 0.9, cabZ - 1.9, 0.1, 0.22, 0.8, 'chrome'], [-w / 2 - 0.07, top - 0.9, cabZ - 1.9, 0.1, 0.22, 0.8, 'chrome'],
+    [w / 2 - 1.5, y - 0.35, -l / 2 - 0.5, 0.55, 0.55, 0.7, 'chrome'],
+    [-(w / 2 - 1.3), y - 0.1, l / 2 + 0.42, 0.8, 0.45, 0.1, 'light'], [w / 2 - 1.3, y - 0.1, l / 2 + 0.42, 0.8, 0.45, 0.1, 'light'],
   ];
 }
 
@@ -423,6 +430,71 @@ export const GARAGE_CARS = {
       [0, 2.2, 5.6, 0.8, 0.8, 0.8, 'light'], [0, 2.2, -5.6, 0.8, 0.8, 0.8, 'light'],
     ],
     wheels: { size: [1, 1, 1], positions: [] },
+  },
+
+  neon: {
+    name: 'Neon-Drifter', tier: 'rare', desc: 'Tiefergelegtes Drift-Coupé mit Unterbodenlicht. Rutscht lang und kontrolliert durch jede Kurve.',
+    vMax: 25, accel: 22, turnRate: 3.9, grip: 3.8, drag: 0.08, mass: 0.95, hp: 85, ...two(0.9, 1.05),
+    palette: { ...BASE_PAL, body: 0x1b1d2b, roof: 0x14151f, neon: 0x2ff3e0, wing: 0x14151f, rim: 0x2ff3e0, glass: 0x3a2d5c },
+    underglow: { size: [13, 20], color: 0x2ff3e0 },
+    model: [
+      ...car({ w: 7.6, l: 15, y: 0.8, h: 1.9, cabH: 1.9, cabL: 5.4, cabZ: -1.4 }),
+      [0, 0.45, 0, 7.9, 0.25, 13.6, 'neon'],                                    // Leuchtleiste rundum unten
+      [3.9, 1.5, 0, 0.12, 0.22, 10.5, 'neon'], [-3.9, 1.5, 0, 0.12, 0.22, 10.5, 'neon'],
+      [0, 3.9, -7.3, 7.4, 0.35, 1.3, 'wing'], [-2.4, 2.7, -7.3, 0.4, 1.2, 0.4, 'wing'], [2.4, 2.7, -7.3, 0.4, 1.2, 0.4, 'wing'],
+      [0, 2.75, 3.6, 3.4, 0.3, 3.0, 'roof'],                                     // Motorhaube in Carbon
+      [0, 2.7, -7.6, 6.2, 0.4, 0.15, 'rear'],                                    // durchgehendes Rücklicht
+    ],
+    wheels: wheels4(3.9, 4.6, -4.5, [1.7, 2.5, 2.5]),
+  },
+
+  trophy: {
+    name: 'Trophy-Truck', tier: 'epic', desc: 'Wüstenrenner mit langem Federweg und Lichtbalken. Schnell im Gelände, robust beim Rammen.',
+    vMax: 26, accel: 21, turnRate: 3.1, grip: 5.2, drag: 0.08, mass: 1.6, hp: 140, ramPower: 1.3, offroad: true, ...two(1.1, 1.2),
+    palette: { ...BASE_PAL, body: 0xf2f2ee, roof: 0x16191f, accent: 0xff5a1f, cage: 0x2b2f38, bed: 0x3a3f4b, tire: 0x1a1a1e, rim: 0x3a3f4b },
+    model: [
+      [0, 2.6, 0, 5, 1.4, 16, 'under'],
+      ...car({ w: 8, l: 17, y: 3.6, h: 2.2, cabW: 7, cabL: 5.6, cabZ: 1.2 }),
+      [4.05, 4.2, 4.0, 0.15, 0.8, 7.5, 'accent'], [-4.05, 4.2, 4.0, 0.15, 0.8, 7.5, 'accent'],   // Seitenstreifen
+      [0, 5.81, 5.6, 2.2, 0.08, 5.0, 'accent'],
+      [0, 5.8, -5.0, 7.2, 0.5, 6.0, 'bed'],                                      // offene Ladefläche
+      [0, 6.3, -5.4, 3.8, 1.1, 3.8, 'tire'], [0, 7.4, -5.4, 1.8, 0.1, 1.8, 'rim'],   // Ersatzrad, flach liegend
+      [3.2, 6.3, -2.6, 0.4, 4.4, 0.4, 'cage'], [-3.2, 6.3, -2.6, 0.4, 4.4, 0.4, 'cage'],  // Überrollbügel
+      [0, 10.5, -2.6, 6.8, 0.4, 0.4, 'cage'],
+      [2.6, 6.3, -8.2, 0.4, 3.0, 0.4, 'cage'], [-2.6, 6.3, -8.2, 0.4, 3.0, 0.4, 'cage'],
+      [2.9, 9.0, -5.4, 0.4, 0.4, 5.6, 'cage'], [-2.9, 9.0, -5.4, 0.4, 0.4, 5.6, 'cage'],
+      [0, 9.0, 1.0, 6.6, 0.6, 0.8, 'cage'],                                       // Lichtbalken auf dem Dach
+      [-2.2, 9.1, 1.45, 1.3, 0.4, 0.1, 'light'], [0, 9.1, 1.45, 1.3, 0.4, 0.1, 'light'], [2.2, 9.1, 1.45, 1.3, 0.4, 0.1, 'light'],
+      [0, 3.0, 9.2, 7.2, 0.5, 0.5, 'cage'],                                       // Rammbügel vorne
+    ],
+    wheels: wheels4(4.6, 5.4, -5.2, [2.2, 4.4, 4.4]),
+  },
+
+  hyper: {
+    name: 'Hyperblitz', tier: 'legendary', desc: 'Flach, breit, riesiger Heckflügel: enorme Beschleunigung und Grip wie auf Schienen.',
+    vMax: 31, accel: 29, turnRate: 3.7, grip: 6.8, drag: 0.08, mass: 0.95, hp: 90, ...two(0.95, 1.15),
+    palette: { ...BASE_PAL, body: 0xffd21f, roof: 0x16191f, carbon: 0x1d1f26, intake: 0x0e0f13, glass: 0x1c2738, rim: 0x16191f, wing: 0x1d1f26 },
+    model: [
+      [0, 0.6, 0, 7.4, 0.5, 16.4, 'carbon'],                                     // Unterboden / Splitter
+      [0, 0.6, 8.4, 7.8, 0.3, 1.0, 'carbon'],
+      [0, 1.0, 0.5, 8, 1.7, 16, 'body'],                                         // flache Wanne
+      [0, 2.7, 4.4, 6.4, 0.6, 6.6, 'body'],                                      // Fronthaube, leicht erhöht
+      [0, 2.7, -1.0, 5.6, 1.5, 5.0, 'glass'],                                    // Kuppel-Kanzel
+      [0, 4.2, -1.4, 4.6, 0.3, 3.4, 'roof'],
+      [0, 2.7, -5.4, 6.6, 1.0, 4.2, 'body'],                                     // Motorabdeckung
+      [0, 3.7, -5.4, 1.0, 0.6, 3.8, 'carbon'],                                   // Finne
+      [4.05, 1.4, -2.2, 0.12, 1.2, 3.6, 'intake'], [-4.05, 1.4, -2.2, 0.12, 1.2, 3.6, 'intake'],   // Seitenlufteinlässe
+      [2.8, 1.2, 8.55, 1.6, 0.8, 0.12, 'intake'], [-2.8, 1.2, 8.55, 1.6, 0.8, 0.12, 'intake'],
+      [-2.6, 2.3, 8.25, 2.0, 0.35, 0.3, 'light'], [2.6, 2.3, 8.25, 2.0, 0.35, 0.3, 'light'],
+      [0, 2.2, -7.6, 7.2, 0.3, 0.3, 'rear'],                                     // Lichtband hinten
+      [0, 0.6, -7.9, 6.8, 1.0, 0.6, 'carbon'],                                   // Diffusor
+      [-1.0, 0.9, -8.25, 0.7, 0.7, 0.3, 'chrome'], [1.0, 0.9, -8.25, 0.7, 0.7, 0.3, 'chrome'],
+      [-2.0, 3.7, -7.0, 0.4, 2.4, 0.6, 'wing'], [2.0, 3.7, -7.0, 0.4, 2.4, 0.6, 'wing'],   // Flügel-Stützen
+      [0, 6.1, -7.2, 8.6, 0.4, 2.0, 'wing'],
+      [4.3, 5.6, -7.2, 0.3, 1.4, 2.4, 'body'], [-4.3, 5.6, -7.2, 0.3, 1.4, 2.4, 'body'],   // Endplatten
+      [3.0, 3.0, 2.0, 0.6, 0.4, 0.5, 'carbon'], [-3.0, 3.0, 2.0, 0.6, 0.4, 0.5, 'carbon'],  // Spiegel
+    ],
+    wheels: wheels4(4.0, 5.2, -5.0, [1.8, 2.6, 2.6]),
   },
 };
 
