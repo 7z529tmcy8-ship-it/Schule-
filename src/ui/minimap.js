@@ -1,7 +1,12 @@
 import { T, TILE, BIOME } from '../world/tiles.js';
+import { CFG } from '../config.js';
 
-// Minikarte: Ausschnitt rund um das Auto (Norden oben), Verfolger als rote Punkte,
-// auf der Stadtkarte zusätzlich die Namen der wichtigsten Orte.
+// Minikarte: Ausschnitt rund um das Auto, Verfolger als rote Punkte, auf der Stadtkarte die Namen der Orte.
+// Sie ist genauso gedreht wie die Spielkamera: "oben" auf der Minikarte = "oben" auf dem Bildschirm.
+// (Mit "Norden oben" wäre sie gegenüber dem 3D-Bild verdreht und wirkte gespiegelt.)
+const YAW = CFG.camera.yawDeg * Math.PI / 180;
+const FX = Math.sin(YAW), FZ = Math.cos(YAW);      // Bildschirm-oben in Weltrichtung
+const RX = -Math.cos(YAW), RZ = Math.sin(YAW);     // Bildschirm-rechts in Weltrichtung
 const RANGE = 72;       // Kacheln vom Mittelpunkt bis zum Rand (≈ 290 m)
 const STEP = 2;         // nur jede 2. Kachel abtasten
 
@@ -29,7 +34,8 @@ export function createMinimap(canvas) {
       ctx.clearRect(0, 0, S, S);
       for (let a = 0; a < cells; a++) {
         for (let b = 0; b < cells; b++) {
-          const tx = ptx - RANGE + a * STEP, tz = ptz + RANGE - b * STEP;    // Norden oben
+          const u = (a + 0.5) * STEP - RANGE, v = RANGE - (b + 0.5) * STEP;  // rechts / oben in Kacheln
+          const tx = ptx + RX * u + FX * v, tz = ptz + RZ * u + FZ * v;
           const wx = tx * TILE, wz = tz * TILE;
           const t = world.tileAt(wx, wz);
           ctx.fillStyle = t === T.GRASS ? GROUND[world.biomeAt(wx, wz)] : (COLORS[t] ?? '#777');
@@ -37,7 +43,10 @@ export function createMinimap(canvas) {
           ctx.fillRect(a * px, b * px, px + 0.5, px + 0.5);
         }
       }
-      const toPx = (x, z) => [((x / TILE - ptx + RANGE) / (RANGE * 2)) * S, ((ptz - z / TILE + RANGE) / (RANGE * 2)) * S];
+      const toPx = (x, z) => {
+        const dx = x / TILE - ptx, dz = z / TILE - ptz;
+        return [((dx * RX + dz * RZ + RANGE) / (RANGE * 2)) * S, ((RANGE - (dx * FX + dz * FZ)) / (RANGE * 2)) * S];
+      };
       // Ortsnamen
       if (landmarks) {
         ctx.font = `800 ${Math.round(S * 0.09)}px system-ui, sans-serif`;
@@ -60,10 +69,11 @@ export function createMinimap(canvas) {
         ctx.beginPath(); ctx.arc(cx, cy, S * 0.028, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
       // Spieler: Pfeil in Fahrtrichtung
-      const a = player.yaw;
+      const hx = Math.sin(player.yaw), hz = Math.cos(player.yaw);
+      const hu = hx * RX + hz * RZ, hv = hx * FX + hz * FZ;   // Fahrtrichtung in Bildschirm-Achsen
       ctx.save();
       ctx.translate(S / 2, S / 2);
-      ctx.rotate(a + Math.PI);                      // yaw 0 = Norden (+z) → oben, yaw +90° = Osten → rechts
+      ctx.rotate(Math.atan2(-hu, -hv));             // Pfeilspitze zeigt dorthin, wohin das Auto auf dem Bildschirm fährt
       ctx.fillStyle = '#ffc93c'; ctx.strokeStyle = '#1d2433'; ctx.lineWidth = 2;
       const r = S * 0.06;
       ctx.beginPath(); ctx.moveTo(0, r * 1.3); ctx.lineTo(r, -r); ctx.lineTo(0, -r * 0.4); ctx.lineTo(-r, -r); ctx.closePath();

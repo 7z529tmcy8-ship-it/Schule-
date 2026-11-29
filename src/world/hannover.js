@@ -1,10 +1,14 @@
 import { hash, mulberry32 } from '../core/rng.js';
 import { T, TILE, CHUNK, BIOME } from './tiles.js';
+import { LIST_GRID } from './listGrid.js';
 
 // Stadtkarte "Hannover-List" – Nachbau nach einem Kartenausschnitt (Bildschirmfoto der Karten-App,
 // vom Spieler bereitgestellt). Die Straßen wurden als Linien in Bild-Pixeln abgelesen und umgerechnet:
 //   Maßstab: Hauptbahnhof → Lister Platz ≈ 1,35 km ≙ 976 px → 1,38 m/px → 0,345 Kacheln/px (1 Kachel = 4 m)
-//   Ursprung: Lister Platz (Bild 520 | 840), +x = Osten (rechts), +z = Norden (oben)
+//   Ursprung: Lister Platz (Bild 520 | 840). Die Daten unten sind "wie auf der Karte" notiert (+x = Osten, +z = Norden).
+//   Die Spielkamera schaut aber so auf die Welt, dass diese Lage gespiegelt erschiene. Deshalb wird beim Laden
+//   x gespiegelt (Osten = −x): Dann sieht der Stadtteil im Spiel aus wie in Wirklichkeit (nur gedreht, nicht gespiegelt).
+//   Das Kerngebiet um Lister Platz und Oststadt kommt kachelgenau aus einem Satellitenbild (listGrid.js).
 // Straßennamen werden im Spiel nicht angezeigt. Außerhalb des Ausschnitts (Kanal im Norden, Pelikanviertel,
 // Bahnlinie im Westen) ist die Lage geschätzt.
 
@@ -23,7 +27,9 @@ export const LANDMARKS = [
 // Straßen aus der Vorlage (Bild-Pixel) – Breite w in Kacheln, walk = Gehweg-Breite
 const ROADS = [
   // Fußgängerzone (Lister Meile) vom Hauptbahnhof schräg hoch zum Lister Platz
-  { pts: P([[100, 1660], [300, 1450], [380, 1250], [430, 1100], [470, 980], [515, 850]]), w: 2.2, walk: 0, kind: 'ped' },
+  // (Kerngebiet nach dem Satellitenbild abgelesen, weiter Richtung Bahnhof nach der ersten Vorlage)
+  { pts: [[-144.9, -282.9], [-75.9, -210], [-56.8, -134.6], [-49, -106.9], [-45.4, -92], [-41.2, -77.8], [-36.2, -62.2],
+    [-22.7, -40.9], [-14.2, -23.9], [0, -2.6]], w: 2.0, walk: 0, kind: 'ped' },
   // Allee nach Nordosten (Podbielskistraße mit Stadtbahn), weiter zum Pelikanviertel
   { pts: [...P([[530, 835], [640, 760], [780, 650], [924, 520]]), [230, 165], [330, 230], [520, 330]], w: 2.2, walk: 1, kind: 'avenue' },
   // Hauptstraße nach Nordwesten (Ferdinand-Wallbrecht-Straße), weiter nach Norden bis über den Kanal
@@ -88,7 +94,25 @@ const RAIL2 = [[-176, -300], ...P([[0, 1330], [250, 1440], [440, 1540], [640, 15
 const STATION = { x0: -205, z0: -318, w: 52, d: 18 };       // Hauptbahnhof (Kacheln)
 const TOWER = { gx: 124, gz: 76 };                           // Lister Turm (am Waldrand an der Allee)
 const LP_PLAZA = 5;
-const canalZ = gx => 472 + gx * 0.06 + Math.sin(gx / 70) * 5;
+const canalZ = gx => 472 - gx * 0.06 - Math.sin(gx / 70) * 5;      // (schon gespiegelt)
+
+// ---- Spiegeln (siehe oben): alle Vorlagen-Punkte x → −x
+{
+  const flip = pts => { for (const p of pts) p[0] = -p[0]; };
+  for (const r of ROADS) flip(r.pts);
+  flip(FOREST); FOREST_PATHS.forEach(flip); flip(RAIL); flip(RAIL2);
+  for (const pk of PARKS) { flip(pk.pts); if (pk.pond) pk.pond[0] = -pk.pond[0]; }
+  for (const l of LANDMARKS) l.x = -l.x;
+  STATION.x0 = -(STATION.x0 + STATION.w);
+  TOWER.gx = -(TOWER.gx + 3);
+}
+
+// Kachelkarte aus dem Satellitenbild (Spielkoordinaten → Entwurf: x gespiegelt)
+function gridAt(x, z) {
+  const i = Math.floor(-x) - LIST_GRID.x0, j = LIST_GRID.z1 - Math.floor(z);
+  if (i < 0 || i >= LIST_GRID.w || j < 0 || j >= LIST_GRID.rows.length) return null;
+  return LIST_GRID.rows[j][i];
+}
 
 function pointInPoly(pts, x, z) {
   let inside = false;
@@ -99,8 +123,8 @@ function pointInPoly(pts, x, z) {
   return inside;
 }
 const inForest = (x, z) => pointInPoly(FOREST, x, z);
-const inFactory = (x, z) => x > 240 && x < 420 && z > 200 && z < 300;
-const inModern = (x, z) => x > 100 && x < 260 && z > 410 && z < canalZ(x) - 7;
+const inFactory = (x, z) => x < -240 && x > -420 && z > 200 && z < 300;
+const inModern = (x, z) => x < -100 && x > -260 && z > 410 && z < canalZ(x) - 7;
 const inStation = (x, z) => x >= STATION.x0 && x < STATION.x0 + STATION.w && z >= STATION.z0 && z < STATION.z0 + STATION.d;
 
 function segDist(px, pz, ax, az, bx, bz) {
@@ -132,6 +156,8 @@ function zoneOf(x, z) {
 // Kachel-Klassifizierung (rein, ohne Zufall) → { type, biome, zone, road }
 function classify(gx, gz) {
   const x = gx + 0.5, z = gz + 0.5;
+  const g = gridAt(x, z);
+  if (g && g !== '?') return classifyGrid(x, z, g);
   // 1. Straßen aus der Vorlage (auch über Kanal und Gleise – Brücken/Übergänge)
   let minD = Infinity;
   for (const r of nearRoads) {
@@ -177,12 +203,29 @@ function classify(gx, gz) {
   return { type: T.LOT, biome: BIOME.CITY, zone };     // Bauland (wird Gebäude oder Hof)
 }
 
+// Kerngebiet: Fußgängerzone und Allee aus der Linien-Vorlage (sie prägen den Ort), sonst die Kachelkarte
+function classifyGrid(x, z, g) {
+  for (const r of nearRoads) {
+    if (r.kind !== 'ped' && r.kind !== 'avenue') continue;
+    const d = lineDist(r.pts, x, z);
+    if (d < r.w) return { type: r.kind === 'ped' ? T.PLAZA : T.ROAD, biome: BIOME.CITY, road: r.kind };
+    if (d < r.w + r.walk) return { type: T.WALK, biome: BIOME.CITY, road: 'walk', main: r.kind };
+  }
+  if (Math.hypot(x, z) < LP_PLAZA) return { type: T.PLAZA, biome: BIOME.CITY, road: 'plaza' };
+  if (g === 'r') return { type: T.ROAD, biome: BIOME.CITY, road: 'side' };
+  if (inForest(x, z)) return { type: T.GRASS, biome: BIOME.FOREST, zone: 'forest' };
+  if (g === 'g') return { type: T.GRASS, biome: BIOME.CITY, zone: 'park' };
+  // Bebauung; direkt an der Fahrbahn ein Gehweg
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (gridAt(x + dx, z + dz) === 'r') return { type: T.WALK, biome: BIOME.CITY, road: 'walk' };
+  return { type: T.LOT, biome: BIOME.CITY, zone: zoneOf(x, z) };
+}
+
 const FACADES = [0xeadfc6, 0xd9b77a, 0xc97b5c, 0xf0ede6, 0xb8c2c8, 0xe0a088, 0xd4c4a0, 0xc9a98a];
 const VILLA = [0xf2efe6, 0xe8d9b8, 0xd6e2e6, 0xf0d8c8];
 
 export function hannoverStart() {
   // auf dem Lister Platz (Südseite)
-  return { x: 1 * TILE, z: -2 * TILE, yaw: Math.atan2(110, 76) };   // Blick die Allee nach Nordosten hinauf
+  return { x: -1 * TILE, z: -2 * TILE, yaw: Math.atan2(-110, 76) };  // Blick die Allee nach Nordosten hinauf (gespiegelt)
 }
 
 export function generateHannoverChunk(seed, cx, cz) {
@@ -319,6 +362,7 @@ export function generateHannoverChunk(seed, cx, cz) {
         const gx = ax + (bx - ax) * q / n, gz = az + (bz - az) * q / n;
         if (gx < ox || gx >= ox + CHUNK || gz < oz || gz >= oz + CHUNK) continue;
         if (tiles[at(Math.floor(gx - ox), Math.floor(gz - oz))] !== T.ROAD) continue;
+        if (r.kind !== 'avenue' && gridAt(gx, gz)) continue;
         decor.push({ kind: r.kind === 'avenue' ? 'median' : 'dash', x: gx * TILE, z: gz * TILE, c: 0 });
       }
     }
