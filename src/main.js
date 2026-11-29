@@ -25,6 +25,8 @@ import { createWeather } from './fx/weather.js';
 import { createTumbleweeds } from './fx/tumbleweeds.js';
 import { ATMOSPHERE } from './world/tiles.js';
 import { MAPS, mapById } from './world/maps.js';
+import { createMinimap } from './ui/minimap.js';
+import { LANDMARKS } from './world/hannover.js';
 import { loadSave, writeSave } from './meta/save.js';
 import { GARAGE_ORDER, TIERS, ensureGarage, buyCar, openBox, priceOf, statBars, BOX_PRICE, BOX_REFUND,
   UPGRADES, UPGRADE_MAX, levelsOf, upgradeCost, buyUpgrade, tunedType,
@@ -84,6 +86,7 @@ const wanted = createWanted(level => showLevelUp(level));
 const coins = createCoins(view.scene, () => world, { magnet: CFG.coins.magnet });
 const props = createProps(view.scene, () => world);
 const weather = createWeather(view.scene);
+const minimap = createMinimap(document.getElementById('minimap'));
 const tumbleweeds = createTumbleweeds(view.scene, particles);
 const save = loadSave();
 ensureGarage(save);
@@ -446,6 +449,7 @@ function render(alpha, dt) {
   view.atmosphere(ATMOSPHERE[biome], Math.min(dt, 0.1));
   if (!loop.paused) weather.update(Math.min(dt, 0.05), pos.x, pos.z, biome);
   adaptResolution(dt);
+  if (state === 'play' && !loop.paused) minimap.update(dt, world, player, police.list.map(c => c.v), world.map.kind === 'hannover' ? LANDMARKS : null);
   coins.render(pos.x, pos.z, clock);
   props.render(pos.x, pos.z);
   view.render();

@@ -1,49 +1,107 @@
 import { hash, mulberry32 } from '../core/rng.js';
 import { T, TILE, CHUNK, BIOME } from './tiles.js';
 
-// Stadtkarte "Hannover-List" – vereinfachter Nachbau des Stadtteils (ohne Straßennamen).
-// Orientierung an der echten Lage (Quellen: hannover.de, visit-hannover.com):
-//  • Lister Platz als Mittelpunkt, von dem Straßen wie Speichen abgehen
-//  • Lister Meile: Fußgängerzone nach Süden (Richtung Innenstadt), als Straße weiter nach Norden
-//  • Podbielskistraße: breite Allee nach Nordosten, vorbei am Lister Turm am Rand der Eilenriede
-//  • Eilenriede (Stadtwald) im Südosten, Mittellandkanal im Norden, Bahnlinie im Westen
-//  • dichte Gründerzeit-Blockrandbebauung mit grünen Innenhöfen, im Norden Einfamilienhäuser,
-//    Fabrikgebäude an der Podbielskistraße, neue Wohnhäuser am Kanal, Kleingärten jenseits des Kanals
-//  • Plätze und Parks: ein Schmuckplatz mit Grün im Nordwesten, ein Park mit Teich im Norden
-// Einheiten: Kacheln (1 Kachel = 4 m). Lister Platz liegt bei (0, 0), +z = Norden, +x = Osten.
+// Stadtkarte "Hannover-List" – Nachbau nach einem Kartenausschnitt (Bildschirmfoto der Karten-App,
+// vom Spieler bereitgestellt). Die Straßen wurden als Linien in Bild-Pixeln abgelesen und umgerechnet:
+//   Maßstab: Hauptbahnhof → Lister Platz ≈ 1,35 km ≙ 976 px → 1,38 m/px → 0,345 Kacheln/px (1 Kachel = 4 m)
+//   Ursprung: Lister Platz (Bild 520 | 840), +x = Osten (rechts), +z = Norden (oben)
+// Straßennamen werden im Spiel nicht angezeigt. Außerhalb des Ausschnitts (Kanal im Norden, Pelikanviertel,
+// Bahnlinie im Westen) ist die Lage geschätzt.
 
+const PX = 0.345, OX = 520, OY = 840;
+const P = pts => pts.map(([px, py]) => [(px - OX) * PX, (OY - py) * PX]);
+
+export const LANDMARKS = [
+  { name: 'Lister Platz', x: 0, z: 0 },
+  { name: 'Hauptbahnhof', x: -170, z: -300 },
+  { name: 'Eilenriede', x: 120, z: -110 },
+  { name: 'Lister Turm', x: 128, z: 92 },
+  { name: 'Pelikanviertel', x: 300, z: 215 },
+  { name: 'Mittellandkanal', x: 40, z: 476 },
+];
+
+// Straßen aus der Vorlage (Bild-Pixel) – Breite w in Kacheln, walk = Gehweg-Breite
 const ROADS = [
-  // Fußgängerzone (Süd-Teil der Meile): gepflastert, breit
-  { pts: [[-62, -200], [-30, -95], [0, -12]], w: 2.3, walk: 0, kind: 'ped' },
-  // Meile als Straße nach Norden, über den Kanal
-  { pts: [[0, 12], [8, 120], [22, 260], [28, 470]], w: 1.1, walk: 1, kind: 'street' },
-  // Allee nach Nordosten (vierspurig mit Baum-Mittelstreifen)
-  { pts: [[10, 6], [120, 70], [220, 128], [360, 208]], w: 2.2, walk: 1, kind: 'avenue' },
-  // Speichen vom Lister Platz
-  { pts: [[-12, 2], [-120, 12], [-300, 26]], w: 1.1, walk: 1, kind: 'street' },
-  { pts: [[-9, 9], [-80, 90], [-150, 170], [-160, 470]], w: 1.1, walk: 1, kind: 'street' },
-  { pts: [[9, -9], [30, -90], [40, -260]], w: 1.1, walk: 1, kind: 'street' },
-  // Querstraße durch den Stadtwald (vom Turm nach Süden)
-  { pts: [[150, 74], [175, -40], [190, -260]], w: 1.0, walk: 0, kind: 'forest' },
-  // Brücke im Nordosten
-  { pts: [[200, 250], [205, 470]], w: 1.0, walk: 1, kind: 'street' },
+  // Fußgängerzone (Lister Meile) vom Hauptbahnhof schräg hoch zum Lister Platz
+  { pts: P([[100, 1660], [300, 1450], [380, 1250], [430, 1100], [470, 980], [515, 850]]), w: 2.2, walk: 0, kind: 'ped' },
+  // Allee nach Nordosten (Podbielskistraße mit Stadtbahn), weiter zum Pelikanviertel
+  { pts: [...P([[530, 835], [640, 760], [780, 650], [924, 520]]), [230, 165], [330, 230], [520, 330]], w: 2.2, walk: 1, kind: 'avenue' },
+  // Hauptstraße nach Nordwesten (Ferdinand-Wallbrecht-Straße), weiter nach Norden bis über den Kanal
+  { pts: [...P([[515, 830], [455, 735], [380, 610], [300, 470], [200, 270]]), [-120, 240], [-128, 380], [-132, 540]], w: 1.3, walk: 1, kind: 'street' },
+  // Nach Süden am Wald entlang (Bödekerstraße) und Waldrand-Straße (Hohenzollernstraße)
+  { pts: P([[540, 860], [565, 1000], [600, 1150], [640, 1280], [660, 1420]]), w: 1.1, walk: 1, kind: 'street' },
+  { pts: P([[640, 1000], [760, 1060], [760, 1160], [715, 1390], [690, 1520]]), w: 1.1, walk: 1, kind: 'street' },
+  // Querstraßen im Süden (Wedekindstraße, Friesenstraße) und Längsstraßen dazwischen
+  { pts: P([[0, 1290], [110, 1195], [180, 1100], [300, 1065], [420, 1048], [640, 1010]]), w: 1.2, walk: 1, kind: 'street' },
+  { pts: P([[160, 1380], [300, 1340], [560, 1290], [740, 1260]]), w: 1.0, walk: 1, kind: 'street' },
+  { pts: P([[425, 1050], [425, 1290], [430, 1420]]), w: 0.9, walk: 1, kind: 'street' },
+  { pts: P([[480, 1050], [482, 1290], [490, 1380], [540, 1490]]), w: 0.9, walk: 1, kind: 'street' },
+  { pts: P([[270, 950], [330, 850], [385, 760]]), w: 0.9, walk: 1, kind: 'street' },
+  { pts: P([[390, 910], [455, 780]]), w: 0.9, walk: 1, kind: 'street' },
+  { pts: P([[200, 960], [270, 950], [390, 910], [470, 890]]), w: 0.9, walk: 1, kind: 'street' },
+  // Nördlich des Lister Platzes
+  { pts: P([[390, 480], [560, 515], [720, 520], [924, 505]]), w: 1.0, walk: 1, kind: 'street' },
+  { pts: P([[440, 640], [520, 570], [660, 610], [760, 600]]), w: 0.9, walk: 1, kind: 'street' },
+  { pts: P([[440, 300], [580, 325], [760, 300], [924, 265]]), w: 1.1, walk: 1, kind: 'street' },
+  { pts: P([[430, 250], [400, 400], [370, 470]]), w: 0.9, walk: 1, kind: 'street' },
+  { pts: P([[495, 520], [475, 700]]), w: 0.9, walk: 1, kind: 'street' },
+  { pts: P([[735, 300], [725, 580]]), w: 0.9, walk: 1, kind: 'street' },
+  { pts: P([[600, 330], [610, 515]]), w: 0.9, walk: 1, kind: 'street' },
+  // Westlich der Hauptstraße
+  { pts: P([[0, 700], [100, 730], [200, 780], [330, 850]]), w: 0.9, walk: 1, kind: 'street' },
+  { pts: P([[0, 760], [110, 860], [200, 960]]), w: 0.9, walk: 1, kind: 'street' },
+  { pts: P([[215, 520], [170, 700], [130, 900]]), w: 0.9, walk: 1, kind: 'street' },
+  { pts: P([[265, 530], [205, 720]]), w: 0.9, walk: 1, kind: 'street' },
+  { pts: P([[0, 550], [160, 560], [320, 570]]), w: 0.9, walk: 1, kind: 'street' },
+  { pts: P([[0, 450], [130, 460], [300, 470]]), w: 0.9, walk: 1, kind: 'street' },
+  { pts: P([[0, 330], [210, 330]]), w: 0.9, walk: 1, kind: 'street' },
+  { pts: P([[240, 640], [330, 680], [400, 700]]), w: 0.9, walk: 1, kind: 'street' },
+  // Südwesten Richtung Bahnhof
+  { pts: P([[0, 1150], [180, 1100]]), w: 0.9, walk: 1, kind: 'street' },
+  { pts: P([[200, 1520], [330, 1560], [560, 1600], [700, 1600]]), w: 1.1, walk: 1, kind: 'street' },
+  { pts: P([[240, 1200], [300, 1340], [330, 1560]]), w: 0.9, walk: 1, kind: 'street' },
+  // Allee am Südrand des Waldes
+  { pts: P([[640, 1600], [800, 1500], [924, 1420]]), w: 1.3, walk: 1, kind: 'street' },
+  // außerhalb der Vorlage (geschätzt): Straße an der Bahn im Westen, Brücke im Osten
+  { pts: [[-150, -300], [-150, 0], [-132, 250], [-110, 540]], w: 1.1, walk: 1, kind: 'street' },
+  { pts: [[300, 215], [300, 380], [305, 540]], w: 1.1, walk: 1, kind: 'street' },
 ];
 
+// Stadtwald (Eilenriede): grüne Fläche rechts in der Vorlage, nach Osten und Süden fortgesetzt
+const FOREST = [...P([[610, 880], [640, 780], [760, 700], [924, 620]]), [230, 140], [330, 205], [700, 380], [700, -560], [70, -560],
+  ...P([[640, 1600], [690, 1520], [715, 1390], [760, 1160], [760, 1060], [640, 1000]])];
 const FOREST_PATHS = [
-  [[60, -10], [95, -70], [80, -150], [120, -230]],
-  [[110, 40], [140, -10], [230, -40], [320, 20]],
-  [[230, 100], [260, 20], [300, -90]],
+  P([[650, 850], [760, 900], [850, 1000], [924, 1100]]),
+  P([[780, 1000], [800, 1200], [870, 1350], [924, 1400]]),
+  [[60, -150], [120, -200], [200, -260], [300, -240]],
+  [[150, 60], [200, 0], [260, -80], [320, -100]],
+];
+const PARKS = [
+  { pts: P([[430, 330], [500, 330], [500, 470], [430, 470]]) },     // Grün an der Nordstraße
+  { pts: P([[0, 340], [210, 340], [210, 410], [0, 410]]) },         // Spielpark im Nordwesten
+  { pts: P([[110, 1010], [230, 1010], [230, 1095], [110, 1095]]) }, // Sportplatz der Schule
+  { pts: P([[280, 1400], [340, 1400], [340, 1460], [280, 1460]]), pond: P([[310, 1430]])[0] },
 ];
 
-const LP_PLAZA = 8.5, LP_RING = 11, LP_WALK = 12.2;
-const MOLTKE = { x: -95, z: 150, r: 11 };
-const PARK = { x: 70, z: 330, rx: 24, rz: 17, pond: 7 };
-const canalZ = gx => 420 + Math.sin(gx / 60) * 6;
-const RAIL_X0 = -262, RAIL_X1 = -258;   // zweigleisige Bahnlinie (4 Kacheln breit)
+const RAIL = [[-178, -560], [-176, -300], [-168, 0], [-150, 250], [-128, 560]];
+const RAIL2 = [[-176, -300], ...P([[0, 1330], [250, 1440], [440, 1540], [640, 1590]]), [160, -270], [420, -330], [700, -380]];
+const STATION = { x0: -205, z0: -318, w: 52, d: 18 };       // Hauptbahnhof (Kacheln)
+const TOWER = { gx: 124, gz: 76 };                           // Lister Turm (am Waldrand an der Allee)
+const LP_PLAZA = 5;
+const canalZ = gx => 472 + gx * 0.06 + Math.sin(gx / 70) * 5;
 
-const inForest = (x, z) => x > 45 && z < 0.58 * x - 20 && z > -420;
-const inFactory = (x, z) => x > 205 && x < 300 && z > 0.58 * x + 8 && z < 0.58 * x + 45;
-const inModern = (x, z) => x > 110 && x < 200 && z > 380 && z < canalZ(x) - 7;
+function pointInPoly(pts, x, z) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, zi] = pts[i], [xj, zj] = pts[j];
+    if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+const inForest = (x, z) => pointInPoly(FOREST, x, z);
+const inFactory = (x, z) => x > 240 && x < 420 && z > 200 && z < 300;
+const inModern = (x, z) => x > 100 && x < 260 && z > 410 && z < canalZ(x) - 7;
+const inStation = (x, z) => x >= STATION.x0 && x < STATION.x0 + STATION.w && z >= STATION.z0 && z < STATION.z0 + STATION.d;
 
 function segDist(px, pz, ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az;
@@ -55,73 +113,66 @@ function lineDist(pts, x, z) {
   for (let k = 0; k < pts.length - 1; k++) d = Math.min(d, segDist(x, z, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1]));
   return d;
 }
+// Begrenzungsrahmen je Straße (um pro Chunk nur die nahen Straßen zu prüfen)
+for (const r of ROADS) {
+  r.box = [Math.min(...r.pts.map(p => p[0])), Math.max(...r.pts.map(p => p[0])), Math.min(...r.pts.map(p => p[1])), Math.max(...r.pts.map(p => p[1]))];
+}
+let nearRoads = ROADS;
 
 // Zone eines Punktes (bestimmt Bebauung)
 function zoneOf(x, z) {
   if (z > canalZ(x) + 7) return 'gardens';
-  if (x < RAIL_X0) return 'core';
   if (inForest(x, z)) return 'forest';
   if (inFactory(x, z)) return 'factory';
   if (inModern(x, z)) return 'modern';
-  if (z > 250) return 'villa';
-  if (x > 45 && z < 0.58 * x - 8) return 'villa';     // Häuser am Waldrand
-  if (z < -200) return 'core';
+  if (z > 240) return 'villa';                          // Norden: Einfamilienhäuser
   return 'core';
 }
 
 // Kachel-Klassifizierung (rein, ohne Zufall) → { type, biome, zone, road }
 function classify(gx, gz) {
   const x = gx + 0.5, z = gz + 0.5;
-  // 1. Hauptstraßen (auch über Kanal und Gleise – Brücken/Übergänge)
-  for (const r of ROADS) {
+  // 1. Straßen aus der Vorlage (auch über Kanal und Gleise – Brücken/Übergänge)
+  let minD = Infinity;
+  for (const r of nearRoads) {
     const d = lineDist(r.pts, x, z);
-    if (d < r.w) return { type: r.kind === 'ped' ? T.PLAZA : T.ROAD, biome: inForest(x, z) && r.kind === 'forest' ? BIOME.FOREST : BIOME.CITY, road: r.kind };
+    if (d < r.w) return { type: r.kind === 'ped' ? T.PLAZA : T.ROAD, biome: BIOME.CITY, road: r.kind };
     if (d < r.w + r.walk) return { type: T.WALK, biome: BIOME.CITY, road: 'walk', main: r.kind };
+    if (d < minD) minD = d;
   }
-  // 2. Lister Platz
+  // 2. Lister Platz (kleiner gepflasterter Platz an der Kreuzung)
   const lp = Math.hypot(x, z);
   if (lp < LP_PLAZA) return { type: T.PLAZA, biome: BIOME.CITY, road: 'plaza' };
-  if (lp < LP_RING) return { type: T.ROAD, biome: BIOME.CITY, road: 'ring' };
-  if (lp < LP_WALK) return { type: T.WALK, biome: BIOME.CITY, road: 'walk' };
   // 3. Kanal mit Leinpfad
   const cz = canalZ(x);
   if (Math.abs(z - cz) < 5) return { type: T.WATER, biome: BIOME.CITY };
   if (Math.abs(z - cz) < 6.6) return { type: T.WALK, biome: BIOME.CITY, road: 'towpath' };
-  // 4. Bahnlinie
-  if (x >= RAIL_X0 && x <= RAIL_X1) return { type: T.RAIL, biome: BIOME.CITY };
+  // 4. Bahnlinien und Hauptbahnhof
+  if (lineDist(RAIL, x, z) < 2.2 || lineDist(RAIL2, x, z) < 2.2) return { type: T.RAIL, biome: BIOME.CITY, rail: true };
+  if (inStation(x, z)) return { type: T.LOT, biome: BIOME.CITY, zone: 'station' };
   // 5. Stadtwald mit Wegen
   if (inForest(x, z)) {
     for (const p of FOREST_PATHS) if (lineDist(p, x, z) < 0.9) return { type: T.WALK, biome: BIOME.FOREST, road: 'path', zone: 'forest' };
     return { type: T.GRASS, biome: BIOME.FOREST, zone: 'forest' };
   }
-  // 6. Schmuckplatz mit Grün (Quadrat mit umlaufender Straße)
-  const mx = Math.abs(x - MOLTKE.x), mz = Math.abs(z - MOLTKE.z);
-  if (Math.max(mx, mz) < MOLTKE.r) return { type: T.GRASS, biome: BIOME.CITY, zone: 'park' };
-  if (Math.max(mx, mz) < MOLTKE.r + 2) return { type: T.ROAD, biome: BIOME.CITY, road: 'street' };
-  if (Math.max(mx, mz) < MOLTKE.r + 3) return { type: T.WALK, biome: BIOME.CITY, road: 'walk' };
-  // 7. Park mit Teich
-  const pe = ((x - PARK.x) / PARK.rx) ** 2 + ((z - PARK.z) / PARK.rz) ** 2;
-  if (pe < 1) {
-    if (Math.hypot(x - PARK.x - 4, z - PARK.z) < PARK.pond) return { type: T.WATER, biome: BIOME.CITY, zone: 'park' };
-    if (Math.abs(pe - 0.55) < 0.06) return { type: T.WALK, biome: BIOME.CITY, road: 'path', zone: 'park' };
-    return { type: T.GRASS, biome: BIOME.CITY, zone: 'park' };
+  // 6. Grünflächen aus der Vorlage
+  for (const pk of PARKS) {
+    if (pointInPoly(pk.pts, x, z)) {
+      if (pk.pond && Math.hypot(x - pk.pond[0], z - pk.pond[1]) < 4) return { type: T.WATER, biome: BIOME.CITY, zone: 'park' };
+      return { type: T.GRASS, biome: BIOME.CITY, zone: 'park' };
+    }
   }
   const zone = zoneOf(x, z);
-  // 8. Kleingärten jenseits des Kanals: Wegeraster
+  // 7. Kleingärten jenseits des Kanals: Wegeraster
   if (zone === 'gardens') {
     if (((gx % 12) + 12) % 12 === 0 || ((gz % 10) + 10) % 10 === 0) return { type: T.WALK, biome: BIOME.CITY, road: 'path', zone };
     return { type: T.GRASS, biome: BIOME.CITY, zone };
   }
-  // 9. Nebenstraßen-Raster (Blöcke ca. 100 × 90 m), nicht direkt am Lister Platz
-  if (lp > 16) {
-    const gzOff = ((gz - 7) % 23 + 23) % 23, gxOff = ((gx - 11) % 26 + 26) % 26;
-    const big = zone === 'factory' ? 2 : 1;            // Fabrikgelände: größere Blöcke
-    if (big === 1 || ((Math.floor((gx - 11) / 26) % 2) === 0)) {
-      if (gxOff < 2) return { type: T.ROAD, biome: BIOME.CITY, road: 'side', zone };
-      if (gxOff === 2 || gxOff === 25) return { type: T.WALK, biome: BIOME.CITY, road: 'walk', zone };
-    }
-    if (gzOff < 2) return { type: T.ROAD, biome: BIOME.CITY, road: 'side', zone };
-    if (gzOff === 2 || gzOff === 22) return { type: T.WALK, biome: BIOME.CITY, road: 'walk', zone };
+  // 8. Nur wo die Vorlage keine Straßen hat (weit weg von allen): ergänzendes Raster
+  if (minD > 11) {
+    const gzOff = ((gz - 7) % 25 + 25) % 25, gxOff = ((gx - 11) % 28 + 28) % 28;
+    if (gxOff < 2 || gzOff < 2) return { type: T.ROAD, biome: BIOME.CITY, road: 'side', zone };
+    if (gxOff === 2 || gxOff === 27 || gzOff === 2 || gzOff === 24) return { type: T.WALK, biome: BIOME.CITY, road: 'walk', zone };
   }
   return { type: T.LOT, biome: BIOME.CITY, zone };     // Bauland (wird Gebäude oder Hof)
 }
@@ -130,8 +181,8 @@ const FACADES = [0xeadfc6, 0xd9b77a, 0xc97b5c, 0xf0ede6, 0xb8c2c8, 0xe0a088, 0xd
 const VILLA = [0xf2efe6, 0xe8d9b8, 0xd6e2e6, 0xf0d8c8];
 
 export function hannoverStart() {
-  // auf der Fußgängerzone kurz vor dem Lister Platz, Blick nach Nordosten
-  return { x: -4.3 * TILE, z: -24 * TILE, yaw: Math.atan2(30, 83) };
+  // auf dem Lister Platz (Südseite)
+  return { x: 1 * TILE, z: -2 * TILE, yaw: Math.atan2(110, 76) };   // Blick die Allee nach Nordosten hinauf
 }
 
 export function generateHannoverChunk(seed, cx, cz) {
@@ -140,6 +191,9 @@ export function generateHannoverChunk(seed, cx, cz) {
   const rand = mulberry32(hash(seed ^ 0x4a4e, cx, cz));
   const at = (i, j) => j * CHUNK + i;
 
+  // Nur Straßen in der Nähe dieses Chunks prüfen (spart Rechenzeit)
+  const pad = M + 16;
+  nearRoads = ROADS.filter(r => r.box[0] - pad < ox + CHUNK && r.box[1] + pad > ox && r.box[2] - pad < oz + CHUNK && r.box[3] + pad > oz);
   // Klassifizierung inkl. Rand (für "Abstand zur Straße")
   const ext = new Array(E * E);
   for (let j = 0; j < E; j++) for (let i = 0; i < E; i++) ext[j * E + i] = classify(ox + i - M, oz + j - M);
@@ -170,7 +224,7 @@ export function generateHannoverChunk(seed, cx, cz) {
   }
 
   const start = hannoverStart();
-  const nearStart = (x, z) => Math.hypot(x - start.x, z - start.z) < 34;
+  const nearStart = (x, z) => Math.hypot(x - start.x, z - start.z) < 24;   // frei für die Garagen-Kamera, der Platz ist ohnehin offen
   const addSolid = (minX, maxX, minZ, maxZ, kind) => { solids.push({ minX, maxX, minZ, maxZ, kind }); return solids.length - 1; };
 
   // ---------------------------------------------------------------- Gebäude
@@ -198,22 +252,18 @@ export function generateHannoverChunk(seed, cx, cz) {
     for (let a = i; a < i + w; a++) for (let c = j; c < j + d; c++) { tiles[at(a, c)] = T.LOT; solidAt[at(a, c)] = id; }
   }
 
-  // Lister Turm (am Waldrand an der Allee) und Brunnen auf dem Platz
-  const tower = { gx: 146, gz: 60 };
-  if (tower.gx >= ox && tower.gx < ox + CHUNK && tower.gz >= oz && tower.gz < oz + CHUNK) {
-    const x0 = tower.gx * TILE, z0 = tower.gz * TILE;
-    const id = addSolid(x0 + 0.2, x0 + 3 * TILE - 0.2, z0 + 0.2, z0 + 3 * TILE - 0.2, 'building');
-    buildings.push({ x0, z0, w: 3 * TILE, d: 3 * TILE, floors: 2, style: 'tower', color: 0xb5583e, roof: 0.5, side: 0, seed: 0.5 });
-    for (let a = 0; a < 3; a++) for (let c = 0; c < 3; c++) {
-      const ii = tower.gx - ox + a, jj = tower.gz - oz + c;
-      if (ii < CHUNK && jj < CHUNK) { tiles[at(ii, jj)] = T.LOT; solidAt[at(ii, jj)] = id; }
-    }
-  }
-  if (ox <= 0 && ox + CHUNK > 0 && oz <= 0 && oz + CHUNK > 0) {
-    const id = addSolid(-3, 3, -3, 3, 'fountain');
-    trees.push({ x: 0, z: 0, kind: 'fountain', size: 1, rot: 0 });
-    solidAt[at(-ox, -oz)] = id;
-  }
+  // Besondere Gebäude: Lister Turm und Hauptbahnhof (in Chunk-Stücke geschnitten, damit sie über Grenzen passen)
+  const placeSpecial = (gx0, gz0, w, d, style, color) => {
+    const i0 = Math.max(gx0, ox), i1 = Math.min(gx0 + w, ox + CHUNK), j0 = Math.max(gz0, oz), j1 = Math.min(gz0 + d, oz + CHUNK);
+    if (i0 >= i1 || j0 >= j1) return;
+    const x0 = i0 * TILE, z0 = j0 * TILE;
+    const id = addSolid(x0 + 0.2, i1 * TILE - 0.2, z0 + 0.2, j1 * TILE - 0.2, 'building');
+    buildings.push({ x0, z0, w: (i1 - i0) * TILE, d: (j1 - j0) * TILE, floors: 2, style, color, roof: 0.5, side: 0, seed: 0.5,
+      part: { left: i0 === gx0, right: i1 === gx0 + w, front: j0 === gz0, back: j1 === gz0 + d, mid: (gx0 + w / 2) * TILE } });
+    for (let a = i0; a < i1; a++) for (let c = j0; c < j1; c++) { tiles[at(a - ox, c - oz)] = T.LOT; solidAt[at(a - ox, c - oz)] = id; }
+  };
+  placeSpecial(TOWER.gx, TOWER.gz, 3, 3, 'tower', 0xb5583e);
+  placeSpecial(STATION.x0, STATION.z0, STATION.w, STATION.d, 'station', 0xd8c9a8);
 
   // ---------------------------------------------------------------- Bäume, Kleinteile, Deko, Münzen
   const roadSide = (i, j) => {
@@ -275,7 +325,10 @@ export function generateHannoverChunk(seed, cx, cz) {
   }
   // Gleise
   for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
-    if (tiles[at(i, j)] === T.RAIL && (ox + i) === RAIL_X0 + 1) decor.push({ kind: 'rails', x: (ox + i) * TILE, z: (oz + j) * TILE, c: 0 });
+    if (tiles[at(i, j)] === T.RAIL) {
+      const gx = ox + i + 0.5, gz = oz + j + 0.5;
+      if (lineDist(RAIL, gx, gz) < 0.75) decor.push({ kind: 'rails', x: (ox + i) * TILE - 0.4, z: (oz + j) * TILE, c: 0 });
+    }
   }
 
   return { cx, cz, biome: tileBiome[at(8, 8)], tiles, tileBiome, tileBiome2, tileMix, solidAt, solids, buildings, trees, props, decor, coins, vLines: [], hLines: [] };

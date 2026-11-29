@@ -321,6 +321,36 @@ function tower(q, b) {
   for (let k = -1; k <= 1; k++) q.box(cx - 2 + k * 2.2, 0, cz + d / 2 + 2.2, 1.6, 0.8, 0.9, 0x8b6a3a);   // Biertische
 }
 
+// Hauptbahnhof: lange Sandstein-Fassade mit Rundbogenfenstern, gewölbtes Hallendach, Uhrturm in der Mitte
+function station(q, b) {
+  const p = b.part ?? {};
+  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
+  const w = b.w, d = b.d - 1, h = 15;
+  const stone = 0xe6d6b0, dark = 0xc4b08a, glass = 0x3a4658;
+  q.box(cx, 0, cz, w, h, d, stone);
+  q.box(cx, 0, cz, w + 0.05, 1.4, d + 0.05, dark);                                   // Sockel
+  for (let x = b.x0 + 2; x < b.x0 + w - 1; x += 4) {                                  // hohe Bogenfenster
+    q.box(x, 2.2, cz - d / 2 - 0.02, 2.2, 6.0, 0.08, glass);
+    q.box(x, 8.0, cz - d / 2 - 0.02, 1.4, 0.9, 0.08, glass);
+    q.box(x, 2.2, cz + d / 2 + 0.02, 2.2, 6.0, 0.08, glass);
+  }
+  q.box(cx, h, cz, w, 0.6, d + 0.4, dark);                                            // Gesims
+  // gewölbtes Glas-Hallendach (hell, damit man den Bahnhof von oben sofort erkennt) mit weißen Rippen
+  for (let k = 0; k < 6; k++) q.box(cx, h + 0.6 + k * 0.9, cz, w, 0.9, d - 1 - k * (d / 7), k % 2 ? 0xc8dcea : 0xa9c4d6);
+  for (let x = b.x0 + 3; x < b.x0 + w; x += 6) q.box(x, h + 0.6, cz, 0.5, 5.6, d - 1, 0xf4f6f8);
+  if (p.left) q.box(b.x0 + 1.5, 0, cz, 3, h + 3, d + 1, stone);                        // Eckbauten
+  if (p.right) q.box(b.x0 + w - 1.5, 0, cz, 3, h + 3, d + 1, stone);
+  if (p.mid > b.x0 && p.mid < b.x0 + w) {                                              // Mittelbau mit Uhrturm
+    const mx = p.mid;
+    q.box(mx, 0, cz, 14, h + 4, d + 2, stone);
+    q.box(mx, 2.2, cz + d / 2 + 1.02, 8, 7, 0.08, glass);
+    q.box(mx, 0, cz, 5, h + 12, 5, stone);
+    q.box(mx, h + 8, cz + 2.52, 2.4, 2.4, 0.08, 0xf4f1e8);                             // Uhr
+    q.box(mx, h + 9.1, cz + 2.56, 0.15, 1.0, 0.04, 0x1d2433);
+    for (let k = 0; k < 3; k++) q.box(mx, h + 12 + k * 0.9, cz, 5.4 - k * 1.6, 0.9, 5.4 - k * 1.6, 0x4f6a5a);
+  }
+}
+
 function gardenhut(q, b) {
   const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
   const col = [0x6f9a54, 0x9a6a3a, 0x5a7aa0, 0xc9a24a][b.side];
@@ -376,7 +406,7 @@ function windmill(q, b) {
   q.box(cx + 1.4, 0, cz + 1.4, 1.6, 1.0, 1.6, 0x8a9aa8); // Wassertrog
 }
 
-const BUILD = { altbau, villa, modern, factory, tower, gardenhut, farmhouse, windmill, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge };
+const BUILD = { altbau, villa, modern, factory, tower, station, gardenhut, farmhouse, windmill, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge };
 
 // ---------------------------------------------------------------- Einzel-Hindernisse
 function obstacle(q, t) {
