@@ -10,6 +10,7 @@ const DEFAULTS = () => ({
   owned: ['knubbel'],
   selected: 'knubbel',
   boxesSincePity: 0,
+  upgrades: {},          // { autoId: { engine, handling, armor } }
   stats: { runs: 0, copsDestroyed: 0, timePlayed: 0, coinsCollected: 0 },
   settings: { sound: true, shake: true },
 });
@@ -17,7 +18,9 @@ const DEFAULTS = () => ({
 function merge(base, data) {
   for (const k of Object.keys(base)) {
     if (data == null || !(k in data)) continue;
-    if (base[k] && typeof base[k] === 'object' && !Array.isArray(base[k])) merge(base[k], data[k]);
+    const plain = base[k] && typeof base[k] === 'object' && !Array.isArray(base[k]);
+    if (plain && Object.keys(base[k]).length === 0) { if (data[k] && typeof data[k] === 'object') base[k] = data[k]; }   // freie Tabelle
+    else if (plain) merge(base[k], data[k]);
     else if (typeof data[k] === typeof base[k]) base[k] = data[k];
   }
   return base;

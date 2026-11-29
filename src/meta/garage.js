@@ -63,6 +63,44 @@ export function openBox(save, rand = Math.random) {
   return { id, tier, duplicate };
 }
 
+// ---------------------------------------------------------------- Tuning
+export const UPGRADES = [
+  { key: 'engine', name: 'Motor', desc: 'Tempo und Beschleunigung' },
+  { key: 'handling', name: 'Fahrwerk', desc: 'Lenkung und Grip' },
+  { key: 'armor', name: 'Panzerung', desc: 'Mehr Leben' },
+];
+export const UPGRADE_MAX = 5;
+const UPGRADE_BASE = { start: 40, common: 60, rare: 110, epic: 200, legendary: 350 };
+
+export const levelsOf = (save, id) => ({ engine: 0, handling: 0, armor: 0, ...(save.upgrades[id] || {}) });
+export const upgradeCost = (id, level) => UPGRADE_BASE[VEHICLES[id].tier] * (level + 1);
+
+export function buyUpgrade(save, id, key) {
+  const lv = levelsOf(save, id);
+  if (!save.owned.includes(id) || lv[key] >= UPGRADE_MAX) return false;
+  const cost = upgradeCost(id, lv[key]);
+  if (save.coins < cost) return false;
+  save.coins -= cost;
+  lv[key]++;
+  save.upgrades[id] = lv;
+  return true;
+}
+
+// Fahrzeugwerte mit Tuning (das Original bleibt unverändert, Modell/Farben werden geerbt)
+export function tunedType(id, save) {
+  const base = VEHICLES[id];
+  const lv = levelsOf(save, id);
+  if (!lv.engine && !lv.handling && !lv.armor) return base;
+  const t = Object.create(base);
+  t.__base = base;
+  t.vMax = base.vMax * (1 + 0.03 * lv.engine);
+  t.accel = base.accel * (1 + 0.06 * lv.engine);
+  t.turnRate = base.turnRate * (1 + 0.04 * lv.handling);
+  t.grip = base.grip * (1 + 0.06 * lv.handling);
+  t.hp = Math.round(base.hp * (1 + 0.12 * lv.armor));
+  return t;
+}
+
 // Werte als Balken (0 … 1) für die Anzeige
 export function statBars(t) {
   return [

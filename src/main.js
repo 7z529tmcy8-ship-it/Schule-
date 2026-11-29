@@ -25,16 +25,17 @@ import { sfx } from './audio/sfx.js';
 import { createWeather } from './fx/weather.js';
 import { ATMOSPHERE } from './world/tiles.js';
 import { loadSave, writeSave } from './meta/save.js';
-import { GARAGE_ORDER, TIERS, ensureGarage, buyCar, openBox, priceOf, statBars, BOX_PRICE, BOX_REFUND } from './meta/garage.js';
+import { GARAGE_ORDER, TIERS, ensureGarage, buyCar, openBox, priceOf, statBars, BOX_PRICE, BOX_REFUND,
+  UPGRADES, UPGRADE_MAX, levelsOf, upgradeCost, buyUpgrade, tunedType } from './meta/garage.js';
 
 hydrateIcons();
 const $ = id => document.getElementById(id);
 const ui = {
   hud: $('hud'), fps: $('fps'), hint: $('hint'), score: $('score'), coins: $('coins'), combo: $('combo'),
-  records: $('records'), result: $('result'),
+  records: $('records'), result: $('result'), mainMenu: $('mainMenu'), garage: $('garage'), settings: $('settings'),
   busted: $('busted'), sirens: $('sirens'), heatfill: $('heatfill'), banner: $('banner'), hpbar: $('hpbar'), hpfill: $('hpfill'), hptext: $('hptext'), hitFlash: $('hitFlash'),
   sideL: $('sideL'), sideR: $('sideR'),
-  start: $('start'), pause: $('pause'), wrecked: $('wrecked'),
+  pause: $('pause'), wrecked: $('wrecked'),
 };
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
@@ -43,6 +44,8 @@ ui.fps.hidden = !debug;
 // ---------- Aufbau ----------
 const view = createScene($('game'));
 const cam = createFollowCamera(view.camera);
+const camShake = cam.addShake.bind(cam);
+cam.addShake = a => { if (save.settings.shake) camShake(a); };
 const skids = createSkidmarks(view.scene, CFG.render.skidMarks);
 let type = VEHICLES.knubbel;
 let playerMesh = null;
@@ -79,7 +82,8 @@ const popups = createPopups($('popups'), view.camera);
 const save = loadSave();
 ensureGarage(save);
 writeSave(save);
-type = VEHICLES[save.selected];
+type = tunedType(save.selected, save);
+sfx.setEnabled(save.settings.sound);
 const fmt = n => Math.floor(n).toLocaleString('de-DE');
 
 let world, worldView, player;
@@ -109,7 +113,7 @@ function newRun(seed = newSeed()) {
   worldView.update(player.x, player.z, 99);   // Startbereich komplett bauen
   warmup = 3;
   updateHp();
-  if (window.__bj) Object.assign(window.__bj, { player, world, worldView });
+  if (window.__bj) Object.assign(window.__bj, { player, world });
 }
 
 function setPlayerMesh() {
@@ -454,16 +458,46 @@ initInput(view.renderer.domElement);
 newRun();
 loop.start();
 
-// ---------- Garage ----------
+// ---------- Startmenü, Garage, Optionen ----------
 let gIdx = Math.max(0, GARAGE_ORDER.indexOf(save.selected));
-const gEl = { name: $('gName'), tier: $('gTier'), count: $('gCount'), desc: $('gDesc'), stats: $('gStats'), go: $('btnGo'), buy: $('btnBuy'), box: $('btnBox') };
+let previewId = save.selected;
+let menuView = 'main';          // main | garage | settings
+let gTab = 'info';
+const gEl = {
+  name: $('gName'), tier: $('gTier'), count: $('gCount'), desc: $('gDesc'), stats: $('gStats'), coins: $('gCoins'),
+  go: $('btnGo'), buy: $('btnBuy'), box: $('btnBox'), info: $('gInfo'), tune: $('gTune'),
+};
 
 function previewCar(id) {
-  type = VEHICLES[id];
+  previewId = id;
+  type = save.owned.includes(id) ? tunedType(id, save) : VEHICLES[id];
   player = createVehicle(type, player.x, player.z, player.yaw);
   setPlayerMesh();
   updateHp();
   if (window.__bj) window.__bj.player = player;
+}
+
+// Werte-Balken: blauer Teil = Grundwert, grüner Teil = durch Tuning dazugekommen
+function statsHtml(id) {
+  const base = statBars(VEHICLES[id]), tuned = statBars(tunedType(id, save));
+  return base.map(([n, v], i) => {
+    const b = Math.min(1, v), t = Math.min(1, tuned[i][1]);
+    return `<span>${n}</span><div class="bar"><i style="width:${Math.round(b * 100)}%"></i><i class="up" style="left:${Math.round(b * 100)}%;width:${Math.max(0, Math.round((t - b) * 100))}%"></i></div>`;
+  }).join('');
+}
+
+function tuneHtml(id) {
+  if (!save.owned.includes(id)) return `<p class="g-desc">Kauf das Auto zuerst, dann kannst du es tunen.</p>`;
+  const lv = levelsOf(save, id);
+  return UPGRADES.map(u => {
+    const l = lv[u.key], max = l >= UPGRADE_MAX, cost = max ? 0 : upgradeCost(id, l);
+    const pips = Array.from({ length: UPGRADE_MAX }, (_, i) => `<b class="${i < l ? 'on' : ''}"></b>`).join('');
+    return `<div class="tune-row">
+      <div class="tune-name"><strong>${u.name}</strong><small>${u.desc}</small></div>
+      <div class="pips">${pips}</div>
+      <button class="tune-buy" data-up="${u.key}" ${max || save.coins < cost ? 'disabled' : ''}>${max ? 'MAX' : `+ ${fmt(cost)} ${icon('coin')}`}</button>
+    </div>`;
+  }).join('');
 }
 
 function renderGarage() {
@@ -474,7 +508,11 @@ function renderGarage() {
   gEl.tier.style.background = tier.color;
   gEl.count.textContent = `${gIdx + 1} / ${GARAGE_ORDER.length} · ${save.owned.length} freigeschaltet`;
   gEl.desc.textContent = t.desc;
-  gEl.stats.innerHTML = statBars(t).map(([n, v]) => `<span>${n}</span><div class="bar"><i style="width:${Math.round(Math.min(1, v) * 100)}%"></i></div>`).join('');
+  gEl.stats.innerHTML = statsHtml(id);
+  gEl.tune.innerHTML = tuneHtml(id);
+  gEl.info.hidden = gTab !== 'info';
+  gEl.tune.hidden = gTab !== 'tune';
+  for (const b of document.querySelectorAll('.g-tab')) b.classList.toggle('on', b.dataset.tab === gTab);
   gEl.go.hidden = !owned;
   gEl.buy.hidden = owned;
   if (!owned) {
@@ -484,8 +522,8 @@ function renderGarage() {
   }
   gEl.box.innerHTML = `${icon('gift')} Kiste · ${BOX_PRICE} ${icon('coin')}`;
   gEl.box.disabled = save.coins < BOX_PRICE;
-  if (type !== t) previewCar(id);
-  showRecords();
+  gEl.coins.innerHTML = `${icon('coin')} ${fmt(save.coins)}`;
+  if (previewId !== id) previewCar(id);
 }
 
 function browse(step) {
@@ -503,19 +541,39 @@ function selectIfOwned() {
 
 $('gPrev').addEventListener('click', () => browse(-1));
 $('gNext').addEventListener('click', () => browse(1));
+$('gTabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-tab]');
+  if (!b) return;
+  gTab = b.dataset.tab;
+  sfx.click();
+  renderGarage();
+});
+gEl.tune.addEventListener('click', e => {
+  const b = e.target.closest('[data-up]');
+  if (!b || b.disabled) return;
+  const id = GARAGE_ORDER[gIdx];
+  if (buyUpgrade(save, id, b.dataset.up)) {
+    writeSave(save);
+    sfx.unlock(); sfx.crack(2); sfx.coin();
+    cam.addShake(0.25);
+    previewCar(id);                 // Werte (z. B. Leben) neu übernehmen
+    renderGarage();
+    b.closest('.tune-row')?.classList.add('flash');
+  }
+});
 $('btnBuy').addEventListener('click', () => {
-  if (buyCar(save, GARAGE_ORDER[gIdx])) { selectIfOwned(); writeSave(save); renderGarage(); cam.addShake(0.3); sfx.fanfare(0); }
+  if (buyCar(save, GARAGE_ORDER[gIdx])) { selectIfOwned(); writeSave(save); previewCar(GARAGE_ORDER[gIdx]); renderGarage(); cam.addShake(0.3); sfx.unlock(); sfx.fanfare(0); }
 });
 
 const boxShow = createBoxShow($('boxShow'), {
   onPreview: id => { gIdx = GARAGE_ORDER.indexOf(id); previewCar(id); },
   shake: a => cam.addShake(a),
   onFinish(r, act) {
-    ui.start.hidden = false;
     gIdx = GARAGE_ORDER.indexOf(r.id);
     selectIfOwned();
-    renderGarage();
+    previewCar(r.id);
     if (act === 'drive') startDriving();
+    else showScreen('garage');
   },
 });
 $('btnBox').addEventListener('click', () => {
@@ -524,34 +582,79 @@ $('btnBox').addEventListener('click', () => {
   if (!r) return;
   writeSave(save);
   const t = VEHICLES[r.id], tier = TIERS[r.tier];
-  ui.start.hidden = true;
+  ui.garage.hidden = true;
   boxShow.open({ ...r, name: t.name, tierName: tier.name, color: tier.color, refund: BOX_REFUND });
 });
 
-// ---------- Bildschirme ----------
+// Startmenü
 function showRecords() {
-  ui.records.innerHTML = save.best > 0
-    ? `<span class="pill">${icon('trophy')} Bestwert ${fmt(save.best)}</span><span class="pill">${icon('coin')} ${fmt(save.coins)}</span>`
-    : `<span class="pill">${icon('coin')} ${fmt(save.coins)}</span>`;
+  ui.records.innerHTML = (save.best > 0 ? `<span class="pill">${icon('trophy')} ${fmt(save.best)}</span>` : '') +
+    `<span class="pill">${icon('coin')} ${fmt(save.coins)}</span>` +
+    (save.bestLevel > 1 ? `<span class="pill">${icon('siren')} Stufe ${save.bestLevel}</span>` : '');
+  $('playCar').textContent = `mit ${VEHICLES[save.selected].name}`;
 }
-showRecords();
+
+function showScreen(name) {
+  menuView = name;
+  ui.mainMenu.hidden = name !== 'main';
+  ui.garage.hidden = name !== 'garage';
+  ui.settings.hidden = name !== 'settings';
+  if (name === 'main') {
+    if (previewId !== save.selected) { gIdx = GARAGE_ORDER.indexOf(save.selected); previewCar(save.selected); }
+    showRecords();
+  }
+  if (name === 'garage') renderGarage();
+  if (name === 'settings') renderSettings();
+}
 
 function toMenu() {
   newRun();
+  previewId = save.selected;
   state = 'menu';
   ui.wrecked.hidden = true;
   ui.hud.hidden = true;
-  ui.start.hidden = false;
   gIdx = Math.max(0, GARAGE_ORDER.indexOf(save.selected));
-  renderGarage();
+  showScreen('main');
 }
-renderGarage();
+
+// Optionen
+function renderSettings() {
+  $('optSound').checked = save.settings.sound;
+  $('optShake').checked = save.settings.shake;
+  const st = save.stats, h = Math.floor(st.timePlayed / 3600), m = Math.floor(st.timePlayed / 60) % 60;
+  $('statsList').innerHTML = [
+    ['Bestwert', fmt(save.best)], ['Längste Runde', `${Math.floor(save.bestTime / 60)}:${String(save.bestTime % 60).padStart(2, '0')}`],
+    ['Höchste Fahndungsstufe', save.bestLevel], ['Runden', st.runs], ['Polizeiautos geschrottet', fmt(st.copsDestroyed)],
+    ['Münzen gesammelt', fmt(st.coinsCollected)], ['Spielzeit', h ? `${h} h ${m} min` : `${m} min`],
+    ['Autos', `${save.owned.length} / ${GARAGE_ORDER.length}`],
+  ].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+  $('btnReset').textContent = 'Spielstand löschen';
+  $('btnReset').dataset.armed = '';
+}
+$('optSound').addEventListener('change', e => { save.settings.sound = e.target.checked; sfx.setEnabled(save.settings.sound); writeSave(save); if (save.settings.sound) sfx.click(); });
+$('optShake').addEventListener('change', e => { save.settings.shake = e.target.checked; writeSave(save); });
+$('btnReset').addEventListener('click', e => {
+  const b = e.currentTarget;
+  if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Wirklich alles löschen? Nochmal tippen'; return; }
+  try { localStorage.removeItem('blockjagd.v1'); } catch { /* egal */ }
+  location.reload();
+});
+$('btnSettingsClose').addEventListener('click', () => showScreen('main'));
+$('btnPlay').addEventListener('click', () => { sfx.unlock(); sfx.click(); startDriving(); });
+$('btnGarage').addEventListener('click', () => { sfx.unlock(); sfx.click(); gIdx = GARAGE_ORDER.indexOf(save.selected); showScreen('garage'); });
+$('btnSettings').addEventListener('click', () => { sfx.unlock(); sfx.click(); showScreen('settings'); });
+$('btnBack').addEventListener('click', () => { sfx.click(); showScreen('main'); });
+
+showScreen('main');
 
 function startDriving() {
   if (state === 'play') return;
-  if (state === 'menu' && !selectIfOwned()) return;      // gesperrtes Auto: erst kaufen
+  if (state === 'menu') {
+    if (menuView === 'garage' && !selectIfOwned()) return;   // gesperrtes Auto: erst kaufen
+    previewCar(save.selected);        // mit Tuning-Werten des gewählten Autos losfahren
+  }
   if (state === 'wrecked') newRun();
-  ui.start.hidden = true;
+  ui.mainMenu.hidden = ui.garage.hidden = ui.settings.hidden = true;
   ui.wrecked.hidden = true;
   ui.hud.hidden = false;
   state = 'play';
@@ -571,9 +674,9 @@ $('btnResume').addEventListener('click', () => setPaused(false));
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
 window.addEventListener('keydown', e => {
   if (e.code === 'KeyP' || e.code === 'Escape') setPaused(!loop.paused);
-  if (e.code === 'Enter' && state !== 'play') startDriving();
-  if (state === 'menu' && e.code === 'ArrowLeft') browse(-1);
-  if (state === 'menu' && e.code === 'ArrowRight') browse(1);
+  if (e.code === 'Enter' && state !== 'play' && menuView !== 'settings') startDriving();
+  if (state === 'menu' && menuView === 'garage' && e.code === 'ArrowLeft') browse(-1);
+  if (state === 'menu' && menuView === 'garage' && e.code === 'ArrowRight') browse(1);
 });
 
 // ---------- Test-Haken (für automatische Tests) ----------

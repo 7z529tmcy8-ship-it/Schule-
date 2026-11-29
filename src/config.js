@@ -73,7 +73,7 @@ export const CFG = {
     nearMiss: 5,           // Verfolger crasht, kurz nachdem er dir ganz nah war (ohne dich zu treffen)
     comboWindow: 3,        // Sekunden für die nächste Zerstörung in der Kombo
     comboMax: 5,
-    pointsPerBonusCoin: 20,
+    pointsPerBonusCoin: 100,   // Bonus-Münzen am Ende: 1 pro 100 Punkte
   },
 
   coins: { magnet: 1.5 },

@@ -42,11 +42,31 @@
     <div class="touch-side right" id="sideR"></div>
   </div>
 
-  <!-- Startbildschirm mit Garage -->
-  <div class="screen menu" id="start">
+  <!-- Startmenü -->
+  <div class="screen menu" id="mainMenu">
     <div class="menu-top">
       <h1>BLOCK<span>JAGD</span></h1>
+      <p class="tagline">Die Verfolgungsjagd</p>
+    </div>
+    <div class="main-card">
       <div class="records" id="records"></div>
+      <button class="big play" id="btnPlay">
+        <span><i data-icon="play"></i> Spielen</span>
+        <small id="playCar"></small>
+      </button>
+      <div class="menu-row">
+        <button class="big ghost" id="btnGarage"><i data-icon="wrench"></i> Garage</button>
+        <button class="big ghost" id="btnSettings"><i data-icon="gear"></i> Optionen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Garage -->
+  <div class="screen menu" id="garage" hidden>
+    <div class="menu-top garage-top">
+      <button class="pill back" id="btnBack"><i data-icon="left"></i> Menü</button>
+      <h2 class="screen-title">Garage</h2>
+      <span class="pill" id="gCoins"></span>
     </div>
     <div class="garage-card">
       <div class="g-nav">
@@ -58,14 +78,34 @@
         </div>
         <button class="g-arrow" id="gNext" aria-label="Nächstes Auto"><i data-icon="right"></i></button>
       </div>
-      <p class="g-desc" id="gDesc"></p>
-      <div class="g-stats" id="gStats"></div>
+      <div class="g-tabs" id="gTabs">
+        <button class="g-tab on" data-tab="info">Werte</button>
+        <button class="g-tab" data-tab="tune">Tuning</button>
+      </div>
+      <div class="g-panel" id="gInfo">
+        <p class="g-desc" id="gDesc"></p>
+        <div class="g-stats" id="gStats"></div>
+      </div>
+      <div class="g-panel" id="gTune" hidden></div>
       <div class="btn-row">
         <button class="big" id="btnGo"><i data-icon="play"></i> Losfahren</button>
         <button class="big buy" id="btnBuy" hidden></button>
         <button class="big ghost" id="btnBox"></button>
       </div>
       <p class="g-odds">Kiste 100 <i data-icon="coin"></i>: Gewöhnlich 60 % · Selten 28 % · Episch 10 % · Legendär 2 %<br>Spätestens jede 10. Kiste mindestens Episch · Doppelt = 50 <i data-icon="coin"></i> zurück</p>
+    </div>
+  </div>
+
+  <!-- Optionen -->
+  <div class="screen" id="settings" hidden>
+    <div class="settings-card">
+      <h2 class="screen-title">Optionen</h2>
+      <label class="toggle"><span>Ton</span><input type="checkbox" id="optSound"><i></i></label>
+      <label class="toggle"><span>Bildschirm wackeln</span><input type="checkbox" id="optShake"><i></i></label>
+      <h3>Statistik</h3>
+      <div class="stats-list" id="statsList"></div>
+      <button class="danger" id="btnReset">Spielstand löschen</button>
+      <button class="big" id="btnSettingsClose">Fertig</button>
     </div>
   </div>
 

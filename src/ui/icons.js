@@ -58,6 +58,9 @@ const PATHS = {
     <path d="M20.4 4.2v6h-6z" fill="currentColor"/>`,
   left: `<path d="M15.2 4.6 7.8 12l7.4 7.4" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>`,
   right: `<path d="M8.8 4.6 16.2 12l-7.4 7.4" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>`,
+  gear: `<path d="M10.2 2.6h3.6l.5 2.4 1.8.8 2-1.4 2.6 2.6-1.4 2 .8 1.8 2.4.5v3.6l-2.4.5-.8 1.8 1.4 2-2.6 2.6-2-1.4-1.8.8-.5 2.4h-3.6l-.5-2.4-1.8-.8-2 1.4-2.6-2.6 1.4-2-.8-1.8-2.4-.5v-3.6l2.4-.5.8-1.8-1.4-2 2.6-2.6 2 1.4 1.8-.8z" fill="#cfd4dc" ${S}/>
+    <circle cx="12" cy="12" r="3.2" fill="#fff8ec" ${S}/>`,
+  wrench: `<path d="M14.6 3.2a5 5 0 0 0-4.8 6.6l-6.4 6.4a1.9 1.9 0 0 0 2.7 2.7l6.4-6.4a5 5 0 0 0 6.6-4.8l-3 3-2.6-.6-.6-2.6z" fill="#cfd4dc" ${S}/>`,
   star: `<path d="M12 2.4l2.9 6.2 6.7.8-5 4.6 1.4 6.7L12 17.3l-6 3.4 1.4-6.7-5-4.6 6.7-.8z" fill="#ffc93c" ${S}/>`,
 };
 
