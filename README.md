@@ -28,7 +28,7 @@ Hier entsteht ein Verfolgungsjagd-Spiel für den Browser (iPad, Handy, PC): Mit 
 - ✅ **Karten:** Kartenwahl im Startmenü – „Weltreise“ (alle Welten mit Übergängen), jede Welt einzeln (Savanne, Dschungel, Wüste, Eiswelt, Prärie) und **Hannover-List**: Straßennetz nach einer Kartenvorlage nachgebaut (ohne Straßennamen) – Lister Platz als Startpunkt, Fußgängerzone schräg Richtung Hauptbahnhof, Allee mit Stadtbahn nach Nordosten, Stadtwald im Osten mit Turm am Waldrand, Hauptbahnhof mit Glashalle, Bahnlinien, Gründerzeit-Blöcke, Villen im Norden, Mittellandkanal mit Kleingärten. Eine runde **Minikarte** (oben links) zeigt Straßen, Verfolger und auf der List-Karte Ortsnamen. Bestwert je Karte
 - ⏳ Etappe 9 – Sonderfähigkeiten der Fahrzeuge, Missionen
 
-**Steuerung:** linke/rechte Bildschirmhälfte gedrückt halten (oder ← →), beide Seiten bzw. ↓ = bremsen/rückwärts, P = Pause. `?debug` an die Adresse hängen zeigt die FPS, `?seed=123` erzeugt immer dieselbe Stadt.
+**Steuerung:** Joystick – Finger irgendwo auflegen und in die gewünschte Fahrtrichtung ziehen, das Auto richtet sich selbst darauf aus; zweiter Finger = bremsen. In den Optionen umschaltbar auf die alte Steuerung (linke/rechte Bildschirmhälfte halten, beide = bremsen). Tastatur: ← → lenken, ↓ = bremsen/rückwärts, P = Pause. `?debug` an die Adresse hängen zeigt die FPS, `?seed=123` erzeugt immer dieselbe Stadt.
 
 ➡️ **Der komplette Bauplan steht in [BAUPLAN.md](BAUPLAN.md).**
 

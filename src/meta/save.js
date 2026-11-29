@@ -17,7 +17,7 @@ const DEFAULTS = () => ({
   map: 'world',          // gewählte Karte
   mapBest: {},           // Bestwert je Karte
   stats: { runs: 0, copsDestroyed: 0, timePlayed: 0, coinsCollected: 0 },
-  settings: { sound: true, shake: true },
+  settings: { sound: true, shake: true, stick: true },
 });
 
 function merge(base, data) {

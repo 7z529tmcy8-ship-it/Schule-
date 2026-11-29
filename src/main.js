@@ -1,6 +1,7 @@
 import { CFG } from './config.js';
 import { createLoop } from './core/loop.js';
-import { initInput, readInput, setInputOverride } from './core/input.js';
+import { initInput, readInput, setInputOverride, setControlMode } from './core/input.js';
+import { Vector3 } from 'three';
 import { createScene } from './render/scene.js';
 import { createFollowCamera } from './render/camera.js';
 import { buildVehicleMesh, syncVehicleMesh, wreckVehicleMesh } from './render/voxelModels.js';
@@ -33,17 +34,21 @@ import { GARAGE_ORDER, TIERS, ensureGarage, buyCar, openBox, priceOf, statBars, 
   GOLD_BOX_PRICE, GOLD_ODDS, BOX_ODDS, BOOSTERS, BOOSTER_MAX, buyBooster, PAINTS, buyPaint, dailyDeal, buyDeal } from './meta/garage.js';
 
 hydrateIcons();
-// Steuerungs-Hinweis passend zum Gerät (Touch oder Tastatur)
-document.getElementById('hint').innerHTML = matchMedia('(pointer: coarse)').matches
-  ? 'Halte <b>links</b> oder <b>rechts</b> gedrückt zum Lenken<br><small>Beide Seiten gleichzeitig = bremsen</small>'
-  : 'Lenken mit <b>←</b> und <b>→</b><br><small><b>↓</b> = bremsen · <b>P</b> = Pause</small>';
+// Steuerungs-Hinweis passend zum Gerät (Touch oder Tastatur) und zum Steuermodus
+function setHint() {
+  document.getElementById('hint').innerHTML = !matchMedia('(pointer: coarse)').matches
+    ? 'Lenken mit <b>←</b> und <b>→</b><br><small><b>↓</b> = bremsen · <b>P</b> = Pause</small>'
+    : save.settings.stick
+      ? 'Finger auflegen und in die <b>Richtung ziehen</b>, in die du fahren willst<br><small>Zweiter Finger = bremsen</small>'
+      : 'Halte <b>links</b> oder <b>rechts</b> gedrückt zum Lenken<br><small>Beide Seiten gleichzeitig = bremsen</small>';
+}
 const $ = id => document.getElementById(id);
 const ui = {
   hud: $('hud'), fps: $('fps'), hint: $('hint'), score: $('score'), coins: $('coins'),
   records: $('records'), result: $('result'), mainMenu: $('mainMenu'), garage: $('garage'), settings: $('settings'), shop: $('shop'), maps: $('maps'),
   boosts: $('boosts'),
   busted: $('busted'), sirens: $('sirens'), heatfill: $('heatfill'), banner: $('banner'), hpbar: $('hpbar'), hpfill: $('hpfill'), hptext: $('hptext'), hitFlash: $('hitFlash'),
-  sideL: $('sideL'), sideR: $('sideR'),
+  sideL: $('sideL'), sideR: $('sideR'), stick: $('stick'), stickKnob: $('stickKnob'),
   pause: $('pause'), wrecked: $('wrecked'),
 };
 const params = new URLSearchParams(location.search);
@@ -93,6 +98,8 @@ ensureGarage(save);
 writeSave(save);
 type = tunedType(save.selected, save);
 sfx.setEnabled(save.settings.sound);
+setControlMode(save.settings.stick ? 'stick' : 'sides');
+setHint();
 const fmt = n => Math.floor(n).toLocaleString('de-DE');
 
 let world, worldView, player;
@@ -316,14 +323,32 @@ function wreck() {
   }, 900);
 }
 
+// ---------- Joystick: Zugrichtung auf dem Bildschirm → Lenkeinschlag ----------
+// Die Fahrtrichtung wird in Bildschirmkoordinaten umgerechnet, damit "nach oben ziehen" immer
+// "nach oben fahren" heißt, egal wie die Kamera steht. Lenkung proportional zum Winkelfehler,
+// so richtet sich das Auto von selbst auf die Zugrichtung aus und fährt dann geradeaus.
+const STICK_DEAD = 14, STICK_FULL = 0.45;   // Totzone in px · Winkel (rad) für vollen Einschlag
+const _a = new Vector3(), _b = new Vector3();
+function stickSteer(st) {
+  if (Math.hypot(st.dx, st.dy) < STICK_DEAD) return null;
+  const fx = Math.sin(player.yaw) * Math.sign(player.speed || 1), fz = Math.cos(player.yaw) * Math.sign(player.speed || 1);
+  _a.set(player.x, 0, player.z).project(view.camera);
+  _b.set(player.x + fx * 4, 0, player.z + fz * 4).project(view.camera);
+  const car = Math.atan2(-(_b.y - _a.y) * innerHeight, (_b.x - _a.x) * innerWidth);
+  let d = Math.atan2(st.dy, st.dx) - car;
+  d = Math.atan2(Math.sin(d), Math.cos(d));
+  return Math.max(-1, Math.min(1, d / STICK_FULL)) * Math.sign(player.speed || 1);
+}
+
 // ---------- Spielschleife ----------
 function update(dt) {
   if (state === 'menu') return;
   if (state === 'play') {
     const input = readInput();
-    player.steerInput = input.steer;
+    const stick = input.stick && stickSteer(input.stick);
+    player.steerInput = stick ?? input.steer;
     player.brake = input.brake;
-    if (input.steer) drivenTime += dt;
+    if (input.steer || input.stick) drivenTime += dt;
   } else {
     player.steerInput = 0; player.brake = true;   // Wrack rollt aus
   }
@@ -458,9 +483,17 @@ function render(alpha, dt) {
   if (debug) ui.fps.textContent = `${loop.fps} FPS · ×${view.pixelRatio.toFixed(2)} · ${Math.round(Math.abs(player.speed) * 3.6)} km/h · ${worldView.count} Chunks · ${police.alive} Polizei · Hitze ${Math.round(wanted.heat)}`;
   updateWantedHud();
   updateScoreHud();
-  const input = state === 'play' ? readInput() : { left: false, right: false };
-  ui.sideL.classList.toggle('on', input.left);
-  ui.sideR.classList.toggle('on', input.right);
+  const input = state === 'play' ? readInput() : { left: false, right: false, stick: null };
+  const sides = !save.settings.stick;
+  ui.sideL.classList.toggle('on', sides && input.left);
+  ui.sideR.classList.toggle('on', sides && input.right);
+  const st = state === 'play' && !loop.paused ? input.stick : null;
+  ui.stick.classList.toggle('on', !!st);
+  if (st) {
+    const len = Math.hypot(st.dx, st.dy), k = len > 46 ? 46 / len : 1;
+    ui.stick.style.transform = `translate(${st.x0}px, ${st.y0}px)`;
+    ui.stickKnob.style.transform = `translate(${st.dx * k}px, ${st.dy * k}px)`;
+  }
   if (drivenTime > 3) ui.hint.classList.add('gone');
 }
 
@@ -773,6 +806,7 @@ function toMenu() {
 function renderSettings() {
   $('optSound').checked = save.settings.sound;
   $('optShake').checked = save.settings.shake;
+  $('optStick').checked = save.settings.stick;
   const st = save.stats, h = Math.floor(st.timePlayed / 3600), m = Math.floor(st.timePlayed / 60) % 60;
   $('statsList').innerHTML = [
     ['Bestwert', fmt(save.best)], ['Längste Runde', `${Math.floor(save.bestTime / 60)}:${String(save.bestTime % 60).padStart(2, '0')}`],
@@ -785,6 +819,7 @@ function renderSettings() {
 }
 $('optSound').addEventListener('change', e => { save.settings.sound = e.target.checked; sfx.setEnabled(save.settings.sound); writeSave(save); if (save.settings.sound) sfx.click(); });
 $('optShake').addEventListener('change', e => { save.settings.shake = e.target.checked; writeSave(save); });
+$('optStick').addEventListener('change', e => { save.settings.stick = e.target.checked; setControlMode(e.target.checked ? 'stick' : 'sides'); setHint(); writeSave(save); });
 $('btnReset').addEventListener('click', e => {
   const b = e.currentTarget;
   if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Wirklich alles löschen? Nochmal tippen'; return; }
