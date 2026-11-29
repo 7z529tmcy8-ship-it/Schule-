@@ -1,98 +1,19 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Chronothek</title>
-  <meta name="description" content="Bau dir eine Uhrensammlung auf – mit echten Modellen und Spielgeld.">
-
-  <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#3a3a3a">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="Chronothek">
-  <link rel="apple-touch-icon" href="icons/icon-180.png">
-  <link rel="icon" type="image/png" href="icons/icon-192.png">
-
-  <link rel="stylesheet" href="style.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Neues Spiel in Arbeit</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #1b1f2a; color: #f4f1e8;
+           font: 18px/1.5 system-ui, -apple-system, sans-serif; text-align: center; padding: 16px; box-sizing: border-box; }
+    h1 { font-size: 28px; margin: 0 0 8px; }
+  </style>
 </head>
 <body>
-  <!-- Ladebildschirm im Stil von 2010 -->
-  <div id="splash" class="splash" aria-hidden="true">
-    <div class="splash-center">
-      <div class="splash-icon"><img src="icons/icon-192.png" alt=""></div>
-      <div class="splash-icon splash-reflect"><img src="icons/icon-192.png" alt=""></div>
-      <div class="splash-title">Chronothek</div>
-      <div class="splash-sub">Die Uhrenbörse für Sammler</div>
-      <div class="splash-bar"><span id="splash-fill"></span></div>
-      <div class="splash-step" id="splash-step">Wird geladen …</div>
-    </div>
-    <div class="splash-foot">Spielgeld · keine echten Käufe</div>
-  </div>
-  <script>
-    (function () {
-      var steps = ['Tresor wird geöffnet …', 'Uhren werden poliert …', 'Marktpreise werden geladen …', 'Bot wird hochgefahren …', 'Willkommen!'];
-      var i = 0, fill = document.getElementById('splash-fill'), step = document.getElementById('splash-step');
-      function next() {
-        if (i < steps.length) {
-          step.textContent = steps[i]; fill.style.width = ((i + 1) / steps.length * 100) + '%'; i++;
-          setTimeout(next, i === steps.length ? 350 : 380);
-        } else {
-          var s = document.getElementById('splash'); s.classList.add('done');
-          setTimeout(function () { s.remove(); }, 550);
-        }
-      }
-      setTimeout(next, 150);
-    })();
-  </script>
-  <div class="page">
-    <!-- Navigationsleiste im Stil von 2010 -->
-    <nav class="globalnav" aria-label="Hauptnavigation">
-      <a href="#/" class="brand" data-nav="">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 6.5V12l3.5 2.2"/></svg>
-        Chronothek
-      </a>
-      <a href="#/markt" data-nav="markt">Marktplatz</a>
-      <a href="#/auktionen" data-nav="auktionen">Auktionen</a>
-      <a href="#/sammlung" data-nav="sammlung">Sammlung</a>
-      <a href="#/merkliste" data-nav="merkliste">Merkliste</a>
-      <a href="#/bot" data-nav="bot">Bot</a>
-      <a href="#/laden" data-nav="laden">Laden</a>
-      <a href="#/profil" data-nav="profil">Profil</a>
-      <form class="search" id="search-form" role="search">
-        <input type="search" id="search-input" placeholder="Suche" autocomplete="off" aria-label="Uhren suchen">
-      </form>
-    </nav>
-
-    <!-- Kontostand & Markttag -->
-    <div class="subbar">
-      <div class="wallet" title="Spielgeld">
-        <span class="wallet-label">Kontostand</span>
-        <strong id="wallet-money">0 €</strong>
-      </div>
-      <div class="daybox">
-        <span id="day-label">Markttag 1</span>
-        <span class="daybar"><span id="day-progress"></span></span>
-      </div>
-    </div>
-
-    <main id="view" tabindex="-1"></main>
-
-    <footer class="footer">
-      <p><strong>Chronothek</strong> ist ein Spiel. Alle Beträge sind Spielgeld, es wird nichts echt gekauft oder verkauft.</p>
-      <p>Uhrennamen und Referenzen dienen nur zur Beschreibung. Es besteht keine Verbindung zu den Herstellern oder zu echten Uhrenhändlern. Die Preise sind grobe Schätzungen und ändern sich im Spiel zufällig.</p>
-    </footer>
-  </div>
-
-  <div id="modal-root"></div>
-  <div id="toasts" aria-live="polite"></div>
-
-  <script src="app.js"></script>
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
-    }
-  </script>
+  <main>
+    <h1>🚧 Neues Spiel in Arbeit</h1>
+    <p>Hier entsteht ein Verfolgungsjagd-Spiel. Der Bauplan steht in <code>BAUPLAN.md</code>.</p>
+  </main>
 </body>
 </html>
