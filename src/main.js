@@ -18,7 +18,6 @@ import { createHeli } from './police/heli.js';
 import { createShells } from './police/shells.js';
 import { createCoins } from './world/coins.js';
 import { createProps, PROP_POINTS } from './world/props.js';
-import { createPopups } from './ui/popups.js';
 import { icon, hydrateIcons } from './ui/icons.js';
 import { createBoxShow } from './ui/boxShow.js';
 import { sfx } from './audio/sfx.js';
@@ -31,7 +30,7 @@ import { GARAGE_ORDER, TIERS, ensureGarage, buyCar, openBox, priceOf, statBars, 
 hydrateIcons();
 const $ = id => document.getElementById(id);
 const ui = {
-  hud: $('hud'), fps: $('fps'), hint: $('hint'), score: $('score'), coins: $('coins'), combo: $('combo'),
+  hud: $('hud'), fps: $('fps'), hint: $('hint'), score: $('score'), coins: $('coins'),
   records: $('records'), result: $('result'), mainMenu: $('mainMenu'), garage: $('garage'), settings: $('settings'),
   busted: $('busted'), sirens: $('sirens'), heatfill: $('heatfill'), banner: $('banner'), hpbar: $('hpbar'), hpfill: $('hpfill'), hptext: $('hptext'), hitFlash: $('hitFlash'),
   sideL: $('sideL'), sideR: $('sideR'),
@@ -53,7 +52,6 @@ const particles = createParticles(view.scene, CFG.render.particles);
 const police = createPolice(view.scene, {
   onWallHit(v, impact) { if (impact > 8) particles.sparks(v.x, v.z, 4); },
   onDestroyed: v => destroyVehicle(v),
-  onSunk: v => sinkVehicle(v),
   onFire(v) {
     // Panzer zielt dorthin, wo der Spieler beim Einschlag sein wird
     const t = CFG.tank.flight;
@@ -65,7 +63,7 @@ const heli = createHeli(view.scene, particles, {
     particles.explosion(x, z, [0xf4f6fa, 0x1f2f57, 0x333333]);
     blastAt(x, z, CFG.explosion, null);
     shakeFrom(x, z, 1.6);
-    if (state === 'play') bigKill(x, z, 'Hubschrauber');
+    if (state === 'play') bigKill();
   },
 });
 const shells = createShells(view.scene, particles, (x, z) => {
@@ -78,7 +76,6 @@ const wanted = createWanted(level => showLevelUp(level));
 const coins = createCoins(view.scene, () => world, { magnet: CFG.coins.magnet });
 const props = createProps(view.scene, () => world);
 const weather = createWeather(view.scene);
-const popups = createPopups($('popups'), view.camera);
 const save = loadSave();
 ensureGarage(save);
 writeSave(save);
@@ -168,9 +165,6 @@ function updateScoreHud(force) {
   const s = Math.floor(score);
   if (force || s !== shownScore) { ui.score.textContent = fmt(s); shownScore = s; }
   if (force || runCoins !== shownCoins) { ui.coins.innerHTML = `${icon('coin')} ${runCoins}`; shownCoins = runCoins; }
-  const comboOn = combo > 1 && runTime - lastKill < CFG.score.comboWindow;
-  ui.combo.classList.toggle('on', comboOn);
-  if (comboOn) ui.combo.textContent = `Kombo ×${combo}`;
 }
 
 const heatFor = t => (t.big ? CFG.wanted.perBig : t.mass >= 2 ? CFG.wanted.perHeavy : CFG.wanted.perCop);
@@ -182,13 +176,12 @@ function bumpCombo() {
 }
 
 // Hubschrauber abgestürzt (Panzer laufen über copDestroyedScore)
-function bigKill(x, z, name) {
+function bigKill() {
   bumpCombo();
   const pts = CFG.bigPoints * combo;
   score += pts;
   copsDestroyed++; updateBusted();
   wanted.add(CFG.wanted.perBig);
-  popups.show(x, z, `${name}! +${pts}`, 'big');
 }
 
 function copDestroyedScore(v) {
@@ -196,12 +189,10 @@ function copDestroyedScore(v) {
   bumpCombo();
   const pts = v.type.big ? CFG.bigPoints * combo : (v.type.mass >= 2 ? S.perHeavy : S.perCop) * lvl * combo;
   score += pts;
-  popups.show(v.x, v.z, `+${pts}${combo > 1 ? ` <small>×${combo}</small>` : ''}`, combo > 2 ? 'big' : '');
   // Knapp vorbei: war gerade ganz nah am Spieler, hat ihn aber nicht selbst gerammt
   if (runTime - (v.closeT ?? -99) < 1 && runTime - (v.playerHitT ?? -99) > 1) {
     score += S.nearMiss * lvl;
     nearMisses++;
-    setTimeout(() => popups.show(player.x, player.z, `Knapp! +${S.nearMiss * lvl}`), 250);
   }
 }
 
@@ -332,7 +323,7 @@ function update(dt) {
   stepVehicle(player, dt, world.groundAt(player.x, player.z));
   if (player.dead) { player.vx *= 0.96; player.vz *= 0.96; }
   if (player.sink != null) { player.sink = Math.min(4, player.sink + dt * 1.4); player.vx *= 0.9; player.vz *= 0.9; }
-  if (state === 'play' && !type.hover && world.isWater(player.x, player.z)) sinkVehicle(player);
+
   const impact = collideWithWorld(player, world);
   if (state === 'play') {
     if (impact > 0) hit(impactDamage(impact), impact);
@@ -344,7 +335,6 @@ function update(dt) {
     for (const c of coins.collect(player)) {
       runCoins++;
       particles.sparks(c.x, c.z, 5);
-      popups.show(c.x, c.z, `+1 ${icon('coin')}`, 'coin');
     }
     distance += Math.hypot(player.x - px, player.z - pz);
   }
@@ -374,7 +364,7 @@ function update(dt) {
   // Nagelbänder
   heli.checkStrips(all, (v, dmg) => {
     particles.sparks(v.x, v.z, 8);
-    if (v === player) { if (state === 'play') { hit(dmg, 6); popups.show(v.x, v.z, `Platten! ${icon('tire')}`); } }
+    if (v === player) { if (state === 'play') hit(dmg, 6); }
     else { v.hp -= dmg; if (v.hp <= 0) destroyVehicle(v); }
   });
 
@@ -385,6 +375,16 @@ function update(dt) {
       particles.debris(pr.x, pr.z, pr.colors);
       v.vx *= 0.9; v.vz *= 0.9;
       if (v === player && state === 'play') score += PROP_POINTS * (wanted.level + 1);
+    }
+  }
+
+  // Durch Wasser fahren: Auto taucht etwas ein, es spritzt
+  for (const v of all) {
+    v.wade = !v.dead && !v.type.hover && world.isWater(v.x, v.z);
+    if (v.wade) {
+      const sp = Math.hypot(v.vx, v.vz);
+      v.splashT = (v.splashT ?? 0) - dt * (0.5 + sp / 6);
+      if (v.splashT <= 0 && sp > 2) { v.splashT = 0.12; particles.splash(v.x - v.vx * 0.05, v.z - v.vz * 0.05, 3); }
     }
   }
 

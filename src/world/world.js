@@ -1,4 +1,4 @@
-import { generateChunk, roadColumn, roadRow } from './chunkGen.js';
+import { generateChunk, startTile } from './chunkGen.js';
 import { T, TILE, CHUNK, CHUNK_M, GROUND, ICE_ROAD, JUNGLE_GROUND, BIOME } from './tiles.js';
 
 // Welt-Daten: erzeugt Chunks bei Bedarf und beantwortet Fragen wie
@@ -46,7 +46,7 @@ export function createWorld(seed) {
     isWater: (x, z) => tileInfo(x, z).type === T.WATER,
 
     // Gefahr für die KI: festes Hindernis oder Wasser
-    dangerAt(x, z) { return tileInfo(x, z).type === T.WATER || this.blockedAt(x, z); },
+    dangerAt(x, z) { return this.blockedAt(x, z); },   // Wasser ist befahrbar, also keine Gefahr
 
     // Liegt dieser Punkt in einem festen Hindernis? (für KI-Fühler)
     blockedAt(x, z) {
@@ -81,8 +81,8 @@ export function createWorld(seed) {
 
     // Startpunkt: Kreuzung im Chunk (0,0), Blick die Nord-Süd-Straße entlang
     startPoint() {
-      const rc = roadColumn(seed, 0), rr = roadRow(seed, 0);
-      return { x: (rc + 1) * TILE - TILE * 0.5, z: (rr + 1) * TILE, yaw: 0 };
+      const s = startTile(seed);
+      return { x: (s.x - 0.5) * TILE, z: s.z * TILE, yaw: 0 };    // rechte Spur der Nord-Süd-Piste
     },
 
     chunkCoord: v => Math.floor(v / CHUNK_M),

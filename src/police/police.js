@@ -126,7 +126,6 @@ export function createPolice(scene, hooks) {
         }
         if (v.sink != null) { v.sink = Math.min(4, v.sink + dt * 1.4); v.vx *= 0.9; v.vz *= 0.9; }
         stepVehicle(v, dt, world.groundAt(v.x, v.z));
-        if (!v.dead && !v.type.hover && world.isWater(v.x, v.z)) { hooks.onSunk(v); }
         if (v.dead) { v.vx *= 0.96; v.vz *= 0.96; }   // Wrack rollt schnell aus
         const impact = collideWithWorld(v, world);
         if (impact > 0) hooks.onWallHit(v, impact);

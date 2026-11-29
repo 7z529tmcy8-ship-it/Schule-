@@ -37,21 +37,28 @@ function buildGround(c) {
       if (type === T.ICE && ((i * 5 + j) % 3 === 0)) q.quad(x0 + 0.6, z0 + 0.6, x0 + 3.0, z0 + 0.85, 0.02, 0xffffff);
     }
   }
-  // Erdpisten: zwei dunklere Reifenspuren je Fahrspur statt Mittellinie, kein Bordstein
-  const rx0 = ox + c.rc * TILE, rz0 = oz + c.rr * TILE;
-  const track = shade(GROUND_COLOR[c.biome][T.ROAD][0], 0.82);
-  const ridge = shade(GROUND_COLOR[c.biome][T.ROAD][0], 1.12);
-  for (const lane of [1.3, 2.7, 5.3, 6.7]) {
-    q.quad(rx0 + lane - 0.3, oz, rx0 + lane + 0.3, rz0, 0.012, track);
-    q.quad(rx0 + lane - 0.3, rz0 + 2 * TILE, rx0 + lane + 0.3, oz + CHUNK_M, 0.012, track);
-    q.quad(ox, rz0 + lane - 0.3, rx0, rz0 + lane + 0.3, 0.012, track);
-    q.quad(rx0 + 2 * TILE, rz0 + lane - 0.3, ox + CHUNK_M, rz0 + lane + 0.3, 0.012, track);
+  // Erdpisten: Reifenspuren und heller Mittelstreifen folgen den Kurven (pro Kachelreihe ein Stück)
+  const isRoad = (i, j) => i >= 0 && j >= 0 && i < CHUNK && j < CHUNK && c.tiles[j * CHUNK + i] === T.ROAD;
+  for (const [, cs] of c.vLines) {
+    for (let j = 0; j < CHUNK; j++) {
+      const cxm = cs[j] * TILE, z0 = oz + j * TILE;
+      if (!isRoad(Math.floor(cs[j] - c.cx * CHUNK), j)) continue;
+      const col = GROUND_COLOR[c.tileBiome[j * CHUNK + Math.min(CHUNK - 1, Math.max(0, Math.floor(cs[j] - c.cx * CHUNK)))]][T.ROAD][0];
+      const track = shade(col, 0.82), ridge = shade(col, 1.12);
+      for (const o of [-2.7, -1.3, 1.3, 2.7]) q.quad(cxm + o - 0.3, z0, cxm + o + 0.3, z0 + TILE, 0.012, track);
+      q.quad(cxm - 0.25, z0, cxm + 0.25, z0 + TILE, 0.01, ridge);
+    }
   }
-  // heller Mittelstreifen aus aufgeworfener Erde
-  q.quad(rx0 + 3.75, oz, rx0 + 4.25, rz0, 0.01, ridge);
-  q.quad(rx0 + 3.75, rz0 + 2 * TILE, rx0 + 4.25, oz + CHUNK_M, 0.01, ridge);
-  q.quad(ox, rz0 + 3.75, rx0, rz0 + 4.25, 0.01, ridge);
-  q.quad(rx0 + 2 * TILE, rz0 + 3.75, ox + CHUNK_M, rz0 + 4.25, 0.01, ridge);
+  for (const [, cs] of c.hLines) {
+    for (let i = 0; i < CHUNK; i++) {
+      const czm = cs[i] * TILE, x0 = ox + i * TILE;
+      if (!isRoad(i, Math.floor(cs[i] - c.cz * CHUNK))) continue;
+      const col = GROUND_COLOR[c.tileBiome[Math.min(CHUNK - 1, Math.max(0, Math.floor(cs[i] - c.cz * CHUNK))) * CHUNK + i]][T.ROAD][0];
+      const track = shade(col, 0.82), ridge = shade(col, 1.12);
+      for (const o of [-2.7, -1.3, 1.3, 2.7]) q.quad(x0, czm + o - 0.3, x0 + TILE, czm + o + 0.3, 0.012, track);
+      q.quad(x0, czm - 0.25, x0 + TILE, czm + 0.25, 0.01, ridge);
+    }
+  }
   // Boden-Deko
   for (const d of c.decor) {
     const { x, z } = d;

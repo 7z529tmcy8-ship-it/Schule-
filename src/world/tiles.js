@@ -12,7 +12,7 @@ export const T = {
   SAND: 5,
   SNOW: 6,
   ICE: 7,        // zugefrorener See: sehr rutschig
-  WATER: 8,      // Spieler versinkt!
+  WATER: 8,      // flaches Wasser: befahrbar, bremst stark
 };
 
 // Themenwelten (als Zahl pro Kachel gespeichert)
@@ -30,7 +30,7 @@ export const GROUND = {
   [T.SAND]: { grip: 0.75, drag: 6, speedMul: 0.8 },
   [T.SNOW]: { grip: 0.6, drag: 4, speedMul: 0.85 },
   [T.ICE]: { grip: 0.25, drag: 0.5, speedMul: 1 },
-  [T.WATER]: { grip: 0.5, drag: 8, speedMul: 0.5 },
+  [T.WATER]: { grip: 0.6, drag: 4, speedMul: 0.6 },
 };
 // Sonderfälle je Welt
 export const ICE_ROAD = { grip: 0.75, drag: 1, speedMul: 1 };              // Straßen in der Eiswelt sind glatt
@@ -47,8 +47,8 @@ export const GROUND_COLOR = [
   // Dschungel: dunkle, matschige Pisten
   {
     [T.ROAD]: [0x7a5a3a, 0x7a5a3a], [T.WALK]: [0x5f7a34, 0x58732f], [T.LOT]: [0x7c6a4a, 0x7c6a4a],
-    [T.PLAZA]: [0x9c9378, 0x948b70], [T.GRASS]: [0x3f8f3a, 0x3a8735], [T.WATER]: [0x2f8c86, 0x2c857f],
-    [T.SAND]: [0xc9b07a, 0xc1a872], [T.SNOW]: [0xf4f8fb, 0xe9f0f5], [T.ICE]: [0xbfe6f5, 0xb3def0],
+    [T.PLAZA]: [0x9c9378, 0x948b70], [T.GRASS]: [0x3f8f3a, 0x3a8735], [T.WATER]: [0x36c0c2, 0x32b8ba],
+    [T.SAND]: [0xf2dfa6, 0xecd79c], [T.SNOW]: [0xf4f8fb, 0xe9f0f5], [T.ICE]: [0xbfe6f5, 0xb3def0],
   },
   // Wüste
   {
