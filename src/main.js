@@ -266,7 +266,7 @@ function allVehicles() { return [player, ...police.list.map(c => c.v)]; }
 function hit(damage, impact) {
   cam.addShake(Math.min(1.2, impact * 0.06));
   if (damage <= 0) return;
-  player.hp -= damage;
+  player.hp -= damage * CFG.playerDamageMul;
   ui.hitFlash.classList.add('on');
   requestAnimationFrame(() => requestAnimationFrame(() => ui.hitFlash.classList.remove('on')));
   updateHp();

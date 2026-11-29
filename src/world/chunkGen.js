@@ -33,19 +33,28 @@ export function startTile(seed) {
 }
 
 const WORLD_SCALE = 20 * CHUNK;   // ein "Rauschfeld" ≈ 20 Chunks (1,3 km) → sehr große Gebiete
-const START_AREA = 2 * CHUNK;     // rund um den Start (±2 Chunks) immer Savanne – offen und übersichtlich
+// Welt an einer globalen Kachelposition + weicher Übergang zur Nachbarwelt.
+// Dschungel und Savanne sind die Hauptwelten, Wüste (sehr heiß) und Eiswelt (sehr kalt) seltener.
+// Rückgabe: b = Hauptwelt, b2 = Nachbarwelt, w = Anteil der Nachbarwelt (0 … 0,5; 0,5 = genau auf der Grenze)
+const BLEND = 0.025;   // Breite der Übergangszone in Rauschwerten (≈ 10–15 Kacheln, weich überblendet)
+const smooth = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
-// Welt an einer globalen Kachelposition: Dschungel und Savanne sind die Hauptwelten,
-// Wüste (sehr heiß) und Eiswelt (sehr kalt) kommen seltener an den Rändern vor.
-export function biomeAtTile(seed, ti, tj) {
-  if (Math.abs(ti) < START_AREA && Math.abs(tj) < START_AREA) return BIOME.SAVANNA;
-  const jitter = (valueNoise(seed ^ 0x5151, ti / 3, tj / 3) - 0.5) * 0.06;     // ausgefranste Ränder
-  const temp = fbm(seed ^ 0x9876, ti / (WORLD_SCALE * 1.3), tj / (WORLD_SCALE * 1.3), 2) + jitter;
-  if (temp < 0.3) return BIOME.ICE;
-  if (temp > 0.7) return BIOME.DESERT;
-  const wet = fbm(seed ^ 0x1234, ti / WORLD_SCALE, tj / WORLD_SCALE, 2) + jitter;
-  return wet > 0.5 ? BIOME.JUNGLE : BIOME.SAVANNA;
+export function biomeInfo(seed, ti, tj) {
+  const temp = fbm(seed ^ 0x9876, ti / (WORLD_SCALE * 1.3), tj / (WORLD_SCALE * 1.3), 2);
+  const wet = fbm(seed ^ 0x1234, ti / WORLD_SCALE, tj / WORLD_SCALE, 2);
+  const mild = wet > 0.5 ? BIOME.JUNGLE : BIOME.SAVANNA;
+  let b, b2, m;
+  if (temp < 0.3) { b = BIOME.ICE; b2 = mild; m = 0.3 - temp; }
+  else if (temp > 0.7) { b = BIOME.DESERT; b2 = mild; m = temp - 0.7; }
+  else {
+    b = mild;
+    const cands = [[Math.abs(wet - 0.5), mild === BIOME.JUNGLE ? BIOME.SAVANNA : BIOME.JUNGLE], [temp - 0.3, BIOME.ICE], [0.7 - temp, BIOME.DESERT]];
+    cands.sort((x, y) => x[0] - y[0]);
+    [m, b2] = cands[0];
+  }
+  return { b, b2, w: 0.5 * (1 - smooth(m / BLEND)) };
 }
+export const biomeAtTile = (seed, ti, tj) => biomeInfo(seed, ti, tj).b;
 
 // Einstellungen je Welt
 const CFG = [
@@ -72,6 +81,8 @@ export function generateChunk(seed, cx, cz) {
   const N = CHUNK * CHUNK;
   const tiles = new Uint8Array(N);
   const tileBiome = new Uint8Array(N);
+  const tileBiome2 = new Uint8Array(N);     // Nachbarwelt (für weiche Übergänge)
+  const tileMix = new Float32Array(N);      // Anteil der Nachbarwelt 0 … 0,5
   const solidAt = new Int16Array(N).fill(-1);
   const solids = [];     // Kollisions-Rechtecke in Weltmetern {minX, maxX, minZ, maxZ, kind}
   const buildings = [];
@@ -84,10 +95,13 @@ export function generateChunk(seed, cx, cz) {
 
   // 0. Welt und Grundboden je Kachel
   for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
-    const b = biomeAtTile(seed, ox + i, oz + j);
-    tileBiome[at(i, j)] = b;
-    tiles[at(i, j)] = CFG[b].ground;
+    const info = biomeInfo(seed, ox + i, oz + j);
+    const k = at(i, j);
+    tileBiome[k] = info.b; tileBiome2[k] = info.b2; tileMix[k] = info.w;
+    tiles[k] = CFG[info.b].ground;
   }
+  // In der Übergangszone mischen sich Pflanzen und Kleinteile beider Welten (zufällig nach Anteil)
+  const mixBiome = k => (tileMix[k] > 0 && rand() < tileMix[k] ? tileBiome2[k] : tileBiome[k]);
   const centerBiome = tileBiome[at(8, 8)];
   const isGround = k => tiles[k] === CFG[tileBiome[k]].ground;
 
@@ -171,7 +185,7 @@ export function generateChunk(seed, cx, cz) {
       continue;
     }
     if (!isGround(k)) continue;
-    const b = tileBiome[k], cfg = CFG[b];
+    const b = mixBiome(k), cfg = CFG[b];
     if (rand() < cfg.plaza) { tiles[k] = T.PLAZA; continue; }
     if (isStart(i, j)) continue;
     const shore = nearWater(i, j);
@@ -201,7 +215,7 @@ export function generateChunk(seed, cx, cz) {
     return null;
   };
   for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
-    const k = at(i, j), t = tiles[k], b = tileBiome[k];
+    const k = at(i, j), t = tiles[k], b = mixBiome(k);
     const x = (ox + i + 0.5) * TILE, z = (oz + j + 0.5) * TILE;
     const jx = () => (rand() - 0.5) * 2.4;
     const side = isStart(i, j) ? null : roadSide(i, j);
@@ -252,5 +266,5 @@ export function generateChunk(seed, cx, cz) {
     if ((alley || shore) && rand() < 0.6) { addCoin((ox + i + 0.5) * TILE, (oz + j + 0.5) * TILE); risky++; }
   }
 
-  return { cx, cz, biome: centerBiome, tiles, tileBiome, solidAt, solids, buildings, trees, props, decor, coins, vLines, hLines };
+  return { cx, cz, biome: centerBiome, tiles, tileBiome, tileBiome2, tileMix, solidAt, solids, buildings, trees, props, decor, coins, vLines, hLines };
 }

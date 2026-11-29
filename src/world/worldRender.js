@@ -11,7 +11,9 @@ const objMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 const GLASS = 0x35506e;
 const MARK = 0xf4f1e8;
 
-const tmp = new THREE.Color();
+const tmp = new THREE.Color(), tmp2 = new THREE.Color();
+const BIOME_GROUND = [T.GRASS, T.GRASS, T.SAND, T.SNOW];   // Grundboden je Welt (Savanne, Dschungel, Wüste, Eis)
+const blendHex = (a, b, t) => tmp.setHex(a).lerp(tmp2.setHex(b), t).getHex();
 const shade = (hex, f) => tmp.setHex(hex).multiplyScalar(f).getHex();
 
 // ---------------------------------------------------------------- Boden
@@ -21,7 +23,15 @@ function buildGround(c) {
   for (let j = 0; j < CHUNK; j++) {
     for (let i = 0; i < CHUNK; i++) {
       const k = j * CHUNK + i, type = c.tiles[k], b = c.tileBiome[k];
-      const color = GROUND_COLOR[b][type][(i + j + c.cx + c.cz) & 1];
+      const parity = (i + j + c.cx + c.cz) & 1;
+      let color = GROUND_COLOR[b][type][parity];
+      // Weicher Übergang: Bodenfarbe zur Nachbarwelt hin überblenden
+      const mix = c.tileMix[k];
+      if (mix > 0.01) {
+        const b2 = c.tileBiome2[k];
+        const t2 = type === BIOME_GROUND[b] ? BIOME_GROUND[b2] : (type === T.ROAD || type === T.WALK ? type : -1);
+        if (t2 >= 0) color = blendHex(color, GROUND_COLOR[b2][t2][parity], mix);
+      }
       const x0 = ox + i * TILE, z0 = oz + j * TILE;
       q.quad(x0, z0, x0 + TILE, z0 + TILE, 0, color);
       if (type === T.WATER) {

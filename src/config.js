@@ -25,6 +25,9 @@ export const CFG = {
 
   ground: { grip: 1, drag: 1, speedMul: 1 },   // Standard-Untergrund (sonst pro Kachel, siehe world/tiles.js)
 
+  // Dein Auto hält mehr aus: aller Schaden am Spieler wird damit multipliziert
+  playerDamageMul: 0.55,
+
   collision: {
     bounce: 0.25,          // wie stark man von Wänden abprallt
     wallFriction: 0.04,    // Bremswirkung beim Entlangschrammen

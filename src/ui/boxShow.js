@@ -1,104 +1,287 @@
+import * as THREE from 'three';
 import { icon } from './icons.js';
 import { sfx } from '../audio/sfx.js';
+import { VEHICLES } from '../entities/vehicleTypes.js';
+import { buildVehicleMesh } from '../render/voxelModels.js';
 
-// Die Kisten-Show: Kiste fällt herunter → 3× antippen (sie bekommt Risse und leuchtet in der
-// Farbe der Seltenheit) → Deckel fliegt weg, Blitz, Konfetti → das neue Auto steht im 3D-Bild,
-// darunter eine Karte mit Seltenheit und Name.
+// Die Kisten-Show in echtem 3D (eigene kleine Szene über dem Spiel):
+// 1. Eine beschlagene Holzkiste stürzt auf einen Sockel und federt ab.
+// 2. 3× antippen: Die Kiste ruckt, Funken sprühen, Fugen und Risse glühen – ab dem 2. Tippen
+//    in der Farbe der Seltenheit; seltene Kisten zittern vor dem Öffnen länger.
+// 3. Der Deckel fliegt weg, die vier Wände klappen nach außen auf, eine Lichtsäule schießt hoch.
+// 4. Das neue Auto steigt aus dem Licht auf und dreht sich auf dem Sockel; darunter die Karte.
 
 const TAPS = 3;
 const TIER_LEVEL = { common: 0, rare: 1, epic: 2, legendary: 3 };
+const S = 0.25;   // Kisten-Maßstab (Klötzchen → Meter)
 
-function crateSvg() {
-  const ink = '#1d2433';
-  const lid = `<svg class="crate-lid" viewBox="0 0 120 56" aria-hidden="true">
-      <path d="M8 20 60 0l52 20-52 20z" fill="#5b86ff" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M8 20l52 20v10L8 30z" fill="#2f5bd8" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M60 40l52-20v10L60 50z" fill="#2348b0" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M34 10l52 20M86 10 34 30" stroke="#ffc93c" stroke-width="9"/>
-      <path d="M34 10l52 20M86 10 34 30" stroke="${ink}" stroke-width="9" stroke-opacity=".12" stroke-dasharray="2 10"/>
-      <path d="M60 20c-14-14-26-7-20 0 5 6 20 0 20 0zm0 0c14-14 26-7 20 0-5 6-20 0-20 0z" fill="#ffc93c" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
-      <circle cx="60" cy="20" r="4.5" fill="#ffe066" stroke="${ink}" stroke-width="3"/>
-    </svg>`;
-  const body = `<svg class="crate-body" viewBox="0 0 120 72" aria-hidden="true">
-      <path d="M8 0l52 20v50L8 50z" fill="#2f5bd8" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M60 20 112 0v50L60 70z" fill="#2348b0" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M30 8.5l8 3v50l-8-3zM82 11.5l8-3v50l-8 3z" fill="#ffc93c" stroke="${ink}" stroke-width="2.4" stroke-linejoin="round"/>
-      <path d="M14 10l10 4M88 34l14-6" stroke="#fff" stroke-opacity=".35" stroke-width="3" stroke-linecap="round"/>
-      <path class="crack c1" d="M48 22l-6 10 7 6-8 12"/>
-      <path class="crack c2" d="M72 30l7 8-6 7 9 10M20 30l8 6-5 8"/>
-      <path class="crack c3" d="M98 12l-6 12 8 5-7 13M44 40l-10 4 4 8"/>
-    </svg>`;
-  return `<div class="crate"><div class="crate-glow"></div>${lid}${body}</div>`;
+// ---------------------------------------------------------------- Kisten-Modell
+function makeCrate(mats) {
+  const W = 12, H = 10, T = 0.9;            // Breite, Höhe, Plankendicke (Klötzchen)
+  const crate = new THREE.Group();
+  const add = (parent, mat, x, y, z, w, h, d) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w * S, h * S, d * S), mat);
+    m.position.set(x * S, y * S, z * S);
+    m.castShadow = true;
+    parent.add(m);
+    return m;
+  };
+
+  // Boden
+  add(crate, mats.woodDark, 0, 0.5, 0, W, 1, W);
+
+  // Vier Wände – jede an ihrer Unterkante drehbar (zum Aufklappen)
+  const walls = [];
+  for (let k = 0; k < 4; k++) {
+    const hinge = new THREE.Group();
+    const ang = k * Math.PI / 2;
+    hinge.rotation.y = ang;
+    const pivot = new THREE.Group();       // Drehpunkt an der Unterkante außen
+    pivot.position.set(0, 1 * S, (W / 2) * S);
+    hinge.add(pivot);
+    const wall = new THREE.Group();
+    wall.position.set(0, 0, -T / 2 * S);
+    pivot.add(wall);
+    // Planken (abwechselnd hell/dunkel) mit glühenden Fugen dazwischen
+    const planks = 4, ph = (H - 1) / planks;
+    for (let p = 0; p < planks; p++) {
+      add(wall, p % 2 ? mats.wood : mats.woodLight, 0, ph * p + ph / 2, 0, W - 0.4, ph - 0.25, T);
+      if (p > 0) add(wall, mats.glow, 0, ph * p, -0.05, W - 1.6, 0.18, T + 0.12);
+    }
+    // Diagonale Strebe + Metallecken + Nieten
+    const brace = add(wall, mats.woodDark, 0, H / 2 - 0.5, T / 2 + 0.15, 1.1, H * 1.05, 0.35);
+    brace.rotation.z = Math.atan2(W - 2, H - 2);
+    for (const sx of [-1, 1]) {
+      add(wall, mats.metal, sx * (W / 2 - 0.6), H / 2 - 0.5, T / 2 + 0.2, 1.3, H - 0.8, 0.3);
+      for (const y of [1.2, H - 2.2]) add(wall, mats.gold, sx * (W / 2 - 0.6), y, T / 2 + 0.4, 0.45, 0.45, 0.2);
+    }
+    // Risse (erscheinen beim Antippen)
+    const cracks = [];
+    for (let c = 0; c < 3; c++) {
+      const g = new THREE.Group();
+      g.position.set((c - 1) * 3.2 * S, (3 + c * 1.6) * S, (T / 2 + 0.05) * S);
+      for (let s = 0; s < 3; s++) {
+        const seg = add(g, mats.glow, s * 0.6, -s * 0.9, 0, 0.25, 1.4, 0.1);
+        seg.rotation.z = (s % 2 ? 0.7 : -0.5) + c * 0.3;
+      }
+      g.visible = false;
+      wall.add(g);
+      cracks.push(g);
+    }
+    crate.add(hinge);
+    walls.push({ pivot, cracks });
+  }
+
+  // Deckel mit Griffen und goldenem Emblem
+  const lid = new THREE.Group();
+  lid.position.y = H * S;
+  add(lid, mats.wood, 0, 0.6, 0, W + 0.6, 1.2, W + 0.6);
+  add(lid, mats.woodLight, 0, 1.25, 0, W - 1.2, 0.2, W - 1.2);
+  add(lid, mats.metal, 0, 1.3, 0, W + 0.7, 0.35, 1.4);
+  add(lid, mats.metal, 0, 1.3, 0, 1.4, 0.35, W + 0.7);
+  add(lid, mats.gold, 0, 1.6, 0, 2.6, 0.6, 2.6);
+  add(lid, mats.glow, 0, 1.95, 0, 1.4, 0.3, 1.4);
+  for (const sx of [-1, 1]) add(lid, mats.metal, sx * (W / 2 - 1.8), 1.8, 0, 0.5, 0.8, 3.2);
+  add(lid, mats.glow, 0, 0.05, 0, W + 0.2, 0.15, W + 0.2);                    // Lichtspalt unter dem Deckel
+  crate.add(lid);
+
+  // Schloss vorne
+  const lock = add(crate, mats.gold, 0, H - 1.5, W / 2 + 0.7, 2.2, 2.4, 0.6);
+  add(crate, mats.metal, 0, H - 1.9, W / 2 + 1.05, 0.6, 0.9, 0.15);
+
+  return { crate, walls, lid, lock, height: H * S };
+}
+
+function makePedestal(mats) {
+  const g = new THREE.Group();
+  const ring = (r, h, y, mat) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.04, h, 8), mat);
+    m.position.y = y; m.receiveShadow = true; m.castShadow = true;
+    g.add(m);
+    return m;
+  };
+  ring(3.4, 0.5, -0.25, mats.stone);
+  ring(3.0, 0.25, 0.12, mats.stoneLight);
+  const rim = ring(3.08, 0.08, 0.02, mats.glow);
+  return { pedestal: g, rim };
 }
 
 export function createBoxShow(root, { onPreview, onFinish, shake }) {
-  let res = null, taps = 0, phase = 'idle', idleTimer = 0;
+  let res = null, taps = 0, phase = 'idle', t = 0, phaseT = 0, idleTimer = 0;
+  let three = null;   // wird beim ersten Öffnen aufgebaut
 
-  function particles(n, colors, { spread = 1, from = null, cls = '' } = {}) {
-    const layer = root.querySelector('.bx-fx');
-    const r = from ?? { x: window.innerWidth / 2, y: window.innerHeight * 0.45 };
-    for (let i = 0; i < n; i++) {
-      const p = document.createElement('i');
-      p.className = `bx-p ${cls}`;
-      const a = Math.random() * Math.PI * 2, d = (80 + Math.random() * 260) * spread;
-      p.style.left = `${r.x}px`; p.style.top = `${r.y}px`;
-      p.style.setProperty('--dx', `${Math.cos(a) * d}px`);
-      p.style.setProperty('--dy', `${Math.sin(a) * d - 120 * spread}px`);
-      p.style.setProperty('--rot', `${(Math.random() - 0.5) * 900}deg`);
-      p.style.setProperty('--dur', `${0.7 + Math.random() * 0.8}s`);
-      p.style.background = colors[i % colors.length];
-      const s = 6 + Math.random() * 10;
-      p.style.width = `${s}px`; p.style.height = `${cls === 'confetti' ? s * 0.45 : s}px`;
-      layer.appendChild(p);
-      setTimeout(() => p.remove(), 1700);
+  function setup() {
+    const canvas = document.createElement('canvas');
+    canvas.className = 'bx-canvas';
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
+
+    const glowColor = new THREE.Color(0xffffff);
+    const mats = {
+      wood: new THREE.MeshStandardMaterial({ color: 0x9a6638, roughness: 0.85 }),
+      woodLight: new THREE.MeshStandardMaterial({ color: 0xb37a45, roughness: 0.85 }),
+      woodDark: new THREE.MeshStandardMaterial({ color: 0x6b4426, roughness: 0.9 }),
+      metal: new THREE.MeshStandardMaterial({ color: 0x8e98a4, metalness: 0.75, roughness: 0.35 }),
+      gold: new THREE.MeshStandardMaterial({ color: 0xffc23c, metalness: 0.85, roughness: 0.25, emissive: 0x3a2400 }),
+      glow: new THREE.MeshBasicMaterial({ color: glowColor, transparent: true, opacity: 0.35 }),
+      stone: new THREE.MeshStandardMaterial({ color: 0x2a3348, roughness: 0.7 }),
+      stoneLight: new THREE.MeshStandardMaterial({ color: 0x3a4660, roughness: 0.6 }),
+    };
+
+    scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x1a1f2e, 0.9));
+    const key = new THREE.DirectionalLight(0xfff2dc, 2.2);
+    key.position.set(4, 9, 6);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6 });
+    scene.add(key);
+    const rimLight = new THREE.PointLight(0xffffff, 0, 14, 1.5);
+    rimLight.position.set(0, 2, 0);
+    scene.add(rimLight);
+    const backLight = new THREE.PointLight(0x6a8cff, 18, 16, 2);
+    backLight.position.set(-4, 5, -5);
+    scene.add(backLight);
+
+    const { pedestal, rim } = makePedestal(mats);
+    scene.add(pedestal);
+
+    // Lichtsäule (beim Öffnen)
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.1, 1.6, 14, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }),
+    );
+    beam.position.y = 7;
+    scene.add(beam);
+
+    // 3D-Funken / Splitter (kleiner Vorrat)
+    const P = 160;
+    const sparkGeo = new THREE.BoxGeometry(0.09, 0.09, 0.09);
+    const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const sparks = new THREE.InstancedMesh(sparkGeo, sparkMat, P);
+    sparks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    sparks.frustumCulled = false;
+    const sp = Array.from({ length: P }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s: 1 }));
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (let i = 0; i < P; i++) { sparks.setMatrixAt(i, zero); sparks.setColorAt(i, new THREE.Color(0xffffff)); }
+    scene.add(sparks);
+    let nextSpark = 0;
+    const col = new THREE.Color();
+    function burst(n, x, y, z, speed, colors, size = 1) {
+      for (let k = 0; k < n; k++) {
+        const p = sp[nextSpark]; sparks.setColorAt(nextSpark, col.set(colors[k % colors.length]));
+        nextSpark = (nextSpark + 1) % P;
+        const a = Math.random() * Math.PI * 2, e = Math.random() * 0.9 + 0.2;
+        Object.assign(p, { life: 0.6 + Math.random() * 0.6, x, y, z, s: size * (0.6 + Math.random() * 0.9),
+          vx: Math.cos(a) * Math.cos(e) * speed, vy: Math.sin(e) * speed * 1.3, vz: Math.sin(a) * Math.cos(e) * speed });
+      }
+      sparks.instanceColor.needsUpdate = true;
     }
+    const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3();
+    function updateSparks(dt) {
+      for (let i = 0; i < P; i++) {
+        const p = sp[i];
+        if (p.life <= 0) continue;
+        p.life -= dt;
+        if (p.life <= 0) { sparks.setMatrixAt(i, zero); continue; }
+        p.vy -= 9 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+        if (p.y < 0.05) { p.y = 0.05; p.vy *= -0.35; p.vx *= 0.6; p.vz *= 0.6; }
+        const k = Math.min(1, p.life * 2) * p.s;
+        m4.compose(v3.set(p.x, p.y, p.z), q4, s3.set(k, k, k));
+        sparks.setMatrixAt(i, m4);
+      }
+      sparks.instanceMatrix.needsUpdate = true;
+    }
+
+    root.appendChild(canvas);
+    three = { renderer, scene, camera, mats, glowColor, rimLight, rim, beam, burst, updateSparks, crate: null, car: null, canvas };
+    window.addEventListener('resize', resize);
+    resize();
   }
 
-  function crateCenter() {
-    const c = root.querySelector('.crate')?.getBoundingClientRect();
-    return c ? { x: c.left + c.width / 2, y: c.top + c.height * 0.45 } : null;
+  function resize() {
+    if (!three) return;
+    const w = window.innerWidth, h = window.innerHeight;
+    three.renderer.setSize(w, h);
+    three.camera.aspect = w / h;
+    // Hochformat: weiter weg, damit alles draufpasst
+    // Abstand so wählen, dass auch im Hochformat ~7,5 m Breite sichtbar sind (aufgeklappte Kiste)
+    three.camera.userData.dist = Math.max(11.5, 3.8 / (Math.tan(16 * Math.PI / 180) * (w / h)));
+    three.camera.updateProjectionMatrix();
   }
 
-  function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+  function buildCrate() {
+    if (three.crate) three.scene.remove(three.crate.crate);
+    if (three.car) { three.scene.remove(three.car); three.car = null; }
+    three.crate = makeCrate(three.mats);
+    three.scene.add(three.crate.crate);
+  }
+
+  // ---------------------------------------------------------------- Ablauf
+  function setGlow(color, strength) {
+    three.glowColor.set(color);
+    three.mats.glow.opacity = strength;
+    three.rimLight.color.set(color);
+    three.rimLight.intensity = strength * 40;
+  }
+
+  let jolt = { rx: 0, rz: 0, s: 0 };     // Ruck-Feder beim Antippen
+  let lidRattle = 0, rumble = 0;
 
   function tap() {
     if (phase !== 'tap') return;
     clearTimeout(idleTimer);
     taps++;
-    const crate = root.querySelector('.crate');
     const level = TIER_LEVEL[res.tier];
-    restart(crate, 'hit');
-    crate.dataset.taps = taps;
-    // Ab dem 2. Tippen verrät das Leuchten die Seltenheit
-    if (taps >= 2) root.style.setProperty('--glow', res.color);
-    root.dataset.charge = taps;
+    const c = three.crate;
+    jolt = { rx: (Math.random() - 0.5) * 0.5, rz: (Math.random() - 0.5) * 0.5, s: 0.22 };
+    lidRattle = 0.35;
+    for (const w of c.walls) w.cracks.forEach((g, i) => { g.visible = i < taps; });
+    const color = taps >= 2 ? res.color : '#ffffff';
+    setGlow(color, 0.35 + taps * 0.2);
     sfx.crack(taps);
-    shake?.(0.25 + taps * 0.15);
-    particles(8 + taps * 4, taps >= 2 ? [res.color, '#fff', '#ffe066'] : ['#fff', '#cfd4dc', '#ffe066'], { from: crateCenter(), spread: 0.6 + taps * 0.2 });
+    shake?.(0.2 + taps * 0.12);
+    three.burst(10 + taps * 8, 0, 1.6, 0, 3 + taps, taps >= 2 ? [res.color, '#ffffff', '#ffe066'] : ['#ffffff', '#ffe9b0', '#c89060']);
+    three.burst(6, 0, 2.4, 1.6, 2.5, ['#b37a45', '#6b4426']);   // Holzsplitter
     root.querySelector('.bx-hint').textContent = taps < TAPS ? `Noch ${TAPS - taps}× tippen!` : '';
+    root.dataset.charge = taps;
+    if (taps >= 2) root.style.setProperty('--glow', res.color);
     if (taps >= TAPS) {
-      phase = 'burst';
-      // Seltene Kisten zittern vorher noch extra
-      const extra = level * 260;
-      if (level >= 2) crate.classList.add('rumble');
-      setTimeout(burst, 280 + extra);
+      phase = 'charge';
+      phaseT = 0;
+      rumble = 0.6 + level * 0.45;           // seltene Kisten zittern länger
     } else {
-      idleTimer = setTimeout(() => crate.classList.add('wiggle'), 1600);
+      idleTimer = setTimeout(() => { if (phase === 'tap') lidRattle = 0.25; }, 1500);
     }
   }
 
-  function burst() {
-    const crate = root.querySelector('.crate');
-    crate.classList.remove('rumble', 'wiggle');
-    crate.classList.add('open');
+  function open() {
+    phase = 'open';
+    phaseT = 0;
     root.classList.add('burst');
     sfx.burst();
-    shake?.(1.2);
-    const c = crateCenter();
-    particles(70, [res.color, '#ffffff', '#ffe066', res.color], { from: c, spread: 1.6, cls: 'confetti' });
-    particles(30, [res.color, '#ffffff'], { from: c, spread: 1.1 });
+    shake?.(1.0);
+    const c = three.crate;
+    c.lid.userData.v = { y: 9, rx: -6 + Math.random() * 2, rz: 3 };
+    setGlow(res.color, 1);
+    three.beam.material.color.set(res.color);
+    three.burst(70, 0, 1.8, 0, 7, [res.color, '#ffffff', '#ffe066', res.color], 1.4);
+    three.burst(20, 0, 1.2, 0, 5, ['#b37a45', '#9a6638', '#6b4426', '#8e98a4'], 1.6);
+    domConfetti(70, [res.color, '#ffffff', '#ffe066', res.color]);
+    // Auto vorbereiten (versteckt in der Kiste)
+    const mesh = buildVehicleMesh(VEHICLES[res.id], { xrayOutline: false });
+    const car = mesh.group;
+    const size = Math.max(...VEHICLES[res.id].model.map(([x, y, z, w, h, d]) => Math.max(Math.abs(z) + d / 2, Math.abs(x) + w / 2))) * 0.25;
+    car.scale.setScalar(Math.min(1.1, 2.6 / size));
+    car.position.y = -2;
+    car.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    three.scene.add(car);
+    three.car = car;
     onPreview(res.id);
-    setTimeout(reveal, 420);
   }
 
   function reveal() {
@@ -123,21 +306,132 @@ export function createBoxShow(root, { onPreview, onFinish, shake }) {
       const step = () => { n = Math.min(res.refund, n + 3); el.textContent = n; if (n % 9 === 0) sfx.coin(); if (n < res.refund) requestAnimationFrame(step); };
       setTimeout(step, 700);
     } else {
-      setTimeout(() => { sfx.thud(); shake?.(0.5); }, 650);
+      setTimeout(() => { sfx.thud(); shake?.(0.4); }, 650);
     }
-    // Legendär: goldener Funkenregen
     if (res.tier === 'legendary') {
       let k = 0;
       const rain = setInterval(() => {
-        particles(6, ['#ffc93c', '#fff1b8', '#ff9f1a'], { from: { x: Math.random() * window.innerWidth, y: -10 }, spread: 0.5, cls: 'confetti' });
-        if (++k > 14) clearInterval(rain);
+        domConfetti(6, ['#ffc93c', '#fff1b8', '#ff9f1a'], { x: Math.random() * window.innerWidth, y: -10 }, 0.5);
+        if (++k > 16) clearInterval(rain);
       }, 120);
     }
   }
 
+  function domConfetti(n, colors, from = null, spread = 1.5) {
+    const layer = root.querySelector('.bx-fx');
+    const r = from ?? { x: window.innerWidth / 2, y: window.innerHeight * 0.42 };
+    for (let i = 0; i < n; i++) {
+      const p = document.createElement('i');
+      p.className = 'bx-p confetti';
+      const a = Math.random() * Math.PI * 2, d = (80 + Math.random() * 260) * spread;
+      p.style.left = `${r.x}px`; p.style.top = `${r.y}px`;
+      p.style.setProperty('--dx', `${Math.cos(a) * d}px`);
+      p.style.setProperty('--dy', `${Math.sin(a) * d - 120 * spread}px`);
+      p.style.setProperty('--rot', `${(Math.random() - 0.5) * 900}deg`);
+      p.style.setProperty('--dur', `${0.8 + Math.random() * 0.8}s`);
+      p.style.background = colors[i % colors.length];
+      const s = 6 + Math.random() * 10;
+      p.style.width = `${s}px`; p.style.height = `${s * 0.45}px`;
+      layer.appendChild(p);
+      setTimeout(() => p.remove(), 1800);
+    }
+  }
+
+  // ---------------------------------------------------------------- Animation pro Bild
+  let raf = 0, last = 0, zoomOut = 0;
+  function frame(now) {
+    raf = requestAnimationFrame(frame);
+    const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
+    last = now;
+    t += dt; phaseT += dt;
+    const c = three.crate, cam = three.camera;
+
+    // Kamera: leichtes Schwenken, beim Enthüllen langsames Umkreisen
+    // Beim Enthüllen weich zurückfahren, damit das Auto über der Karte steht
+    zoomOut += ((phase === 'reveal' ? 1 : 0) - zoomOut) * Math.min(1, dt * 2.5);
+    const dist = (cam.userData.dist ?? 11.5) * (1 + zoomOut * 0.35);
+    const orbit = phase === 'reveal' || phase === 'open' ? t * 0.35 : Math.sin(t * 0.5) * 0.25;
+    cam.position.set(Math.sin(orbit + 0.5) * dist, 4.6 + zoomOut * 1.2, Math.cos(orbit + 0.5) * dist);
+    cam.lookAt(0, 1.4 - zoomOut * 2.6, 0);
+
+    if (phase === 'drop') {
+      // Fallen mit Drehung, Aufprall mit Stauchen
+      const T = 0.55, k = Math.min(1, phaseT / T);
+      c.crate.position.y = (1 - k * k) * 9;
+      c.crate.rotation.y = (1 - k) * 1.6;
+      c.crate.rotation.z = (1 - k) * 0.4;
+      if (k >= 1) {
+        phase = 'land'; phaseT = 0;
+        sfx.thud(); shake?.(0.6);
+        three.burst(26, 0, 0.2, 0, 3.5, ['#c9b48a', '#8a7a5c', '#ffffff']);
+      }
+    } else if (phase === 'land') {
+      const k = Math.min(1, phaseT / 0.45);
+      const sq = Math.sin(k * Math.PI) * (1 - k) * 0.35;
+      c.crate.scale.set(1 + sq, 1 - sq, 1 + sq);
+      c.crate.position.y = 0; c.crate.rotation.set(0, 0, 0);
+      if (k >= 1) {
+        phase = 'tap';
+        c.crate.scale.set(1, 1, 1);
+        root.querySelector('.bx-hint').textContent = `Tippe ${TAPS}× auf die Kiste!`;
+      }
+    } else if (phase === 'tap' || phase === 'charge') {
+      // Ruck-Feder und Deckel-Klappern
+      jolt.rx *= Math.exp(-dt * 7); jolt.rz *= Math.exp(-dt * 7); jolt.s *= Math.exp(-dt * 9);
+      const wob = Math.sin(t * 38);
+      c.crate.rotation.x = jolt.rx * wob;
+      c.crate.rotation.z = jolt.rz * wob;
+      c.crate.scale.set(1 + jolt.s * 0.6, 1 - jolt.s, 1 + jolt.s * 0.6);
+      lidRattle *= Math.exp(-dt * 6);
+      c.lid.position.y = c.height + Math.abs(Math.sin(t * 45)) * lidRattle * 0.35;
+      c.lid.rotation.z = Math.sin(t * 31) * lidRattle * 0.06;
+      // Leuchten pulsiert
+      three.mats.glow.opacity = Math.min(1, 0.3 + taps * 0.22 + Math.sin(t * 6) * 0.08);
+      if (phase === 'charge') {
+        const r = Math.min(1, phaseT / rumble);
+        c.crate.position.x = (Math.random() - 0.5) * 0.12 * (0.4 + r);
+        c.crate.position.z = (Math.random() - 0.5) * 0.12 * (0.4 + r);
+        c.lid.position.y = c.height + Math.random() * 0.18 * r;
+        three.rimLight.intensity = 40 + r * 60;
+        if (Math.random() < 0.3) three.burst(2, (Math.random() - 0.5) * 3, 2.6, (Math.random() - 0.5) * 3, 2, [res.color, '#ffffff']);
+        if (phaseT >= rumble) { c.crate.position.set(0, 0, 0); open(); }
+      }
+    } else if (phase === 'open' || phase === 'reveal') {
+      // Deckel fliegt, Wände klappen auf, Lichtsäule, Auto steigt auf
+      const lv = c.lid.userData.v;
+      if (lv) {
+        lv.y -= 14 * dt;
+        c.lid.position.y += lv.y * dt;
+        c.lid.position.x += 1.5 * dt;
+        c.lid.rotation.x += lv.rx * dt;
+        c.lid.rotation.z += lv.rz * dt;
+        if (c.lid.position.y < -6) { c.lid.visible = false; c.lid.userData.v = null; }
+      }
+      const openK = Math.min(1, phaseT / 0.7);
+      const ease = 1 - Math.pow(1 - openK, 3);
+      for (const w of c.walls) w.pivot.rotation.x = ease * (Math.PI / 2 + 0.05);
+      c.lock.visible = openK < 0.2;
+      const beam = three.beam.material;
+      beam.opacity = phase === 'open' ? Math.min(0.55, phaseT * 1.5) : 0.25 + Math.sin(t * 3) * 0.06;
+      three.beam.rotation.y += dt;
+      const car = three.car;
+      if (car) {
+        const rise = Math.min(1, Math.max(0, (phaseT - 0.3) / 1.0));
+        car.position.y = -2 + (1 - Math.pow(1 - rise, 3)) * 2.6;
+        car.rotation.y += dt * (phase === 'open' ? 2.2 : 0.7);
+      }
+      three.mats.glow.opacity = 0.8 + Math.sin(t * 5) * 0.15;
+      if (phase === 'open' && phaseT > 1.35) reveal();
+    }
+
+    three.rim.material.color.copy(three.glowColor);
+    three.updateSparks(dt);
+    three.renderer.render(three.scene, cam);
+  }
+
+  // ---------------------------------------------------------------- Bedienung
   root.addEventListener('pointerdown', e => {
-    const act = e.target.closest('[data-act]')?.dataset.act;
-    if (act) return;                    // Knöpfe über click
+    if (e.target.closest('[data-act]')) return;
     tap();
   });
   root.addEventListener('click', e => {
@@ -149,6 +443,7 @@ export function createBoxShow(root, { onPreview, onFinish, shake }) {
 
   function close(act) {
     phase = 'idle';
+    cancelAnimationFrame(raf);
     root.hidden = true;
     root.className = 'boxshow';
     onFinish(res, act);
@@ -157,27 +452,28 @@ export function createBoxShow(root, { onPreview, onFinish, shake }) {
   return {
     open(result) {
       res = result;
-      taps = 0;
-      phase = 'drop';
+      taps = 0; t = 0; phaseT = 0; last = 0; zoomOut = 0;
+      jolt = { rx: 0, rz: 0, s: 0 }; lidRattle = 0;
       root.className = 'boxshow';
       root.style.setProperty('--glow', '#ffffff');
       root.dataset.charge = 0;
       root.innerHTML = `
         <div class="bx-rays"></div>
-        <div class="bx-stage">${crateSvg()}</div>
         <div class="bx-hint"></div>
         <div class="bx-card"></div>
         <div class="bx-fx"></div>
         <div class="bx-flash"></div>`;
       root.hidden = false;
+      if (!three) setup(); else root.prepend(three.canvas);
+      root.insertBefore(three.canvas, root.querySelector('.bx-hint'));
+      resize();
+      buildCrate();
+      setGlow('#ffffff', 0.25);
+      three.beam.material.opacity = 0;
+      phase = 'drop';
       sfx.whoosh();
-      setTimeout(() => {
-        sfx.thud();
-        shake?.(0.6);
-        particles(14, ['#d9cdb4', '#c1bdb2', '#ffffff'], { from: crateCenter(), spread: 0.5 });
-        phase = 'tap';
-        root.querySelector('.bx-hint').textContent = `Tippe ${TAPS}× auf die Kiste!`;
-      }, 620);
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(frame);
     },
   };
 }
