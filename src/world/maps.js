@@ -1,0 +1,15 @@
+import { BIOME } from './tiles.js';
+
+// Spielbare Karten. "mix" = alle Natur-Welten mit Übergängen, "single" = nur eine Welt,
+// "hannover" = handgebaute Stadtkarte nach dem Vorbild des Stadtteils List.
+export const MAPS = [
+  { id: 'world', name: 'Weltreise', desc: 'Alle Welten mit weichen Übergängen', kind: 'mix', colors: ['#d8c068', '#3f8f3a', '#f0d49a', '#e9f1f6'] },
+  { id: 'savanna', name: 'Savanne', desc: 'Goldenes Gras, Akazien, Wasserlöcher', kind: 'single', biome: BIOME.SAVANNA, colors: ['#d8c068', '#b06d44'] },
+  { id: 'jungle', name: 'Dschungel', desc: 'Urwald, Lagunen und Tempelruinen', kind: 'single', biome: BIOME.JUNGLE, colors: ['#3f8f3a', '#36c0c2'] },
+  { id: 'desert', name: 'Wüste', desc: 'Tafelberge, Kakteen und Oasen', kind: 'single', biome: BIOME.DESERT, colors: ['#f0d49a', '#c0623a'] },
+  { id: 'ice', name: 'Eiswelt', desc: 'Iglus, Kristalle und glatte Seen', kind: 'single', biome: BIOME.ICE, colors: ['#f6fafc', '#a9dcf2'] },
+  { id: 'prairie', name: 'Prärie', desc: 'Weites Grasland mit Windrädern', kind: 'single', biome: BIOME.PRAIRIE, colors: ['#a9c46a', '#9c7a50'] },
+  { id: 'list', name: 'Hannover-List', desc: 'Gründerzeit-Viertel, Stadtwald und Kanal', kind: 'hannover', colors: ['#c9c5bb', '#4f7a3a', '#3d8fd6'] },
+];
+
+export const mapById = id => MAPS.find(m => m.id === id) ?? MAPS[0];

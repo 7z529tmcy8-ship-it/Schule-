@@ -48,6 +48,7 @@
     </div>
     <div class="main-card">
       <div class="records" id="records"></div>
+      <button class="map-pick" id="btnMap"><span class="map-swatch" id="mapSwatch"></span><span class="map-label"><small>Karte</small><b id="mapName"></b></span><i data-icon="right"></i></button>
       <button class="big play" id="btnPlay">
         <span><i data-icon="play"></i> Spielen</span>
         <small id="playCar"></small>
@@ -92,6 +93,16 @@
         <button class="big buy" id="btnBuy" hidden></button>
       </div>
     </div>
+  </div>
+
+  <!-- Kartenwahl -->
+  <div class="screen menu" id="maps" hidden>
+    <div class="menu-top garage-top">
+      <button class="pill back" id="btnMapsBack"><i data-icon="left"></i> Menü</button>
+      <h2 class="screen-title">Karten</h2>
+      <span class="pill-spacer"></span>
+    </div>
+    <div class="maps-card" id="mapList"></div>
   </div>
 
   <!-- Shop -->

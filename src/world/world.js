@@ -1,9 +1,12 @@
 import { generateChunk, startTile } from './chunkGen.js';
+import { mapById } from './maps.js';
+import { hannoverStart } from './hannover.js';
 import { T, TILE, CHUNK, CHUNK_M, GROUND, ICE_ROAD, JUNGLE_GROUND, PRAIRIE_GROUND, BIOME } from './tiles.js';
 
 // Welt-Daten: erzeugt Chunks bei Bedarf und beantwortet Fragen wie
 // "Welche Kachel liegt hier?" oder "Welche Hindernisse sind in der Nähe?"
-export function createWorld(seed) {
+export function createWorld(seed, mapId = 'world') {
+  const map = mapById(mapId);
   const cache = new Map();
   const key = (cx, cz) => `${cx},${cz}`;
 
@@ -11,7 +14,7 @@ export function createWorld(seed) {
     const k = key(cx, cz);
     let c = cache.get(k);
     if (!c) {
-      c = generateChunk(seed, cx, cz);
+      c = generateChunk(seed, cx, cz, map);
       cache.set(k, c);
       if (cache.size > 200) {                    // alte Daten vergessen (einfaches Aufräumen)
         cache.delete(cache.keys().next().value);
@@ -81,7 +84,9 @@ export function createWorld(seed) {
     },
 
     // Startpunkt: Kreuzung im Chunk (0,0), Blick die Nord-Süd-Straße entlang
+    map,
     startPoint() {
+      if (map.kind === 'hannover') return hannoverStart();
       const s = startTile(seed);
       return { x: (s.x - 0.5) * TILE, z: s.z * TILE, yaw: 0 };    // rechte Spur der Nord-Süd-Piste
     },

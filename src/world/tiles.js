@@ -13,12 +13,14 @@ export const T = {
   SNOW: 6,
   ICE: 7,        // zugefrorener See: sehr rutschig
   WATER: 8,      // flaches Wasser: befahrbar, bremst stark
+  RAIL: 9,       // Gleisbett (Schotter mit Schienen)
 };
 
 // Themenwelten (als Zahl pro Kachel gespeichert)
-export const BIOME = { SAVANNA: 0, JUNGLE: 1, DESERT: 2, ICE: 3, PRAIRIE: 4 };
-export const BIOME_KEY = ['savanna', 'jungle', 'desert', 'ice', 'prairie'];
-export const BIOME_NAME = ['Savanne', 'Dschungel', 'Wüste', 'Eiswelt', 'Prärie'];
+// CITY und FOREST gibt es nur auf der Stadtkarte (Hannover-List)
+export const BIOME = { SAVANNA: 0, JUNGLE: 1, DESERT: 2, ICE: 3, PRAIRIE: 4, CITY: 5, FOREST: 6 };
+export const BIOME_KEY = ['savanna', 'jungle', 'desert', 'ice', 'prairie', 'city', 'forest'];
+export const BIOME_NAME = ['Savanne', 'Dschungel', 'Wüste', 'Eiswelt', 'Prärie', 'Stadt', 'Stadtwald'];
 
 // Untergrund-Werte: grip = Haftung, drag = Bremswirkung, speedMul = Anteil vom Höchsttempo
 export const GROUND = {
@@ -31,6 +33,7 @@ export const GROUND = {
   [T.SNOW]: { grip: 0.6, drag: 4, speedMul: 0.85 },
   [T.ICE]: { grip: 0.25, drag: 0.5, speedMul: 1 },
   [T.WATER]: { grip: 0.6, drag: 4, speedMul: 0.6, water: true },
+  [T.RAIL]: { grip: 0.8, drag: 4, speedMul: 0.8 },
 };
 // Sonderfälle je Welt
 export const ICE_ROAD = { grip: 0.75, drag: 1, speedMul: 1 };              // Straßen in der Eiswelt sind glatt
@@ -69,6 +72,18 @@ export const GROUND_COLOR = [
     [T.PLAZA]: [0xb8a878, 0xb0a070], [T.GRASS]: [0xa9c46a, 0xa1bc62], [T.WATER]: [0x4f9fc9, 0x4b98c1],
     [T.SAND]: [0xd9c48a, 0xd2bd82], [T.SNOW]: [0xf4f8fb, 0xe9f0f5], [T.ICE]: [0xbfe6f5, 0xb3def0],
   },
+  // Stadt (Hannover-List): Asphalt, helle Gehwege, Pflaster in der Fußgängerzone, Parkrasen
+  {
+    [T.ROAD]: [0x585e6b, 0x585e6b], [T.WALK]: [0xc9c5bb, 0xc2beb3], [T.LOT]: [0x9e9a90, 0x9e9a90],
+    [T.PLAZA]: [0xd6c9ad, 0xcfc2a5], [T.GRASS]: [0x7fbf5c, 0x78b755], [T.WATER]: [0x4f8fb8, 0x4b89b0],
+    [T.SAND]: [0xe2d3a8, 0xdccca0], [T.SNOW]: [0xf4f8fb, 0xe9f0f5], [T.ICE]: [0xbfe6f5, 0xb3def0], [T.RAIL]: [0x8a8580, 0x837e79],
+  },
+  // Stadtwald (Eilenriede): dunkler Waldboden, sandige Wege
+  {
+    [T.ROAD]: [0x585e6b, 0x585e6b], [T.WALK]: [0xb59a6a, 0xad9262], [T.LOT]: [0x9e9a90, 0x9e9a90],
+    [T.PLAZA]: [0xc4b48e, 0xbcac86], [T.GRASS]: [0x4c7a38, 0x477334], [T.WATER]: [0x3f7fa0, 0x3b7898],
+    [T.SAND]: [0xd8c48a, 0xd2bd82], [T.SNOW]: [0xf4f8fb, 0xe9f0f5], [T.ICE]: [0xbfe6f5, 0xb3def0], [T.RAIL]: [0x8a8580, 0x837e79],
+  },
 ];
 
 // Himmel, Nebel und Licht je Welt (wird beim Fahren weich überblendet)
@@ -78,4 +93,6 @@ export const ATMOSPHERE = [
   { sky: 0xf7c98c, sun: 0xffdca0, sunI: 2.2, hemiSky: 0xfff0d6, hemiGround: 0xb08850, hemiI: 1.1, fogNear: 125, fogFar: 260 },   // Wüste
   { sky: 0xcfe4f2, sun: 0xf2f7ff, sunI: 1.7, hemiSky: 0xf2f8ff, hemiGround: 0x8aa0b4, hemiI: 1.3, fogNear: 100, fogFar: 230 },   // Eiswelt
   { sky: 0x9fd2f2, sun: 0xfff6e0, sunI: 2.0, hemiSky: 0xe6f6ff, hemiGround: 0x7a8a4a, hemiI: 1.15, fogNear: 140, fogFar: 280 },  // Prärie
+  { sky: 0xa8cfe8, sun: 0xfff2dc, sunI: 1.9, hemiSky: 0xe8f2ff, hemiGround: 0x8a8478, hemiI: 1.15, fogNear: 130, fogFar: 260 },  // Stadt
+  { sky: 0x9cc9b0, sun: 0xfff2d0, sunI: 1.6, hemiSky: 0xdff5e6, hemiGround: 0x3f5a2a, hemiI: 1.2, fogNear: 100, fogFar: 230 },   // Stadtwald
 ];

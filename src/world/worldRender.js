@@ -12,7 +12,7 @@ const GLASS = 0x35506e;
 const MARK = 0xf4f1e8;
 
 const tmp = new THREE.Color(), tmp2 = new THREE.Color();
-const BIOME_GROUND = [T.GRASS, T.GRASS, T.SAND, T.SNOW, T.GRASS];   // Grundboden je Welt (Savanne, Dschungel, Wüste, Eis, Prärie)
+const BIOME_GROUND = [T.GRASS, T.GRASS, T.SAND, T.SNOW, T.GRASS, T.GRASS, T.GRASS];   // Grundboden je Welt (Savanne, Dschungel, Wüste, Eis, Prärie)
 const blendHex = (a, b, t) => tmp.setHex(a).lerp(tmp2.setHex(b), t).getHex();
 const shade = (hex, f) => tmp.setHex(hex).multiplyScalar(f).getHex();
 
@@ -72,6 +72,14 @@ function buildGround(c) {
         const dx = ((n * 37 + d.c * 97) % 10) / 10 * 1.6 - 0.8, dz = ((n * 53 + d.c * 71) % 10) / 10 * 1.6 - 0.8;
         q.box(x + dx, 0, z + dz, 0.25, 0.3, 0.25, cols[(n + Math.floor(d.c * 10)) % cols.length]);
       }
+    } else if (d.kind === 'dash') {
+      q.quad(x - 0.18, z - 0.18, x + 0.18, z + 0.18, 0.02, 0xf4f1e8);
+    } else if (d.kind === 'median') {
+      q.quad(x - 0.3, z - 0.3, x + 0.3, z + 0.3, 0.02, 0xf2c14e);
+    } else if (d.kind === 'rails') {
+      q.quad(x - 1.9, z, x - 1.6, z + TILE, 0.03, 0x6a6e78); q.quad(x - 0.4, z, x - 0.1, z + TILE, 0.03, 0x6a6e78);
+      q.quad(x + 0.9, z, x + 1.2, z + TILE, 0.03, 0x6a6e78); q.quad(x + 2.4, z, x + 2.7, z + TILE, 0.03, 0x6a6e78);
+      for (const o of [0.5, 1.5, 2.5, 3.5]) { q.quad(x - 2.2, z + o - 0.15, x + 0.2, z + o + 0.15, 0.02, 0x6b5340); q.quad(x + 0.6, z + o - 0.15, x + 3.0, z + o + 0.15, 0.02, 0x6b5340); }
     } else if (d.kind === 'wildflowers') {
       const cols = [0xffe14d, 0xffffff, 0xb36bff, 0xff8a3a];
       for (let n = 0; n < 5; n++) {
@@ -220,6 +228,107 @@ function lodge(q, b) {
   q.box(cx - w / 6, 4.45, cz - d / 6, w * 0.6, 0.3, d * 0.6, 0x6b8a44);
 }
 
+// ---------------------------------------------------------------- Hannover-List
+// Gründerzeit-Altbau: Sockel, Geschossbänder, Pilaster zwischen den Fenstern, Gesims, Mansarddach mit Gauben
+function altbau(q, b) {
+  const FLOOR = 3.1;
+  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
+  const w = b.w - 0.4, d = b.d - 0.4;
+  const h = b.floors * FLOOR;
+  const wall = b.color, trim = shade(b.color, 0.86), light = shade(b.color, 1.08);
+  q.box(cx, 0, cz, w - 0.35, h, d - 0.35, 0x3a4658);                       // Fensterebene (zurückgesetzt)
+  q.box(cx, 0, cz, w, 1.3, d, trim);                                        // Sockel
+  for (let f = 1; f <= b.floors; f++) q.box(cx, f * FLOOR - 1.0, cz, w, 1.0, d, f === 1 ? trim : wall);   // Brüstungsbänder
+  // Pilaster entlang aller vier Seiten (Fensterachsen ~1,8 m)
+  const nx = Math.max(2, Math.round(w / 1.8)), nz = Math.max(2, Math.round(d / 1.8));
+  for (let k = 0; k <= nx; k++) {
+    const px = cx - w / 2 + 0.2 + k * (w - 0.4) / nx;
+    q.box(px, 0, cz - d / 2 + 0.2, 0.5, h, 0.4, wall); q.box(px, 0, cz + d / 2 - 0.2, 0.5, h, 0.4, wall);
+  }
+  for (let k = 1; k < nz; k++) {
+    const pz = cz - d / 2 + 0.2 + k * (d - 0.4) / nz;
+    q.box(cx - w / 2 + 0.2, 0, pz, 0.4, h, 0.5, wall); q.box(cx + w / 2 - 0.2, 0, pz, 0.4, h, 0.5, wall);
+  }
+  q.box(cx, h, cz, w + 0.4, 0.45, d + 0.4, light);                          // Gesims
+  // Mansarddach (Schiefer) + Gauben
+  q.box(cx, h + 0.45, cz, w - 0.4, 1.5, d - 0.4, 0x4a4f5a);
+  q.box(cx, h + 1.95, cz, w - 2.0, 0.6, d - 2.0, 0x3f444e);
+  if (w > 6) for (const sx of [-1, 1]) q.box(cx + sx * w / 4, h + 0.9, cz + d / 2 - 0.5, 1.1, 1.1, 0.9, 0x5a606b);
+  if (b.roof > 0.6) q.box(cx + w / 4, h + 2.2, cz - d / 4, 0.7, 1.4, 0.7, 0x8b5a3b);   // Schornstein
+}
+
+// Einfamilienhaus / Villa mit Walmdach
+function villa(q, b) {
+  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
+  const w = b.w - 2.2, d = b.d - 2.2, h = 5.6;
+  q.box(cx, 0, cz, w, h, d, b.color);
+  q.box(cx, 0, cz, w + 0.1, 0.6, d + 0.1, shade(b.color, 0.8));
+  for (const f of [1.2, 4.0]) {
+    q.box(cx - w / 4, f, cz + d / 2 + 0.02, 1.0, 1.1, 0.06, 0x3a4658);
+    q.box(cx + w / 4, f, cz + d / 2 + 0.02, 1.0, 1.1, 0.06, 0x3a4658);
+  }
+  q.box(cx, 0, cz + d / 2 + 0.03, 1.0, 2.1, 0.06, 0x6b4a2a);
+  const tile = [0xa8432f, 0x9a3c2a, 0xb04a34];
+  for (let k = 0; k < 4; k++) q.box(cx, h + k * 0.55, cz, w + 0.8 - k * (w / 3.2), 0.55, d + 0.8 - k * (d / 3.2), tile[k % 3]);
+  q.box(cx + w / 3, h + 0.6, cz - d / 4, 0.6, 1.6, 0.6, 0x8b5a3b);
+}
+
+// Neue Wohnhäuser am Kanal: weiß, große Fenster, Balkone
+function modern(q, b) {
+  const FLOOR = 3;
+  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
+  const w = b.w - 0.6, d = b.d - 0.6, h = b.floors * FLOOR;
+  q.box(cx, 0, cz, w - 0.3, h, d - 0.3, 0x2f3d50);
+  for (let f = 0; f <= b.floors; f++) q.box(cx, f * FLOOR - 0.35, cz, w, 0.5, d, 0xf2f2ee);
+  for (const sx of [-1, 1]) q.box(cx + sx * (w / 2 - 0.3), 0, cz, 0.6, h, d, 0xf2f2ee);
+  for (let f = 1; f < b.floors; f++) q.box(cx, f * FLOOR - 0.35, cz + d / 2 + 0.6, w * 0.6, 0.25, 1.2, 0xdcdcd6);   // Balkone
+  q.box(cx, h, cz, w, 0.4, d, 0xdcdcd6);
+}
+
+// Fabrikgebäude (Backstein, Sheddach, Schornstein)
+function factory(q, b) {
+  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
+  const w = b.w - 0.6, d = b.d - 0.6, h = 8;
+  const brick = 0xa8503a, dark = 0x8a3f2e;
+  q.box(cx, 0, cz, w, h, d, brick);
+  for (let f = 0; f < 3; f++) q.box(cx, 1.6 + f * 2.4, cz, w + 0.06, 1.1, d + 0.06, 0x3a4658);   // Fensterbänder
+  for (let k = 0; k <= Math.round(w / 2.4); k++) {
+    const px = cx - w / 2 + k * (w / Math.round(w / 2.4));
+    q.box(px, 0, cz - d / 2, 0.5, h, 0.3, dark); q.box(px, 0, cz + d / 2, 0.5, h, 0.3, dark);
+  }
+  const n = Math.max(2, Math.round(d / 3));
+  for (let k = 0; k < n; k++) {                                          // Sheddach
+    const pz = cz - d / 2 + (k + 0.5) * d / n;
+    q.box(cx, h, pz, w, 1.2, d / n * 0.55, 0x6b6f78);
+    q.box(cx, h, pz + d / n * 0.3, w, 1.6, 0.2, 0x9fb8c8);
+  }
+  if (b.roof > 0.55) { q.box(cx + w / 3, 0, cz - d / 3, 1.6, 16, 1.6, dark); q.box(cx + w / 3, 16, cz - d / 3, 1.9, 0.6, 1.9, 0x5a2a1e); }
+}
+
+// Historischer Turm am Waldrand (Backstein, spitzes Dach) mit Biergarten
+function tower(q, b) {
+  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
+  const w = b.w - 1, d = b.d - 1;
+  q.box(cx - 1.5, 0, cz, w - 3, 6, d, 0xb5583e);
+  q.box(cx - 1.5, 6, cz, w - 2.6, 0.5, d + 0.4, 0x7a3a28);
+  for (let k = 0; k < 3; k++) q.box(cx - 1.5, 6.5 + k * 0.6, cz, w - 3 - k * 2, 0.6, d - k * 2.5, 0x6b3022);
+  const tx = cx + w / 2 - 2;
+  q.box(tx, 0, cz, 3.2, 14, 3.2, 0xb5583e);
+  for (const y of [4, 8, 11.5]) q.box(tx, y, cz, 3.4, 0.4, 3.4, 0xd9c4a0);
+  q.box(tx, 9.5, cz + 1.62, 1.0, 1.6, 0.06, 0x3a4658);
+  for (let k = 0; k < 4; k++) q.box(tx, 14 + k * 0.9, cz, 3.6 - k * 0.85, 0.9, 3.6 - k * 0.85, 0x3f5a48);   // Kupferdach
+  q.box(tx, 17.6, cz, 0.15, 1.2, 0.15, 0xffc93c);
+  for (let k = -1; k <= 1; k++) q.box(cx - 2 + k * 2.2, 0, cz + d / 2 + 2.2, 1.6, 0.8, 0.9, 0x8b6a3a);   // Biertische
+}
+
+function gardenhut(q, b) {
+  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
+  const col = [0x6f9a54, 0x9a6a3a, 0x5a7aa0, 0xc9a24a][b.side];
+  q.box(cx, 0, cz, 2.4, 2.1, 2.0, col);
+  q.box(cx, 2.1, cz, 2.8, 0.25, 2.4, 0x4a3a32);
+  q.box(cx, 0, cz + 1.01, 0.8, 1.6, 0.05, 0x3a2a1a);
+}
+
 // Prärie: rote Scheune mit Satteldach (in Stufen), weißen Kanten und Silo
 function farmhouse(q, b) {
   const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
@@ -267,7 +376,7 @@ function windmill(q, b) {
   q.box(cx + 1.4, 0, cz + 1.4, 1.6, 1.0, 1.6, 0x8a9aa8); // Wassertrog
 }
 
-const BUILD = { farmhouse, windmill, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge };
+const BUILD = { altbau, villa, modern, factory, tower, gardenhut, farmhouse, windmill, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge };
 
 // ---------------------------------------------------------------- Einzel-Hindernisse
 function obstacle(q, t) {
@@ -365,6 +474,29 @@ function obstacle(q, t) {
       q.box(x + 0.5 * s, 1.4 * s, z - 0.2 * s, 1.6 * s, 1.1 * s, 1.5 * s, 0xaaa092);
       q.box(x - 0.8 * s, 0, z + 0.9 * s, 1.3 * s, 0.9 * s, 1.2 * s, 0x8c8275);
       q.box(x + 0.3 * s, 2.5 * s, z - 0.1 * s, 0.9 * s, 0.6 * s, 0.8 * s, 0xb5ab9c);
+      break;
+    case 'linden':
+      // Straßen- und Hofbaum: runde Krone
+      q.box(x, 0, z, 0.5 * s, 2.4 * s, 0.5 * s, 0x6b4a2e);
+      q.box(x, 2.2 * s, z, 3.0 * s, 2.0 * s, 3.0 * s, 0x5f9a3e);
+      q.box(x, 3.7 * s, z, 2.0 * s, 1.0 * s, 2.0 * s, 0x6fae4a);
+      q.box(x + 0.6 * s, 2.6 * s, z - 0.5 * s, 1.2, 1.0, 1.2, 0x6fae4a);
+      break;
+    case 'beech':
+      // hohe Buche im Stadtwald
+      q.box(x, 0, z, 0.7 * s, 5.0 * s, 0.7 * s, 0x8a8478);
+      q.box(x, 3.8 * s, z, 4.2 * s, 2.2 * s, 4.0 * s, 0x3f7a34);
+      q.box(x + 0.4 * s, 5.6 * s, z - 0.3 * s, 3.0 * s, 1.4 * s, 2.8 * s, 0x4c8c3c);
+      q.box(x - 0.6 * s, 6.6 * s, z + 0.3 * s, 1.6 * s, 0.9 * s, 1.6 * s, 0x5a9a44);
+      break;
+    case 'fountain':
+      // Brunnen in der Platzmitte: achteckig angedeutetes Becken, Säule, Schale, Wasserstrahl
+      q.box(x, 0, z, 6.4, 0.8, 4.6, 0x9e968a); q.box(x, 0, z, 4.6, 0.8, 6.4, 0x9e968a);
+      q.box(x, 0.8, z, 5.8, 0.06, 4.0, 0x5fb0de); q.box(x, 0.8, z, 4.0, 0.06, 5.8, 0x5fb0de);
+      q.box(x, 0.8, z, 1.0, 2.2, 1.0, 0xb8b0a0);
+      q.box(x, 3.0, z, 2.4, 0.4, 2.4, 0x9e968a);
+      q.box(x, 3.4, z, 0.4, 1.4, 0.4, 0xd8f0ff);
+      q.box(x, 0.86, z, 3.0, 0.05, 3.0, 0xa8dcf5);
       break;
     case 'oak':
       // einzelne, breite Eiche

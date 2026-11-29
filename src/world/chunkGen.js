@@ -1,6 +1,7 @@
 import { hash, mulberry32 } from '../core/rng.js';
 import { fbm, valueNoise } from '../core/noise.js';
 import { T, TILE, CHUNK, BIOME } from './tiles.js';
+import { generateHannoverChunk } from './hannover.js';
 
 // Erzeugt die DATEN eines Chunks (Kacheln, Gebäude, Hindernisse, Kleinteile, Münzen) – noch ohne Grafik.
 // Gleicher Seed + gleiche Chunk-Koordinaten → immer derselbe Chunk.
@@ -83,7 +84,8 @@ function pickWeighted(list, r) {
   return list[0][0];
 }
 
-export function generateChunk(seed, cx, cz) {
+export function generateChunk(seed, cx, cz, map = null) {
+  if (map?.kind === 'hannover') return generateHannoverChunk(seed, cx, cz);
   const N = CHUNK * CHUNK;
   const tiles = new Uint8Array(N);
   const tileBiome = new Uint8Array(N);
@@ -101,7 +103,7 @@ export function generateChunk(seed, cx, cz) {
 
   // 0. Welt und Grundboden je Kachel
   for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
-    const info = biomeInfo(seed, ox + i, oz + j);
+    const info = map?.kind === 'single' ? { b: map.biome, b2: map.biome, w: 0 } : biomeInfo(seed, ox + i, oz + j);
     const k = at(i, j);
     tileBiome[k] = info.b; tileBiome2[k] = info.b2; tileMix[k] = info.w;
     tiles[k] = CFG[info.b].ground;

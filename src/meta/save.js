@@ -14,6 +14,8 @@ const DEFAULTS = () => ({
   boosters: {},          // { shield, magnet, double }: Anzahl gekaufter Booster
   paints: [0],           // gekaufte Lackfarben (0 = Original)
   carPaint: {},          // { autoId: Farbe }
+  map: 'world',          // gewählte Karte
+  mapBest: {},           // Bestwert je Karte
   stats: { runs: 0, copsDestroyed: 0, timePlayed: 0, coinsCollected: 0 },
   settings: { sound: true, shake: true },
 });

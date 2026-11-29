@@ -24,6 +24,7 @@ import { sfx } from './audio/sfx.js';
 import { createWeather } from './fx/weather.js';
 import { createTumbleweeds } from './fx/tumbleweeds.js';
 import { ATMOSPHERE } from './world/tiles.js';
+import { MAPS, mapById } from './world/maps.js';
 import { loadSave, writeSave } from './meta/save.js';
 import { GARAGE_ORDER, TIERS, ensureGarage, buyCar, openBox, priceOf, statBars, BOX_PRICE, BOX_REFUND,
   UPGRADES, UPGRADE_MAX, levelsOf, upgradeCost, buyUpgrade, tunedType,
@@ -37,7 +38,7 @@ document.getElementById('hint').innerHTML = matchMedia('(pointer: coarse)').matc
 const $ = id => document.getElementById(id);
 const ui = {
   hud: $('hud'), fps: $('fps'), hint: $('hint'), score: $('score'), coins: $('coins'),
-  records: $('records'), result: $('result'), mainMenu: $('mainMenu'), garage: $('garage'), settings: $('settings'), shop: $('shop'),
+  records: $('records'), result: $('result'), mainMenu: $('mainMenu'), garage: $('garage'), settings: $('settings'), shop: $('shop'), maps: $('maps'),
   boosts: $('boosts'),
   busted: $('busted'), sirens: $('sirens'), heatfill: $('heatfill'), banner: $('banner'), hpbar: $('hpbar'), hpfill: $('hpfill'), hptext: $('hptext'), hitFlash: $('hitFlash'),
   sideL: $('sideL'), sideR: $('sideR'),
@@ -107,7 +108,7 @@ function newRun(seed = newSeed()) {
   lastLevelShown = -1;
   particles.clear();
   setPlayerMesh();
-  world = createWorld(seed);
+  world = createWorld(seed, save.map);
   worldView = createWorldRenderer(view.scene, world, CFG.world.viewRadius);
   const s = world.startPoint();
   player = createVehicle(type, s.x, s.z, s.yaw);
@@ -286,6 +287,7 @@ function wreck() {
   const mulExtra = Math.round((runCoins + bonus) * ((type.coinMul ?? 1) - 1));   // Taxi: +10 %
   save.coins += runCoins + bonus + mulExtra;
   save.best = Math.max(save.best, final);
+  save.mapBest[save.map] = Math.max(save.mapBest[save.map] ?? 0, final);
   save.bestTime = Math.max(save.bestTime, Math.floor(runTime));
   save.bestLevel = Math.max(save.bestLevel, wanted.level + 1);
   save.stats.runs++;
@@ -601,6 +603,37 @@ const boxShow = createBoxShow($('boxShow'), {
   },
 });
 
+// ---------- Kartenwahl ----------
+const swatchCss = m => m.colors.length > 1
+  ? `linear-gradient(135deg, ${m.colors.map((c, i) => `${c} ${Math.round(i / m.colors.length * 100)}% ${Math.round((i + 1) / m.colors.length * 100)}%`).join(', ')})`
+  : m.colors[0];
+
+function renderMaps() {
+  $('mapList').innerHTML = MAPS.map(m => {
+    const best = save.mapBest[m.id];
+    return `<button class="map-card${m.id === save.map ? ' cur' : ''}${m.kind !== 'single' ? ' wide' : ''}" data-map="${m.id}">
+      <span class="map-swatch" style="background:${swatchCss(m)}"></span>
+      <b>${m.name}</b><small>${m.desc}</small>
+      ${best ? `<span class="best">${icon('trophy')} ${fmt(best)}</span>` : ''}
+    </button>`;
+  }).join('');
+}
+$('mapList').addEventListener('click', e => {
+  const b = e.target.closest('[data-map]');
+  if (!b) return;
+  sfx.click();
+  if (b.dataset.map !== save.map) {
+    save.map = b.dataset.map;
+    writeSave(save);
+    newRun();                       // neue Welt für die Vorschau im Menü
+    previewId = null;
+    previewCar(save.selected);
+  }
+  showScreen('main');
+});
+$('btnMap').addEventListener('click', () => { sfx.unlock(); sfx.click(); showScreen('maps'); });
+$('btnMapsBack').addEventListener('click', () => { sfx.click(); showScreen('main'); });
+
 // ---------- Shop ----------
 let shopTab = 'deals';
 const pct = odds => odds.map(([t, p]) => `${TIERS[t].name} ${Math.round(p * 100)} %`).join(' · ');
@@ -696,6 +729,9 @@ function showRecords() {
     `<span class="pill">${icon('coin')} ${fmt(save.coins)}</span>` +
     (save.bestLevel > 1 ? `<span class="pill">${icon('siren')} Stufe ${save.bestLevel}</span>` : '');
   $('playCar').textContent = `mit ${VEHICLES[save.selected].name}`;
+  const m = mapById(save.map);
+  $('mapName').textContent = m.name;
+  $('mapSwatch').style.background = swatchCss(m);
   // Hinweis-Punkt am Shop-Knopf: Tagesangebot ist bezahlbar
   const d = dailyDeal(save);
   $('shopBadge').hidden = !(d && save.coins >= d.price);
@@ -708,6 +744,8 @@ function showScreen(name) {
   ui.garage.hidden = name !== 'garage';
   ui.settings.hidden = name !== 'settings';
   ui.shop.hidden = name !== 'shop';
+  ui.maps.hidden = name !== 'maps';
+  if (name === 'maps') renderMaps();
   if (name === 'shop') { if (previewId !== save.selected) previewCar(save.selected); renderShop(); }
   if (name === 'main') {
     if (previewId !== save.selected) { gIdx = GARAGE_ORDER.indexOf(save.selected); previewCar(save.selected); }
@@ -765,7 +803,7 @@ function startDriving() {
   }
   if (state === 'wrecked') newRun();
   useBoosters();
-  ui.mainMenu.hidden = ui.garage.hidden = ui.settings.hidden = ui.shop.hidden = true;
+  ui.mainMenu.hidden = ui.garage.hidden = ui.settings.hidden = ui.shop.hidden = ui.maps.hidden = true;
   ui.wrecked.hidden = true;
   ui.hud.hidden = false;
   state = 'play';
