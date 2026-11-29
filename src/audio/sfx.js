@@ -69,5 +69,13 @@ export const sfx = {
     notes.slice(-3).forEach(f => tone(f, 0.9, { type: 'triangle', vol: 0.12, delay: last }));
     if (level >= 3) for (let k = 0; k < 6; k++) tone(2400 + Math.random() * 1600, 0.12, { vol: 0.06, delay: last + 0.1 + k * 0.08 });
   },
+  // ansteigender Ton, während die Kiste kurz vor dem Aufplatzen zittert
+  riser(dur = 1) {
+    tone(180, dur, { type: 'sawtooth', vol: 0.07, slide: 900 });
+    tone(360, dur, { type: 'triangle', vol: 0.1, slide: 1800 });
+    noise(dur, { vol: 0.12, freq: 1800, q: 0.6 });
+  },
+  // tiefer Aufschlag, wenn das Auto auf dem Podest landet
+  land() { tone(110, 0.3, { vol: 0.5, slide: 50 }); noise(0.2, { vol: 0.3, freq: 500, type: 'lowpass' }); tone(880, 0.15, { type: 'triangle', vol: 0.08, delay: 0.03 }); },
   coin() { tone(1320, 0.07, { type: 'square', vol: 0.07 }); tone(1760, 0.12, { type: 'square', vol: 0.07, delay: 0.06 }); },
 };

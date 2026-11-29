@@ -340,6 +340,11 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 @keyframes hint-pulse { 50% { transform: scale(1.08); } }
 .boxshow.burst .bx-hint { display: none; }
 
+.bx-ripple {
+  position: absolute; width: 90px; height: 90px; margin: -45px 0 0 -45px; border-radius: 50%;
+  border: 4px solid var(--glow, #fff); pointer-events: none; animation: bx-ripple .45s ease-out forwards;
+}
+@keyframes bx-ripple { from { transform: scale(.25); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
 .bx-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
 .boxshow.burst .bx-flash { animation: flash .55s ease-out; }
 @keyframes flash { 0% { opacity: 0; } 15% { opacity: .95; } 100% { opacity: 0; } }
