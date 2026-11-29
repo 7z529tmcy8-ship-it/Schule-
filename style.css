@@ -514,6 +514,9 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
   border: 3px solid rgba(29, 36, 51, .15); border-radius: 14px; padding: 8px 10px; background: #fff;
 }
 .shop-item.hot { border-color: var(--accent); background: linear-gradient(135deg, #fff, #fff1ec); }
+.shop-item.gift { border-color: #ff9f1a; background: linear-gradient(135deg, #fff8e6, #ffe2a8); }
+.shop-item.gift .si-icon { color: #e08600; }
+.shop-buy.free { background: #ff9f1a; }
 .shop-item .si-icon { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; background: rgba(29, 36, 51, .06); }
 .shop-item .si-icon .ic { width: 32px; height: 32px; }
 .shop-item .si-text { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }

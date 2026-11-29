@@ -31,7 +31,7 @@ import { LANDMARKS } from './world/hannover.js';
 import { loadSave, writeSave } from './meta/save.js';
 import { GARAGE_ORDER, TIERS, ensureGarage, buyCar, openBox, priceOf, statBars, BOX_PRICE, BOX_REFUND,
   UPGRADES, UPGRADE_MAX, levelsOf, upgradeCost, buyUpgrade, tunedType,
-  GOLD_BOX_PRICE, GOLD_ODDS, BOX_ODDS, BOOSTERS, BOOSTER_MAX, buyBooster, PAINTS, buyPaint, dailyDeal, buyDeal } from './meta/garage.js';
+  GOLD_BOX_PRICE, GOLD_ODDS, BOX_ODDS, BOOSTERS, BOOSTER_MAX, buyBooster, PAINTS, buyPaint, dailyDeal, buyDeal, giftAvailable } from './meta/garage.js';
 
 hydrateIcons();
 // Steuerungs-Hinweis passend zum Gerät (Touch oder Tastatur) und zum Steuermodus
@@ -678,6 +678,13 @@ function buyBtn(act, price, extra = '', disabled = false) {
   return `<button class="shop-buy" data-buy="${act}" ${extra} ${disabled || save.coins < price ? 'disabled' : ''}>${fmt(price)} ${icon('coin')}</button>`;
 }
 
+// Geschenk-Kiste (einmalig, gratis, garantiert legendär)
+const giftItem = () => giftAvailable(save) ? `<div class="shop-item gift">
+    <div class="si-icon">${icon('gift')}</div>
+    <div class="si-text"><span class="si-tag" style="background:${TIERS.legendary.color}">Geschenk</span>
+      <strong>Legendäre Kiste</strong><small>Garantiert ein legendäres Auto · einmalig</small></div>
+    <button class="shop-buy free" data-buy="gift">Gratis</button></div>` : '';
+
 function renderShop() {
   $('shopCoins').innerHTML = `${icon('coin')} ${fmt(save.coins)}`;
   for (const b of document.querySelectorAll('#shopTabs .g-tab')) b.classList.toggle('on', b.dataset.tab === shopTab);
@@ -692,12 +699,12 @@ function renderShop() {
           <strong>${t.name}</strong><small><span class="old">${fmt(priceOf(d.id))}</span> −30 % · nur heute</small></div>
         ${buyBtn('deal', d.price)}</div>`;
     })() : `<p class="shop-note">Du hast schon alle Autos – stark!</p>`;
-    body.innerHTML = `<p class="paint-head">Tagesangebot</p>${deal}
+    body.innerHTML = `${giftItem()}<p class="paint-head">Tagesangebot</p>${deal}
       <div class="shop-item"><div class="si-icon">${icon('gift')}</div>
         <div class="si-text"><strong>Goldkiste</strong><small>Keine gewöhnlichen Autos</small></div>${buyBtn('gold', GOLD_BOX_PRICE)}</div>
       <p class="shop-note">Morgen gibt es ein neues Tagesangebot.</p>`;
   } else if (shopTab === 'boxes') {
-    body.innerHTML = `
+    body.innerHTML = `${giftItem()}
       <div class="shop-item"><div class="si-icon">${icon('gift')}</div>
         <div class="si-text"><strong>Holzkiste</strong><small>${pct(BOX_ODDS)}</small></div>${buyBtn('wood', BOX_PRICE)}</div>
       <div class="shop-item hot"><div class="si-icon">${icon('gift')}</div>
@@ -746,7 +753,7 @@ $('shopBody').addEventListener('click', e => {
   const b = e.target.closest('[data-buy]');
   if (!b || b.disabled) return;
   const act = b.dataset.buy;
-  if (act === 'wood' || act === 'gold') { openCrate(act); return; }
+  if (act === 'wood' || act === 'gold' || act === 'gift') { openCrate(act); return; }
   if (act === 'deal') {
     const id = buyDeal(save);
     if (!id) return;
@@ -769,9 +776,9 @@ function showRecords() {
   const m = mapById(save.map);
   $('mapName').textContent = m.name;
   $('mapSwatch').style.background = swatchCss(m);
-  // Hinweis-Punkt am Shop-Knopf: Tagesangebot ist bezahlbar
+  // Hinweis-Punkt am Shop-Knopf: Geschenk wartet oder Tagesangebot ist bezahlbar
   const d = dailyDeal(save);
-  $('shopBadge').hidden = !(d && save.coins >= d.price);
+  $('shopBadge').hidden = !(giftAvailable(save) || (d && save.coins >= d.price));
   $('shopBadge').textContent = '!';
 }
 

@@ -49,7 +49,21 @@ export const GOLD_BOX_PRICE = 400;
 export const GOLD_ODDS = [['rare', 0.70], ['epic', 0.25], ['legendary', 0.05]];
 
 // Überraschungs-Kiste mit offenen Wahrscheinlichkeiten und Mitleids-Regel
+// Geschenk: eine legendäre Kiste gratis, einmal pro Spielstand
+export const giftAvailable = save => !save.giftLegend;
+
 export function openBox(save, rand = Math.random, kind = 'wood') {
+  if (kind === 'gift') {
+    if (!giftAvailable(save)) return null;
+    save.giftLegend = true;
+    const all = GARAGE_ORDER.filter(id => VEHICLES[id].tier === 'legendary');
+    const fresh = all.filter(id => !save.owned.includes(id));
+    const pool = fresh.length ? fresh : all;               // möglichst ein Auto, das man noch nicht hat
+    const id = pool[Math.floor(rand() * pool.length)];
+    const duplicate = save.owned.includes(id);
+    if (duplicate) save.coins += BOX_REFUND; else save.owned.push(id);
+    return { id, tier: 'legendary', duplicate, kind: 'gold' };   // sieht aus wie die Goldkiste
+  }
   const price = kind === 'gold' ? GOLD_BOX_PRICE : BOX_PRICE;
   if (save.coins < price) return null;
   save.coins -= price;
