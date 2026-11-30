@@ -23,7 +23,7 @@ export const T = {
 // COSTA, GOLF und VINE gibt es nur auf der Küstenkarte (Costa Bonita)
 export const BIOME = { SAVANNA: 0, JUNGLE: 1, DESERT: 2, ICE: 3, PRAIRIE: 4, CITY: 5, FOREST: 6, CANYON: 7, COSTA: 8, GOLF: 9, VINE: 10 };
 export const BIOME_KEY = ['savanna', 'jungle', 'desert', 'ice', 'prairie', 'city', 'forest', 'canyon', 'costa', 'golf', 'vine'];
-export const BIOME_NAME = ['Savanne', 'Dschungel', 'Wüste', 'Eiswelt', 'Prärie', 'Stadt', 'Stadtwald', 'Canyonland', 'Küste', 'Golfplatz', 'Weinberg'];
+export const BIOME_NAME = ['Savanne', 'Dschungel', 'Wüste', 'Eiswelt', 'Prärie', 'Stadt', 'Stadtwald', 'Canyonland', 'Mittelmeer', 'Golfplatz', 'Weinberg'];
 
 // Untergrund-Werte: grip = Haftung, drag = Bremswirkung, speedMul = Anteil vom Höchsttempo
 export const GROUND = {

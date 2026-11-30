@@ -4,7 +4,8 @@ import { T, TILE, CHUNK, BIOME } from './tiles.js';
 import { generateHannoverChunk } from './hannover.js';
 import { placeStation, stationAllowed } from './stations.js';
 import { generateCostaChunk } from './costa.js';
-import { island, landness, climate, islandStart, lineDist as islLineDist } from './island.js';
+import { placeVillaPlots } from './villas.js';
+import { island, landness, climate, islandStart, medCoast, lineDist as islLineDist, ISL_MED_T, ISL_MED_W } from './island.js';
 
 // Erzeugt die DATEN eines Chunks (Kacheln, Gebäude, Hindernisse, Kleinteile, Münzen) – noch ohne Grafik.
 // Gleicher Seed + gleiche Chunk-Koordinaten → immer derselbe Chunk.
@@ -117,9 +118,12 @@ export function biomeInfo(seed, ti, tj) {
   return climateBiome(temp, wet);
 }
 // Temperatur und Feuchte → Welt + weicher Übergang (gemeinsam für Weltreise und Inselwelt)
-export function climateBiome(temp, wet) {
-  // gemäßigt: feucht → Dschungel; trocken → Prärie (kühler) oder Savanne (heißer)
-  const dry = temp < 0.5 ? BIOME.PRAIRIE : BIOME.SAVANNA;
+// mt/mw: ab welcher Wärme/Feuchte es mediterran wird (Inselwelt: weiter gefasst, damit eine Mittelmeerküste entsteht)
+export function climateBiome(temp, wet, mt = 0.58, mw = 0.38) {
+  // gemäßigt: feucht → Dschungel; trocken → Prärie (kühler) oder Savanne (heißer);
+  // warm und nur mäßig trocken → Mittelmeer (weiße Häuser, Golfplätze, Weinhänge, Villen, Badeseen)
+  const medi = temp > mt && wet > mw;
+  const dry = temp < 0.5 ? BIOME.PRAIRIE : medi ? BIOME.COSTA : BIOME.SAVANNA;
   const mild = wet > 0.5 ? BIOME.JUNGLE : dry;
   let b, b2, m;
   if (temp < 0.3) { b = BIOME.ICE; b2 = mild; m = 0.3 - temp; }
@@ -131,7 +135,12 @@ export function climateBiome(temp, wet) {
   else {
     b = mild;
     const cands = [[Math.abs(wet - 0.5), mild === BIOME.JUNGLE ? dry : BIOME.JUNGLE], [temp - 0.3, BIOME.ICE], [0.7 - temp, BIOME.DESERT]];
-    if (mild !== BIOME.JUNGLE) cands.push([Math.abs(temp - 0.5), dry === BIOME.PRAIRIE ? BIOME.SAVANNA : BIOME.PRAIRIE]);
+    if (mild === BIOME.COSTA) cands.push([temp - mt, BIOME.SAVANNA], [wet - mw, BIOME.SAVANNA]);
+    else if (mild !== BIOME.JUNGLE) cands.push([Math.abs(temp - 0.5), dry === BIOME.PRAIRIE ? BIOME.SAVANNA : BIOME.PRAIRIE]);
+    if (mild === BIOME.SAVANNA) {                                             // Grenze Savanne → Mittelmeer
+      if (wet > mw) cands.push([mt - temp, BIOME.COSTA]);
+      if (temp > mt) cands.push([mw - wet, BIOME.COSTA]);
+    }
     cands.sort((x, y) => x[0] - y[0]);
     [m, b2] = cands[0];
   }
@@ -160,6 +169,12 @@ const CFG = [
   // (Index 7) Canyonland: rote Tafelberge und Felstürme, Wacholder, Felsnadeln, einzelne Blockhütten
   { ground: T.SAND, build: 0.03, maxFloors: 1, plaza: 0, obst: [['juniper', 0.45], ['redrock', 0.3], ['hoodoo', 0.25]], obstChance: 0.07,
     styles: ['butte', 'butte', 'butte', 'butte', 'butte', 'cabin'], colors: [0x8a5a3a, 0x7a4b2e] },
+  // (Index 8) Mittelmeer: weiße Häuser mit Terrakotta, Palmen, Zypressen, Pinien (dazu Golf, Wein, Villen, Badeseen)
+  { ground: T.GRASS, build: 0.045, maxFloors: 2, plaza: 0, obst: [['palm', 0.4], ['cypress', 0.4], ['stonepine', 0.2]], obstChance: 0.06,
+    styles: ['casa'], colors: [0xf6f4ee, 0xf2eee4, 0xfaf6ea, 0xf3e9d6] },
+  // (9) Golfplatz und (10) Weinhang: nur Flecken innerhalb der Mittelmeer-Landschaft, ohne Häuser
+  { ground: T.GRASS, build: 0, maxFloors: 1, plaza: 0, obst: [['stonepine', 1]], obstChance: 0.025, styles: ['casa'], colors: [0xf6f4ee] },
+  { ground: T.GRASS, build: 0, maxFloors: 1, plaza: 0, obst: [['cypress', 1]], obstChance: 0, styles: ['casa'], colors: [0xf6f4ee] },
 ];
 
 // Schlucht in der Wüste: gewundenes Band aus Rauschen, nicht in Übergangszonen und nicht am Start
@@ -228,20 +243,31 @@ export function generateChunk(seed, cx, cz, map = null) {
   // 0. Welt und Grundboden je Kachel
   const isl = map?.kind === 'island';
   const land = isl ? new Float32Array(N) : null;      // Inselwelt: Landanteil je Kachel (> 0 = Land)
+  const prom = new Uint8Array(N);                      // Inselwelt, Mittelmeerküste: Promenade mit Palmen
   for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
     const gx = ox + i, gz = oz + j;
     let info;
     if (map?.kind === 'single') info = { b: map.biome, b2: map.biome, w: 0 };
-    else if (isl) { const c = climate(seed, gx, gz); info = climateBiome(c.temp, c.wet); }
+    else if (isl) {
+      const c = climate(seed, gx, gz);
+      info = climateBiome(c.temp, c.wet, ISL_MED_T, ISL_MED_W);
+      land[at(i, j)] = landness(seed, gx, gz);
+      const mc = medCoast(seed, gx, gz, land[at(i, j)]);                // Mittelmeerküste im Südwesten
+      if (mc > -BLEND) {
+        const base = info.b === BIOME.COSTA ? info.b2 : info.b;
+        info = mc > 0 ? { b: BIOME.COSTA, b2: base, w: 0.5 * (1 - smooth(mc / BLEND)) } : { b: base, b2: BIOME.COSTA, w: 0.5 * (1 - smooth(-mc / BLEND)) };
+      }
+    }
     else info = biomeInfo(seed, gx, gz);
     const k = at(i, j);
     tileBiome[k] = info.b; tileBiome2[k] = info.b2; tileMix[k] = info.w;
     tiles[k] = CFG[info.b].ground;
     if (isl) {
-      const l = land[k] = landness(seed, gx, gz);
+      const l = land[k];
       if (l <= -0.06) tiles[k] = T.SEA;                                   // tiefes Meer
       else if (l <= 0) tiles[k] = T.WATER;                                // flache Brandung
       else if (l < 0.035 && info.b !== BIOME.ICE) tiles[k] = T.SAND;      // Strand
+      else if (l < 0.06 && info.b === BIOME.COSTA && info.w < 0.3) { tiles[k] = T.PLAZA; prom[k] = 1; }   // Mittelmeer: Promenade
     }
   }
   // In der Übergangszone mischen sich Pflanzen und Kleinteile beider Welten (zufällig nach Anteil)
@@ -385,6 +411,11 @@ export function generateChunk(seed, cx, cz, map = null) {
       const riv = Math.abs(fbm(seed ^ 0x4242, gx / 26, gz / 26, 3) - 0.5);
       if (lag > 0.64 || riv < 0.03) tiles[k] = T.WATER;
       else if (lag > 0.585 || riv < 0.05) tiles[k] = T.SAND;
+    } else if (b === BIOME.COSTA) {
+      // Badeseen mit hellem Sandstrand
+      const lake = fbm(seed ^ 0x5ea5, gx / 16, gz / 16, 3);
+      if (lake > 0.67) tiles[k] = T.WATER;
+      else if (lake > 0.62) tiles[k] = T.SAND;
     } else if (b === BIOME.DESERT) {
       if (fbm(seed ^ 0x7777, gx / 9, gz / 9, 2) > 0.76) tiles[k] = T.WATER;    // Oase
     } else if (b === BIOME.ICE) {
@@ -394,6 +425,33 @@ export function generateChunk(seed, cx, cz, map = null) {
       if (n > 0.78) tiles[k] = T.WATER;                                         // Eisloch – Vorsicht!
       else if (n > 0.62) tiles[k] = T.ICE;
     }
+  }
+  // 2a. Mittelmeer: Golfplätze (schneller Rasen, Bunker, Teiche) und Weinhänge als Flecken; Villen-Grundstücke
+  for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
+    const k = at(i, j);
+    if (tileBiome[k] !== BIOME.COSTA || tileMix[k] > 0.15 || !isGround(k) || isStart(i, j)) continue;
+    const gx = ox + i, gz = oz + j;
+    if (fbm(seed ^ 0x601f, gx / 60, gz / 60, 2) > 0.62) {
+      tileBiome[k] = BIOME.GOLF;
+      if (fbm(seed ^ 0x9d01, gx / 14, gz / 14, 2) > 0.7) tiles[k] = T.WATER;
+      else if (fbm(seed ^ 0xb0b0, gx / 6, gz / 6, 2) > 0.66) tiles[k] = T.SAND;
+    } else if (fbm(seed ^ 0x71e3, gx / 40, gz / 40, 2) > 0.62) tileBiome[k] = BIOME.VINE;
+  }
+  const gravel = new Uint8Array(N), pool = new Uint8Array(N);
+  if (tileBiome.includes(BIOME.COSTA)) {
+    const inC = (i, j) => i >= 0 && j >= 0 && i < CHUNK && j < CHUNK;
+    placeVillaPlots({ ox, oz, rand, tiles, solidAt, buildings, trees, gravel, pool,
+      addSolid: (minX, maxX, minZ, maxZ, kind) => { solids.push({ minX, maxX, minZ, maxZ, kind }); return solids.length - 1; },
+      tree: (i, j, kind, r, jit) => {
+        const x = (ox + i + 0.5) * TILE + (rand() - 0.5) * jit, z = (oz + j + 0.5) * TILE + (rand() - 0.5) * jit;
+        solidAt[at(i, j)] = solids.length; solids.push({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r, kind });
+        trees.push({ x, z, kind, size: 0.85 + rand() * 0.35, rot: rand() });
+      },
+      addProp: (kind, x, z, yaw = 0) => props.push({ kind, x, z, yaw, id: `${cx},${cz},p${props.length}` }),
+      ok: (i, j) => inC(i, j) && tileBiome[at(i, j)] === BIOME.COSTA && tileMix[at(i, j)] < 0.15 && isGround(at(i, j))
+        && solidAt[at(i, j)] < 0 && !isStart(i, j) && !bridge[at(i, j)],
+      road: (i, j) => inC(i, j) && (tiles[at(i, j)] === T.ROAD || tiles[at(i, j)] === T.WALK) && !bridge[at(i, j)] && !bridgeW[at(i, j)],
+      chance: 0.1 });
   }
   const isT = (i, j, type) => i >= 0 && j >= 0 && i < CHUNK && j < CHUNK && tiles[at(i, j)] === type;
   const nearWater = (i, j) => isT(i - 1, j, T.WATER) || isT(i + 1, j, T.WATER) || isT(i, j - 1, T.WATER) || isT(i, j + 1, T.WATER);
@@ -491,7 +549,7 @@ export function generateChunk(seed, cx, cz, map = null) {
     if (isStart(i, j)) continue;
     const shore = nearWater(i, j);
     let chance = cfg.obstChance;
-    if (shore && b !== BIOME.ICE) chance = b === BIOME.SAVANNA ? 0.3 : 0.55;   // Ufer sind bewachsen
+    if (shore && b !== BIOME.ICE && b !== BIOME.GOLF && b !== BIOME.COSTA) chance = b === BIOME.SAVANNA ? 0.3 : 0.55;   // Ufer sind bewachsen
     if (rand() > chance) continue;
     let kind = pickWeighted(cfg.obst, rand());
     if (shore && b === BIOME.DESERT) kind = 'palm';           // Oase mit Palmen
@@ -545,6 +603,20 @@ export function generateChunk(seed, cx, cz, map = null) {
       else if (t === T.SAND && free && rand() < 0.07) addProp('cactusS', x + jx(), z + jx());
       if ((t === T.SAND || t === T.WALK) && rand() < 0.35) decor.push({ kind: 'ripple', x: x + jx(), z: z + jx(), c: rand() });
       if (t === T.ROAD && rand() < 0.12) decor.push({ kind: 'sanddrift', x: x + jx() * 0.8, z: z + jx() * 0.8, c: rand() });
+    } else if (b === BIOME.COSTA) {
+      if (prom[k] && free && (ox + i) % 3 === 0 && rand() < 0.7) {                // Promenade: Palmen und Laternen
+        solidAt[k] = solids.length; solids.push({ minX: x - 0.5, maxX: x + 0.5, minZ: z - 0.5, maxZ: z + 0.5, kind: 'palm' });
+        trees.push({ x, z, kind: 'palm', size: 0.9 + rand() * 0.3, rot: rand() });
+      } else if (prom[k] && free && rand() < 0.15) addProp('lamp', x, z);
+      else if (t === T.SAND && free && (nearWater(i, j) || (isl && land[k] < 0.035)) && rand() < 0.3) {   // Strand: Schirm und Liege
+        addProp('parasol', x, z); addProp('lounger', x + 1.2, z - 0.4);
+      } else if (side && rand() < 0.08) addProp('planter', x - side[0] * 1.0, z - side[1] * 1.0);
+      if (t === T.GRASS && rand() < 0.2) decor.push({ kind: 'flowers', x: x + jx(), z: z + jx(), c: rand() });
+    } else if (b === BIOME.GOLF) {
+      if (t === T.GRASS && free && rand() < 0.012) { decor.push({ kind: 'green', x, z, c: rand() }); addProp('flag', x + 0.6, z + 0.4); }
+      else if (t === T.GRASS && free && rand() < 0.012) addProp('golfcart', x, z, rand() * 6.28);
+    } else if (b === BIOME.VINE) {
+      if (t === T.GRASS && (oz + j) % 2 === 0) decor.push({ kind: 'vines', x, z, c: rand() });
     } else if (b === BIOME.ICE) {
       if (side && rand() < 0.08) addProp('iceblock', x - side[0] * 1.1, z - side[1] * 1.1, rand() * 3);
       else if (t === T.SNOW && free && rand() < 0.035) addProp('snowman', x + jx(), z + jx(), rand() * 6);
@@ -571,6 +643,8 @@ export function generateChunk(seed, cx, cz, map = null) {
       if (vertical) addCoin(c * TILE, (oz + k + 0.5) * TILE); else addCoin((ox + k + 0.5) * TILE, c * TILE);
     }
   }
+  for (let k = 0; k < N; k++) if (tileBiome[k] === BIOME.GOLF && tiles[k] === T.GRASS && solidAt[k] < 0 && rand() < 0.04)   // d) Golfplatz: Abkürzung lohnt sich
+    addCoin((ox + (k % CHUNK) + 0.5) * TILE, (oz + ((k / CHUNK) | 0) + 0.5) * TILE);
   let onIce = 0;                                     // c) Münzen auf großen Eisseen (zum Einsammeln beim Driften)
   for (let j = 1; j < CHUNK - 1 && onIce < 6; j += 2) for (let i = 1; i < CHUNK - 1 && onIce < 6; i += 2) {
     if (bigIce[at(i, j)] && rand() < 0.12) { addCoin((ox + i + 0.5) * TILE, (oz + j + 0.5) * TILE); onIce++; }
@@ -585,5 +659,5 @@ export function generateChunk(seed, cx, cz, map = null) {
   }
 
   return { cx, cz, biome: centerBiome, tiles, tileBiome, tileBiome2, tileMix, solidAt, solids, buildings, trees, props, decor, coins, vLines, hLines,
-    bridge, canyonWalls, boosts, bridgeW, stations };
+    bridge, canyonWalls, boosts, bridgeW, stations, gravel, pool };
 }

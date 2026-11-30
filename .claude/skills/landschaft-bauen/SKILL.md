@@ -24,6 +24,8 @@ Kurzer Plan an den Nutzer, bevor Code entsteht:
   `obstacle()`, Deko-Arten), `src/fx/weather.js` (`LOOK`), `src/ui/minimap.js` (`GROUND`), `src/world/maps.js` (Karte).
 - Objekte, die mehrere Kacheln brauchen (Tankstelle, Felsbogen): Daten im Generator (`buildings` + `solids` +
   `solidAt`), Darstellung als Gebäudestil. Feste Teile so klein wie möglich (nicht hängenbleiben!).
+- Mehrkachel-Grundstücke (Villa mit Pool, Kies, Einfahrt) gibt es als gemeinsames Modul `src/world/villas.js`
+  (`placeVillaPlots`) – für Costa Bonita, Weltreise und Inselwelt.
 - Alles muss pro Chunk deterministisch sein (gleicher Seed → gleiche Welt), Zufall nur über `mulberry32(hash(...))`.
 
 ## 3. Prüfen (immer)

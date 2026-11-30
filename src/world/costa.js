@@ -2,6 +2,7 @@ import { hash, mulberry32 } from '../core/rng.js';
 import { fbm } from '../core/noise.js';
 import { T, TILE, CHUNK, BIOME } from './tiles.js';
 import { placeStation, stationAllowed } from './stations.js';
+import { placeVillaPlots } from './villas.js';
 
 // "Costa Bonita": sonnige Mittelmeerküste (eigener Grundriss, angelehnt an die Stimmung einer südspanischen
 // Küstenstadt). Endlos in Ost-West-Richtung, +z = Norden. Von Süd nach Nord (Abstand s zur Küstenlinie, Kacheln):
@@ -107,74 +108,11 @@ export function generateCostaChunk(seed, cx, cz) {
       roof: fbm(seed ^ 0x51e, (ox + bi) / 9, (oz + bj) / 9, 2), side: 0, seed: rand() });
   }
 
-  // Villen am Hang: große Grundstücke (6 × 5 Kacheln) mit Haus hinten, Lagunen-Pool vorn (zum Meer),
-  // Kieswegen rundherum und einer Kies-Einfahrt bis zur nächsten Straße (an der Straße breit, mit Torpfeilern).
-  // Zwei Haustypen im Wechsel: mediterran (Terrakotta, Arkaden, Turm) und modern (weiße Kuben, Glas).
+  // Villen am Hang: große Grundstücke mit Lagunen-Pool, Kieswegen und Einfahrt (siehe villas.js)
   const gravel = new Uint8Array(N), pool = new Uint8Array(N);
-  const PW = 6, PD = 5;
-  // Plan in lokalen Kacheln (a = 0…5 von West nach Ost, c = 0…4 von Süd nach Nord): H Haus, P Pool, G Kies, B Garten
-  const PLAN = ['BGHHHG', 'GGHHHG', 'GGGGPG', 'GPPPPG', 'GGPPGB'].reverse();   // Zeile 0 = Süden
-  const roadish = (i, j) => inC(i, j) && (tiles[at(i, j)] === T.ROAD || tiles[at(i, j)] === T.WALK);
   const hillFree = (i, j) => free(i, j) && info[at(i, j)].zone === 'hill';
-  for (let j = 0; j + PD <= CHUNK; j++) for (let i = 0; i + PW <= CHUNK; i++) {
-    if (!hillFree(i, j) || rand() > 0.25) continue;
-    let ok = true;
-    for (let a = 0; a < PW && ok; a++) for (let c = 0; c < PD && ok; c++) if (!hillFree(i + a, j + c)) ok = false;
-    if (!ok) continue;
-    // Einfahrt: vom Kiesrand des Grundstücks gerade nach außen bis zur Straße (höchstens 8 Kacheln)
-    let best = null;
-    const edges = [];
-    for (let a = 0; a < PW; a++) edges.push([i + a, j, 0, -1], [i + a, j + PD - 1, 0, 1]);
-    for (let c = 0; c < PD; c++) edges.push([i, j + c, -1, 0], [i + PW - 1, j + c, 1, 0]);
-    for (const [ei, ej, di, dj] of edges) {
-      const path = [];
-      for (let n = 1; n <= 8; n++) {
-        const pi = ei + di * n, pj = ej + dj * n;
-        if (roadish(pi, pj)) { if (!best || path.length < best.path.length) best = { path, di, dj, end: [pi, pj] }; break; }
-        if (!hillFree(pi, pj)) break;
-        path.push([pi, pj]);
-      }
-    }
-    if (!best) continue;
-    const modern = rand() < 0.5, mirror = rand() < 0.5;
-    const cell = (a, c) => PLAN[c][mirror ? PW - 1 - a : a];
-    const x0 = (ox + i) * TILE, z0 = (oz + j) * TILE;
-    // Haus (fest)
-    const ha = mirror ? PW - 5 : 2;
-    const bd = { x0: (ox + i + ha) * TILE, z0: (oz + j + 3) * TILE, w: 3 * TILE, d: 2 * TILE, style: modern ? 'modvilla' : 'medvilla',
-      floors: 2, color: modern ? [0xf7f7f4, 0xf2f2ee, 0xf4f1ea][Math.floor(rand() * 3)] : [0xf3e6cc, 0xf0dcc0, 0xf6ead6][Math.floor(rand() * 3)],
-      roof: rand(), side: mirror ? 1 : 0, seed: rand() };
-    const hid = addSolid(bd.x0 + 0.5, bd.x0 + bd.w - 0.5, bd.z0 + 0.5, bd.z0 + bd.d - 0.3, 'building');
-    buildings.push(bd);
-    for (let a = 0; a < PW; a++) for (let c = 0; c < PD; c++) {
-      const k = at(i + a, j + c), t = cell(a, c);
-      if (t === 'H') { tiles[k] = T.LOT; solidAt[k] = hid; }
-      else if (t === 'P') { tiles[k] = T.WATER; pool[k] = 1; }
-      else if (t === 'G') { tiles[k] = T.PLAZA; gravel[k] = 1; }
-      else tree(i + a, j + c, rand() < 0.5 ? 'palm' : 'cypress', 0.5, 0.6);                     // Gartenecke
-    }
-    // Liegen und Schirm am Pool
-    for (let a = 0; a < PW; a++) if (cell(a, 2) === 'G' && cell(a, 1) === 'P' && rand() < 0.6)
-      addProp('lounger', (ox + i + a + 0.5) * TILE, (oz + j + 2 + 0.3) * TILE, 0);
-    // Einfahrt aus Kies, an der Straße verbreitert, mit zwei Torpfeilern
-    for (const [pi, pj] of best.path) { tiles[at(pi, pj)] = T.PLAZA; gravel[at(pi, pj)] = 1; }
-    const [li, lj] = best.path.length ? best.path[best.path.length - 1] : [best.end[0] - best.di, best.end[1] - best.dj];
-    for (const s of [-1, 1]) {
-      const si = li + (best.dj ? s : 0), sj = lj + (best.di ? s : 0);
-      if (hillFree(si, sj)) { tiles[at(si, sj)] = T.PLAZA; gravel[at(si, sj)] = 1; }
-    }
-    if (best.path.length) {
-      const cxm = (ox + li + 0.5) * TILE, czm = (oz + lj + 0.5) * TILE;
-      for (const s of [-1, 1]) {
-        const px = cxm + (best.dj ? s * 5.6 : -best.di * 1.6), pz = czm + (best.di ? s * 5.6 : -best.dj * 1.6);
-        const pk = at(Math.floor(px / TILE) - ox, Math.floor(pz / TILE) - oz);
-        if (pk < 0 || pk >= N || solidAt[pk] >= 0) continue;
-        solidAt[pk] = addSolid(px - 0.4, px + 0.4, pz - 0.4, pz + 0.4, 'gatepost');
-        trees.push({ x: px, z: pz, kind: 'gatepost', size: 1, rot: 0 });
-      }
-    }
-  }
-
+  placeVillaPlots({ ox, oz, rand, tiles, solidAt, buildings, trees, gravel, pool, addSolid, tree, addProp, chance: 0.25,
+    ok: hillFree, road: (i, j) => inC(i, j) && (tiles[at(i, j)] === T.ROAD || tiles[at(i, j)] === T.WALK) });
   // Tankstelle (selten, nicht direkt neben einer anderen)
   const stations = [];
   const srand = mulberry32(hash(seed ^ 0x7a5c, cx, cz));

@@ -7,7 +7,8 @@ import { BIOME } from './tiles.js';
 // Seen, Flüsse, Straßennetz (Ring + Speichen + Küstenabzweige) und Orte mit eigenen Namen.
 // Koordinaten in Kacheln (1 Kachel = 4 m), Inselmitte bei (0 | 0), +z = Norden.
 
-export const R = 170;                 // Inselradius in Kacheln (~680 m)
+export const R = 170;
+export const ISL_MED_T = 0.52, ISL_MED_W = 0.3;      // ab hier mediterran (weiter gefasst als in der Weltreise)                 // Inselradius in Kacheln (~680 m)
 
 const cache = new Map();
 export function island(seed) {
@@ -25,6 +26,14 @@ export function landness(seed, gx, gz) {
     l = Math.max(l, 1 - d / s.r + (fbm(seed ^ 0x3c1, gx / 14, gz / 14, 2) - 0.5) * 0.5 - 0.15);
   }
   return l;
+}
+
+// Mittelmeerküste: fester Küstenabschnitt im Südwesten (Strand, Promenade, Villen, Golfplatz).
+// Rückgabe: Abstand zum Rand des Abschnitts (> 0 = drin, in Landness-Einheiten) oder −1
+const MED_A = -2.3, MED_SPAN = 0.6, MED_DEPTH = 0.3;
+export function medCoast(seed, gx, gz, l = landness(seed, gx, gz)) {
+  const da = Math.abs(Math.atan2(Math.sin(Math.atan2(gz, gx) - MED_A), Math.cos(Math.atan2(gz, gx) - MED_A)));
+  return Math.min((MED_SPAN - da) * 0.5, MED_DEPTH - l);
 }
 
 // Klima → Welt (wie bei der Weltreise, nur nach Lage auf der Insel geordnet)
@@ -110,6 +119,7 @@ function build(seed) {
     [BIOME.ICE]: ['Frostheim', 'Eisbach', 'Schneekoppe'], [BIOME.DESERT]: ['Dünenstadt', 'Sandhafen', 'Glutbrunn'],
     [BIOME.JUNGLE]: ['Lianenhain', 'Mangrovia', 'Farnwinkel'], [BIOME.SAVANNA]: ['Akazienfurt', 'Steppental', 'Löwenruh'],
     [BIOME.PRAIRIE]: ['Weizenfeld', 'Mühlbach', 'Windeck'], [BIOME.CANYON]: ['Rotfels', 'Bogenrast', 'Schluchtenhof'],
+    [BIOME.COSTA]: ['Puerto Sol', 'Costa Clara', 'Villa Azur'],
   };
   const used = {};
   for (const t of towns) {
@@ -129,10 +139,12 @@ function bbox(pts, pad) {
 
 // Welt an einer Stelle (für Ortsnamen); dieselbe Zuordnung wie in chunkGen
 export function biomeOf(seed, gx, gz) {
+  if (medCoast(seed, gx, gz) > 0) return BIOME.COSTA;
   const { temp, wet } = climate(seed, gx, gz);
   if (temp < 0.3) return BIOME.ICE;
   if (temp > 0.7) return wet < 0.47 ? BIOME.CANYON : BIOME.DESERT;
   if (wet > 0.5) return BIOME.JUNGLE;
+  if (temp > ISL_MED_T && wet > ISL_MED_W) return BIOME.COSTA;
   return temp < 0.5 ? BIOME.PRAIRIE : BIOME.SAVANNA;
 }
 
