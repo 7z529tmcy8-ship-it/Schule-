@@ -17,6 +17,7 @@ const DEFAULTS = () => ({
   map: 'world',          // gewählte Karte
   giftLegend: false,     // (alt) erste Gratis-Kiste abgeholt
   gifts: [],             // abgeholte Geschenke (ids)
+  dailyGift: -1,         // Tag (lokal), an dem das tägliche Geschenk zuletzt abgeholt wurde
   bundles: {},           // Wochen-Pakete { week, list, bought }
   mapBest: {},           // Bestwert je Karte
   stats: { runs: 0, copsDestroyed: 0, timePlayed: 0, coinsCollected: 0 },

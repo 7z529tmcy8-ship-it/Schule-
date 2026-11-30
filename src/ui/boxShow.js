@@ -14,7 +14,7 @@ import { buildVehicleMesh } from '../render/voxelModels.js';
 const TAPS = 3;
 const TIER_LEVEL = { common: 0, rare: 1, epic: 2, legendary: 3 };
 const S = 0.25;   // Kisten-Maßstab (Klötzchen → Meter)
-const CRATE_LOOKS = {
+export const CRATE_LOOKS = {
   wood: { wood: 0x9a6638, woodLight: 0xb37a45, woodDark: 0x6b4426, woodHi: 0xd3a06a, trim: 0x59616d, rivet: 0xd8b050, metal: 0, emissive: 0x000000,
     chips: ['#b37a45', '#9a6638', '#6b4426'] },
   gold: { wood: 0xe8a91e, woodLight: 0xffc93c, woodDark: 0xb07a10, woodHi: 0xfff0b0, trim: 0xf1ede2, rivet: 0xffffff, metal: 0.7, emissive: 0x3a2600,
@@ -26,7 +26,7 @@ const CRATE_LOOKS = {
 // ---------------------------------------------------------------- Kisten-Modell
 // Planken mit hellen Oberkanten (wirkt abgerundet) und Maserung, Eckpfosten mit Metallkappen und Nieten,
 // je Wand ein gefasster Edelstein, der beim Antippen in der Farbe der Seltenheit aufleuchtet.
-function makeCrate(mats) {
+export function makeCrate(mats) {
   const W = 12, H = 10, T = 0.9;            // Breite, Höhe, Plankendicke (Klötzchen)
   const crate = new THREE.Group();
   const gems = [];
@@ -152,6 +152,19 @@ function makeCrate(mats) {
   crate.add(lock);
 
   return { crate, walls, lid, lock, gems, height: H * S };
+}
+
+// Materialien einer Kiste in einer bestimmten Optik (für Vorschaubilder im Shop)
+export function crateMaterials(kind, glow = 0xffd86a) {
+  const look = CRATE_LOOKS[kind] ?? CRATE_LOOKS.wood;
+  const wood = c => new THREE.MeshStandardMaterial({ color: c, roughness: look.metal ? 0.35 : 0.85, metalness: look.metal, emissive: look.emissive });
+  return {
+    wood: wood(look.wood), woodLight: wood(look.woodLight), woodDark: wood(look.woodDark), woodHi: wood(look.woodHi),
+    trim: new THREE.MeshStandardMaterial({ color: look.trim, metalness: 0.8, roughness: 0.32 }),
+    rivet: new THREE.MeshStandardMaterial({ color: look.rivet, metalness: 0.9, roughness: 0.25 }),
+    gem: new THREE.MeshStandardMaterial({ color: glow, metalness: 0.2, roughness: 0.08, transparent: true, opacity: 0.85, emissive: glow, emissiveIntensity: 0.45 }),
+    glow: new THREE.MeshBasicMaterial({ color: glow, transparent: true, opacity: 0.55 }),
+  };
 }
 
 function makePedestal(mats) {
@@ -415,8 +428,10 @@ export function createBoxShow(root, { onPreview, onFinish, shake }) {
         ? `<div class="bx-dupe">Hast du schon – <b class="bx-count">0</b> ${icon('coin')} zurück</div>`
         : `<div class="bx-stamp">NEU!</div>`}
       <div class="btn-row">
-        <button class="big" data-act="drive">${icon('play')} Losfahren</button>
-        <button class="big ghost" data-act="close">Weiter</button>
+        ${res.remaining > 0
+          ? `<button class="big" data-act="close">${icon('gift')} Nächste Kiste (${res.remaining})</button>`
+          : `<button class="big" data-act="drive">${icon('play')} Losfahren</button>
+        <button class="big ghost" data-act="close">Weiter</button>`}
       </div>`;
     card.classList.add('show');
     if (res.duplicate) {

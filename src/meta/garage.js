@@ -59,7 +59,15 @@ const giftsClaimed = save => {
   return save.gifts;
 };
 export const openGifts = save => GIFTS.filter(g => !giftsClaimed(save).includes(g.id));
-export const giftAvailable = save => openGifts(save).length > 0;
+export const giftAvailable = save => openGifts(save).length > 0 || dailyGiftReady(save);
+
+// Tägliches Geschenk: jeden Tag eine Holzkiste gratis
+export const dailyGiftReady = (save, now = Date.now()) => save.dailyGift !== Math.floor(localMs(now) / DAY);
+export function claimDailyGift(save, now = Date.now()) {
+  if (!dailyGiftReady(save, now)) return null;
+  save.dailyGift = Math.floor(localMs(now) / DAY);
+  return openPaidBox(save, 'wood');
+}
 
 export function openBox(save, rand = Math.random, kind = 'wood', giftId = null) {
   if (kind === 'gift') {
@@ -181,13 +189,19 @@ function makeBundles(save, week) {
   // 3) Kisten-Paket: Goldkiste + ein paar Booster
   const extra = pick(r, BOOSTERS).key;
   const kFull = GOLD_BOX_PRICE + BOOSTERS.find(b => b.key === extra).price * 2;
-  out.push({ key: 'crate', title: 'Kisten-Paket', theme: 'crate', crate: 'gold', items: [[extra, 2]], full: kFull, price: roundPrice(kFull * BUNDLE_OFF) });
+  out.push({ key: 'crate', title: 'Kisten-Paket', theme: 'crate', crate: 'gold', crates: 1, items: [[extra, 2]], full: kFull, price: roundPrice(kFull * BUNDLE_OFF) });
+  out.push(megaBundle());
   return out;
 }
+// Mega-Paket: drei Goldkisten auf einmal, 40 % günstiger (werden direkt nacheinander geöffnet)
+const megaBundle = () => ({ key: 'mega', title: 'Mega-Kistenpaket', theme: 'crate', crate: 'gold', crates: 3, items: [],
+  full: GOLD_BOX_PRICE * 3, price: roundPrice(GOLD_BOX_PRICE * 3 * 0.6) });
 
 export function weeklyBundles(save, now = Date.now()) {
   const week = weekOf(now);
   if (!save.bundles || save.bundles.week !== week) save.bundles = { week, list: makeBundles(save, week), bought: [] };
+  if (!save.bundles.list.some(b => b.key === 'mega')) save.bundles.list.push(megaBundle());   // Spielstände von vor dem Mega-Paket
+  for (const b of save.bundles.list) if (b.crate && !b.crates) b.crates = 1;
   return save.bundles;
 }
 
