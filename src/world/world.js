@@ -54,6 +54,12 @@ export function createWorld(seed, mapId = 'world') {
       for (const b of c.boosts ?? []) if (Math.abs(b.x - x) < 2.2 && Math.abs(b.z - z) < 2.2) return b;
       return null;
     },
+    // Steht man in der Reparatur-Zone einer Tankstelle? (Rückgabe: die Tankstelle oder null)
+    stationAt(x, z) {
+      const c = chunk(Math.floor(x / CHUNK_M), Math.floor(z / CHUNK_M));
+      for (const s of c.stations ?? []) if (x > s.zone[0] && x < s.zone[1] && z > s.zone[2] && z < s.zone[3]) return s;
+      return null;
+    },
     // Fährt man hier über eine Hängebrücke?
     onBridge(x, z) { const t = tileInfo(x, z); return !!t.c.bridge?.[t.idx]; },
     isWater: (x, z) => tileInfo(x, z).type === T.WATER,

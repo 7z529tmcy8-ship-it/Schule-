@@ -604,6 +604,85 @@ function station(q, b) {
   B((X0 + X1) / 2, 8, F.z0 + F.d - 4, F.w + 0.4, 0.5, 8.4, 0xb4b9bf);
 }
 
+// Tankstelle „TANKE“ (eigene Marke, Farben Petrol + Orange): weißes Dach auf vier Säulen mit Leuchtfeldern
+// und farbiger Blende, zwei Zapfsäulen-Inseln, Shop mit Glasfront, Preismast, Betonvorplatz mit Markierungen.
+// Lokale Maße: u entlang der Straße (−8 … 8 m), v von der Straße nach innen (0 … 12 m).
+const GAS = { petrol: 0x0f6f78, orange: 0xff8a1a, white: 0xf4f6f7, grey: 0xb9bdbf, dark: 0x2a2f36, glass: 0x5a8fae,
+  concrete: 0xc9c9c3, line: 0xf4f4ee, light: 0xfff6d8, screen: 0x13262e, digit: 0xffa21f };
+function gasstation(q, b) {
+  const f = b.front, cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2, x1 = b.x0 + b.w, z1 = b.z0 + b.d;
+  const along = f === 's' || f === 'n';
+  const P = (u, y, v, wu, h, wv, col) => {
+    const [x, z] = f === 's' ? [cx + u, b.z0 + v] : f === 'n' ? [cx - u, z1 - v] : f === 'w' ? [b.x0 + v, cz - u] : [x1 - v, cz + u];
+    if (along) q.box(x, y, z, wu, h, wv, col); else q.box(x, y, z, wv, h, wu, col);
+  };
+  // Vorplatz: Beton, Fahrspur-Markierungen, Bordstein hinten
+  P(0, 0, 6, 16, 0.03, 12, GAS.concrete);
+  for (const u of [-5.4, -0.6, 0.6, 5.4]) P(u, 0.03, 4.5, 0.12, 0.01, 5.5, GAS.line);
+  P(0, 0.03, 8.8, 15.6, 0.01, 0.12, GAS.line);
+  // Shop: Wände, Glasfront mit Tür, Blende mit Logo, Flachdach mit Technik
+  P(0, 0, 10.4, 12.4, 3.6, 2.8, GAS.white);
+  P(0, 0, 10.4, 12.6, 0.4, 3.0, GAS.grey);
+  P(-1.2, 0.4, 8.98, 7.6, 2.6, 0.05, GAS.glass);
+  for (const u of [-4.6, -2.7, -0.8, 0.9, 2.6]) P(u, 0.4, 8.95, 0.12, 2.6, 0.06, GAS.dark);       // Fensterrahmen
+  P(4.0, 0, 8.97, 1.6, 2.6, 0.06, GAS.dark);                                                        // Tür
+  P(4.0, 0.15, 8.94, 1.2, 2.3, 0.04, GAS.glass);
+  P(0, 3.0, 8.96, 12.6, 0.8, 0.12, GAS.petrol);                                                     // Blende
+  P(-4.8, 3.08, 8.88, 1.9, 0.64, 0.06, GAS.orange); P(-4.8, 3.2, 8.84, 1.2, 0.4, 0.04, GAS.white);  // Logo-Feld
+  for (const [u, w] of [[-1.5, 0.5], [-0.7, 0.5], [0.1, 0.5], [0.9, 0.5], [1.7, 0.5]]) P(u, 3.18, 8.86, w * 0.8, 0.44, 0.04, GAS.white);   // Schriftzug (Blockbuchstaben)
+  P(0, 3.6, 10.4, 12.8, 0.25, 3.2, GAS.grey);                                                       // Dachrand
+  P(3, 3.85, 11, 2.2, 0.8, 1.4, 0xa0a6aa); P(-3.5, 3.85, 10.6, 1.4, 0.6, 1.2, 0xa0a6aa);           // Klimageräte
+  // Dachsäulen (mit Orange-Sockel) und großes Dach mit Blende und Leuchtfeldern
+  for (const u of [-6.5, 6.5]) for (const v of [1.2, 7.8]) {
+    P(u, 0, v, 0.5, 5.2, 0.5, GAS.white);
+    P(u, 0, v, 0.62, 0.8, 0.62, GAS.orange);
+  }
+  // Dach als offener Rahmen (von oben sieht man das Auto darunter): Blende rundherum, Träger über den Inseln
+  P(0, 5.2, 0.25, 15.4, 0.7, 0.5, GAS.petrol); P(0, 5.2, 8.75, 15.4, 0.7, 0.5, GAS.petrol);           // vorne/hinten
+  for (const u of [-7.45, 7.45]) P(u, 5.2, 4.5, 0.5, 0.7, 8.0, GAS.petrol);                          // seitlich
+  P(0, 5.18, 0.02, 15.5, 0.14, 0.06, GAS.orange);                                                     // Zierstreifen vorne
+  P(0, 5.9, 0.25, 15.4, 0.12, 0.6, GAS.white); P(0, 5.9, 8.75, 15.4, 0.12, 0.6, GAS.white);
+  for (const u of [-7.45, 7.45]) P(u, 5.9, 4.5, 0.6, 0.12, 8.0, GAS.white);
+  P(-5.2, 5.35, -0.02, 2.4, 0.42, 0.05, GAS.orange); P(-5.2, 5.45, -0.05, 1.4, 0.22, 0.04, GAS.white);   // Logo vorne
+  for (const u of [-3, 3]) {
+    P(u, 5.3, 4.5, 1.8, 0.45, 8.0, GAS.white);                                                       // Träger über der Insel
+    P(u, 5.75, 4.5, 1.9, 0.1, 8.1, GAS.petrol);
+    for (const v of [1.6, 3.6, 5.6, 7.4]) P(u, 5.26, v, 1.3, 0.05, 1.1, GAS.light);                  // Leuchtfelder
+  }
+  for (const v of [2.4, 6.6]) P(0, 5.35, v, 14.4, 0.25, 0.25, GAS.grey);                             // Querstreben
+  // Zapfsäulen-Inseln: Bordstein, zwei Säulen je Insel mit Display, Schlauch, Pistole, Dachschild
+  for (const u of [-3, 3]) {
+    P(u, 0, 4.5, 1.3, 0.22, 4.2, GAS.grey);
+    P(u, 0.22, 2.75, 0.5, 0.6, 0.18, 0xffd21f); P(u, 0.22, 6.25, 0.5, 0.6, 0.18, 0xffd21f);          // Anfahrschutz
+    for (const v of [3.7, 5.3]) {
+      P(u, 0.22, v, 0.8, 1.7, 0.55, GAS.white);
+      P(u, 1.92, v, 0.82, 0.2, 0.57, GAS.petrol);
+      P(u, 0.6, v, 0.84, 0.18, 0.6, GAS.orange);
+      for (const s of [-1, 1]) {
+        P(u + s * 0.43, 1.25, v, 0.04, 0.42, 0.42, GAS.screen);                                     // Display
+        P(u + s * 0.45, 1.36, v - 0.06, 0.02, 0.1, 0.22, GAS.digit);
+        P(u + s * 0.45, 1.3, v + 0.14, 0.03, 0.1, 0.12, 0x8a9096);                                   // Tasten
+        P(u + s * 0.47, 0.9, v - 0.12, 0.08, 0.24, 0.12, GAS.dark);                                  // Zapfpistole
+        P(u + s * 0.52, 0.45, v - 0.12, 0.05, 0.5, 0.05, GAS.dark);                                  // Schlauch
+      }
+    }
+    P(u, 2.15, 4.5, 0.3, 0.9, 0.3, GAS.grey);                                                        // Mast
+    P(u, 3.0, 4.5, 0.25, 0.7, 2.2, GAS.petrol); P(u, 3.15, 4.5, 0.28, 0.35, 1.4, GAS.orange);       // Inselschild
+  }
+  // Preismast an der Straße: Logo oben, drei Preiszeilen
+  P(7.3, 0, 0.6, 0.5, 6.2, 0.5, GAS.grey);
+  P(7.3, 3.4, 0.6, 2.1, 3.0, 0.35, GAS.petrol);
+  P(7.3, 5.6, 0.4, 1.7, 0.6, 0.06, GAS.orange);
+  for (let k = 0; k < 3; k++) {
+    P(7.3, 3.7 + k * 0.62, 0.4, 1.7, 0.48, 0.05, GAS.screen);
+    for (let n = 0; n < 4; n++) P(6.82 + n * 0.3, 3.78 + k * 0.62, 0.36, 0.2, 0.32, 0.03, GAS.digit);
+  }
+  // Kleinkram: Mülleimer, Luft-/Wasserstation, Poller am Shop
+  P(-7.2, 0, 8.4, 0.5, 0.9, 0.5, GAS.dark);
+  P(7.1, 0, 8.3, 0.6, 1.3, 0.4, 0x2f6fb0); P(7.1, 1.0, 8.1, 0.3, 0.2, 0.06, GAS.white);
+  for (const u of [-5.5, -2.5, 0.5]) P(u, 0, 8.6, 0.25, 0.9, 0.25, 0xffd21f);
+}
+
 function gardenhut(q, b) {
   const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
   const col = [0x6f9a54, 0x9a6a3a, 0x5a7aa0, 0xc9a24a][b.side];
@@ -659,7 +738,7 @@ function windmill(q, b) {
   q.box(cx + 1.4, 0, cz + 1.4, 1.6, 1.0, 1.6, 0x8a9aa8); // Wassertrog
 }
 
-const BUILD = { altbau, villa, modern, factory, tower, station, gardenhut, farmhouse, windmill, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge };
+const BUILD = { gasstation, altbau, villa, modern, factory, tower, station, gardenhut, farmhouse, windmill, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge };
 
 // ---------------------------------------------------------------- Einzel-Hindernisse
 function obstacle(q, t) {

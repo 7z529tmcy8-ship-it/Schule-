@@ -747,6 +747,20 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
   border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); background: #2b3346;
   pointer-events: none;
 }
+/* Tankstelle: Reparatur-Anzeige */
+.repair {
+  position: absolute; left: 50%; bottom: max(120px, 18vh); transform: translate(-50%, 8px); min-width: 230px;
+  background: #fff; color: var(--ink); border: 3px solid var(--ink); border-radius: 14px; box-shadow: 0 4px 0 var(--ink);
+  padding: 8px 14px 10px; text-align: center; pointer-events: none; opacity: 0; transition: opacity .2s, transform .2s;
+}
+.repair.on { opacity: 1; transform: translate(-50%, 0); }
+.repair b { display: block; font-size: 16px; font-weight: 900; margin-bottom: 6px; }
+.repair-bar { height: 12px; border-radius: 7px; background: #dfe3e6; border: 2px solid var(--ink); overflow: hidden; }
+.repair-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #0f6f78, #2fd0a0); transition: width .1s linear; }
+.repair.done { animation: repair-pop .5s cubic-bezier(.2, 1.6, .4, 1); }
+.repair.done .repair-bar i { background: #2f9d4a; }
+@keyframes repair-pop { 40% { transform: translate(-50%, 0) scale(1.15); } }
+
 /* Warnung auf dünnem Eis */
 .ice-warn {
   position: absolute; left: 50%; top: max(150px, calc(env(safe-area-inset-top) + 140px)); transform: translate(-50%, -8px);

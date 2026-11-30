@@ -2,6 +2,7 @@ import { hash, mulberry32 } from '../core/rng.js';
 import { fbm, valueNoise } from '../core/noise.js';
 import { T, TILE, CHUNK, BIOME } from './tiles.js';
 import { generateHannoverChunk } from './hannover.js';
+import { placeStation } from './stations.js';
 import { island, landness, climate, islandStart, lineDist as islLineDist } from './island.js';
 
 // Erzeugt die DATEN eines Chunks (Kacheln, Gebäude, Hindernisse, Kleinteile, Münzen) – noch ohne Grafik.
@@ -298,6 +299,18 @@ export function generateChunk(seed, cx, cz, map = null) {
   const isT = (i, j, type) => i >= 0 && j >= 0 && i < CHUNK && j < CHUNK && tiles[at(i, j)] === type;
   const nearWater = (i, j) => isT(i - 1, j, T.WATER) || isT(i + 1, j, T.WATER) || isT(i, j - 1, T.WATER) || isT(i, j + 1, T.WATER);
 
+  // 2b. Tankstelle (ab und zu an einer Piste): Vorplatz wird gepflastert, Shop/Säulen sind fest
+  const stations = [];
+  const srand = mulberry32(hash(seed ^ 0x7a5c, cx, cz));
+  if (srand() < 0.22) {
+    const inC = (i, j) => i >= 0 && j >= 0 && i < CHUNK && j < CHUNK;
+    const st = placeStation({ ox, oz, rand: srand, solids, solidAt, buildings, id: `${cx},${cz}`,
+      ok: (i, j) => inC(i, j) && isGround(at(i, j)) && solidAt[at(i, j)] < 0 && !isStart(i, j) && !bridge[at(i, j)],
+      road: (i, j) => inC(i, j) && (tiles[at(i, j)] === T.ROAD || tiles[at(i, j)] === T.WALK) && !bridge[at(i, j)] && !bridgeW[at(i, j)],
+      mark: (i, j) => { tiles[at(i, j)] = T.PLAZA; } });
+    if (st) stations.push(st);
+  }
+
   // 3. Gebäude
   const fits = (i, j, w, d) => {
     if (i < 0 || j < 0 || i + w > CHUNK || j + d > CHUNK) return false;
@@ -437,5 +450,5 @@ export function generateChunk(seed, cx, cz, map = null) {
   }
 
   return { cx, cz, biome: centerBiome, tiles, tileBiome, tileBiome2, tileMix, solidAt, solids, buildings, trees, props, decor, coins, vLines, hLines,
-    bridge, canyonWalls, boosts, bridgeW };
+    bridge, canyonWalls, boosts, bridgeW, stations };
 }

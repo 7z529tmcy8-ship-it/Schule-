@@ -50,7 +50,7 @@ const ui = {
   records: $('records'), result: $('result'), mainMenu: $('mainMenu'), garage: $('garage'), settings: $('settings'), shop: $('shop'), maps: $('maps'),
   boosts: $('boosts'),
   busted: $('busted'), sirens: $('sirens'), heatfill: $('heatfill'), banner: $('banner'), hpbar: $('hpbar'), hpfill: $('hpfill'), hptext: $('hptext'), hitFlash: $('hitFlash'),
-  sideL: $('sideL'), sideR: $('sideR'), minimap: $('minimap'), street: $('streetName'), iceWarn: $('iceWarn'), stick: $('stick'), stickKnob: $('stickKnob'),
+  sideL: $('sideL'), sideR: $('sideR'), minimap: $('minimap'), street: $('streetName'), iceWarn: $('iceWarn'), repair: $('repair'), repairText: $('repairText'), repairFill: $('repairFill'), stick: $('stick'), stickKnob: $('stickKnob'),
   pause: $('pause'), wrecked: $('wrecked'),
 };
 const params = new URLSearchParams(location.search);
@@ -274,6 +274,32 @@ function breakIce(v) {
 }
 function showIceWarn(on) { ui.iceWarn?.classList.toggle('on', on); }
 
+const REPAIR_TIME = 3;
+let stationT = 0, stationUsed = null;
+function updateStation(dt) {
+  const st = player.dead ? null : world.stationAt(player.x, player.z);
+  if (!st) { stationT = 0; stationUsed = null; ui.repair.classList.remove('on', 'done'); return; }
+  if (stationUsed === st) return;                                    // erst wieder nach dem Wegfahren
+  // an der Tankstelle hält Bremsen das Auto fest (sonst würde es nach dem Anhalten rückwärts rollen)
+  if (player.brake && Math.abs(player.speed) < 3) { player.vx *= 0.6; player.vz *= 0.6; }
+  const still = Math.abs(player.speed) < 1.5;
+  const hurt = player.hp < runMaxHp() - 0.5;
+  ui.repair.classList.add('on');
+  if (!hurt) { ui.repairText.textContent = 'Auto ist heil'; ui.repairFill.style.width = '100%'; stationT = 0; return; }
+  if (!still) { stationT = Math.max(0, stationT - dt * 2); ui.repairText.textContent = 'Bremsen zum Anhalten'; }
+  else { stationT += dt; ui.repairText.textContent = `Reparatur … ${Math.ceil(REPAIR_TIME - stationT)}`; }
+  ui.repairFill.style.width = `${Math.min(100, stationT / REPAIR_TIME * 100)}%`;
+  if (stationT >= REPAIR_TIME) {
+    player.hp = runMaxHp(); updateHp();
+    stationUsed = st; stationT = 0;
+    ui.repairText.textContent = 'Repariert!';
+    ui.repair.classList.add('done');
+    sfx.fanfare(1); cam.addShake(0.2);
+    for (let k = 0; k < 3; k++) particles.sparks(player.x + (Math.random() - 0.5) * 3, player.z + (Math.random() - 0.5) * 3, 6);
+    setTimeout(() => ui.repair.classList.remove('done'), 1200);
+  }
+}
+
 function shakeFrom(x, z, strength) {
   const d = Math.hypot(x - player.x, z - player.z);
   cam.addShake(Math.max(0, strength - d / 30));
@@ -423,6 +449,9 @@ function update(dt) {
     if (v === player) { if (state === 'play') hit(dmg, 6); }
     else { v.hp -= dmg; if (v.hp <= 0) destroyVehicle(v); }
   });
+
+  // Tankstelle: unter dem Dach 3 Sekunden stehen bleiben → Auto wieder voll repariert
+  if (state === 'play') updateStation(dt);
 
   // Turbo-Streifen, Hängebrücken und dünnes Eis (Spieler und Polizei)
   for (const v of all) {

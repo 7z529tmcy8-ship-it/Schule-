@@ -1,6 +1,7 @@
 import { hash, mulberry32 } from '../core/rng.js';
 import { T, TILE, CHUNK, BIOME } from './tiles.js';
 import { LIST_GRID } from './listGrid.js';
+import { placeStation } from './stations.js';
 
 // Stadtkarte "Hannover-List" – Nachbau nach einem Kartenausschnitt (Bildschirmfoto der Karten-App,
 // vom Spieler bereitgestellt). Die Straßen wurden als Linien in Bild-Pixeln abgelesen und umgerechnet:
@@ -326,6 +327,19 @@ export function generateHannoverChunk(seed, cx, cz) {
   const nearStart = (x, z) => Math.hypot(x - start.x, z - start.z) < 24;   // frei für die Garagen-Kamera, der Platz ist ohnehin offen
   const addSolid = (minX, maxX, minZ, maxZ, kind) => { solids.push({ minX, maxX, minZ, maxZ, kind }); return solids.length - 1; };
 
+  // ---------------------------------------------------------------- Tankstelle (ab und zu an einer Straße)
+  const stations = [];
+  const srand = mulberry32(hash(seed ^ 0x7a5c, cx, cz));
+  if (srand() < 0.12) {
+    const inC = (i, j) => i >= 0 && j >= 0 && i < CHUNK && j < CHUNK;
+    const st = placeStation({ ox, oz, rand: srand, solids, solidAt, buildings, id: `${cx},${cz}`,
+      ok: (i, j) => inC(i, j) && cls[at(i, j)].type === T.LOT && (zones[at(i, j)] === 'core' || zones[at(i, j)] === 'villa') && solidAt[at(i, j)] < 0
+        && !nearStart((ox + i) * TILE, (oz + j) * TILE),
+      road: (i, j) => inC(i, j) && (tiles[at(i, j)] === T.ROAD || tiles[at(i, j)] === T.WALK) && !ped[at(i, j)],
+      mark: (i, j) => { tiles[at(i, j)] = T.PLAZA; cls[at(i, j)] = { ...cls[at(i, j)], type: T.PLAZA, road: 'station' }; } });
+    if (st) stations.push(st);
+  }
+
   // ---------------------------------------------------------------- Gebäude
   const cand = (i, j, zone) => i >= 0 && j >= 0 && i < CHUNK && j < CHUNK && cls[at(i, j)].type === T.LOT &&
     solidAt[at(i, j)] < 0 && zones[at(i, j)] === zone && dist[at(i, j)] <= (zone === 'factory' ? 4 : 3);
@@ -545,5 +559,5 @@ export function generateHannoverChunk(seed, cx, cz) {
     }
   }
 
-  return { cx, cz, biome: tileBiome[at(8, 8)], boosts, ped, tiles, tileBiome, tileBiome2, tileMix, solidAt, solids, buildings, trees, props, decor, coins, vLines: [], hLines: [] };
+  return { cx, cz, biome: tileBiome[at(8, 8)], boosts, ped, stations, tiles, tileBiome, tileBiome2, tileMix, solidAt, solids, buildings, trees, props, decor, coins, vLines: [], hLines: [] };
 }
