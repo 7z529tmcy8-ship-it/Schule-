@@ -245,6 +245,7 @@ export function cyberDeals(save, now = Date.now()) {
     { key: 'cyber10', title: 'Kistenberg', crate: 'gold', crates: 10, full: GOLD_BOX_PRICE * 10, price: GOLD_BOX_PRICE * 5 },
     { key: 'cyber5', title: 'Kisten-Fünfer', crate: 'gold', crates: 5, full: GOLD_BOX_PRICE * 5, price: Math.round(GOLD_BOX_PRICE * 5 * 0.6) },
   ];
+  deals.push({ key: 'cyberRush', title: 'Münzrausch', rush: 1, full: 1500, price: 600 });   // eine Runde: überall Münzen, ×5
   const missing = GARAGE_ORDER.filter(id => VEHICLES[id].tier === 'legendary' && !save.owned.includes(id));
   if (missing.length) {
     const day = Math.floor((now - new Date(now).getTimezoneOffset() * 60000) / DAY);
@@ -259,6 +260,7 @@ export function buyCyber(save, key) {
   if (d.car && save.owned.includes(d.car)) return null;
   save.coins -= d.price;
   if (d.car) save.owned.push(d.car);
+  if (d.rush) save.boosters.rush = (save.boosters.rush ?? 0) + d.rush;
   return d;
 }
 

@@ -632,6 +632,11 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 .t-cyber .tile-art::before { content: ''; position: absolute; inset: -60%; background: repeating-conic-gradient(rgba(255, 255, 255, .25) 0 8deg, transparent 8deg 20deg); animation: rays-spin 8s linear infinite; }
 .t-cyber .tile-art > * { position: relative; }
 .t-cyber .tile-tag { background: #ff2eaa; }
+.rush-x5 { position: absolute; right: 12px; bottom: 8px; z-index: 2; font-size: 26px; font-weight: 900; color: #fff;
+  text-shadow: 0 0 10px #ff2eaa, 0 3px 0 var(--ink); animation: coin-crate 1.2s ease-in-out infinite; }
+.rush-badge { display: inline-flex; align-items: center; gap: 2px; font-weight: 900; font-size: 14px; color: #fff;
+  background: #ff2eaa; border: 2px solid var(--ink); border-radius: 8px; padding: 0 6px; }
+.rush-badge .ic { width: 16px; height: 16px; }
 .t-coingift { --c1: #ffe27a; --c2: #e09a10; border-color: #ffb627; }
 .t-coingift .tile-art { overflow: hidden; }
 .t-coingift .tile-art::before {

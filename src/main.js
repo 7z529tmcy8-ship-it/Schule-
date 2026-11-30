@@ -129,7 +129,7 @@ function newRun(seed = newSeed()) {
   player = createVehicle(type, s.x, s.z, s.yaw);
   runTime = 0; distance = 0; copsDestroyed = 0; updateBusted();
   score = 0; runCoins = 0; combo = 0; lastKill = -99; bestCombo = 0;
-  coins.reset(); props.reset(); tumbleweeds.clear(); updateScoreHud(true);
+  coins.reset(); coins.setRush(false); boost.rush = false; props.reset(); tumbleweeds.clear(); updateScoreHud(true);
   cam.snap(player);
   worldView.update(player.x, player.z, 99);   // Startbereich komplett bauen
   warmup = 3;
@@ -151,11 +151,14 @@ function useBoosters() {
   for (const b of BOOSTERS) {
     if ((save.boosters[b.key] ?? 0) > 0) { save.boosters[b.key]--; boost[b.key] = true; }
   }
+  if ((save.boosters.rush ?? 0) > 0) { save.boosters.rush--; boost.rush = true; }   // Münzrausch (Cyber Monday)
+  coins.setRush(!!boost.rush);
   writeSave(save);
   coins.setMagnet(Math.max(boost.magnet ? 4 : 0, type.magnet ?? 0, CFG.coins.magnet));   // Lowrider: eingebauter Magnet
   player.hp = runMaxHp();
   lastHp = -1; updateHp();
-  ui.boosts.innerHTML = BOOSTERS.filter(b => boost[b.key]).map(b => icon(b.icon)).join('');
+  ui.boosts.innerHTML = BOOSTERS.filter(b => boost[b.key]).map(b => icon(b.icon)).join('') + (boost.rush ? `<span class="rush-badge">${icon('coin')}×5</span>` : '');
+  if (boost.rush) showRushInfo();
 }
 
 // ---------- Schaden ----------
@@ -385,7 +388,7 @@ function update(dt) {
     score += CFG.score.perSecond * (wanted.level + 1) * dt;
     wanted.update(dt);
     for (const c of coins.collect(player)) {
-      runCoins += boost.double ? 2 : 1;
+      runCoins += (boost.double ? 2 : 1) * (boost.rush ? 5 : 1);
       particles.sparks(c.x, c.z, 5);
     }
     distance += Math.hypot(player.x - px, player.z - pz);
@@ -846,6 +849,11 @@ function renderShop(animateCoins = false) {
     const left = msToMidnight(), h = Math.floor(left / 3600000), mi = Math.floor(left / 60000) % 60;
     parts.push(section('cyber', 'Cyber Monday', `nur heute · noch <b>${h} Std ${mi} Min</b>`, cyber.map(d => {
       const off = Math.round((1 - d.price / d.full) * 100);
+      if (d.rush) {
+        const have = save.boosters.rush ?? 0;
+        return tile({ id: 'cyber-rush', theme: 'cyber', tag: 'Eine Runde', title: d.title, sub: `Überall Münzen, jede zählt ×5${have ? ` · Vorrat ${have}` : ''} · <s>${fmt(d.full)}</s>`, off, save: d.full - d.price,
+          art: `<div class="tile-icons n3">${icon('coin')}${icon('coin2')}${icon('coin')}</div><span class="rush-x5">×5</span>`, buy: priceBtn('cyber', d.price, `data-key="${d.key}"`) });
+      }
       if (d.car) {
         const t = VEHICLES[d.car];
         return tile({ id: 'cyber-car', theme: 'cyber', tag: 'Legendär', title: `${d.title}: ${t.name}`, sub: `<s>${fmt(d.full)}</s>`, off, save: d.full - d.price,
@@ -956,6 +964,7 @@ $('shopBody').addEventListener('click', e => {
     if (got.car) { save.selected = got.car; writeSave(save); sfx.unlock(); sfx.fanfare(3); renderShop(true); purchaseFx(tileId, rect); return; }
     writeSave(save);
     sfx.unlock(); sfx.fanfare(2);
+    if (got.rush) { renderShop(true); purchaseFx(tileId, rect); return; }
     crateQueue = got.crates - 1; openCrate('paid-gold'); return;
   }
   if (act === 'bundle') {
@@ -1060,6 +1069,17 @@ function startDriving() {
   ui.hud.hidden = false;
   state = 'play';
   showStartInfo();
+}
+
+// Münzrausch-Start: kurze Einblendung
+function showRushInfo() {
+  setTimeout(() => {
+    const el = $('startInfo');
+    el.innerHTML = `<small>Cyber Monday</small><b>Münzrausch: alle Münzen ×5</b>`;
+    el.classList.add('show');
+    clearTimeout(startInfoTimer);
+    startInfoTimer = setTimeout(() => el.classList.remove('show'), 2600);
+  }, 2700);
 }
 
 // Zu Rundenbeginn kurz anzeigen, wo man startet (Stadtkarte: immer derselbe Ort)
