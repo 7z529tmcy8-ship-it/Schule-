@@ -54,7 +54,11 @@ export function climateBiome(temp, wet) {
   const mild = wet > 0.5 ? BIOME.JUNGLE : dry;
   let b, b2, m;
   if (temp < 0.3) { b = BIOME.ICE; b2 = mild; m = 0.3 - temp; }
-  else if (temp > 0.7) { b = BIOME.DESERT; b2 = mild; m = temp - 0.7; }
+  else if (temp > 0.7) {
+    // heiß: sehr trocken → Canyonland, sonst Wüste (Übergang zwischen beiden über die Feuchte)
+    if (wet < 0.47) { b = BIOME.CANYON; b2 = BIOME.DESERT; m = Math.min(temp - 0.7, 0.47 - wet); if (m === temp - 0.7) b2 = mild; }
+    else { b = BIOME.DESERT; b2 = wet < 0.54 ? BIOME.CANYON : mild; m = wet < 0.54 ? Math.min(temp - 0.7, wet - 0.47) : temp - 0.7; }
+  }
   else {
     b = mild;
     const cands = [[Math.abs(wet - 0.5), mild === BIOME.JUNGLE ? dry : BIOME.JUNGLE], [temp - 0.3, BIOME.ICE], [0.7 - temp, BIOME.DESERT]];
@@ -83,13 +87,23 @@ const CFG = [
   // (Index 4) Prärie: weit und offen – einzelne Eichen, Findlinge, Steinmännchen, Büsche, Farmen und Windräder
   { ground: T.GRASS, build: 0.022, maxFloors: 1, plaza: 0, obst: [['oak', 0.35], ['boulder', 0.3], ['cairn', 0.15], ['shrub', 0.2]], obstChance: 0.05,
     styles: ['farmhouse', 'windmill', 'windmill'], colors: [0xb5442f, 0xf2efe6, 0xa8412c] },
+  null, null,                                                                   // (5, 6) Stadt/Stadtwald nur auf der Hannover-Karte
+  // (Index 7) Canyonland: rote Tafelberge und Felstürme, Wacholder, Felsnadeln, einzelne Blockhütten
+  { ground: T.SAND, build: 0.03, maxFloors: 1, plaza: 0, obst: [['juniper', 0.45], ['redrock', 0.3], ['hoodoo', 0.25]], obstChance: 0.07,
+    styles: ['butte', 'butte', 'butte', 'butte', 'butte', 'cabin'], colors: [0x8a5a3a, 0x7a4b2e] },
 ];
 
 // Schlucht in der Wüste: gewundenes Band aus Rauschen, nicht in Übergangszonen und nicht am Start
 function canyonRaw(seed, gx, gz, map) {
   if (map?.kind === 'island') return false;
   const info = map?.kind === 'single' ? { b: map.biome, w: 0 } : biomeInfo(seed, gx, gz);
-  if (info.b !== BIOME.DESERT || info.w > 0.3) return false;
+  if (info.w > 0.3) return false;
+  if (info.b === BIOME.CANYON) {                                              // Canyonland: viele, breite Schluchten
+    const st = startTile(seed);
+    if (Math.abs(gx - st.x) < 12 && Math.abs(gz - st.z) < 12) return false;
+    return Math.abs(fbm(seed ^ 0x5ca1, gx / 60, gz / 60, 2) - 0.5) < 0.05;
+  }
+  if (info.b !== BIOME.DESERT) return false;
   const st = startTile(seed);
   if (Math.abs(gx - st.x) < 12 && Math.abs(gz - st.z) < 12) return false;
   if (fbm(seed ^ 0x77ab, gx / 110, gz / 110, 2) < 0.5) return false;        // nur in manchen Gegenden
@@ -332,7 +346,7 @@ export function generateChunk(seed, cx, cz, map = null) {
     // Windmühlen sind Einzelstücke: höchstens eine je Chunk, nie mitten im Ort (dort Bauernhöfe)
     if (style === 'windmill' && (inTown || buildings.some(x => x.style === 'windmill'))) style = 'farmhouse';
     if (isl && style === 'farmhouse' && buildings.filter(x => x.style === 'farmhouse').length >= 2) continue;   // Insel: max. 2 Höfe je Chunk
-    const big = style === 'temple' || style === 'mesa' || style === 'farmhouse';
+    const big = style === 'temple' || style === 'mesa' || style === 'farmhouse' || style === 'butte';
     const w = big ? 2 + Math.floor(rand() * 2) : 1 + Math.floor(rand() * 2);
     const d = big ? 2 + Math.floor(rand() * 2) : 1 + Math.floor(rand() * 2);
     if (!fits(i, j, w, d)) continue;
@@ -346,6 +360,21 @@ export function generateChunk(seed, cx, cz, map = null) {
     solids.push({ minX: bd.x0 + 0.3, maxX: bd.x0 + bd.w - 0.3, minZ: bd.z0 + 0.3, maxZ: bd.z0 + bd.d - 0.3, kind: 'building' });
     buildings.push(bd);
     for (let a = i; a < i + w; a++) for (let c = j; c < j + d; c++) { tiles[at(a, c)] = T.LOT; solidAt[at(a, c)] = id; }
+  }
+
+  // 3b. Canyonland: natürliche Felsbögen (zwei Pfeiler fest, darunter kann man durchfahren)
+  for (let j = 1; j < CHUNK - 1; j++) for (let i = 1; i < CHUNK - 3; i++) {
+    if (tileBiome[at(i, j)] !== BIOME.CANYON || rand() > 0.006) continue;
+    const horiz = rand() < 0.5, cells = horiz ? [[i, j], [i + 1, j], [i + 2, j]] : [[i, j], [i, j + 1], [i, j + 2]];
+    if (!horiz && j + 2 >= CHUNK) continue;
+    if (!cells.every(([a, c]) => isGround(at(a, c)) && solidAt[at(a, c)] < 0 && !isStart(a, c))) continue;
+    for (const k of [0, 2]) {
+      const [a, c] = cells[k], x0 = (ox + a) * TILE, z0 = (oz + c) * TILE;
+      solidAt[at(a, c)] = solids.length;
+      solids.push({ minX: x0 + 0.6, maxX: x0 + TILE - 0.6, minZ: z0 + 0.6, maxZ: z0 + TILE - 0.6, kind: 'rock' });
+    }
+    const [a0, c0] = cells[0];
+    buildings.push({ x0: (ox + a0) * TILE, z0: (oz + c0) * TILE, w: (horiz ? 3 : 1) * TILE, d: (horiz ? 1 : 3) * TILE, style: 'rockarch', floors: 1, color: 0, roof: rand(), side: horiz ? 0 : 1, seed: rand() });
   }
 
   // 4. Freie Flächen: Hindernisse, Palmen am Wasser und am Strand
@@ -372,7 +401,7 @@ export function generateChunk(seed, cx, cz, map = null) {
     if (shore && b === BIOME.SAVANNA) kind = 'acacia';
     const x = (ox + i + 0.5) * TILE + (rand() - 0.5) * 1.4;
     const z = (oz + j + 0.5) * TILE + (rand() - 0.5) * 1.4;
-    const r = { rock: 0.9, jungletree: 0.7, bush: 0.8, crystal: 0.7, baobab: 1.0, termite: 0.8, kopje: 1.1, oak: 0.7, boulder: 1.0, cairn: 0.7, shrub: 0.8 }[kind] ?? 0.5;
+    const r = { juniper: 0.7, redrock: 1.0, hoodoo: 0.6, rock: 0.9, jungletree: 0.7, bush: 0.8, crystal: 0.7, baobab: 1.0, termite: 0.8, kopje: 1.1, oak: 0.7, boulder: 1.0, cairn: 0.7, shrub: 0.8 }[kind] ?? 0.5;
     const id = solids.length;
     solids.push({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r, kind });
     trees.push({ x, z, kind, size: 0.85 + rand() * 0.45, rot: rand() });
@@ -410,6 +439,10 @@ export function generateChunk(seed, cx, cz, map = null) {
       else if (t === T.GRASS && free && rand() < 0.16) addProp('fern', x + jx(), z + jx(), rand() * 6);
       if (t === T.WATER && !(isl && land[k] <= 0) && rand() < 0.35) decor.push({ kind: 'lily', x: x + jx(), z: z + jx(), c: rand() });
       if (t === T.GRASS && rand() < 0.3) decor.push({ kind: 'flowers', x: x + jx(), z: z + jx(), c: rand() });
+    } else if (b === BIOME.CANYON) {
+      if (side && rand() < 0.08) addProp('post', x - side[0] * 0.8, z - side[1] * 0.8);
+      else if ((t === T.SAND || t === T.WALK) && free && rand() < 0.06) addProp('tallgrass', x + jx(), z + jx(), rand() * 6);
+      if (t === T.SAND && rand() < 0.3) decor.push({ kind: 'pebbles', x: x + jx(), z: z + jx(), c: rand() });
     } else if (b === BIOME.DESERT) {
       if (side && rand() < 0.1) addProp('barrel', x - side[0] * 1.1, z - side[1] * 1.1);
       else if (t === T.SAND && free && rand() < 0.07) addProp('cactusS', x + jx(), z + jx());

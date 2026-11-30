@@ -15,7 +15,7 @@ const COLORS = {
   [T.RAIL]: '#7a7570', [T.SEA]: '#1f63a4', [T.CANYON]: '#6a2f1a', [T.SAND]: '#e8d29a', [T.SNOW]: '#eef4f8', [T.ICE]: '#b8e2f4',
 };
 const GROUND = { [BIOME.SAVANNA]: '#d2bb64', [BIOME.JUNGLE]: '#3f8f3a', [BIOME.DESERT]: '#ecd096', [BIOME.ICE]: '#eef4f8',
-  [BIOME.PRAIRIE]: '#a6c26a', [BIOME.CITY]: '#7fbf5c', [BIOME.FOREST]: '#2f6a2c' };
+  [BIOME.PRAIRIE]: '#a6c26a', [BIOME.CITY]: '#7fbf5c', [BIOME.FOREST]: '#2f6a2c', [BIOME.CANYON]: '#c4693d' };
 
 export function createMinimap(canvas) {
   const ctx = canvas.getContext('2d');

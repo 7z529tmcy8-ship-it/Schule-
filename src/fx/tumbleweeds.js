@@ -32,11 +32,11 @@ export function createTumbleweeds(scene, particles) {
       windA += dt * 0.02;                                     // Wind dreht langsam
       const wx = Math.sin(windA), wz = Math.cos(windA);
       spawnT -= dt;
-      if (biome === BIOME.PRAIRIE && list.length < MAX && spawnT <= 0) {
+      if ((biome === BIOME.PRAIRIE || biome === BIOME.CANYON) && list.length < MAX && spawnT <= 0) {
         spawnT = 1.2 + Math.random() * 1.5;
         const side = (Math.random() - 0.5) * 80;
         const x = player.x - wx * 45 + wz * side, z = player.z - wz * 45 - wx * side;
-        if (world.biomeAt(x, z) === BIOME.PRAIRIE && !world.blockedAt(x, z)) {
+        if ((world.biomeAt(x, z) === BIOME.PRAIRIE || world.biomeAt(x, z) === BIOME.CANYON) && !world.blockedAt(x, z)) {
           const sp = 5 + Math.random() * 5;
           list.push({ x, z, vx: wx * sp, vz: wz * sp, t: Math.random() * 10, size: 0.8 + Math.random() * 0.6, spin: 0 });
         }

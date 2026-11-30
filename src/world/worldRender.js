@@ -12,7 +12,7 @@ const GLASS = 0x35506e;
 const MARK = 0xf4f1e8;
 
 const tmp = new THREE.Color(), tmp2 = new THREE.Color();
-const BIOME_GROUND = [T.GRASS, T.GRASS, T.SAND, T.SNOW, T.GRASS, T.GRASS, T.GRASS];   // Grundboden je Welt (Savanne, Dschungel, Wüste, Eis, Prärie)
+const BIOME_GROUND = [T.GRASS, T.GRASS, T.SAND, T.SNOW, T.GRASS, T.GRASS, T.GRASS, T.SAND];   // Grundboden je Welt (Savanne, Dschungel, Wüste, Eis, Prärie)
 const blendHex = (a, b, t) => tmp.setHex(a).lerp(tmp2.setHex(b), t).getHex();
 const shade = (hex, f) => tmp.setHex(hex).multiplyScalar(f).getHex();
 
@@ -183,6 +183,8 @@ function buildGround(c) {
       q.quad(x, z - 1.9, x + TILE, z - 1.6, 0.03, 0x6a6e78); q.quad(x, z - 0.4, x + TILE, z - 0.1, 0.03, 0x6a6e78);
       q.quad(x, z + 0.9, x + TILE, z + 1.2, 0.03, 0x6a6e78); q.quad(x, z + 2.4, x + TILE, z + 2.7, 0.03, 0x6a6e78);
       for (const o of [0.5, 1.5, 2.5, 3.5]) { q.quad(x + o - 0.15, z - 2.2, x + o + 0.15, z + 0.2, 0.02, 0x6b5340); q.quad(x + o - 0.15, z + 0.6, x + o + 0.15, z + 3.0, 0.02, 0x6b5340); }
+    } else if (d.kind === 'pebbles') {              // rote Kiesel auf dem Felsboden
+      for (let n = 0; n < 4; n++) q.box(x + ((n * 37 + d.c * 100) % 7) * 0.3 - 1, 0, z + ((n * 53 + d.c * 70) % 7) * 0.3 - 1, 0.3, 0.18, 0.25, n % 2 ? 0x9a4a28 : 0xd28a5a);
     } else if (d.kind === 'wildflowers') {
       const cols = [0xffe14d, 0xffffff, 0xb36bff, 0xff8a3a];
       for (let n = 0; n < 5; n++) {
@@ -682,6 +684,49 @@ function gasstation(q, b) {
   for (const u of [-5.5, -2.5, 0.5]) P(u, 0, 8.6, 0.25, 0.9, 0.25, 0xffd21f);
 }
 
+// ---------------------------------------------------------------- Canyonland
+const STRATA_C = [0xb5552e, 0xcf7444, 0xa84a28, 0xdc8a56, 0xc0623a, 0xe29a66];
+// Tafelberg / Felsturm: steile Wände in roten Gesteinsschichten, flache Kuppe mit Bewuchs, Geröll am Fuß
+function butte(q, b) {
+  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
+  const tall = 7 + Math.floor(b.seed * 4) * 1.6, layers = Math.round(tall / 1.15);
+  let w = b.w - 0.5, d = b.d - 0.5;
+  for (let k = 0; k < layers; k++) {
+    const y = k * 1.15, inset = k > layers - 3 ? 0.35 : (k % 3 === 0 ? 0.12 : 0);
+    w -= inset; d -= inset;
+    q.box(cx + (k % 2 ? 0.08 : -0.08), y, cz, w, 1.15, d, STRATA_C[(k + Math.floor(b.seed * 6)) % STRATA_C.length]);
+  }
+  const top = layers * 1.15;
+  q.box(cx, top, cz, w + 0.1, 0.12, d + 0.1, 0xe8a27a);                                   // helle Kante
+  q.box(cx - w * 0.2, top + 0.12, cz + d * 0.15, 1.0, 0.6, 1.0, 0x6b7a3a);                  // Bewuchs oben
+  q.box(cx + w * 0.25, top + 0.12, cz - d * 0.2, 0.7, 0.45, 0.7, 0x5a6a30);
+  for (const [dx, dz, sz] of [[0.55, 0.5, 1.2], [-0.5, 0.45, 0.9], [0.45, -0.55, 1.0], [-0.55, -0.4, 0.7]])
+    q.box(cx + dx * b.w, 0, cz + dz * b.d, sz, sz * 0.6, sz * 0.9, 0xa85a36);              // Geröll
+}
+// Natürlicher Felsbogen über drei Kacheln: zwei Pfeiler, geschwungener Bogen (in Stufen), darunter frei
+function rockarch(q, b) {
+  const horiz = b.side === 0, L = horiz ? b.w : b.d;
+  const P = (a, y, len, h, col, wid = 3.0) => horiz ? q.box(b.x0 + a, y, b.z0 + 2, len, h, wid, col) : q.box(b.x0 + 2, y, b.z0 + a, wid, h, len, col);
+  for (const a of [2, L - 2]) for (let k = 0; k < 6; k++) P(a, k * 1.2, 3.0 - k * 0.12, 1.2, STRATA_C[k % STRATA_C.length], 3.0 - k * 0.1);   // Pfeiler
+  const steps = 7;
+  for (let k = 0; k < steps; k++) {                                                          // Bogen: unten breiter, oben flacher
+    const t = k / (steps - 1), y = 5.6 + Math.sin(t * Math.PI) * 1.6, a = 2.6 + t * (L - 5.2);
+    P(a, y, (L - 5.2) / (steps - 1) + 0.6, 1.4, STRATA_C[(k + 2) % STRATA_C.length], 2.6);
+  }
+  P(L / 2, 8.4, 3.4, 0.4, 0xe8a27a, 2.2);
+}
+// Blockhütte (Ranger): Rundholzwände, Vordach mit Pfosten, Steinkamin
+function cabin(q, b) {
+  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2, w = b.w - 1.6, d = b.d - 1.6;
+  for (let k = 0; k < 6; k++) q.box(cx, k * 0.45, cz, w, 0.45, d, k % 2 ? 0x7a4b2e : 0x8a5a3a);
+  q.box(cx, 0.4, cz + d / 2 + 0.02, 0.9, 1.9, 0.06, 0x3a2a1a);
+  q.box(cx + w / 3, 1.2, cz + d / 2 + 0.02, 0.8, 0.7, 0.06, 0xffd88a);
+  for (let k = 0; k < 4; k++) q.box(cx, 2.7 + k * 0.4, cz, w + 0.8 - k * (w / 4), 0.4, d + 0.8, 0x5a3a24);   // Dach
+  q.box(cx, 2.7, cz + d / 2 + 1.0, w, 0.12, 1.6, 0x5a3a24);                                  // Vordach
+  for (const sx of [-1, 1]) q.box(cx + sx * (w / 2 - 0.2), 0, cz + d / 2 + 1.6, 0.18, 2.7, 0.18, 0x6b4a2a);
+  q.box(cx - w / 2 + 0.4, 0, cz - d / 4, 0.8, 4.6, 0.8, 0x8a7d6a);                          // Kamin
+}
+
 function gardenhut(q, b) {
   const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
   const col = [0x6f9a54, 0x9a6a3a, 0x5a7aa0, 0xc9a24a][b.side];
@@ -737,7 +782,7 @@ function windmill(q, b) {
   q.box(cx + 1.4, 0, cz + 1.4, 1.6, 1.0, 1.6, 0x8a9aa8); // Wassertrog
 }
 
-const BUILD = { gasstation, altbau, villa, modern, factory, tower, station, gardenhut, farmhouse, windmill, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge };
+const BUILD = { butte, rockarch, cabin, gasstation, altbau, villa, modern, factory, tower, station, gardenhut, farmhouse, windmill, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge };
 
 // ---------------------------------------------------------------- Einzel-Hindernisse
 function obstacle(q, t) {
@@ -795,6 +840,25 @@ function obstacle(q, t) {
       q.box(x - 0.9 * s, 1.8 * s, z, 0.45 * s, 1.1 * s, 0.45 * s, 0x5aad54);
       if (t.rot > 0.6) q.box(x, 3.2 * s, z, 0.4, 0.3, 0.4, 0xff6fa0);           // Blüte
       break;
+    case 'juniper': {
+      // Wacholder: knorriger, schiefer Stamm, flache, unregelmäßige Nadelpolster
+      q.box(x, 0, z, 0.4 * s, 1.4 * s, 0.4 * s, 0x6b4a32);
+      q.box(x + 0.35 * s, 1.1 * s, z, 0.9 * s, 0.25 * s, 0.25 * s, 0x6b4a32);
+      q.box(x - 0.1 * s, 1.3 * s, z, 2.0 * s, 0.8 * s, 1.6 * s, 0x4f6a3a);
+      q.box(x + 0.6 * s, 1.9 * s, z + 0.2 * s, 1.2 * s, 0.6 * s, 1.1 * s, 0x5f7a44);
+      break;
+    }
+    case 'redrock':
+      q.box(x, 0, z, 2.2 * s, 1.0 * s, 1.9 * s, 0xb5552e);
+      q.box(x + 0.2 * s, 1.0 * s, z - 0.1 * s, 1.7 * s, 0.6 * s, 1.5 * s, 0xcf7444);
+      q.box(x - 0.2 * s, 1.6 * s, z + 0.1 * s, 1.0 * s, 0.5 * s, 0.9 * s, 0xa84a28);
+      break;
+    case 'hoodoo': {
+      // Felsnadel: schmale Säule in Schichten mit breiterem, hellem Deckstein
+      for (let k = 0; k < 5; k++) q.box(x, k * 0.9 * s, z, (1.1 - k * 0.08) * s, 0.9 * s, (1.1 - k * 0.08) * s, STRATA_C[k % STRATA_C.length]);
+      q.box(x, 4.5 * s, z, 1.5 * s, 0.6 * s, 1.4 * s, 0xd8b08a);
+      break;
+    }
     case 'rock':
       q.box(x, 0, z, 2.0 * s, 1.3 * s, 1.7 * s, 0xb07a52);
       q.box(x + 0.4 * s, 1.1 * s, z - 0.2 * s, 1.2 * s, 0.7 * s, 1.0 * s, 0xc48a5e);

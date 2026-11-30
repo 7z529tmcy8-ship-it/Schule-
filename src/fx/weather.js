@@ -10,6 +10,7 @@ const LOOK = {
   [BIOME.PRAIRIE]: { color: 0xffffff, size: 0.14, fall: 0.05, drift: 3.5, opacity: 0.5 },   // Pusteblumen-Flaum
   [BIOME.ICE]: { color: 0xffffff, size: 0.35, fall: 3.5, drift: 1.2, opacity: 0.9 },
   [BIOME.DESERT]: { color: 0xe8c48a, size: 0.22, fall: 0.3, drift: 7, opacity: 0.55 },
+  [BIOME.CANYON]: { color: 0xd98a5a, size: 0.2, fall: 0.25, drift: 6, opacity: 0.5 },     // roter Staub
   [BIOME.JUNGLE]: { color: 0xd8ff6a, size: 0.28, fall: -0.2, drift: 0.8, opacity: 0.8 },
 };
 

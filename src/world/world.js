@@ -2,7 +2,7 @@ import { generateChunk, startTile } from './chunkGen.js';
 import { mapById } from './maps.js';
 import { hannoverStart } from './hannover.js';
 import { islandStart } from './island.js';
-import { T, TILE, CHUNK, CHUNK_M, GROUND, ICE_ROAD, JUNGLE_GROUND, PRAIRIE_GROUND, BIOME } from './tiles.js';
+import { T, TILE, CHUNK, CHUNK_M, GROUND, ICE_ROAD, JUNGLE_GROUND, PRAIRIE_GROUND, CANYON_GROUND, BIOME } from './tiles.js';
 
 // Welt-Daten: erzeugt Chunks bei Bedarf und beantwortet Fragen wie
 // "Welche Kachel liegt hier?" oder "Welche Hindernisse sind in der Nähe?"
@@ -45,6 +45,7 @@ export function createWorld(seed, mapId = 'world') {
       if (t.type === T.ROAD && t.biome === BIOME.ICE) return ICE_ROAD;
       if (t.type === T.GRASS && t.biome === BIOME.JUNGLE) return JUNGLE_GROUND;
       if (t.type === T.GRASS && t.biome === BIOME.PRAIRIE) return PRAIRIE_GROUND;
+      if (t.type === T.SAND && t.biome === BIOME.CANYON) return CANYON_GROUND;
       return GROUND[t.type];
     },
     biomeAt: (x, z) => tileInfo(x, z).biome,

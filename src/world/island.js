@@ -109,7 +109,7 @@ function build(seed) {
   const NAMES = {
     [BIOME.ICE]: ['Frostheim', 'Eisbach', 'Schneekoppe'], [BIOME.DESERT]: ['Dünenstadt', 'Sandhafen', 'Glutbrunn'],
     [BIOME.JUNGLE]: ['Lianenhain', 'Mangrovia', 'Farnwinkel'], [BIOME.SAVANNA]: ['Akazienfurt', 'Steppental', 'Löwenruh'],
-    [BIOME.PRAIRIE]: ['Weizenfeld', 'Mühlbach', 'Windeck'],
+    [BIOME.PRAIRIE]: ['Weizenfeld', 'Mühlbach', 'Windeck'], [BIOME.CANYON]: ['Rotfels', 'Bogenrast', 'Schluchtenhof'],
   };
   const used = {};
   for (const t of towns) {
@@ -131,7 +131,7 @@ function bbox(pts, pad) {
 export function biomeOf(seed, gx, gz) {
   const { temp, wet } = climate(seed, gx, gz);
   if (temp < 0.3) return BIOME.ICE;
-  if (temp > 0.7) return BIOME.DESERT;
+  if (temp > 0.7) return wet < 0.47 ? BIOME.CANYON : BIOME.DESERT;
   if (wet > 0.5) return BIOME.JUNGLE;
   return temp < 0.5 ? BIOME.PRAIRIE : BIOME.SAVANNA;
 }

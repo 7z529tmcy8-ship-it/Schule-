@@ -20,9 +20,9 @@ export const T = {
 
 // Themenwelten (als Zahl pro Kachel gespeichert)
 // CITY und FOREST gibt es nur auf der Stadtkarte (Hannover-List)
-export const BIOME = { SAVANNA: 0, JUNGLE: 1, DESERT: 2, ICE: 3, PRAIRIE: 4, CITY: 5, FOREST: 6 };
-export const BIOME_KEY = ['savanna', 'jungle', 'desert', 'ice', 'prairie', 'city', 'forest'];
-export const BIOME_NAME = ['Savanne', 'Dschungel', 'Wüste', 'Eiswelt', 'Prärie', 'Stadt', 'Stadtwald'];
+export const BIOME = { SAVANNA: 0, JUNGLE: 1, DESERT: 2, ICE: 3, PRAIRIE: 4, CITY: 5, FOREST: 6, CANYON: 7 };
+export const BIOME_KEY = ['savanna', 'jungle', 'desert', 'ice', 'prairie', 'city', 'forest', 'canyon'];
+export const BIOME_NAME = ['Savanne', 'Dschungel', 'Wüste', 'Eiswelt', 'Prärie', 'Stadt', 'Stadtwald', 'Canyonland'];
 
 // Untergrund-Werte: grip = Haftung, drag = Bremswirkung, speedMul = Anteil vom Höchsttempo
 export const GROUND = {
@@ -43,6 +43,7 @@ export const GROUND = {
 export const ICE_ROAD = { grip: 0.75, drag: 1, speedMul: 1 };              // Straßen in der Eiswelt sind glatt
 export const JUNGLE_GROUND = { grip: 0.75, drag: 6, speedMul: 0.78 };     // dichter, matschiger Boden
 export const PRAIRIE_GROUND = { grip: 0.85, drag: 2.5, speedMul: 0.92 };  // kurzes Gras: fast so schnell wie die Piste
+export const CANYON_GROUND = { grip: 0.85, drag: 2.8, speedMul: 0.9 };    // harter, roter Felsboden
 
 // Bodenfarben je Welt [Ton A, Ton B] (leichtes Schachbrett)
 export const GROUND_COLOR = [
@@ -90,6 +91,12 @@ export const GROUND_COLOR = [
   },
 ];
 
+// Canyonland: rostroter Felsboden, ockerfarbene Pisten, hellere Wege
+GROUND_COLOR[BIOME.CANYON] = {
+  [T.ROAD]: [0xe2bd8f, 0xe2bd8f], [T.WALK]: [0xd29b6b, 0xcc9564], [T.LOT]: [0xb06a44, 0xb06a44],
+  [T.PLAZA]: [0xd8a878, 0xd2a170], [T.GRASS]: [0xbf6a40, 0xb8633a], [T.WATER]: [0x3f8fa8, 0x3b89a1],
+  [T.SAND]: [0xc4693d, 0xbd6237], [T.SNOW]: [0xf4f8fb, 0xe9f0f5], [T.ICE]: [0xbfe6f5, 0xb3def0], [T.RAIL]: [0x8a8580, 0x837e79],
+};
 // Tiefes Meer (nur Inselwelt), für alle Welten gleich
 for (const g of GROUND_COLOR) g[T.SEA] = [0x1f63a4, 0x1d5e9c];
 
@@ -102,4 +109,5 @@ export const ATMOSPHERE = [
   { sky: 0x9fd2f2, sun: 0xfff6e0, sunI: 2.0, hemiSky: 0xe6f6ff, hemiGround: 0x7a8a4a, hemiI: 1.15, fogNear: 140, fogFar: 280 },  // Prärie
   { sky: 0xa8cfe8, sun: 0xfff2dc, sunI: 1.9, hemiSky: 0xe8f2ff, hemiGround: 0x8a8478, hemiI: 1.15, fogNear: 130, fogFar: 260 },  // Stadt
   { sky: 0x9cc9b0, sun: 0xfff2d0, sunI: 1.6, hemiSky: 0xdff5e6, hemiGround: 0x3f5a2a, hemiI: 1.2, fogNear: 100, fogFar: 230 },   // Stadtwald
+  { sky: 0xf2b98a, sun: 0xffd6a0, sunI: 2.2, hemiSky: 0xffe6cc, hemiGround: 0x9a4a28, hemiI: 1.1, fogNear: 120, fogFar: 250 },   // Canyonland
 ];
