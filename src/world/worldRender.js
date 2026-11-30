@@ -652,10 +652,9 @@ function gasstation(q, b) {
   for (const v of [2.4, 6.6]) P(0, 5.35, v, 14.4, 0.25, 0.25, GAS.grey);                             // Querstreben
   // Zapfsäulen-Inseln: Bordstein, zwei Säulen je Insel mit Display, Schlauch, Pistole, Dachschild
   for (const u of [-3, 3]) {
-    P(u, 0, 4.5, 1.3, 0.22, 4.2, GAS.grey);
-    P(u, 0.22, 2.75, 0.5, 0.6, 0.18, 0xffd21f); P(u, 0.22, 6.25, 0.5, 0.6, 0.18, 0xffd21f);          // Anfahrschutz
+    P(u, 0, 4.5, 1.3, 0.12, 4.2, GAS.grey);                                                        // flacher Bordstein
     for (const v of [3.7, 5.3]) {
-      P(u, 0.22, v, 0.8, 1.7, 0.55, GAS.white);
+      P(u, 0.12, v, 0.8, 1.8, 0.55, GAS.white);
       P(u, 1.92, v, 0.82, 0.2, 0.57, GAS.petrol);
       P(u, 0.6, v, 0.84, 0.18, 0.6, GAS.orange);
       for (const s of [-1, 1]) {

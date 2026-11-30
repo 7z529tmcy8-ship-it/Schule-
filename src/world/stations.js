@@ -40,8 +40,8 @@ export function placeStation({ ox, oz, rand, ok, road, mark, solids, solidAt, bu
       }
     };
     solid(rect(-6.2, 6.2, 9.0, 11.7), 'building');
-    for (const u of [-3, 3]) solid(rect(u - 0.5, u + 0.5, 3.4, 5.6), 'pump');
-    for (const u of [-6.5, 6.5]) for (const v of [1.2, 7.8]) solid(rect(u - 0.3, u + 0.3, v - 0.3, v + 0.3), 'pillar');
+    // nur die vier Zapfsäulen selbst sind fest (klein); Säulen und Inselbordstein kann man durchfahren
+    for (const u of [-3, 3]) for (const v of [3.7, 5.3]) solid(rect(u - 0.4, u + 0.4, v - 0.28, v + 0.28), 'pump');
     st.zone = rect(-7, 7, 0.6, 8.6);
     buildings.push({ x0, z0, w: w * TILE, d: d * TILE, style: 'gasstation', front: f, floors: 1, color: 0, roof: 0, side: 0, seed: rand() });
     return st;
