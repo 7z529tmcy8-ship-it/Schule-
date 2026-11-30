@@ -285,72 +285,85 @@ function kullinatorModel() {
   return m;
 }
 
-// Montana Toro: extrem flacher, keilförmiger Supersportwagen (Mittelmotor) in Knallgrün, eigenes Modell.
-// ~4,5 m lang, 1,95 m breit, nur 1,15 m hoch; scharfe Kanten, Y-förmige Leuchten, große Seitenlufteinlässe.
+// Montana Toro: extrem flacher Supersportwagen (Mittelmotor) in Knallgrün, eigenes Modell.
+// Die Karosserie entsteht aus dünnen Querscheiben entlang einer Seitenlinie (Keilform in einem Bogen:
+// flache Nase → Haube und Frontscheibe in einer Linie → höchster Punkt hinter dem Fahrer → lange Motorabdeckung).
+// Runde Radläufe, schmale Kabine auf breiten Schultern, Y-Leuchten, große Seitenlufteinlässe.
 function toroModel() {
   const m = [], W = 7.8, X = W / 2, add = (...b) => m.push(b);
-  const FA = 5.4, RA = -5.2, ZF = 9.0, ZR = -8.8;
-  // ---- Unterboden aus Carbon, Seitenschweller
-  add(0, 0.45, 0, 6.8, 0.7, ZF - ZR - 0.6, 'carbon');
-  for (const s of [-1, 1]) add(s * (X - 0.15), 0.6, 0, 0.35, 0.45, 7.6, 'carbon');
-  // ---- Karosserie mit Radläufen (flach)
-  const side = (z0, z1, y0, y1) => { for (const s of [-1, 1]) add(s * (X - 0.45), y0, (z0 + z1) / 2, 0.9, y1 - y0, z1 - z0, 'body'); };
-  side(FA + 1.8, ZF - 0.4, 0.8, 2.0); side(RA + 1.8, FA - 1.8, 0.8, 2.4); side(ZR + 0.3, RA - 1.8, 0.8, 2.8);
-  for (const c of [FA, RA]) { const top = c === FA ? 2.1 : 2.9; side(c - 1.8, c - 1.3, 2.0, top); side(c + 1.3, c + 1.8, 2.0, top); side(c - 1.3, c + 1.3, 2.55, top + 0.1); }
-  add(0, 0.8, 0, 6.2, 1.5, ZF - ZR - 0.8, 'body');
-  // ---- flache Front: Bug in Stufen ansteigend zur Frontscheibe
-  for (const [y, z0, z1, w] of [[2.3, 3.0, 8.4, W - 0.6], [2.55, 3.0, 6.6, W - 1.2], [2.8, 3.0, 4.6, W - 1.8]]) add(0, y - 0.25, (z0 + z1) / 2, w, 0.25, z1 - z0, 'body');
-  for (const s of [-1, 1]) add(s * 1.5, 2.56, 6.0, 0.1, 0.05, 4.6, 'crease');      // scharfe Haubenkanten
-  // ---- breite hintere Kotflügel (Schultern) und Motorabdeckung mit Lamellen
-  for (const s of [-1, 1]) add(s * (X - 0.7), 2.8, -5.0, 1.4, 0.45, 7.0, 'body');
-  add(0, 2.8, -5.4, 5.0, 0.4, 6.2, 'body');
-  for (let k = 0; k < 6; k++) add(0, 3.2, -3.0 - k * 0.85, 4.2, 0.1, 0.4, 'carbon');   // Lamellen der Motorabdeckung
-  // ---- Kanzel: flache, stark geneigte Frontscheibe, kurzes Dach, Seitenscheiben
-  const N = 7;
-  for (let k = 0; k < N; k++) {
-    const t = k / (N - 1), y = 2.8 + k * 0.24;
-    const zf = 3.0 - t * 2.5, zr = -2.8 + t * 0.4, w = 6.2 - t * 0.8;
-    add(0, y, (zf + zr) / 2, w, 0.24, zf - zr, 'glass');
-    for (const s of [-1, 1]) {
-      add(s * (w / 2 + 0.01), y, zf - 0.25, 0.06, 0.24, 0.5, 'body');               // A-Säule in Wagenfarbe
-      add(s * (w / 2 + 0.01), y, zr + 0.7, 0.06, 0.24, 1.4, 'body');                // hinteres Seitenteil
+  const FA = 5.3, RA = -5.1, ZF = 9.0, ZR = -8.6, AXY = 1.4, ARCH = 1.62;
+  const ease = t => t * t * (3 - 2 * t), lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
+  // Höhe der Oberkante entlang des Autos (in Klötzchen über dem Boden)
+  const top = z => {
+    if (z > 4.2) return lerp(1.45, 2.3, ease((ZF - z) / (ZF - 4.2)));            // Bug → Haube
+    if (z > -0.9) return lerp(2.3, 4.45, ease((4.2 - z) / 5.1));                  // Haube → Frontscheibe → Dach
+    if (z > -2.4) return 4.45;                                                       // Dach
+    return lerp(4.4, 2.75, ease((-2.4 - z) / (-2.4 - ZR)));                         // lange Motorabdeckung
+  };
+  const shoulder = z => lerp(2.25, 2.95, (3.0 - z) / 11.6);                           // Gürtellinie steigt nach hinten
+  const wLow = z => W - Math.max(0, z - 6) * 0.38 - Math.max(0, -7.2 - z) * 0.45;     // spitze Nase, eingezogenes Heck
+  const cabin = z => z < 3.4 && z > -2.9;
+  const D = 0.45;
+  // Scheiben überlappen leicht (D × 1,5), damit zwischen ihnen keine Haarrisse sichtbar sind
+  for (let z = ZR + D / 2; z < ZF; z += D) {
+    const t = top(z), sh = Math.min(t, shoulder(z)), w = wLow(z);
+    // runde Radläufe: außen bleibt über dem Rad nur der Teil oberhalb des Bogens
+    let arch = 0;
+    for (const c of [FA, RA]) { const d = Math.abs(z - c); if (d < ARCH) arch = Math.max(arch, AXY + Math.sqrt(ARCH * ARCH - d * d)); }
+    if (arch) {
+      add(0, 0.75, z, 5.5, sh - 0.75, D * 1.5, 'skin');                                        // Mitte zwischen den Rädern
+      for (const s of [-1, 1]) add(s * (w / 2 - 0.55 / 2 - 0.0), Math.min(arch, sh - 0.05), z, 0.55, sh - Math.min(arch, sh - 0.05), D * 1.5, 'skin');
+      for (const s of [-1, 1]) add(s * (w / 2 - 0.05), Math.min(arch, sh - 0.12) - 0.08, z, 0.1, 0.1, D * 1.5, 'carbon');   // Radlauf-Kante
+    } else add(0, 0.75, z, w, sh - 0.75, D * 1.5, 'skin');
+    if (t > sh + 0.02) {
+      if (cabin(z)) {
+        const wg = lerp(5.9, 4.9, (t - 2.5) / 2.0);
+        add(0, sh, z, wg, t - sh, D * 1.5, 'pane');                                           // Scheiben
+        if (z > -2.5 && z < 0.9) add(0, t - 0.14, z, wg + 0.06, 0.16, D * 1.5, 'skin');      // Dach
+        for (const s of [-1, 1]) if (z > 0.6 || z < -2.2) add(s * (wg / 2 + 0.02), sh, z, 0.06, t - sh, D * 1.5, 'skin');   // A-/C-Säule
+      } else {
+        add(0, sh, z, lerp(6.6, 5.2, (-3 - z) / 5.6), t - sh, D * 1.5, 'skin');               // Motorabdeckung
+      }
     }
   }
-  add(0, 4.45, -1.0, 5.2, 0.15, 3.4, 'body');                                         // Dach
-  add(0, 4.25, -3.0, 4.4, 0.2, 0.6, 'carbon');                                        // Lufthutze hinter dem Dach
-  // ---- Seiten: große Lufteinlässe vor den Hinterrädern, Türfuge, Spiegel
+  // ---- Details auf der Oberseite
+  for (const s of [-1, 1]) add(s * 1.6, top(6.2) + 0.01, 6.3, 0.1, 0.05, 3.6, 'crease');           // Haubenkanten
+  for (let k = 0; k < 7; k++) { const z = -3.3 - k * 0.7; add(0, top(z) + 0.01, z, 3.6, 0.08, 0.32, 'carbon'); }   // Lamellen Motorabdeckung
+  add(0, top(-2.7) - 0.05, -2.7, 3.4, 0.25, 0.5, 'carbon');                                      // Lufthutze hinter dem Dach
+  // ---- Unterboden, Schweller
+  add(0, 0.4, 0, 6.6, 0.4, ZF - ZR - 0.8, 'carbon');
+  for (const s of [-1, 1]) add(s * (X - 0.1), 0.55, 0, 0.3, 0.35, (FA - RA) - 3.4, 'carbon');
+  // ---- Seiten: große, nach hinten schräge Lufteinlässe vor den Hinterrädern, Türfuge, Spiegel
   for (const s of [-1, 1]) {
-    for (let k = 0; k < 4; k++) add(s * (X + 0.02), 1.3 + k * 0.35, -2.2 - k * 0.15, 0.06, 0.35, 2.2 - k * 0.35, 'intake');
-    add(s * (X + 0.01), 0.9, 2.2, 0.04, 1.6, 0.07, 'shut');
-    add(s * (X + 0.01), 2.35, -0.6, 0.04, 0.06, 5.6, 'crease');                     // Schulterlinie
-    add(s * 3.9, 3.1, 2.0, 0.5, 0.12, 0.12, 'carbon');                               // Spiegelarm
-    add(s * 4.2, 3.0, 2.0, 0.55, 0.4, 0.8, 'body');                                 // Spiegel
+    for (let k = 0; k < 5; k++) add(s * (X + 0.02), 1.0 + k * 0.3, -2.05 - k * 0.22, 0.06, 0.3, 1.5 - k * 0.22, 'intake');
+    add(s * (X + 0.01), 0.85, 2.3, 0.04, 1.5, 0.07, 'shut');
+    add(s * (X + 0.01), 1.95, -0.2, 0.04, 0.06, 5.0, 'crease');                                  // scharfe Seitenkante
+    add(s * 3.35, shoulder(2.0) + 0.3, 2.0, 0.6, 0.1, 0.1, 'carbon');                             // Spiegelarm
+    add(s * 3.75, shoulder(2.0) + 0.2, 2.0, 0.55, 0.38, 0.75, 'body');                           // Spiegel
   }
-  // ---- Front: Y-förmige Scheinwerfer, drei große schwarze Lufteinlässe, Carbon-Splitter
+  // ---- Front: Y-Scheinwerfer auf der Haubenkante, drei schwarze Einlässe, Carbon-Splitter
   for (const s of [-1, 1]) {
-    add(s * 2.85, 1.85, ZF - 0.5, 1.6, 0.3, 0.35, 'carbon');                          // Scheinwerfergehäuse
-    add(s * 2.7, 1.95, ZF - 0.32, 1.2, 0.12, 0.05, 'light');                          // Y: oberer Strich
-    add(s * 3.3, 1.75, ZF - 0.36, 0.5, 0.12, 0.05, 'light');                          // Y: unterer Strich
-    add(s * 2.5, 1.75, ZF - 0.34, 0.12, 0.25, 0.05, 'drl');
-    add(s * 2.6, 0.85, ZF + 0.02, 1.9, 0.75, 0.12, 'intake');                         // seitliche Einlässe
-    add(s * 2.6, 1.55, ZF + 0.02, 1.4, 0.12, 0.14, 'body');
+    add(s * 2.55, top(8.1) - 0.05, 8.1, 1.6, 0.12, 0.8, 'carbon');                               // Scheinwerferfeld
+    add(s * 2.45, top(8.1) + 0.06, 8.25, 1.25, 0.04, 0.1, 'light');                              // Y: Querstrich
+    add(s * 3.0, top(8.1) + 0.06, 7.95, 0.1, 0.04, 0.5, 'light');                                // Y: Schenkel
+    add(s * 2.1, top(8.1) + 0.06, 7.95, 0.1, 0.04, 0.5, 'drl');
+    add(s * 2.35, 0.6, ZF - 0.25, 1.8, 0.7, 0.3, 'intake');
   }
-  add(0, 0.85, ZF + 0.02, 2.4, 0.6, 0.12, 'intake');                                 // mittlerer Einlass
-  add(0, 0.45, ZF + 0.25, W - 0.4, 0.15, 0.6, 'carbon');                             // Splitter
-  add(0, 1.25, ZF + 0.03, 0.5, 0.35, 0.05, 'badge');                                 // Wappen
-  // ---- Heck: schwarze Heckblende, Y-Rückleuchten, Doppelauspuff mittig, Diffusor, Abrisskante
-  add(0, 1.0, ZR + 0.1, W - 0.6, 1.9, 0.2, 'carbon');
+  add(0, 0.6, ZF - 0.05, 2.0, 0.55, 0.15, 'intake');
+  add(0, 0.35, ZF + 0.15, W - 1.2, 0.12, 0.6, 'carbon');                                         // Splitter
+  add(0, 1.2, ZF + 0.02, 0.45, 0.3, 0.05, 'badge');
+  // ---- Heck: schwarze Blende, Y-Rückleuchten, Endrohre mittig, Diffusor, Abrisskante
+  add(0, 0.9, ZR - 0.02, W - 1.4, 1.7, 0.15, 'carbon');
   for (const s of [-1, 1]) {
-    add(s * 2.7, 2.35, ZR - 0.02, 1.8, 0.14, 0.06, 'rear');                           // Y: Querstrich
-    add(s * 3.3, 2.05, ZR - 0.02, 0.14, 0.45, 0.06, 'rear');
-    add(s * 2.2, 2.05, ZR - 0.02, 0.6, 0.12, 0.06, 'rear');
-    add(s * (X + 0.02), 2.3, ZR + 0.6, 0.06, 0.25, 1.0, 'rear');
+    add(s * 2.6, 2.3, ZR - 0.08, 1.7, 0.13, 0.06, 'rear');
+    add(s * 3.15, 2.0, ZR - 0.08, 0.13, 0.4, 0.06, 'rear');
+    add(s * 2.1, 2.0, ZR - 0.08, 0.6, 0.11, 0.06, 'rear');
+    add(s * 0.55, 1.35, ZR - 0.12, 0.6, 0.5, 0.3, 'chrome');
   }
-  for (const s of [-1, 1]) add(s * 0.6, 1.45, ZR - 0.06, 0.6, 0.55, 0.3, 'chrome');  // Endrohre
-  add(0, 0.45, ZR - 0.15, W - 1.2, 0.5, 0.5, 'carbon');                              // Diffusor
-  for (let k = -2; k <= 2; k++) add(k * 1.1, 0.5, ZR - 0.35, 0.08, 0.4, 0.4, 'carbon');
-  add(0, 3.2, ZR + 0.25, W - 1.0, 0.15, 0.6, 'body');                                // Abrisskante
-  add(0, 2.4, ZR - 0.05, 0.7, 0.2, 0.04, 'badge');
+  add(0, 0.4, ZR - 0.2, W - 1.8, 0.5, 0.5, 'carbon');
+  for (let k = -2; k <= 2; k++) add(k * 1.0, 0.42, ZR - 0.4, 0.08, 0.42, 0.4, 'carbon');
+  add(0, top(ZR + 0.3), ZR + 0.3, W - 1.8, 0.12, 0.5, 'body');                                  // Abrisskante
+  add(0, 2.55, ZR - 0.09, 0.6, 0.18, 0.04, 'badge');
   return m;
 }
 
@@ -875,10 +888,10 @@ export const GARAGE_CARS = {
   toro: {
     name: 'Montana Toro', tier: 'legendary', desc: 'Knallgrüner Supersportwagen, flach wie eine Flunder: extrem schnell, enorme Beschleunigung.',
     vMax: 31, accel: 28, turnRate: 3.6, grip: 6.2, drag: 0.08, mass: 1.0, hp: 95, ...two(0.95, 1.1),
-    palette: { ...BASE_PAL, body: 0x7ee81f, carbon: 0x1a1c20, crease: 0x6acb14, intake: 0x111316, glass: 0x1b242c,
+    palette: { ...BASE_PAL, body: 0x7ee81f, skin: 0x7ee81f, pane: 0x1b242c, carbon: 0x1a1c20, crease: 0x6acb14, intake: 0x111316, glass: 0x1b242c,
       shut: 0x4c8f14, badge: 0xd4a72c, drl: 0xffffff, rim: 0x2a2d33, tire: 0x17171b, chrome: 0xb8bec6 },
     model: toroModel(),
-    wheels: { ...wheels4(3.85, 5.4, -5.2, [1.8, 2.8, 2.8]), spokes: 5, slick: true },
+    wheels: { ...wheels4(3.75, 5.3, -5.1, [1.8, 2.8, 2.8]), spokes: 5, slick: true },
   },
 
   maibax: {
