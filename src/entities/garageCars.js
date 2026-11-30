@@ -139,39 +139,65 @@ function maibaxModel() {
 }
 
 // Straßenbahn im Stil der grünen Hannoveraner Stadtbahn (zwei Wagen mit Gelenk, Führerstand an beiden Enden).
-// Ohne Schienen: fährt wie ein Auto, auf extra großen Rädern. +z = vorne, Gelenk bei z = 0.
+// Ohne Schienen: fährt wie ein Auto, auf großen Rädern. +z = vorne, Gelenk bei z = 0.
 function tramModel() {
-  const m = [], add = (...b) => m.push(b), W = 8.4, X = W / 2;
+  const m = [], W = 8.4, X = W / 2, Y = -0.5;          // Y: ganzes Modell etwas tiefer (kleinere Räder)
+  const add = (x, y, z, w, h, d, c) => m.push([x, y + Y, z, w, h, d, c]);
   for (const [zc, isFront] of [[9, true], [-9, false]]) {
     const z0 = zc - 8, z1 = zc + 8;
-    add(0, 2.0, zc, W - 0.6, 0.8, 15.6, 'skirt');                                  // Unterbau
-    add(0, 2.8, zc, W, 4.2, 16, 'body');                                            // Wagenkasten
-    add(0, 7.0, zc, W - 0.4, 0.5, 15.6, 'roof');                                    // Dach
+    // Wagenkasten: dunkle Schürze unten, grüner Kasten, Regenrinne, helles Dach
+    add(0, 2.0, zc, W - 0.5, 0.8, 15.6, 'skirt');
+    add(0, 2.8, zc, W, 4.3, 16, 'body');
+    add(0, 7.1, zc, W - 0.3, 0.45, 15.7, 'roof');
     for (const s of [-1, 1]) {
-      add(s * (X + 0.02), 4.3, zc, 0.06, 0.28, 16, 'stripe');                       // heller Zierstreifen
-      add(s * (X + 0.02), 4.75, zc, 0.06, 1.95, 15.2, 'glass');                     // Fensterband
-      for (let p = z0 + 1.6; p < z1 - 1; p += 2.6) add(s * (X + 0.04), 4.75, p, 0.06, 1.95, 0.32, 'body');   // Fensterholme
-      for (const dz of [-4.2, 4.2]) {                                               // Doppeltüren
-        add(s * (X + 0.05), 2.85, zc + dz, 0.06, 3.95, 2.1, 'door');
-        add(s * (X + 0.07), 3.05, zc + dz, 0.05, 3.6, 0.08, 'skirt');
+      add(s * (X + 0.02), 2.8, zc, 0.06, 0.35, 16, 'skirt');                        // dunkle Sockelleiste
+      add(s * (X + 0.03), 7.05, zc, 0.08, 0.12, 16, 'skirt');                       // Regenrinne
+      add(s * (X + 0.02), 4.35, zc, 0.06, 0.22, 16, 'stripe');                      // heller Zierstreifen
+      // Fenster: einzelne große Scheiben mit schwarzen Rahmen (zwischen den Türen)
+      add(s * (X + 0.02), 4.75, zc, 0.06, 2.05, 15.4, 'frame');
+      for (let p = z0 + 1.7; p < z1 - 1.2; p += 2.45) add(s * (X + 0.04), 4.9, p, 0.05, 1.75, 1.95, 'glass');
+      // Schwenkschiebetüren: zwei je Wagenseite, oben verglast, mit Trittstufe und Türlicht
+      for (const dz of [-4.0, 4.0]) {
+        add(s * (X + 0.05), 2.85, zc + dz, 0.06, 4.05, 2.3, 'door');
+        for (const h of [-0.55, 0.55]) add(s * (X + 0.08), 4.75, zc + dz + h, 0.04, 1.9, 0.85, 'glass');
+        add(s * (X + 0.09), 2.95, zc + dz, 0.04, 3.85, 0.08, 'skirt');            // Mittelfuge
+        add(s * (X + 0.2), 2.4, zc + dz, 0.4, 0.15, 2.3, 'skirt');                  // Trittstufe
+        add(s * (X + 0.08), 6.95, zc + dz, 0.05, 0.12, 0.5, 'drl');                 // Türlicht
       }
+      // Radkästen: dunkle Aussparung über den Drehgestellen
+      for (const bz of [zc - 4.4 * (isFront ? -1 : 1), zc + 4.4 * (isFront ? -1 : 1)]) add(s * (X + 0.03), 2.0, bz, 0.06, 2.0, 3.6, 'skirt');
     }
-    // Führerstand: dunkle Front, große Frontscheibe, Lichter, orangefarbene Zielanzeige
+    // Führerstand: leicht geneigte Frontscheibe (in Stufen), dunkle Maske, Lichter, Zielanzeige mit Liniennummer
     const e = isFront ? z1 : z0, d = isFront ? 1 : -1;
-    add(0, 2.8, e + d * 0.12, W - 0.2, 4.2, 0.25, 'mask');
-    add(0, 4.3, e + d * 0.27, W - 1.4, 2.4, 0.08, 'glass');
-    add(0, 6.25, e + d * 0.27, 4.2, 0.55, 0.06, 'display');
-    for (const s of [-1, 1]) add(s * 2.9, 3.15, e + d * 0.28, 1.1, 0.5, 0.06, isFront ? 'light' : 'rear');
-    add(0, 2.0, e + d * 0.3, W - 0.4, 0.9, 0.3, 'bumper');
-    // Dachaufbauten
-    add(0, 7.5, zc - d * 3, 4.6, 0.7, 4.0, 'roofbox');
+    add(0, 2.8, e + d * 0.1, W - 0.2, 4.3, 0.2, 'mask');
+    for (let k = 0; k < 4; k++) add(0, 4.2 + k * 0.55, e + d * (0.3 - k * 0.07), W - 1.2 - k * 0.1, 0.55, 0.1, 'glass');   // geneigte Scheibe
+    add(0, 4.2, e + d * 0.36, 0.25, 2.2, 0.06, 'mask');                             // Mittelsteg
+    add(-1.6, 5.2, e + d * 0.38, 0.08, 1.2, 0.04, 'skirt'); add(1.6, 5.2, e + d * 0.38, 0.08, 1.2, 0.04, 'skirt');   // Scheibenwischer
+    add(0.8, 6.45, e + d * 0.24, 4.6, 0.55, 0.06, 'display');                       // Zielanzeige
+    add(-2.4, 6.45, e + d * 0.24, 1.2, 0.55, 0.06, 'display2');                     // Liniennummer
+    for (const sx of [-1, 1]) {
+      add(sx * 3.0, 3.1, e + d * 0.24, 1.2, 0.45, 0.06, isFront ? 'light' : 'rear');
+      add(sx * 3.0, 3.7, e + d * 0.24, 0.6, 0.25, 0.06, isFront ? 'rear' : 'light');   // kleine Zweitleuchte
+      add(sx * (X + 0.35), 5.4, e - d * 0.6, 0.7, 0.9, 0.3, 'mask');                   // Außenspiegel
+      add(sx * (X + 0.15), 5.6, e - d * 0.6, 0.35, 0.12, 0.12, 'skirt');
+    }
+    add(0, 2.0, e + d * 0.3, W - 0.6, 0.8, 0.35, 'bumper');                         // Rammschutz
+    add(0, 2.2, e + d * 0.6, 1.0, 0.6, 0.6, 'skirt');                               // Kupplung
+    // Dachaufbauten: Klimagerät, Widerstände
+    add(0, 7.55, zc - d * 3.2, 4.4, 0.75, 3.6, 'roofbox');
+    add(0, 8.3, zc - d * 3.2, 3.6, 0.15, 2.8, 'pant');
+    add(0, 7.55, zc + d * 2.2, 3.0, 0.45, 2.2, 'roofbox');
   }
-  // Stromabnehmer (Pantograf) auf dem vorderen Wagen
-  add(0, 7.5, 10.5, 3.0, 0.3, 3.0, 'pant'); add(0, 7.8, 9.8, 0.25, 1.8, 0.25, 'pant');
-  add(0, 9.4, 10.6, 0.25, 0.25, 1.8, 'pant'); add(0, 9.65, 11.4, 3.6, 0.15, 0.4, 'pant');
-  // Gelenk mit Faltenbalg
-  add(0, 2.6, 0, 7.4, 4.6, 2.4, 'bellows');
-  for (let k = -1; k <= 1; k++) add(0, 2.6, k * 0.6, 7.6, 4.6, 0.12, 'skirt');
+  // Stromabnehmer (Scherenform) auf dem vorderen Wagen
+  add(0, 7.55, 10.8, 3.2, 0.3, 3.0, 'pant');
+  for (const sx of [-0.9, 0.9]) add(sx, 7.85, 10.8, 0.2, 0.5, 0.2, 'insul');       // Isolatoren
+  add(0, 8.3, 10.2, 0.2, 1.4, 0.2, 'pant'); add(0, 8.3, 11.4, 0.2, 1.4, 0.2, 'pant');
+  add(0, 9.6, 10.8, 0.2, 0.2, 1.4, 'pant');
+  add(0, 9.8, 10.8, 3.8, 0.14, 0.45, 'pant');                                        // Schleifleiste
+  // Gelenk mit Faltenbalg (Falten als Rippen)
+  add(0, 2.6, 0, 7.4, 4.7, 2.4, 'bellows');
+  for (let k = -1; k <= 1; k++) add(0, 2.6, k * 0.6, 7.6, 4.7, 0.12, 'skirt');
+  add(0, 7.1, 0, 7.0, 0.3, 2.4, 'bellows');
   return m;
 }
 
@@ -672,15 +698,15 @@ export const GARAGE_CARS = {
   },
 
   stadtbahn: {
-    name: 'Grüne Stadtbahn', tier: 'epic', desc: 'Zwei Wagen mit Gelenk, ohne Schienen auf XXL-Rädern: riesig, schwer und kaum aufzuhalten.',
+    name: 'Grüne Stadtbahn', tier: 'epic', desc: 'Zwei Wagen mit Gelenk, ohne Schienen auf großen Rädern: riesig, schwer und kaum aufzuhalten.',
     vMax: 22, accel: 13, turnRate: 2.3, grip: 6.5, drag: 0.08, mass: 3.2, hp: 260, ramPower: 1.9,
     circles: [[0, 3.3], [0, 1.1], [0, -1.1], [0, -3.3]], circleRadius: 1.15,
     articulated: { joint: 0 },
-    palette: { ...BASE_PAL, body: 0x7fb33a, roof: 0xdfe3df, stripe: 0xf2f4ee, glass: 0x1e2a32, skirt: 0x3a3f45, door: 0x2f3a40,
-      mask: 0x1f2428, display: 0xffa21f, bumper: 0x3a3f45, roofbox: 0xc4cac6, pant: 0x4a4f56, bellows: 0x2a2d31,
-      tire: 0x1a1a1e, rim: 0xc9ced6 },
+    palette: { ...BASE_PAL, body: 0x8cc23f, roof: 0xdfe3df, stripe: 0xf2f4ee, glass: 0x34505f, skirt: 0x3a3f45, door: 0x2f3a40,
+      mask: 0x1f2428, display: 0xffa21f, display2: 0xffa21f, bumper: 0x3a3f45, roofbox: 0xc4cac6, pant: 0x4a4f56, bellows: 0x2a2d31,
+      frame: 0x15191d, insul: 0xa8512f, tire: 0x1a1a1e, rim: 0xc9ced6 },
     model: tramModel(),
-    wheels: { size: [2.2, 4.4, 4.4], steerFrom: 8, positions: [[-4.7, 13.4], [4.7, 13.4], [-4.7, 4.6], [4.7, 4.6], [-4.7, -4.6], [4.7, -4.6], [-4.7, -13.4], [4.7, -13.4]] },
+    wheels: { size: [1.7, 3.4, 3.4], steerFrom: 8, positions: [[-4.45, 13.4], [4.45, 13.4], [-4.45, 4.6], [4.45, 4.6], [-4.45, -4.6], [4.45, -4.6], [-4.45, -13.4], [4.45, -13.4]] },
   },
 
   maibax: {
