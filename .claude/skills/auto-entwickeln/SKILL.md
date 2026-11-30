@@ -33,6 +33,15 @@ Vor dem Bauen eine kurze Liste: Name, Art/Vorbild, Seltenheit, Farbe, Licht/Beso
 offene Punkte. Bei Foto: erst die erkennbaren Merkmale nach Bereichen aufzählen (Form, Front, Seite, Heck),
 dann direkt bauen.
 
+## Konturen zuerst (wichtig, Nutzer achtet darauf)
+Vor dem Code die **Silhouette** aus dem Foto ablesen und aufschreiben, nicht nur Details:
+- Seitenlinie: Wo beginnt die Frontscheibe (über welchem Rad-Teil)? Ist das Dach ein Bogen oder flach? Wie fällt das Heck?
+- Querschnitt: Wie schmal ist die Kabine im Vergleich zu den Schultern? Stehen Kotflügel höher als die Haube (Mulde)?
+- Front von vorn: Wo sitzen die Scheinwerfer (auf den Kotflügeln, in einer Maske)? Wie tief ist die Nase?
+- Heck: Hüfte überm Hinterrad? Wo sitzt das Leuchtband (unter der Abrisskante)?
+Nach dem ersten Rendern die drei Ansichten gezielt mit dem Foto vergleichen (Kontur für Kontur) und erst dann zeigen.
+Scheinwerfer als **geschlossene** Flächen bauen, nicht aus einzeln versetzten Klötzen (wirkt verstreut).
+
 ## Bauen und prüfen
 Ab hier gilt der Skill **auto-bauen** (Modell, Farbschlüssel, Rendern, Entwickler-Test, Kartentest, README,
 Commit, Push). Erfahrungen:
