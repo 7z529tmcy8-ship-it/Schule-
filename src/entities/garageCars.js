@@ -85,7 +85,12 @@ function maibaxModel() {
   add(0, 1.0, ZR + 0.15, W - 0.4, 2.4, 0.3, 'lower');                                // Heckschürze
   // ---- dunkle Oberseite: Schulter, Motorhaube, Kofferraumdeckel
   add(0, 3.4, -0.1, W, 0.5, ZF - ZR - 0.5, 'body');
-  add(0, 3.9, 6.6, W - 0.3, 0.12, 8.0, 'body');                                      // leicht gewölbte Haube
+  // Motorhaube wie beim Vorbild: lang, glänzend schwarz, erhöhte Mitte mit Chromleiste, seitlich abfallende Kanten
+  add(0, 3.9, 6.6, W - 0.3, 0.12, 8.0, 'body');
+  add(0, 4.02, 6.5, 3.0, 0.12, 7.6, 'body');                                          // erhöhte Mitte („Powerdome“)
+  for (const s of [-1, 1]) add(s * 1.55, 4.0, 6.5, 0.12, 0.1, 7.6, 'hoodline');      // Kanten der Erhöhung
+  add(0, 4.14, 6.4, 0.16, 0.08, 7.3, 'chrome');                                       // Chromleiste in der Mitte
+  for (const s of [-1, 1]) add(s * (X - 0.25), 3.95, 6.6, 0.3, 0.08, 7.8, 'hoodline');   // Glanzkante am Haubenrand
   add(0, 3.9, -9.2, W - 0.5, 0.1, 2.4, 'body');
   for (const s of [-1, 1]) add(s * (X + 0.02), 3.36, -0.1, 0.06, 0.09, ZF - ZR - 1.2, 'chrome');   // Chrom-Zierlinie an der Farbgrenze
   // ---- Fahrgastraum: Scheiben in Stufen (schräge Front- und Heckscheibe), Dach leicht eingezogen
@@ -107,7 +112,8 @@ function maibaxModel() {
     add(s * 3.43, 5.86, -1.75, 0.07, 0.1, 7.4, 'chrome');                            // Chromleiste am Dachrand
     add(s * 4.15, 4.0, 3.7, 0.6, 0.45, 0.85, 'body');                                // Außenspiegel
     add(s * 4.46, 4.05, 3.85, 0.04, 0.3, 0.4, 'blink');                              // Blinker im Spiegel
-    for (const z of [4.6, -1.1, -5.9]) add(s * (X + 0.01), 1.1, z, 0.04, 2.25, 0.07, 'shut');   // Türfugen
+    for (const z of [4.1, -1.1, -5.9]) add(s * (X + 0.01), 1.1, z, 0.04, 2.25, 0.07, 'shut');   // Türfugen
+    for (const dy of [0, 0.22, 0.44]) add(s * (X + 0.04), 2.55 + dy, 4.55 - dy * 0.3, 0.05, 0.1, 0.75, 'chrome');   // Chrom-Kiemen am Kotflügel
     for (const z of [1.6, -3.4]) add(s * (X + 0.03), 3.0, z, 0.05, 0.16, 0.85, 'chrome');      // bündige Türgriffe
     add(s * (X + 0.02), 1.05, -0.1, 0.05, 0.14, 11.6, 'chrome');                    // Chromleiste unten
   }
@@ -714,8 +720,8 @@ export const GARAGE_CARS = {
     vMax: 27, accel: 21, turnRate: 2.9, grip: 6.2, drag: 0.08, mass: 2.0, hp: 220, coinMul: 1.25,
     circles: [[0, 1.6], [0, 0], [0, -1.6]], circleRadius: 1.0,
     // Zweifarbig wie das Vorbild: oben (Haube, Schulter, Dach) sehr dunkles Grün-Grau, Seiten und Front Weiß-Silber
-    palette: { ...BASE_PAL, body: 0x26332f, roof: 0x222d29, lower: 0xe3e5e8, rim: 0xe9edf2, chrome: 0xe4e8ee,
-      bumper: 0xe3e5e8, grille: 0x15181c, shut: 0xa9aeb5, drl: 0xffffff, blink: 0xffa02a, glass: 0x2e3b47 },
+    palette: { ...BASE_PAL, body: 0x15171b, roof: 0x121418, hoodline: 0x2c3036, lower: 0xf4f5f7, rim: 0xe9edf2, chrome: 0xe4e8ee,
+      bumper: 0xf4f5f7, grille: 0x15181c, shut: 0xa9aeb5, drl: 0xffffff, blink: 0xffa02a, glass: 0x2e3b47 },
     model: maibaxModel(),
     wheels: { ...wheels4(3.85, 6.9, -6.7, [1.5, 2.9, 2.9]), spokes: 9, slick: true },   // viele feine Speichen, glatte Straßenreifen
   },
