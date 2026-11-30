@@ -20,6 +20,12 @@ const lineEW = (seed, m, gx) => m * SP + (isCorso(m) ? Math.sin(gx / 110 + m * 2
 const piazzaAt = (seed, a, b) => { const r = mulberry32(hash(seed ^ 0x9a22, a, b))(); return r < 0.3 ? 2 : r < 0.6 ? 1 : 0; };
 const PIAZZA_R = 7.5;
 
+// Stadion nahe am Start (eigener Entwurf): ovales Rund zwischen zwei Corsi. e = normierter Abstand zur Außenkante der Ränge.
+//   e < 0,62 Spielfeld (schneller Rasen) · < 0,76 rote Laufbahn · < 1 Ränge (fest, außer 4 Tunnel-Einfahrten) · < 1,22 Vorplatz
+export const STADIUM = { x: 24, z: 24, a: 17, b: 14 };
+const stadiumE = (gx, gz) => Math.hypot((gx - STADIUM.x) / STADIUM.a, (gz - STADIUM.z) / STADIUM.b);
+const PITCH = { hx: 8, hz: 5.2 };                                // halbe Spielfeldlänge/-breite (Kacheln)
+
 export function rioneStart(seed) {
   const gz = 6, gx = lineNS(seed, 0, gz) + 1.4;                   // rechte Spur des Corso 0, Blick nach Norden
   return { x: gx * TILE, z: gz * TILE, yaw: 0 };
@@ -28,6 +34,18 @@ export function rioneStart(seed) {
 // Was liegt auf der Kachel (ohne Häuser)? → { type, road?: 'corso'|'street'|'alley'|'piazza', mid?, race? }
 function classify(seed, gx, gz) {
   const px = gx + 0.5, pz = gz + 0.5;
+  // Stadion
+  const se = stadiumE(px, pz);
+  if (se < 1.22) {
+    if (se < 0.62) return { type: T.GRASS, stadium: 'field', se };
+    if (se < 0.76) return { type: T.PLAZA, stadium: 'track', se };
+    if (se < 1.0) {
+      const th = Math.atan2((pz - STADIUM.z) / STADIUM.b, (px - STADIUM.x) / STADIUM.a);
+      const gate = Math.min(...[0, Math.PI / 2, Math.PI, -Math.PI / 2, -Math.PI].map(t => Math.abs(th - t))) < 0.1;
+      return gate ? { type: T.ROAD, stadium: 'gate', se } : { type: T.LOT, stadium: 'stand', se, th };
+    }
+    return { type: T.PLAZA, stadium: 'concourse', se };
+  }
   // Piazze an Corso-Kreuzungen
   const ma = Math.round(px / (SP * 3)), mb = Math.round(pz / (SP * 3));
   const p = piazzaAt(seed, ma, mb);
@@ -84,6 +102,7 @@ export function generateRioneChunk(seed, cx, cz) {
   const zone = new Array(N);
   for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
     const c = cls(i, j), k = at(i, j);
+    if (c.stadium) { tiles[k] = c.type; zone[k] = 'stadium'; continue; }
     if (!c.block) { tiles[k] = c.type; zone[k] = c.road; continue; }
     const [d, f] = near(i, j);
     zone[k] = d <= 3 ? 'front' : 'court';
@@ -127,6 +146,46 @@ export function generateRioneChunk(seed, cx, cz) {
     for (let a = 0; a < w; a++) for (let c = 0; c < d; c++) { tiles[at(i + a, j + c)] = T.LOT; solidAt[at(i + a, j + c)] = id; }
   }
 
+  // Stadion: Ränge (je Kachel ansteigend, fest), Dach über den oberen Rängen, Flutlichtmasten, Spielfeld mit Linien und Toren
+  const paint = new Uint32Array(N);                               // feste Bodenfarbe je Kachel (0 = normal)
+  const stand = [];
+  for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
+    const k = at(i, j), c = cls(i, j);
+    if (!c.stadium) continue;
+    const x0 = (ox + i) * TILE, z0 = (oz + j) * TILE;
+    if (c.stadium === 'field') tileBiome[k] = tileBiome2[k] = BIOME.GOLF;          // gemähter Rasen (schnell)
+    if (c.stadium === 'track') paint[k] = (i + j) & 1 ? 0xa8513a : 0xb05a40;
+    if (c.stadium === 'concourse') paint[k] = (i + j) & 1 ? 0x9a948a : 0x948e84;
+    if (c.stadium === 'gate') paint[k] = 0x3a3c40;
+    if (c.stadium === 'stand') {
+      const t = (c.se - 0.76) / 0.24;                             // 0 = unten innen, 1 = oben außen
+      solidAt[k] = addSolid(x0, x0 + TILE, z0, z0 + TILE, 'stand');
+      const gx = ox + i + 0.5, gz = oz + j + 0.5;
+      const out = ['s', 'n', 'w', 'e'].filter((s, n) => stadiumE(gx + [0, 0, -1, 1][n], gz + [-1, 1, 0, 0][n]) >= 1).join('');
+      const dl = Math.hypot(STADIUM.x - gx, STADIUM.z - gz);
+      stand.push({ x: x0 + TILE / 2, z: z0 + TILE / 2, h: 1.5 + t * 15, row: Math.floor(t * 6), roof: t > 0.55 || !!out, outer: t > 0.86 || !!out,
+        out, dx: (STADIUM.x - gx) / dl, dz: (STADIUM.z - gz) / dl, truss: (ox + i + oz + j) % 3 === 0 });
+    }
+  }
+  if (stand.length) buildings.push({ style: 'stands', parts: stand, x0: ox * TILE, z0: oz * TILE, w: 0, d: 0, seed: 0 });
+  const inChunk = (gx, gz) => gx >= ox && gx < ox + CHUNK && gz >= oz && gz < oz + CHUNK;
+  // Spielfeldlinien (je Linie im Chunk ihres Anfangspunkts)
+  const { x: SX, z: SZ } = STADIUM, { hx, hz } = PITCH;
+  const lines = [[-hx, -hz, hx, -hz], [-hx, hz, hx, hz], [-hx, -hz, -hx, hz], [hx, -hz, hx, hz], [0, -hz, 0, hz]];
+  for (const s of [-1, 1]) lines.push([s * hx, -3.2, s * (hx - 2.6), -3.2], [s * (hx - 2.6), -3.2, s * (hx - 2.6), 3.2], [s * (hx - 2.6), 3.2, s * hx, 3.2]);
+  for (let n = 0; n < 20; n++) { const a0 = n / 20 * Math.PI * 2, a1 = (n + 1) / 20 * Math.PI * 2; lines.push([Math.cos(a0) * 2.3, Math.sin(a0) * 2.3, Math.cos(a1) * 2.3, Math.sin(a1) * 2.3]); }
+  for (const [x0, z0, x1, z1] of lines) if (inChunk(Math.floor(SX + x0), Math.floor(SZ + z0)))
+    decor.push({ kind: 'pline', x: (SX + x0) * TILE, z: (SZ + z0) * TILE, x1: (SX + x1) * TILE, z1: (SZ + z1) * TILE, c: 0 });
+  for (const s of [-1, 1]) if (inChunk(Math.floor(SX + s * hx), Math.floor(SZ)))      // Tore (ohne Kollision: man kann durchfahren)
+    trees.push({ x: (SX + s * hx) * TILE, z: SZ * TILE, kind: 'goal', size: 1, rot: s > 0 ? 1 : 0 });
+  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {                    // Flutlichtmasten am Vorplatz
+    const fx = SX + sx * STADIUM.a * 0.82, fz = SZ + sz * STADIUM.b * 0.82;
+    if (!inChunk(Math.floor(fx), Math.floor(fz))) continue;
+    const k = at(Math.floor(fx) - ox, Math.floor(fz) - oz);
+    solidAt[k] = addSolid(fx * TILE - 0.8, fx * TILE + 0.8, fz * TILE - 0.8, fz * TILE + 0.8, 'floodlight');
+    trees.push({ x: fx * TILE, z: fz * TILE, kind: 'floodlight', size: 1, rot: Math.atan2(-sz, -sx) });
+  }
+
   // Wände, die direkt an ein Nachbarhaus grenzen, sieht man nie → dort keine Details (spart viele Dreiecke)
   for (const b of buildings) {
     if (b.style !== 'palazzo') continue;
@@ -151,6 +210,14 @@ export function generateRioneChunk(seed, cx, cz) {
       else if (rand() < 0.05) addProp('trash', x, z);
       continue;
     }
+    if (c.stadium === 'concourse') {
+      if ((gx + gz) % 7 === 0) addProp('lamp', x, z, 0);
+      else if (rand() < 0.06) addProp('scooter', x, z, rand() * 6);
+      else if (rand() < 0.04) addProp('parked', x, z, rand() < 0.5 ? 0 : Math.PI / 2, PARKED[Math.floor(rand() * PARKED.length)]);
+      continue;
+    }
+    if (c.stadium === 'track' && rand() < 0.15) { coins.push({ x, z, id: `${cx},${cz},${coins.length}` }); continue; }
+    if (c.stadium) continue;
     if (c.mid && (c.ns ? gz : gx) % 4 === 0) { addProp('lamp', x, z, 0); continue; }   // Laternen auf dem Mittelstreifen
     if (c.road === 'alley') {
       if (rand() < 0.08) addProp(rand() < 0.5 ? 'scooter' : 'crate', x + (rand() - 0.5) * 1.5, z + (rand() - 0.5) * 1.5, rand() * 6);
@@ -193,5 +260,5 @@ export function generateRioneChunk(seed, cx, cz) {
     }
 
   return { cx, cz, biome: BIOME.RIONE, boosts, stations, tiles, tileBiome, tileBiome2, tileMix, solidAt, solids,
-    buildings, trees, props, decor, coins, vLines: [], hLines: [] };
+    buildings, trees, props, decor, coins, paint, vLines: [], hLines: [] };
 }

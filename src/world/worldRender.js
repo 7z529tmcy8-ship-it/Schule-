@@ -128,6 +128,7 @@ function buildGround(c) {
         const t2 = type === BIOME_GROUND[b] ? BIOME_GROUND[b2] : (type === T.ROAD || type === T.WALK ? type : -1);
         if (t2 >= 0) color = blendHex(color, GROUND_COLOR[b2][t2][parity], mix);
       }
+      if (c.paint?.[k]) color = c.paint[k];                 // feste Farbe (z. B. Laufbahn im Stadion)
       const x0 = ox + i * TILE, z0 = oz + j * TILE;
       q.quad(x0, z0, x0 + TILE, z0 + TILE, 0, color);
       if (c.gravel?.[k]) {                         // Kiesweg: helles Grau-Beige mit Körnung
@@ -200,6 +201,10 @@ function buildGround(c) {
       q.quad(x, z - 1.9, x + TILE, z - 1.6, 0.03, 0x6a6e78); q.quad(x, z - 0.4, x + TILE, z - 0.1, 0.03, 0x6a6e78);
       q.quad(x, z + 0.9, x + TILE, z + 1.2, 0.03, 0x6a6e78); q.quad(x, z + 2.4, x + TILE, z + 2.7, 0.03, 0x6a6e78);
       for (const o of [0.5, 1.5, 2.5, 3.5]) { q.quad(x + o - 0.15, z - 2.2, x + o + 0.15, z + 0.2, 0.02, 0x6b5340); q.quad(x + o - 0.15, z + 0.6, x + o + 0.15, z + 3.0, 0.02, 0x6b5340); }
+    } else if (d.kind === 'pline') {                // weiße Spielfeldlinie (aus kleinen Stücken, auch schräg)
+      const len = Math.hypot(d.x1 - x, d.z1 - z), n = Math.max(1, Math.ceil(len / 0.5));
+      if (x === d.x1 || z === d.z1) q.quad(Math.min(x, d.x1) - 0.14, Math.min(z, d.z1) - 0.14, Math.max(x, d.x1) + 0.14, Math.max(z, d.z1) + 0.14, 0.02, 0xf4f6f2);
+      else for (let m = 0; m <= n; m++) { const px = x + (d.x1 - x) * m / n, pz = z + (d.z1 - z) * m / n; q.quad(px - 0.16, pz - 0.16, px + 0.16, pz + 0.16, 0.02, 0xf4f6f2); }
     } else if (d.kind === 'donut') {                // Reifenspuren vom Driften: Kreis aus dunklen Stücken
       const r = 2.2 + d.c * 1.4;
       for (const rr of [r, r + 0.55]) for (let n = 0; n < 28; n++) { const a = n / 28 * Math.PI * 2; q.quad(x + Math.cos(a) * rr - 0.22, z + Math.sin(a) * rr - 0.22, x + Math.cos(a) * rr + 0.22, z + Math.sin(a) * rr + 0.22, 0.012, 0x303033); }
@@ -1010,7 +1015,34 @@ function palazzo(q, b) {
   if (rnd(++n) < 0.6) q.box(cx + w / 4, h + 0.6, cz - d / 5, 0.9, 0.9, 0.12, 0xe8e8e6);   // Satellitenschüssel
 }
 
-const BUILD = { palazzo, casa, hotel, medvilla, modvilla, sierra, butte, rockarch, cabin, gasstation, altbau, villa, modern, factory, tower, station, gardenhut, farmhouse, windmill, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge };
+// Stadion-Ränge (je Kachel ein Block, nach außen ansteigend): blau/hellblaue Sitzreihen, oben ein Dach,
+// außen graue Betonfassade mit weißem Stahlgerüst
+function stands(q, b) {
+  const H = TILE / 2, SEAT = [0x2a6fc0, 0x8cc6ee];
+  for (const p of b.parts) {
+    q.box(p.x, 0, p.z, TILE + 0.02, p.h, TILE + 0.02, p.outer ? 0x8d9197 : SEAT[p.row % 2]);
+    if (!p.outer) q.face(p.x, p.h - 0.6, p.z, TILE + 0.04, 0.12, TILE + 0.04, 0xe8eef4, 2);   // helle Stufenkante
+    if (p.roof) q.box(p.x, 19.4, p.z, TILE + 0.05, 0.45, TILE + 0.05, 0xdfe3e8);           // Dach
+    if (p.outer) {
+      q.box(p.x, p.h, p.z, TILE, 19.4 - p.h, TILE, 0x9a9ea4);                               // Fassade bis zum Dach
+      for (const s of p.out ?? '') {                                                          // Außenseite: Fensterbänder der Umgänge
+        const [fi, nx, nz] = { s: [4, 0, -1], n: [3, 0, 1], w: [1, -1, 0], e: [0, 1, 0] }[s];
+        for (const y of [4.5, 10.5, 16]) {
+          if (nz) q.face(p.x, y, p.z + nz * (H + 0.02), TILE + 0.04, 1.4, 0, 0x2e3a48, fi);
+          else q.face(p.x + nx * (H + 0.02), y, p.z, 0, 1.4, TILE + 0.04, 0x2e3a48, fi);
+        }
+        if (nz) q.face(p.x, 0, p.z + nz * (H + 0.02), TILE + 0.04, 1.2, 0, 0x6e7278, fi); else q.face(p.x + nx * (H + 0.02), 0, p.z, 0, 1.2, TILE + 0.04, 0x6e7278, fi);
+      }
+      if (p.truss && p.out) {                                                                 // weiße Stahlstütze mit Träger übers Dach
+        const ex = p.x - p.dx * (H + 0.6), ez = p.z - p.dz * (H + 0.6);
+        q.box(ex, 0, ez, 0.9, 25, 0.9, 0xf2f2f0);
+        for (let m = 0; m < 5; m++) q.box(ex + p.dx * m * 2.2, 24.2 - m * 0.5, ez + p.dz * m * 2.2, 2.4, 0.5, 2.4, 0xf2f2f0);
+      }
+    }
+  }
+}
+
+const BUILD = { stands, palazzo, casa, hotel, medvilla, modvilla, sierra, butte, rockarch, cabin, gasstation, altbau, villa, modern, factory, tower, station, gardenhut, farmhouse, windmill, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge };
 
 // ---------------------------------------------------------------- Einzel-Hindernisse
 function obstacle(q, t) {
@@ -1202,6 +1234,23 @@ function obstacle(q, t) {
       q.box(x, 3.4, z, 0.4, 1.4, 0.4, 0xd8f0ff);
       q.box(x, 0.86, z, 3.0, 0.05, 3.0, 0xa8dcf5);
       break;
+    case 'goal': {
+      // Fußballtor (ohne Kollision): weiße Pfosten, Latte, Netzrahmen nach hinten
+      const dx = t.rot ? 1 : -1, gw = 3.7;
+      for (const sz of [-1, 1]) { q.box(x, 0, z + sz * gw, 0.18, 2.44, 0.18, 0xf6f6f4); q.box(x + dx * 1.0, 0, z + sz * gw, 0.12, 1.6, 0.12, 0xd8d8d6); }
+      q.box(x, 2.3, z, 0.18, 0.16, gw * 2 + 0.18, 0xf6f6f4);
+      q.box(x + dx * 0.5, 1.6, z, 1.0, 0.08, gw * 2, 0xd8d8d6);
+      q.face(x + dx * 1.0, 0, z, 0, 1.6, gw * 2, 0xc9cdd2, dx > 0 ? 0 : 1);                      // Netz hinten
+      break;
+    }
+    case 'floodlight': {
+      // Flutlichtmast: hoher Gittermast, oben ein Lampenfeld zum Spielfeld hin
+      q.box(x, 0, z, 1.2, 1.0, 1.2, 0x8a8e94);
+      q.box(x, 1.0, z, 0.6, 27, 0.6, 0xb8bcc2);
+      q.box(x + Math.cos(t.rot) * 0.6, 26, z + Math.sin(t.rot) * 0.6, 4.2, 3.0, 4.2, 0x5a5e64);
+      q.box(x + Math.cos(t.rot) * 1.2, 26.3, z + Math.sin(t.rot) * 1.2, 3.8, 2.4, 3.8, 0xfffbe6);
+      break;
+    }
     case 'gatepost': {
       // Torpfeiler an der Einfahrt: heller Stein, Deckplatte, Lampe
       q.box(x, 0, z, 0.8, 2.2, 0.8, 0xe6dcc6); q.box(x, 2.2, z, 1.0, 0.2, 1.0, 0xcbb894); q.box(x, 2.4, z, 0.35, 0.4, 0.35, 0xfff2c0);
