@@ -32,7 +32,7 @@ import { LANDMARKS, STREET_NAMES, streetAt } from './world/hannover.js';
 import { loadSave, writeSave } from './meta/save.js';
 import { GARAGE_ORDER, TIERS, ensureGarage, buyCar, openBox, priceOf, statBars, BOX_PRICE, BOX_REFUND,
   UPGRADES, UPGRADE_MAX, levelsOf, upgradeCost, buyUpgrade, tunedType,
-  GOLD_BOX_PRICE, GOLD_ODDS, BOX_ODDS, BOOSTERS, BOOSTER_MAX, buyBooster, PAINTS, buyPaint, dailyDeal, buyDeal, giftAvailable, openGifts, weeklyBundles, buyBundle, openPaidBox, msToNextWeek, dailyGiftReady, claimDailyGift } from './meta/garage.js';
+  GOLD_BOX_PRICE, GOLD_ODDS, BOX_ODDS, BOOSTERS, BOOSTER_MAX, buyBooster, PAINTS, buyPaint, dailyDeal, buyDeal, giftAvailable, openGifts, weeklyBundles, buyBundle, openPaidBox, msToNextWeek, dailyGiftReady, claimDailyGift, LEGEND_BOX_PRICE } from './meta/garage.js';
 import { carThumb, crateThumb } from './ui/carThumb.js';
 
 hydrateIcons();
@@ -852,6 +852,8 @@ function renderShop(animateCoins = false) {
       art: carArt(d.id), buy: priceBtn('deal', d.price) });
   })() : '';
   parts.push(section('boxes', 'Tagesangebot & Kisten', '', deal +
+    tile({ id: 'legendbox', theme: 'legendbox', tag: 'Garantiert legendär', title: 'Legendäre Kiste', sub: 'Immer ein legendäres Auto, bevorzugt eins, das du noch nicht hast',
+      art: crateArt('legend'), buy: priceBtn('legendbox', LEGEND_BOX_PRICE) }) +
     tile({ id: 'wood', theme: 'wood', title: 'Holzkiste', sub: pct(BOX_ODDS), art: crateArt('wood'), buy: priceBtn('wood', BOX_PRICE) }) +
     tile({ id: 'gold', theme: 'crate', title: 'Goldkiste', sub: pct(GOLD_ODDS), art: crateArt('gold'), buy: priceBtn('gold', GOLD_BOX_PRICE) })));
   // Booster
@@ -897,7 +899,7 @@ $('shopBody').addEventListener('click', e => {
   if (!b || b.disabled) return;
   const act = b.dataset.buy;
   const tileId = b.closest('[data-tile]')?.dataset.tile, rect = b.getBoundingClientRect(), before = save.coins;
-  if (act === 'wood' || act === 'gold') { openCrate(act); return; }
+  if (act === 'wood' || act === 'gold' || act === 'legendbox') { openCrate(act); return; }
   if (act === 'gift') { openCrate('gift', b.dataset.gift); return; }
   if (act === 'daily') { openCrate('daily'); return; }
   if (act === 'deal') {

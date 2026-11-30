@@ -620,6 +620,24 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 }
 .t-gift .tile-art > * { position: relative; }
 @keyframes rays-spin { to { transform: rotate(360deg); } }
+.t-legendbox { --c1: #ffcf4a; --c2: #8a3ce0; border-color: #ffb627; }
+.t-legendbox .tile-art { overflow: hidden; background: radial-gradient(circle at 50% 60%, #ffe27a 0%, #b46bff 55%, #4b1d8a 100%); }
+.t-legendbox .tile-art::before {      /* drehende Lichtstrahlen */
+  content: ''; position: absolute; inset: -60%;
+  background: repeating-conic-gradient(rgba(255, 240, 180, .45) 0 10deg, transparent 10deg 22deg);
+  animation: rays-spin 6s linear infinite;
+}
+.t-legendbox .tile-art::after {       /* Lichtschimmer, der über die Kachel wischt */
+  content: ''; position: absolute; inset: 0; transform: translateX(-120%) skewX(-20deg);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .7), transparent);
+  animation: legend-shine 2.6s ease-in-out infinite;
+}
+.t-legendbox .tile-art > * { position: relative; z-index: 1; }
+.t-legendbox .tile-crate { animation: legend-float 2.2s ease-in-out infinite; }
+.t-legendbox { box-shadow: 0 6px 0 var(--ink), 0 0 0 0 rgba(255, 182, 39, .6); animation: tile-in .35s cubic-bezier(.2, 1.4, .4, 1) both, legend-glow 2s ease-in-out infinite .4s; }
+@keyframes legend-shine { 0%, 40% { transform: translateX(-120%) skewX(-20deg); } 80%, 100% { transform: translateX(120%) skewX(-20deg); } }
+@keyframes legend-float { 50% { transform: translateY(-6px) scale(1.04); } }
+@keyframes legend-glow { 50% { box-shadow: 0 6px 0 var(--ink), 0 0 18px 4px rgba(255, 182, 39, .65); } }
 .t-common { --c1: #7bc96a; --c2: #3f8a3a; }
 .t-rare { --c1: #5aa3ff; --c2: #1f5fd0; }
 .t-epic { --c1: #b37bff; --c2: #6a2fd0; }

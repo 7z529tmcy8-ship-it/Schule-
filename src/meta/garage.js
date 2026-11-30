@@ -21,6 +21,7 @@ export const TIERS = {
 };
 
 export const BOX_PRICE = 100;
+export const LEGEND_BOX_PRICE = 3000;   // Legendäre Kiste: garantiert legendär
 export const BOX_REFUND = 50;          // für ein doppeltes Auto
 export const BOX_ODDS = [['common', 0.60], ['rare', 0.28], ['epic', 0.10], ['legendary', 0.02]];
 const PITY_AFTER = 9;                   // spätestens jede 10. Kiste mindestens episch
@@ -70,6 +71,17 @@ export function claimDailyGift(save, now = Date.now()) {
 }
 
 export function openBox(save, rand = Math.random, kind = 'wood', giftId = null) {
+  if (kind === 'legendbox') {
+    if (save.coins < LEGEND_BOX_PRICE) return null;
+    save.coins -= LEGEND_BOX_PRICE;
+    const all = GARAGE_ORDER.filter(id => VEHICLES[id].tier === 'legendary');
+    const fresh = all.filter(id => !save.owned.includes(id));
+    const pool = fresh.length ? fresh : all;               // möglichst ein Auto, das man noch nicht hat
+    const id = pool[Math.floor(rand() * pool.length)];
+    const duplicate = save.owned.includes(id);
+    if (duplicate) save.coins += BOX_REFUND; else save.owned.push(id);
+    return { id, tier: 'legendary', duplicate, kind: 'legend' };
+  }
   if (kind === 'gift') {
     const gift = openGifts(save).find(g => g.id === giftId) ?? openGifts(save)[0];
     if (!gift) return null;
