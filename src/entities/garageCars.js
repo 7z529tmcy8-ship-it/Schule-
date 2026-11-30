@@ -63,6 +63,81 @@ function van({ w = 7.6, l = 16, y = 1.2, h = 6 } = {}) {
   ];
 }
 
+// Maibax XXL: eigenes, detailliertes Modell nach einem Foto des Vorbilds (lange Luxuslimousine, zweifarbig).
+// Maße in Klötzchen (0,25 m): ~5,4 m lang, 1,9 m breit, 1,5 m hoch; +z = vorne.
+function maibaxModel() {
+  const m = [], W = 7.7, X = W / 2;
+  const add = (...b) => m.push(b);
+  const FA = 6.9, RA = -6.7;                         // Achsen (wie die Räder)
+  const ZF = 10.7, ZR = -10.5;                       // Front / Heck
+  // ---- Unterbau und Karosserie (Weiß-Silber) mit echten Radkästen
+  add(0, 0.9, 0, 6.2, 2.2, ZF - ZR - 0.6, 'under');                                  // dunkler Unterbau (sichtbar in den Radkästen)
+  const side = (z0, z1, y0) => { for (const s of [-1, 1]) add(s * (X - 0.4), y0, (z0 + z1) / 2, 0.8, 3.4 - y0, z1 - z0, 'lower'); };
+  side(FA + 1.95, ZF - 0.3, 1.0);                    // vorderer Überhang
+  side(RA + 1.95, FA - 1.95, 1.0);                   // zwischen den Rädern (Türen)
+  side(ZR + 0.3, RA - 1.95, 1.0);                    // hinterer Überhang
+  for (const c of [FA, RA]) {                        // Radlauf in Stufen (wirkt rund)
+    side(c - 1.95, c - 1.4, 2.2); side(c + 1.4, c + 1.95, 2.2);
+    side(c - 1.4, c + 1.4, 3.0);
+  }
+  add(0, 2.2, 0, 6.3, 1.2, ZF - ZR - 0.6, 'lower');                                  // Mittelteil oben (schließt die Fläche)
+  add(0, 1.0, ZF - 0.15, W - 0.4, 2.4, 0.3, 'lower');                                // Frontschürze
+  add(0, 1.0, ZR + 0.15, W - 0.4, 2.4, 0.3, 'lower');                                // Heckschürze
+  // ---- dunkle Oberseite: Schulter, Motorhaube, Kofferraumdeckel
+  add(0, 3.4, -0.1, W, 0.5, ZF - ZR - 0.5, 'body');
+  add(0, 3.9, 6.6, W - 0.3, 0.12, 8.0, 'body');                                      // leicht gewölbte Haube
+  add(0, 3.9, -9.2, W - 0.5, 0.1, 2.4, 'body');
+  for (const s of [-1, 1]) add(s * (X + 0.02), 3.36, -0.1, 0.06, 0.09, ZF - ZR - 1.2, 'chrome');   // Chrom-Zierlinie an der Farbgrenze
+  // ---- Fahrgastraum: Scheiben in Stufen (schräge Front- und Heckscheibe), Dach leicht eingezogen
+  const N = 8;                                       // 8 flache Stufen à 6 cm → die Schrägen wirken glatt
+  for (let k = 0; k < N; k++) {
+    const t = k / (N - 1), y = 3.9 + k * 0.25;
+    const zf = 4.4 - t * 2.4, zr = -8.4 + t * 3.0, w = 7.4 - t * 0.6;
+    add(0, y, (zf + zr) / 2, w, 0.25, zf - zr, 'glass');
+    for (const s of [-1, 1]) {
+      add(s * (w / 2 + 0.01), y, zf - 0.3, 0.06, 0.25, 0.6, 'body');                // A-Säule
+      add(s * (w / 2 + 0.01), y, zr + 0.75, 0.06, 0.25, 1.5, 'body');               // breite C-Säule
+      add(s * (w / 2 + 0.02), y, -1.15, 0.06, 0.25, 0.55, 'roof');                  // B-Säule (dunkel) …
+      add(s * (w / 2 + 0.04), y, -1.15, 0.05, 0.25, 0.12, 'chrome');                // … mit Chromkante
+    }
+  }
+  add(0, 5.9, -1.75, 6.95, 0.28, 7.0, 'roof');                                       // Dach
+  for (const s of [-1, 1]) {
+    add(s * 3.72, 3.88, -2.0, 0.07, 0.1, 12.2, 'chrome');                            // Chromleiste unter den Fenstern
+    add(s * 3.43, 5.86, -1.75, 0.07, 0.1, 7.4, 'chrome');                            // Chromleiste am Dachrand
+    add(s * 4.15, 4.0, 3.7, 0.6, 0.45, 0.85, 'body');                                // Außenspiegel
+    add(s * 4.46, 4.05, 3.85, 0.04, 0.3, 0.4, 'blink');                              // Blinker im Spiegel
+    for (const z of [4.6, -1.1, -5.9]) add(s * (X + 0.01), 1.1, z, 0.04, 2.25, 0.07, 'shut');   // Türfugen
+    for (const z of [1.6, -3.4]) add(s * (X + 0.03), 3.0, z, 0.05, 0.16, 0.85, 'chrome');      // bündige Türgriffe
+    add(s * (X + 0.02), 1.05, -0.1, 0.05, 0.14, 11.6, 'chrome');                    // Chromleiste unten
+  }
+  // ---- Front: hoher Grill mit Chromrahmen und vielen Stäben, Stern, schmale Scheinwerfer, Lufteinlässe
+  add(0, 1.2, ZF + 0.05, 3.9, 2.85, 0.25, 'chrome');
+  add(0, 1.35, ZF + 0.16, 3.4, 2.55, 0.1, 'grille');
+  for (let i = -6; i <= 6; i++) add(i * 0.26, 1.42, ZF + 0.22, i === 0 ? 0.2 : 0.09, 2.4, 0.06, 'chrome');
+  add(0, 4.05, ZF - 0.05, 2.6, 0.1, 0.35, 'chrome');                                 // Schriftzug-Leiste über dem Grill
+  add(0, 3.95, ZF - 0.6, 0.08, 0.32, 0.08, 'chrome'); add(0, 4.27, ZF - 0.6, 0.32, 0.32, 0.05, 'chrome');  // stehender Stern
+  for (const s of [-1, 1]) {
+    add(s * 2.95, 2.95, ZF - 0.02, 1.7, 0.42, 0.2, 'grille');                         // Scheinwerfer-Gehäuse
+    add(s * 3.0, 3.02, ZF + 0.06, 1.4, 0.26, 0.06, 'light');                          // schmales Lichtband
+    add(s * (X + 0.02), 2.98, ZF - 0.55, 0.06, 0.32, 0.9, 'light');                   // läuft um die Ecke
+    for (const dx of [2.55, 3.0, 3.45]) add(s * dx, 2.9, ZF + 0.1, 0.12, 0.12, 0.04, 'drl');   // Leuchtpunkte
+    add(s * 2.85, 0.85, ZF + 0.05, 1.7, 1.0, 0.18, 'chrome');                         // Lufteinlass: Chromrand …
+    add(s * 2.85, 0.95, ZF + 0.12, 1.4, 0.8, 0.08, 'grille');                         // … dunkles Gitter
+  }
+  add(0, 0.7, ZF + 0.08, 6.4, 0.14, 0.16, 'chrome');                                 // Chromlippe unten
+  add(0, 0.85, ZF + 0.2, 2.3, 0.55, 0.06, 'plate');                                  // Nummernschild vorne
+  // ---- Heck: schmale Rückleuchten (um die Ecke), Chrom-Endrohre, Nummernschild
+  for (const s of [-1, 1]) {
+    add(s * 2.7, 3.0, ZR - 0.05, 2.0, 0.45, 0.18, 'rear');
+    add(s * (X + 0.02), 3.0, ZR + 0.5, 0.06, 0.45, 1.0, 'rear');
+    add(s * 2.1, 0.8, ZR - 0.06, 1.3, 0.38, 0.14, 'chrome');
+  }
+  add(0, 3.15, ZR - 0.07, 2.6, 0.1, 0.1, 'chrome');                                  // Chromspange zwischen den Leuchten
+  add(0, 1.55, ZR - 0.08, 2.3, 0.55, 0.06, 'plate');
+  return m;
+}
+
 const wheels4 = (x, zf, zr = -zf, size = [1.4, 2.6, 2.6]) => ({ size, positions: [[-x, zf], [x, zf], [-x, zr], [x, zr]] });
 const two = (r = 0.9, d = 0.9) => ({ circles: [[0, d], [0, -d]], circleRadius: r });
 
@@ -563,27 +638,11 @@ export const GARAGE_CARS = {
     name: 'Maibax XXL', tier: 'legendary', desc: 'Redos Luxuslimousine: extralang, zweifarbig, sehr robust – und +25 % Münzen am Ende jeder Runde.',
     vMax: 27, accel: 21, turnRate: 2.9, grip: 6.2, drag: 0.08, mass: 2.0, hp: 220, coinMul: 1.25,
     circles: [[0, 1.6], [0, 0], [0, -1.6]], circleRadius: 1.0,
-    // Zweifarbig wie das Vorbild: oben (Haube, Dach) sehr dunkles Grün-Grau, Seiten und Front Weiß-Silber
-    palette: { ...BASE_PAL, body: 0x26332f, roof: 0x222d29, lower: 0xe3e5e8, glass: 0x1a2128, rim: 0xe9edf2, chrome: 0xe4e8ee,
-      bumper: 0xe3e5e8, grille: 0x15181c },
-    model: [
-      ...car({ w: 7.8, l: 21, y: 1.2, h: 2.6, cabW: 7.0, cabL: 10, cabH: 2.6, cabZ: -1.6 }),
-      [0, 1.2, 0, 7.9, 2.05, 21.05, 'lower'],                                   // Weiß-Silber bis unter die Fensterlinie
-      [0, 3.25, 0, 7.95, 0.12, 21.1, 'chrome'],                                 // feine Chromlinie an der Farbgrenze
-      [0, 3.8, -1.6, 7.25, 0.15, 10.25, 'chrome'],                              // Chromrahmen um die Fenster
-      [3.6, 3.95, -1.6, 0.1, 2.1, 0.3, 'chrome'], [-3.6, 3.95, -1.6, 0.1, 2.1, 0.3, 'chrome'],   // Chrom an der Mittelsäule
-      // großer, hoher Kühlergrill (vor dem Stoßfänger): dunkler Grund, viele senkrechte Chromstäbe, Chromrahmen
-      [0, 1.2, 10.98, 3.8, 2.5, 0.2, 'chrome'],
-      [0, 1.35, 11.06, 3.3, 2.2, 0.1, 'grille'],
-      ...[-1.4, -1.05, -0.7, -0.35, 0, 0.35, 0.7, 1.05, 1.4].map(x => [x, 1.4, 11.14, 0.12, 2.1, 0.06, 'chrome']),
-      // dunkle Lufteinlässe unten links und rechts mit Chromrand (statt Nebelscheinwerfern)
-      [-2.85, 0.95, 10.98, 1.6, 0.95, 0.14, 'chrome'], [2.85, 0.95, 10.98, 1.6, 0.95, 0.14, 'chrome'],
-      [-2.85, 1.05, 11.06, 1.3, 0.75, 0.08, 'grille'], [2.85, 1.05, 11.06, 1.3, 0.75, 0.08, 'grille'],
-      [0, 0.75, 11.0, 6.0, 0.14, 0.14, 'chrome'],                               // Chromleiste unten
-      [0, 3.8, 9.6, 0.3, 0.6, 0.1, 'chrome'],                                   // stehende Kühlerfigur
-      [-1.8, 1.0, -10.9, 0.6, 0.6, 0.6, 'chrome'], [1.8, 1.0, -10.9, 0.6, 0.6, 0.6, 'chrome'],   // Doppel-Endrohre
-    ],
-    wheels: { ...wheels4(3.9, 6.8, -6.4, [1.5, 2.9, 2.9]), spokes: 9, slick: true },   // viele feine Speichen, glatte Straßenreifen
+    // Zweifarbig wie das Vorbild: oben (Haube, Schulter, Dach) sehr dunkles Grün-Grau, Seiten und Front Weiß-Silber
+    palette: { ...BASE_PAL, body: 0x26332f, roof: 0x222d29, lower: 0xe3e5e8, rim: 0xe9edf2, chrome: 0xe4e8ee,
+      bumper: 0xe3e5e8, grille: 0x15181c, shut: 0xa9aeb5, drl: 0xffffff, blink: 0xffa02a, glass: 0x2e3b47 },
+    model: maibaxModel(),
+    wheels: { ...wheels4(3.85, 6.9, -6.7, [1.5, 2.9, 2.9]), spokes: 9, slick: true },   // viele feine Speichen, glatte Straßenreifen
   },
 };
 

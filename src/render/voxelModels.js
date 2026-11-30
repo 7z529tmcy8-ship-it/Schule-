@@ -45,7 +45,7 @@ const glass = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 120, 
 const chrome = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: 0x9aa0a8 });
 const lamp = new THREE.MeshBasicMaterial({ vertexColors: true });                            // Scheinwerfer, Leuchtteile
 const REAR_DIM = 0.55;                                                                       // Rücklicht ohne Bremsen
-const GROUP = { grille: 0, glass: 1, rim: 2, chrome: 2, light: 3, glow: 3, neon: 3, rear: 4,
+const GROUP = { grille: 0, shut: 0, drl: 3, blink: 3, glass: 1, rim: 2, chrome: 2, light: 3, glow: 3, neon: 3, rear: 4,
   tire: 0, under: 0, trim: 0, bumper: 0, frame: 0, track: 0, seat: 0, plate: 0, scoop: 0, pillar: 0, bar: 0, engine: 2 };
 const groupOf = key => GROUP[key] ?? 5;                                                      // 5 = Lack
 
@@ -85,11 +85,12 @@ function wheelGeometry(ww, wh, p, spokeCount = 3, slick = false) {
   const spokes = [];
   const thin = spokeCount > 3 ? 0.06 : 0.12;                 // viele Speichen = feiner
   for (let a = 0; a < spokeCount; a++) {
-    const g = plain(box(0, -thin / UNIT / 2, 0, ww + 0.16, thin / UNIT, wh * 0.56, spokeCount > 3 ? p.rim : dark));
+    const g = plain(box(0, -thin / UNIT / 2, 0, ww + 0.16, thin / UNIT, wh * (slick ? 0.7 : 0.56), spokeCount > 3 ? p.rim : dark));
     g.rotateX(a * Math.PI / spokeCount);
     spokes.push(g);
   }
-  const rim = mergeGeometries([cyl(r * 0.6, w + 0.04, spokeCount > 3 ? dark : p.rim, 12), ...spokes, cyl(r * 0.16, w + 0.1, p.rim, 8)]);   // feine Speichen: hell auf dunklem Grund
+  const rimR = slick ? 0.74 : 0.6;                           // Straßenreifen: große Felge, flache Flanke
+  const rim = mergeGeometries([cyl(r * rimR, w + 0.04, spokeCount > 3 ? rimC.clone().multiplyScalar(0.72).getHex() : p.rim, 14), ...spokes, cyl(r * 0.16, w + 0.1, p.rim, 8)]);   // feine Speichen: hell auf etwas dunklerem Grund
   return mergeGeometries([tire, rim], true);   // Gruppe 0 = Gummi (matt), 1 = Felge (glänzt)
 }
 
