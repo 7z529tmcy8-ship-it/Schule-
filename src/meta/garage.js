@@ -6,7 +6,7 @@ export const GARAGE_ORDER = [
   'buggy', 'pickup', 'taxi', 'quad', 'tuktuk',
   'rallye', 'sportwagen', 'neon', 'cabrio', 'abschlepp', 'stahlkeil', 'avanti', 'safari', 'rettungswagen', 'schulbus', 'camper', 'hotrod',
   'muscle', 'trophy', 'macho', 'stadtbahn', 'monstertruck', 'feuerwehr', 'schneepflug', 'polizeiklau', 'expedition', 'hovercraft', 'formel',
-  'minipanzer', 'ufo', 'hyper', 'lowrider', 'maibax', 'kullinator', 'barber', 'bonnie', 'toro', 'rakete',
+  'minipanzer', 'ufo', 'hyper', 'lowrider', 'maibax', 'kullinator', 'barber', 'bonnie', 'toro', 'goldstunde', 'rakete',
 ];
 
 // Aus dem Spiel genommene Fahrzeuge: Wer sie besaß, bekommt den Kaufpreis zurück
@@ -18,6 +18,7 @@ export const TIERS = {
   rare: { name: 'Selten', color: '#2f7bff', price: 600 },
   epic: { name: 'Episch', color: '#9b4dff', price: 1500 },
   legendary: { name: 'Legendär', color: '#ff9f1a', price: 4000 },
+  mythic: { name: 'Mythisch', color: '#ff3dbb', price: 0, exclusive: true },   // nur als Belohnung (nicht kaufbar, nicht in Kisten)
 };
 
 export const BOX_PRICE = 100;
@@ -54,9 +55,20 @@ export function accountLogout(save) {
   ensureGarage(save);
 }
 
+// Belohnung für 1 Stunde Spielzeit (einmalig): 10.000 Münzen + exklusives mythisches Auto + Titel „Stammfahrer“
+export const HOUR_REWARD = { seconds: 3600, coins: 10000, car: 'goldstunde', title: 'Stammfahrer' };
+export const hourRewardReady = save => !save.hourReward && save.stats.timePlayed >= HOUR_REWARD.seconds;
+export function claimHourReward(save) {
+  if (!hourRewardReady(save)) return false;
+  save.hourReward = true;
+  save.coins += HOUR_REWARD.coins;
+  if (!save.owned.includes(HOUR_REWARD.car)) save.owned.push(HOUR_REWARD.car);
+  return true;
+}
+
 export function buyCar(save, id) {
   const price = priceOf(id);
-  if (save.owned.includes(id) || save.coins < price) return false;
+  if (TIERS[VEHICLES[id].tier].exclusive || save.owned.includes(id) || save.coins < price) return false;
   save.coins -= price;
   save.owned.push(id);
   return true;
@@ -168,7 +180,7 @@ export function buyPaint(save, hex) {
 // Tagesangebot: jeden Tag ein anderes (noch nicht freigeschaltetes) Auto 30 % billiger
 export function dailyDeal(save, now = Date.now()) {
   const day = Math.floor(now / 86400000);
-  const pool = GARAGE_ORDER.filter(id => id !== 'knubbel' && !save.owned.includes(id));
+  const pool = GARAGE_ORDER.filter(id => id !== 'knubbel' && !save.owned.includes(id) && !TIERS[VEHICLES[id].tier].exclusive);
   if (!pool.length) return null;
   const id = pool[(day * 2654435761 >>> 0) % pool.length];
   return { id, price: Math.round(priceOf(id) * 0.7 / 10) * 10, day };

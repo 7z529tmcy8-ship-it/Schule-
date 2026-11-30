@@ -46,7 +46,7 @@ const glass = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 120, 
 const chrome = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: 0x9aa0a8 });
 const lamp = new THREE.MeshBasicMaterial({ vertexColors: true });                            // Scheinwerfer, Leuchtteile
 const REAR_DIM = 0.55;                                                                       // Rücklicht ohne Bremsen
-const GROUP = { lens: 1, matt: 0, clad: 0, skin2: 0, pane: 1, carbon: 0, intake: 0, badge: 2, frame: 0, display2: 3, grille: 0, shut: 0, mask: 0, bellows: 0, skirt: 0, door: 1, display: 3, drl: 3, blink: 3, glass: 1, rim: 2, chrome: 2, light: 3, glow: 3, neon: 3, rear: 4,
+const GROUP = { gold: 2, neon2: 3, lens: 1, matt: 0, clad: 0, skin2: 0, pane: 1, carbon: 0, intake: 0, badge: 2, frame: 0, display2: 3, grille: 0, shut: 0, mask: 0, bellows: 0, skirt: 0, door: 1, display: 3, drl: 3, blink: 3, glass: 1, rim: 2, chrome: 2, light: 3, glow: 3, neon: 3, rear: 4,
   tire: 0, under: 0, trim: 0, bumper: 0, frame: 0, track: 0, seat: 0, plate: 0, scoop: 0, pillar: 0, bar: 0, engine: 2 };
 const groupOf = key => GROUP[key] ?? 5;                                                      // 5 = Lack
 

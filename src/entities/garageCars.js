@@ -894,6 +894,69 @@ function avantiModel() {
   return m;
 }
 
+// Goldene Stunde (mythisch, nur als Belohnung für 1 Stunde Spielzeit): futuristischer Hypercar-Keil in Gold-Chrom.
+// Flache Nase, Kanzel-Kabine aus dunklem Glas, Leuchtlinien in Pink und Cyan rundum, Finnen hinten, Unterbodenlicht.
+function goldModel() {
+  const m = [], W = 7.8, X = W / 2, add = (...b) => m.push(b);
+  const ZF = 9.8, ZR = -9.4, FA = 5.6, RA = -5.6, AXY = 1.4, AR = 1.7, BOT = 0.6, TH = 0.3;
+  const lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
+  const along = (pts, z) => {
+    if (z >= pts[0][0]) return pts[0][1];
+    for (let k = 1; k < pts.length; k++) if (z >= pts[k][0]) { const [za, ya] = pts[k - 1], [zb, yb] = pts[k]; return lerp(yb, ya, (z - zb) / (za - zb)); }
+    return pts[pts.length - 1][1];
+  };
+  const plate = (x, w, za, ya, zb, yb, key, th = TH) => {
+    const len = Math.hypot(za - zb, ya - yb), ang = Math.atan2(yb - ya, za - zb);
+    add(x, (ya + yb) / 2 - th, (za + zb) / 2, w, th, len + 0.12, key, ang);
+  };
+  const plates = (pts, x, w, key, th) => { for (let k = 0; k < pts.length - 1; k++) plate(x, w, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], key, th); };
+  // Keil: ganz flache Nase → gerade Haube → Kanzel → lange, gerade abfallende Heckfläche
+  const NOSE = [[ZF, 1.35], [3.2, 2.8]];
+  const CANOPY = [[3.2, 2.8], [0.2, 4.35], [-2.0, 4.4], [-5.2, 3.3]];
+  const TAIL = [[-5.2, 3.3], [-9.1, 2.85]];
+  const CENTER = [...NOSE, ...CANOPY.slice(1), ...TAIL.slice(1), [ZR, 2.5]];
+  const cap = z => along(CENTER, z) - TH;
+  const wid = z => W - Math.max(0, z - 7.5) * 0.9 - Math.max(0, -8.6 - z) * 1.2;
+  const D = 0.45, dz = D * 1.5;
+  const z0 = ZR + D / 2, FZ = z0 + Math.ceil((ZF - z0) / D - 1) * D + dz / 2, RZ = z0 - dz / 2;
+  for (let z = z0; z < ZF; z += D) {
+    const c = cap(z), w = wid(z), body = Math.min(c, 2.75);
+    let arch = 0;
+    for (const a of [FA, RA]) { const d = Math.abs(z - a); if (d < AR) arch = Math.max(arch, AXY + Math.sqrt(AR * AR - d * d)); }
+    if (arch) {
+      add(0, BOT, z, 4.4, body - BOT, dz, 'gold');
+      const a = Math.min(arch, body - 0.1);
+      for (const s of [-1, 1]) add(s * (w / 2 - 0.85), a, z, 1.7, body - a, dz, 'gold');
+      const pod = AXY + 1.35 + 0.33 * (1 - Math.abs(z - (z > 0 ? FA : RA)) / (AR + 0.2)) - TH;      // Kotflügel unter der glatten Wölbungs-Platte
+      if (pod > body) for (const s of [-1, 1]) add(s * (w / 2 - 0.9), body - 0.05, z, 1.8, pod - body + 0.05, dz, 'gold');
+    } else {
+      add(0, BOT, z, w - 0.8, 0.4, dz, 'carbon');
+      add(0, BOT + 0.4, z, w, Math.max(0.1, body - BOT - 0.4), dz, 'gold');
+    }
+    if (c > body + 0.02 && z < 3.2 && z > -5.2) add(0, body, z, lerp(5.6, 4.2, (c - 2.8) / 1.6), c - body, dz, 'pane');   // Kanzel
+  }
+  plates(NOSE, 0, W - 0.8, 'gold'); plates(TAIL, 0, W - 1.0, 'gold');
+  for (const c of [FA, RA]) for (const s of [-1, 1])                                                   // glatte Kotflügel-Wölbung
+    plates([[c + AR + 0.2, AXY + 1.35], [c, AXY + 1.68], [c - AR - 0.2, AXY + 1.35]], s * (wid(c) / 2 - 0.9), 1.95, 'gold');
+  for (let k = 0; k < CANOPY.length - 1; k++) {
+    const [za, ya] = CANOPY[k], [zb, yb] = CANOPY[k + 1];
+    plate(0, lerp(5.6, 4.2, ((ya + yb) / 2 - 2.8) / 1.6), za, ya, zb, yb, 'pane');
+  }
+  for (const s of [-1, 1]) {
+    plates([[ZF - 0.2, 1.55], [3.2, 2.95], [-5.2, 3.0], [-9.1, 2.95]], s * (X - 0.15), 0.12, 'neon', 0.1);   // Leuchtlinie oben (Cyan)
+    add(s * (X + 0.02), 1.3, 0, 0.06, 0.12, 13.5, 'neon2');                                                  // Leuchtlinie unten (Pink)
+    add(s * 2.4, 2.75, -8.2, 0.25, 1.6, 1.6, 'gold');                                                       // Heckfinnen
+    add(s * 2.4, 4.3, -8.4, 0.27, 0.08, 1.4, 'neon2');
+  }
+  add(0, 1.05, FZ + 0.05, W - 1.2, 0.12, 0.08, 'neon');                                                      // Lichtband vorn
+  add(0, 0.7, FZ - 0.1, W - 1.0, 0.25, 0.4, 'carbon');                                                       // Splitter
+  add(0, 2.2, RZ - 0.05, W - 1.6, 0.16, 0.08, 'neon2');                                                      // Lichtband hinten
+  add(0, 0.7, RZ + 0.1, W - 1.4, 0.8, 0.4, 'carbon');
+  for (let k = -3; k <= 3; k++) add(k * 0.55, 0.7, RZ - 0.12, 0.07, 0.75, 0.3, 'carbon');
+  add(0, 4.45, -1.0, 0.5, 0.1, 2.0, 'neon2');                                                                  // Leuchtstreifen auf dem Dach
+  return m;
+}
+
 const wheels4 = (x, zf, zr = -zf, size = [1.4, 2.6, 2.6]) => ({ size, positions: [[-x, zf], [x, zf], [-x, zr], [x, zr]] });
 const two = (r = 0.9, d = 0.9) => ({ circles: [[0, d], [0, -d]], circleRadius: r });
 
@@ -1431,6 +1494,16 @@ export const GARAGE_CARS = {
       light: 0xf2f6ff, rim: 0x9aa0a8, tire: 0x17171a },
     model: barberModel(),
     wheels: { ...wheels4(3.25, 6.0, -6.0, [1.6, 3.4, 3.4]), spokes: 5, slick: true },
+  },
+
+  goldstunde: {
+    name: 'Goldene Stunde', tier: 'mythic', desc: 'Belohnung für eine Stunde Blockjagd: Hypercar in Gold-Chrom mit Leuchtlinien – das schnellste Auto im Spiel, zieht Münzen an und bringt +25 % Münzen.',
+    vMax: 32, accel: 30, turnRate: 3.8, grip: 6.8, drag: 0.08, mass: 1.1, hp: 140, magnet: 4, coinMul: 1.25, ...two(0.95, 1.15),
+    palette: { ...BASE_PAL, body: 0xe8b23a, gold: 0xe8b23a, carbon: 0x16171b, pane: 0x1a1030, glass: 0x1a1030, neon: 0x3ef0ff, neon2: 0xff3dbb,
+      rim: 0xe8b23a, tire: 0x141416 },
+    underglow: { size: [11, 20], color: 0xff3dbb },
+    model: goldModel(),
+    wheels: { ...wheels4(3.15, 5.6, -5.6, [1.5, 2.8, 2.8]), spokes: 5, slick: true },
   },
 
   avanti: {

@@ -21,6 +21,7 @@ import { createCoins } from './world/coins.js';
 import { createProps, PROP_POINTS } from './world/props.js';
 import { icon, hydrateIcons } from './ui/icons.js';
 import { createBoxShow } from './ui/boxShow.js';
+import { createHourShow } from './ui/hourShow.js';
 import { sfx } from './audio/sfx.js';
 import { createWeather } from './fx/weather.js';
 import { createTumbleweeds } from './fx/tumbleweeds.js';
@@ -32,7 +33,7 @@ import { LANDMARKS, STREET_NAMES, streetAt } from './world/hannover.js';
 import { loadSave, writeSave } from './meta/save.js';
 import { GARAGE_ORDER, TIERS, ensureGarage, buyCar, openBox, priceOf, statBars, BOX_PRICE, BOX_REFUND,
   UPGRADES, UPGRADE_MAX, levelsOf, upgradeCost, buyUpgrade, tunedType,
-  GOLD_BOX_PRICE, GOLD_ODDS, BOX_ODDS, BOOSTERS, BOOSTER_MAX, buyBooster, PAINTS, buyPaint, dailyDeal, buyDeal, giftAvailable, openGifts, weeklyBundles, buyBundle, openPaidBox, msToNextWeek, dailyGiftReady, claimDailyGift, claimCoinGift, cyberDeals, buyCyber, msToMidnight, rushLeft, RUSH_PER_DAY, SCHEMES, setScheme, isDev, accountLogin, accountLogout } from './meta/garage.js';
+  GOLD_BOX_PRICE, GOLD_ODDS, BOX_ODDS, BOOSTERS, BOOSTER_MAX, buyBooster, PAINTS, buyPaint, dailyDeal, buyDeal, giftAvailable, openGifts, weeklyBundles, buyBundle, openPaidBox, msToNextWeek, dailyGiftReady, claimDailyGift, claimCoinGift, cyberDeals, buyCyber, msToMidnight, rushLeft, RUSH_PER_DAY, SCHEMES, setScheme, isDev, accountLogin, accountLogout, HOUR_REWARD, hourRewardReady, claimHourReward } from './meta/garage.js';
 import { carThumb, crateThumb } from './ui/carThumb.js';
 
 hydrateIcons();
@@ -354,6 +355,7 @@ function wreck(title = 'Totalschaden!') {
   save.stats.timePlayed += Math.floor(runTime);
   save.stats.coinsCollected += runCoins;
   writeSave(save);
+  setTimeout(maybeHourReward, 1400);                // 1 Stunde voll? → große Belohnungs-Show über dem Ergebnis
 
   const t = Math.floor(runTime);
   ui.result.innerHTML = `
@@ -660,7 +662,10 @@ function renderGarage() {
   for (const b of document.querySelectorAll('.g-tab')) b.classList.toggle('on', b.dataset.tab === gTab);
   gEl.go.hidden = !owned;
   gEl.buy.hidden = owned;
-  if (!owned) {
+  if (!owned && tier.exclusive) {                    // mythisch: nur als Belohnung
+    gEl.buy.innerHTML = `${icon('clock')} Belohnung für 1 Stunde Spielzeit`;
+    gEl.buy.disabled = true;
+  } else if (!owned) {
     const price = priceOf(id);
     gEl.buy.innerHTML = `Kaufen · ${fmt(price)} ${icon('coin')}`;
     gEl.buy.disabled = save.coins < price;
@@ -1085,6 +1090,7 @@ function renderSettings() {
     ['Höchste Fahndungsstufe', save.bestLevel], ['Runden', st.runs], ['Verfolger geschrottet', fmt(st.copsDestroyed)],
     ['Münzen gesammelt', fmt(st.coinsCollected)], ['Spielzeit', h ? `${h} h ${m} min` : `${m} min`],
     ['Autos', `${save.owned.length} / ${GARAGE_ORDER.length}`],
+    ...(save.hourReward ? [['Titel', HOUR_REWARD.title]] : []),
   ].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
   $('btnReset').textContent = 'Spielstand löschen';
   $('btnReset').dataset.armed = '';
@@ -1104,8 +1110,24 @@ $('btnSettingsClose').addEventListener('click', () => showScreen('main'));
 let accBusy = false;
 function renderAccountChip() {
   const dev = isDev(save);
-  $('accountLabel').textContent = dev ? 'Entwickler' : 'Anmelden';
+  $('accountLabel').innerHTML = (dev ? 'Entwickler' : 'Anmelden') + (save.hourReward ? ` <span class="acc-crown" title="${HOUR_REWARD.title}">${icon('trophy')}</span>` : '');
   $('btnAccount').classList.toggle('dev', dev);
+  $('btnAccount').classList.toggle('crowned', !!save.hourReward);
+}
+
+// Belohnung für 1 Stunde Spielzeit: erst gutschreiben (geht nicht verloren), dann die Show zeigen
+const hourShow = createHourShow($('hourShow'), {
+  shake: a => cam.addShake(a),
+  onFinish() {
+    renderAccountChip();
+    if (state === 'menu') { if (menuView === 'main') showRecords(); else showScreen(menuView); }
+  },
+});
+function maybeHourReward() {
+  if (!hourRewardReady(save) || !claimHourReward(save)) return;
+  writeSave(save);
+  sfx.unlock();
+  hourShow.open({ car: HOUR_REWARD.car, name: VEHICLES[HOUR_REWARD.car].name, coins: HOUR_REWARD.coins, title: HOUR_REWARD.title });
 }
 function renderAccount() {
   const dev = isDev(save);
@@ -1150,6 +1172,7 @@ $('btnSettings').addEventListener('click', () => { sfx.unlock(); sfx.click(); sh
 $('btnBack').addEventListener('click', () => { sfx.click(); showScreen('main'); });
 
 showScreen('main');
+setTimeout(maybeHourReward, 900);                  // wer schon über 1 Stunde hat, bekommt die Belohnung beim Start
 
 function startDriving() {
   if (state === 'play') return;
@@ -1209,6 +1232,7 @@ window.addEventListener('keydown', e => {
 
 // ---------- Test-Haken (für automatische Tests) ----------
 window.__bj = {
+  hourReward: () => maybeHourReward(),
   player, world, loop, cfg: CFG, police, wanted, heli, shells, view,
   get worldView() { return worldView; },
   start: startDriving, setInput: setInputOverride, newRun,

@@ -404,6 +404,43 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 .bx-card .btn-row { margin-top: 2px; }
 .bx-card .big { font-size: 19px; padding: 9px 20px; }
 
+/* ---------- Belohnung für 1 Stunde Spielzeit ---------- */
+.hourshow { --glow: #ff3dbb; background: radial-gradient(circle at 50% 40%, #4a1f5e 0%, #1c0f2e 55%, #07040d 100%); }
+.hourshow .bx-rays { opacity: .45; animation-duration: 6s; }
+.hs-title {
+  position: absolute; left: 0; right: 0; top: max(22px, env(safe-area-inset-top)); text-align: center;
+  font-size: clamp(26px, 7vw, 44px); font-weight: 900; letter-spacing: 2px; text-transform: uppercase;
+  background: linear-gradient(90deg, #ffc93c, #fff0b0, #ff3dbb, #b36bff, #ffc93c); background-size: 300% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-text-stroke: 1px rgba(0, 0, 0, .35); animation: shimmer 2.4s linear infinite, hs-drop .7s cubic-bezier(.2, 1.5, .4, 1) both;
+}
+@keyframes hs-drop { from { transform: translateY(-60px) scale(.6); opacity: 0; } }
+.hs-counter {
+  position: absolute; left: 0; right: 0; top: calc(max(22px, env(safe-area-inset-top)) + clamp(40px, 10vw, 62px)); text-align: center;
+  font-size: clamp(24px, 6vw, 36px); font-weight: 900; color: #ffe066; text-shadow: 0 3px 0 #000; font-variant-numeric: tabular-nums;
+}
+.hs-counter .ic { width: 1em; height: 1em; vertical-align: -3px; }
+.hs-card { padding-top: 34px; border-color: transparent; position: absolute; isolation: isolate; }
+.hs-card::before {                                                  /* schimmernder Rand in Mythisch-Farben */
+  content: ''; position: absolute; inset: -4px; border-radius: 18px; z-index: -1;
+  background: conic-gradient(from var(--hs-a, 0deg), #ff3dbb, #b36bff, #3ef0ff, #ffc93c, #ff3dbb);
+  animation: hs-spin 3s linear infinite;
+}
+.hs-card::after { content: ''; position: absolute; inset: 0; border-radius: 14px; background: var(--paper); z-index: -1; }
+@property --hs-a { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+@keyframes hs-spin { to { --hs-a: 360deg; } }
+.hs-ribbon { background: linear-gradient(90deg, #ff3dbb, #b36bff); }
+.hs-sub { font-size: 14px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: #8a5aa8; }
+.hs-name span {
+  background: linear-gradient(90deg, #ff3dbb, #ffc93c, #b36bff, #ff3dbb); background-size: 300% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-stroke: 1px #5a1f6e;
+  animation: letter-pop .4s cubic-bezier(.2, 1.8, .4, 1) both, shimmer 1.8s linear infinite;
+}
+.hs-loot { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; font-size: 17px; font-weight: 700; }
+.hs-loot .ic { width: 1.1em; height: 1.1em; vertical-align: -3px; }
+.account-chip.crowned { border-color: #b07a10; box-shadow: 0 3px 0 #b07a10; }
+.acc-crown .ic { width: 16px; height: 16px; vertical-align: -3px; }
+
 /* ---------- Startmenü ---------- */
 .tagline { margin: -4px 0 0; font-size: 16px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; color: #fff; text-shadow: 0 2px 0 var(--ink); }
 .main-card {
