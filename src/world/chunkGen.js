@@ -2,7 +2,7 @@ import { hash, mulberry32 } from '../core/rng.js';
 import { fbm, valueNoise } from '../core/noise.js';
 import { T, TILE, CHUNK, BIOME } from './tiles.js';
 import { generateHannoverChunk } from './hannover.js';
-import { placeStation } from './stations.js';
+import { placeStation, stationAllowed } from './stations.js';
 import { island, landness, climate, islandStart, lineDist as islLineDist } from './island.js';
 
 // Erzeugt die DATEN eines Chunks (Kacheln, Gebäude, Hindernisse, Kleinteile, Münzen) – noch ohne Grafik.
@@ -399,7 +399,8 @@ export function generateChunk(seed, cx, cz, map = null) {
   // 2b. Tankstelle (ab und zu an einer Piste): Vorplatz wird gepflastert, Shop/Säulen sind fest
   const stations = [];
   const srand = mulberry32(hash(seed ^ 0x7a5c, cx, cz));
-  if (srand() < 0.22) {
+  srand();                                                   // erster Wurf = stationAllowed
+  if (stationAllowed(seed, cx, cz, 0.34)) {
     const inC = (i, j) => i >= 0 && j >= 0 && i < CHUNK && j < CHUNK;
     const st = placeStation({ ox, oz, rand: srand, solids, solidAt, buildings, id: `${cx},${cz}`,
       ok: (i, j) => inC(i, j) && isGround(at(i, j)) && solidAt[at(i, j)] < 0 && !isStart(i, j) && !bridge[at(i, j)],

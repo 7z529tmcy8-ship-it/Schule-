@@ -458,6 +458,34 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 .tune-buy:disabled { background: #b8bcc4; cursor: default; }
 .tune-buy .ic { width: 14px; height: 14px; vertical-align: -2px; }
 
+/* ---------- Account ---------- */
+.account-chip {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 2px;
+  font: inherit; font-weight: 800; font-size: 14px; color: var(--ink);
+  background: var(--paper); border: 3px solid var(--ink); border-radius: 999px;
+  box-shadow: 0 3px 0 var(--ink); padding: 4px 14px 4px 8px; cursor: pointer;
+}
+.account-chip:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.account-chip .ic { width: 20px; height: 20px; }
+.account-chip.dev { background: #ffc93c; }
+.acc-form { display: flex; flex-direction: column; gap: 8px; }
+.acc-form label { font-weight: 800; font-size: 14px; }
+.acc-form input {
+  font: inherit; font-size: 18px; font-weight: 700; color: var(--ink); background: #fff;
+  border: 3px solid var(--ink); border-radius: 12px; padding: 10px 12px; width: 100%;
+  -webkit-user-select: text; user-select: text; touch-action: manipulation;
+}
+.acc-form input:focus { outline: 3px solid var(--blue); outline-offset: 1px; }
+.acc-msg { margin: 0; min-height: 1.4em; font-size: 14px; font-weight: 700; }
+.acc-msg.bad { color: #c62828; }
+.acc-msg.ok { color: #2e7d32; }
+.acc-form .big:disabled { opacity: .6; }
+.acc-form[hidden], .acc-in[hidden] { display: none; }
+.acc-in { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.acc-in .danger { padding: 6px 18px; }
+.acc-who { margin: 0; display: flex; flex-direction: column; text-align: center; }
+.acc-who small { font-weight: 600; opacity: .75; }
+
 /* ---------- Optionen ---------- */
 .settings-card {
   width: min(92vw, 400px); max-height: 90vh; overflow: auto;

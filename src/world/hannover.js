@@ -1,7 +1,7 @@
 import { hash, mulberry32 } from '../core/rng.js';
 import { T, TILE, CHUNK, BIOME } from './tiles.js';
 import { LIST_GRID } from './listGrid.js';
-import { placeStation } from './stations.js';
+import { placeStation, stationAllowed } from './stations.js';
 
 // Stadtkarte "Hannover-List" – Nachbau nach einem Kartenausschnitt (Bildschirmfoto der Karten-App,
 // vom Spieler bereitgestellt). Die Straßen wurden als Linien in Bild-Pixeln abgelesen und umgerechnet:
@@ -330,7 +330,8 @@ export function generateHannoverChunk(seed, cx, cz) {
   // ---------------------------------------------------------------- Tankstelle (ab und zu an einer Straße)
   const stations = [];
   const srand = mulberry32(hash(seed ^ 0x7a5c, cx, cz));
-  if (srand() < 0.12) {
+  srand();                                                   // erster Wurf = stationAllowed
+  if (stationAllowed(seed, cx, cz, 0.17)) {
     const inC = (i, j) => i >= 0 && j >= 0 && i < CHUNK && j < CHUNK;
     const st = placeStation({ ox, oz, rand: srand, solids, solidAt, buildings, id: `${cx},${cz}`,
       ok: (i, j) => inC(i, j) && cls[at(i, j)].type === T.LOT && (zones[at(i, j)] === 'core' || zones[at(i, j)] === 'villa') && solidAt[at(i, j)] < 0

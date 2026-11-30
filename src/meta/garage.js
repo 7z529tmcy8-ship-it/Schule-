@@ -36,6 +36,23 @@ export function ensureGarage(save) {
   if (!VEHICLES[save.selected] || !save.owned.includes(save.selected)) save.selected = 'knubbel';
 }
 
+// Account-Login per Code. Es gibt nur einen gültigen Code (Entwickler-Account: alle Autos frei).
+// Beim Abmelden kommen die eigenen Autos von vorher zurück.
+const DEV_CODE = 'musti';
+export const isDev = save => Array.isArray(save.devPrev);
+export function accountLogin(save, code) {
+  if (String(code).trim().toLowerCase() !== DEV_CODE) return false;
+  if (!isDev(save)) save.devPrev = [...save.owned];
+  save.owned = [...GARAGE_ORDER];
+  return true;
+}
+export function accountLogout(save) {
+  if (!isDev(save)) return;
+  save.owned = save.devPrev.filter(id => VEHICLES[id]);
+  save.devPrev = null;
+  ensureGarage(save);
+}
+
 export function buyCar(save, id) {
   const price = priceOf(id);
   if (save.owned.includes(id) || save.coins < price) return false;

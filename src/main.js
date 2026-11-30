@@ -32,7 +32,7 @@ import { LANDMARKS, STREET_NAMES, streetAt } from './world/hannover.js';
 import { loadSave, writeSave } from './meta/save.js';
 import { GARAGE_ORDER, TIERS, ensureGarage, buyCar, openBox, priceOf, statBars, BOX_PRICE, BOX_REFUND,
   UPGRADES, UPGRADE_MAX, levelsOf, upgradeCost, buyUpgrade, tunedType,
-  GOLD_BOX_PRICE, GOLD_ODDS, BOX_ODDS, BOOSTERS, BOOSTER_MAX, buyBooster, PAINTS, buyPaint, dailyDeal, buyDeal, giftAvailable, openGifts, weeklyBundles, buyBundle, openPaidBox, msToNextWeek, dailyGiftReady, claimDailyGift, claimCoinGift, cyberDeals, buyCyber, msToMidnight, rushLeft, RUSH_PER_DAY, SCHEMES, setScheme } from './meta/garage.js';
+  GOLD_BOX_PRICE, GOLD_ODDS, BOX_ODDS, BOOSTERS, BOOSTER_MAX, buyBooster, PAINTS, buyPaint, dailyDeal, buyDeal, giftAvailable, openGifts, weeklyBundles, buyBundle, openPaidBox, msToNextWeek, dailyGiftReady, claimDailyGift, claimCoinGift, cyberDeals, buyCyber, msToMidnight, rushLeft, RUSH_PER_DAY, SCHEMES, setScheme, isDev, accountLogin, accountLogout } from './meta/garage.js';
 import { carThumb, crateThumb } from './ui/carThumb.js';
 
 hydrateIcons();
@@ -47,7 +47,7 @@ function setHint() {
 const $ = id => document.getElementById(id);
 const ui = {
   hud: $('hud'), fps: $('fps'), hint: $('hint'), score: $('score'), coins: $('coins'),
-  records: $('records'), result: $('result'), mainMenu: $('mainMenu'), garage: $('garage'), settings: $('settings'), shop: $('shop'), maps: $('maps'),
+  records: $('records'), result: $('result'), mainMenu: $('mainMenu'), garage: $('garage'), settings: $('settings'), shop: $('shop'), maps: $('maps'), account: $('account'),
   boosts: $('boosts'),
   busted: $('busted'), sirens: $('sirens'), heatfill: $('heatfill'), banner: $('banner'), hpbar: $('hpbar'), hpfill: $('hpfill'), hptext: $('hptext'), hitFlash: $('hitFlash'),
   sideL: $('sideL'), sideR: $('sideR'), minimap: $('minimap'), street: $('streetName'), iceWarn: $('iceWarn'), repair: $('repair'), repairText: $('repairText'), repairFill: $('repairFill'), stick: $('stick'), stickKnob: $('stickKnob'),
@@ -1052,6 +1052,8 @@ function showScreen(name) {
   ui.settings.hidden = name !== 'settings';
   ui.shop.hidden = name !== 'shop';
   ui.maps.hidden = name !== 'maps';
+  ui.account.hidden = name !== 'account';
+  if (name === 'account') renderAccount();
   if (name === 'maps') renderMaps();
   if (name === 'shop') { if (previewId !== save.selected) previewCar(save.selected); renderShop(); }
   if (name === 'main') {
@@ -1097,6 +1099,51 @@ $('btnReset').addEventListener('click', e => {
   location.reload();
 });
 $('btnSettingsClose').addEventListener('click', () => showScreen('main'));
+
+// Account (Login per Code)
+let accBusy = false;
+function renderAccountChip() {
+  const dev = isDev(save);
+  $('accountLabel').textContent = dev ? 'Entwickler' : 'Anmelden';
+  $('btnAccount').classList.toggle('dev', dev);
+}
+function renderAccount() {
+  const dev = isDev(save);
+  $('accForm').hidden = dev;
+  $('accIn').hidden = !dev;
+  $('accMsg').textContent = ''; $('accMsg').className = 'acc-msg';
+  $('accCode').value = '';
+}
+$('btnAccount').addEventListener('click', () => { sfx.unlock(); sfx.click(); showScreen('account'); });
+$('btnAccountClose').addEventListener('click', () => { sfx.click(); $('accCode').blur(); showScreen('main'); });
+$('accForm').addEventListener('submit', e => {
+  e.preventDefault();
+  if (accBusy) return;
+  const code = $('accCode').value;
+  const msg = $('accMsg');
+  if (!code.trim()) { msg.textContent = 'Bitte einen Code eingeben.'; msg.className = 'acc-msg bad'; return; }
+  accBusy = true; $('btnLogin').disabled = true;
+  msg.textContent = 'Wird geprüft …'; msg.className = 'acc-msg';
+  $('accCode').blur();
+  setTimeout(() => {
+    accBusy = false; $('btnLogin').disabled = false;
+    if (accountLogin(save, code)) {
+      writeSave(save); sfx.click();
+      renderAccount(); renderAccountChip();
+      msg.textContent = '';
+    } else {
+      msg.textContent = 'Anmeldung fehlgeschlagen. Code prüfen und erneut versuchen.'; msg.className = 'acc-msg bad';
+    }
+  }, 900);
+});
+$('btnLogout').addEventListener('click', () => {
+  sfx.click();
+  accountLogout(save);
+  writeSave(save);
+  if (previewId !== save.selected) previewCar(save.selected);
+  renderAccount(); renderAccountChip();
+});
+renderAccountChip();
 $('btnPlay').addEventListener('click', () => { sfx.unlock(); sfx.click(); startDriving(); });
 $('btnGarage').addEventListener('click', () => { sfx.unlock(); sfx.click(); gIdx = GARAGE_ORDER.indexOf(save.selected); showScreen('garage'); });
 $('btnSettings').addEventListener('click', () => { sfx.unlock(); sfx.click(); showScreen('settings'); });
@@ -1112,7 +1159,7 @@ function startDriving() {
   }
   if (state === 'wrecked') newRun();
   useBoosters();
-  ui.mainMenu.hidden = ui.garage.hidden = ui.settings.hidden = ui.shop.hidden = ui.maps.hidden = true;
+  ui.mainMenu.hidden = ui.garage.hidden = ui.settings.hidden = ui.shop.hidden = ui.maps.hidden = ui.account.hidden = true;
   ui.wrecked.hidden = true;
   ui.hud.hidden = false;
   state = 'play';
@@ -1153,6 +1200,7 @@ $('btnPause').addEventListener('click', () => setPaused(true));
 $('btnResume').addEventListener('click', () => setPaused(false));
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
 window.addEventListener('keydown', e => {
+  if (e.target instanceof HTMLInputElement) return;                 // Tippen im Code-Feld
   if (e.code === 'KeyP' || e.code === 'Escape') setPaused(!loop.paused);
   if (e.code === 'Enter' && state !== 'play' && menuView !== 'settings') startDriving();
   if (state === 'menu' && menuView === 'garage' && e.code === 'ArrowLeft') browse(-1);

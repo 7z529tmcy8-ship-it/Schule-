@@ -51,6 +51,7 @@
     <div class="menu-top">
       <h1>BLOCK<span>JAGD</span></h1>
       <p class="tagline">Die Verfolgungsjagd</p>
+      <button class="account-chip" id="btnAccount"><i data-icon="user"></i><span id="accountLabel">Anmelden</span></button>
     </div>
     <div class="main-card">
       <div class="records" id="records"></div>
@@ -138,6 +139,24 @@
       <div class="stats-list" id="statsList"></div>
       <button class="danger" id="btnReset">Spielstand löschen</button>
       <button class="big" id="btnSettingsClose">Fertig</button>
+    </div>
+  </div>
+
+  <!-- Account -->
+  <div class="screen" id="account" hidden>
+    <div class="settings-card account-card">
+      <h2 class="screen-title">Account</h2>
+      <form id="accForm" class="acc-form" autocomplete="off">
+        <label for="accCode">Account-Code</label>
+        <input id="accCode" type="text" inputmode="text" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="24" placeholder="Code eingeben">
+        <p class="acc-msg" id="accMsg" role="status"></p>
+        <button class="big" id="btnLogin" type="submit">Einloggen</button>
+      </form>
+      <div class="acc-in" id="accIn" hidden>
+        <p class="acc-who"><b>Entwickler-Account</b><small>Alle Autos sind freigeschaltet.</small></p>
+        <button class="danger" id="btnLogout">Abmelden</button>
+      </div>
+      <button class="big ghost" id="btnAccountClose">Zurück</button>
     </div>
   </div>
 

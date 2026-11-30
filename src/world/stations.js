@@ -1,4 +1,19 @@
 import { CHUNK, TILE } from './tiles.js';
+import { hash, mulberry32 } from '../core/rng.js';
+
+// Darf dieser Chunk eine Tankstelle bekommen? Würfelt wie bisher, aber nur der Chunk mit dem kleinsten Wurf
+// unter seinen acht Nachbarn gewinnt – so stehen nie zwei Tankstellen in direkt benachbarten Chunks.
+const roll = (seed, cx, cz) => mulberry32(hash(seed ^ 0x7a5c, cx, cz))();
+export function stationAllowed(seed, cx, cz, chance) {
+  const r = roll(seed, cx, cz);
+  if (r >= chance) return false;
+  for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+    if (!dx && !dz) continue;
+    const n = roll(seed, cx + dx, cz + dz);
+    if (n < r || (n === r && (dx < 0 || (dx === 0 && dz < 0)))) return false;
+  }
+  return true;
+}
 
 // Tankstellen: 4 × 3 Kacheln (16 × 12 m) mit der Vorderseite zur Straße.
 // Die Fläche unter dem Dach ist die Reparatur-Zone (dort 3 Sekunden stehen → Auto wieder heil).
