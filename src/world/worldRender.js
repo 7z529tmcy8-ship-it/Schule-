@@ -141,7 +141,8 @@ function buildGround(c) {
   }
   for (const bp of c.boosts ?? []) boostPad(q, bp);
   // Erdpisten: Reifenspuren und heller Mittelstreifen folgen den Kurven (pro Kachelreihe ein Stück)
-  const isRoad = (i, j) => i >= 0 && j >= 0 && i < CHUNK && j < CHUNK && c.tiles[j * CHUNK + i] === T.ROAD;
+  // (im Canyonland sind die Straßen Asphalt-Highways: dort keine Reifenspuren)
+  const isRoad = (i, j) => i >= 0 && j >= 0 && i < CHUNK && j < CHUNK && c.tiles[j * CHUNK + i] === T.ROAD && c.tileBiome[j * CHUNK + i] !== BIOME.CANYON;
   for (const [, cs] of c.vLines) {
     for (let j = 0; j < CHUNK; j++) {
       const cxm = cs[j] * TILE, z0 = oz + j * TILE;

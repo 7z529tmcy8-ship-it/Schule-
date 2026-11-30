@@ -1,4 +1,4 @@
-import { generateChunk, startTile } from './chunkGen.js';
+import { generateChunk, startTile, mapStart } from './chunkGen.js';
 import { mapById } from './maps.js';
 import { hannoverStart } from './hannover.js';
 import { islandStart } from './island.js';
@@ -105,7 +105,7 @@ export function createWorld(seed, mapId = 'world') {
     startPoint() {
       if (map.kind === 'hannover') return hannoverStart();
       if (map.kind === 'island') { const s = islandStart(seed); return { x: s.x * TILE, z: s.z * TILE, yaw: s.yaw }; }
-      const s = startTile(seed);
+      const s = mapStart(seed, map);
       return { x: (s.x - 0.5) * TILE, z: s.z * TILE, yaw: 0 };    // rechte Spur der Nord-Süd-Piste
     },
 

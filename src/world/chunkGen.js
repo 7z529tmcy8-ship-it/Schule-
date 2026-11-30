@@ -28,6 +28,29 @@ export function hCenter(seed, cz, gx) {
   const n = fbm(seed ^ 0x4444 ^ Math.imul(cz, 104729), gx / WAVE, cz * 3.7, 2);
   return cz * CHUNK + roadRow(seed, cz) + 1 + (n - 0.5) * 2 * MEANDER;
 }
+// ---- Canyonland: wenige, lange Highways wie im Westen der USA (statt Pisten-Raster)
+// Nord-Süd-Highways etwa alle 150 Kacheln (600 m), Ost-West-Highways schräg (Steigung 0,28) etwa alle 190 Kacheln;
+// Lage unregelmäßig, nur sanfte Bögen, manche Linien fehlen ganz.
+const HW_NS = 150, HW_EW = 190, HW_SLOPE = 0.28;
+const hwX = (seed, k, gz) => k * HW_NS + (hash(seed ^ 0x1111, k, 0) % 50) + (fbm(seed ^ 0x2222, gz / 240, k * 3.1, 2) - 0.5) * 50;
+const hwZ = (seed, k, gx) => k * HW_EW + HW_SLOPE * gx + (hash(seed ^ 0x3333, 0, k) % 60) + (fbm(seed ^ 0x4444, gx / 260, k * 2.7, 2) - 0.5) * 50;
+const hwHasNS = (seed, k) => k === 0 || hash(seed ^ 0x1111, k, 7) % 4 !== 0;
+const hwHasEW = (seed, k) => hash(seed ^ 0x3333, 7, k) % 3 !== 0;
+export function highwayDist(seed, gx, gz) {
+  let d = 99;
+  const kn = Math.round((gx - 25) / HW_NS);
+  for (let k = kn - 1; k <= kn + 1; k++) if (hwHasNS(seed, k)) d = Math.min(d, Math.abs(gx - hwX(seed, k, gz)));
+  const ke = Math.round((gz - HW_SLOPE * gx - 30) / HW_EW);
+  for (let k = ke - 1; k <= ke + 1; k++) if (hwHasEW(seed, k)) d = Math.min(d, Math.abs(gz - hwZ(seed, k, gx)) * 0.963);
+  return d;
+}
+// Startpunkt je Karte: Canyonland auf dem Highway 0, sonst Kreuzung des Pisten-Rasters
+export function mapStart(seed, map) {
+  if (map?.kind === 'island') return islandStart(seed);
+  if (map?.kind === 'single' && map.biome === BIOME.CANYON) return { x: hwX(seed, 0, 0), z: 0 };
+  return startTile(seed);
+}
+
 // Startpunkt: Kreuzung der Pisten von Spalte 0 und Zeile 0
 export function startTile(seed) {
   let z = roadRow(seed, 0) + 1, x = 0;
@@ -99,7 +122,7 @@ function canyonRaw(seed, gx, gz, map) {
   const info = map?.kind === 'single' ? { b: map.biome, w: 0 } : biomeInfo(seed, gx, gz);
   if (info.w > 0.3) return false;
   if (info.b === BIOME.CANYON) {                                              // Canyonland: viele, breite Schluchten
-    const st = startTile(seed);
+    const st = mapStart(seed, map);
     if (Math.abs(gx - st.x) < 12 && Math.abs(gz - st.z) < 12) return false;
     return Math.abs(fbm(seed ^ 0x5ca1, gx / 60, gz / 60, 2) - 0.5) < 0.05;
   }
@@ -120,6 +143,9 @@ function roadDir(seed, gx, gz) {
 // (Brücken gibt es so nur, wo eine Piste die Schlucht quert)
 export function canyonAt(seed, gx, gz, map = null) {
   if (!canyonRaw(seed, gx, gz, map)) return false;
+  // Canyonland hat kein Pisten-Raster (nur Highways, die per Brücke queren) → keine Felsdämme nötig
+  const b = map?.kind === 'single' ? map.biome : map?.kind === 'island' ? null : biomeInfo(seed, gx, gz).b;
+  if (b === BIOME.CANYON) return true;
   const dir = roadDir(seed, gx, gz);
   if (!dir) return true;
   let run = 1;
@@ -197,15 +223,22 @@ export function generateChunk(seed, cx, cz, map = null) {
     for (let f = cx - 1; f <= cx + 1; f++) vLines.push([f, Array.from({ length: CHUNK }, (_, j) => vCenter(seed, f, oz + j + 0.5))]);
     for (let f = cz - 1; f <= cz + 1; f++) hLines.push([f, Array.from({ length: CHUNK }, (_, i) => hCenter(seed, f, ox + i + 0.5))]);
     for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
+      const k = at(i, j), canyon = tileBiome[k] === BIOME.CANYON, nearCanyon = canyon || tileBiome2[k] === BIOME.CANYON;
       let d = 99;
-      for (const [, cs] of vLines) d = Math.min(d, Math.abs(ox + i + 0.5 - cs[j]));
-      for (const [, cs] of hLines) d = Math.min(d, Math.abs(oz + j + 0.5 - cs[i]));
-      if (d < 1.05) tiles[at(i, j)] = T.ROAD;
-      else if (d < 2.05) tiles[at(i, j)] = T.WALK;
+      if (!canyon || tileMix[k] > 0.25) {                       // Pisten-Raster (im Canyonland nur im Übergang, läuft dort aus)
+        for (const [, cs] of vLines) d = Math.min(d, Math.abs(ox + i + 0.5 - cs[j]));
+        for (const [, cs] of hLines) d = Math.min(d, Math.abs(oz + j + 0.5 - cs[i]));
+      }
+      if (nearCanyon) {                                         // Highways
+        const hd = highwayDist(seed, ox + i + 0.5, oz + j + 0.5);
+        if (hd < d) { d = hd; if (hd < 0.3 && (ox + i + oz + j) % 3 === 0) decor.push({ kind: 'dash', x: (ox + i + 0.5) * TILE, z: (oz + j + 0.5) * TILE, c: 0 }); }
+      }
+      if (d < 1.05) tiles[k] = T.ROAD;
+      else if (d < 2.05) tiles[k] = T.WALK;
     }
   }
   // Freier Platz rund um den Start (auch über Chunk-Grenzen hinweg) – dort kreist die Garagen-Kamera
-  const st = isl ? islandStart(seed) : startTile(seed);
+  const st = mapStart(seed, map);
   const isStart = (i, j) => Math.abs(ox + i - st.x) < 8 && Math.abs(oz + j - st.z) < 8;
 
   // 1a. Inselwelt: Seen und Flüsse (mit Sandufer); im Schnee frieren sie zu. Straßen darüber = Brücken.
@@ -470,6 +503,7 @@ export function generateChunk(seed, cx, cz, map = null) {
       const local = Math.floor(c - (vertical ? ox : oz));
       if (local < 0 || local >= CHUNK) continue;              // Kurve schwingt aus dem Chunk heraus
       if (vertical ? isStart(local, k) : isStart(k, local)) continue;   // nicht vor der Garagen-Kamera
+      if (tiles[vertical ? at(local, k) : at(k, local)] !== T.ROAD) continue;   // nur wo die Piste wirklich liegt
       if (vertical) addCoin(c * TILE, (oz + k + 0.5) * TILE); else addCoin((ox + k + 0.5) * TILE, c * TILE);
     }
   }

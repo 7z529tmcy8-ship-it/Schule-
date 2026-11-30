@@ -93,7 +93,7 @@ export const GROUND_COLOR = [
 
 // Canyonland: rostroter Felsboden, ockerfarbene Pisten, hellere Wege
 GROUND_COLOR[BIOME.CANYON] = {
-  [T.ROAD]: [0xe2bd8f, 0xe2bd8f], [T.WALK]: [0xd29b6b, 0xcc9564], [T.LOT]: [0xb06a44, 0xb06a44],
+  [T.ROAD]: [0x5f5a56, 0x5f5a56], [T.WALK]: [0xddb68a, 0xd8b085], [T.LOT]: [0xb06a44, 0xb06a44],   // Asphalt-Highway, heller Seitenstreifen
   [T.PLAZA]: [0xd8a878, 0xd2a170], [T.GRASS]: [0xbf6a40, 0xb8633a], [T.WATER]: [0x3f8fa8, 0x3b89a1],
   [T.SAND]: [0xc4693d, 0xbd6237], [T.SNOW]: [0xf4f8fb, 0xe9f0f5], [T.ICE]: [0xbfe6f5, 0xb3def0], [T.RAIL]: [0x8a8580, 0x837e79],
 };
