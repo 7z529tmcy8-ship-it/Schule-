@@ -677,11 +677,11 @@ function bonnieModel() {
   const plates = (pts, x, w, key, th) => { for (let k = 0; k < pts.length - 1; k++) plate(x, w, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], key, th); };
   // Linien (Mitte): Nase → Haube → Frontscheibe → Dachbogen → Heckscheibe → Deck
   const HOOD = [[ZF, 2.05], [8.7, 2.65], [4.3, 3.05]];
-  const WIND = [[4.3, 3.05], [0.0, 5.05]];
-  const ROOF = [[0.0, 5.05], [-1.6, 5.2], [-3.6, 5.08]];
-  const BACK = [[-3.6, 5.08], [-5.8, 4.55], [-7.7, 3.8]];
-  const DECK = [[-7.7, 3.8], [-9.25, 3.86]];
-  const CENTER = [...HOOD, ...WIND.slice(1), ...ROOF.slice(1), ...BACK.slice(1), ...DECK.slice(1), [ZR, 3.5]];
+  const WIND = [[4.3, 3.05], [0.4, 5.3]];
+  const ROOF = [[0.4, 5.3], [-1.6, 5.45], [-4.4, 5.3]];                          // langes Dach (Limousine, 4 Türen)
+  const BACK = [[-4.4, 5.3], [-6.6, 4.65], [-8.2, 3.95]];
+  const DECK = [[-8.2, 3.95], [-9.25, 3.98]];
+  const CENTER = [...HOOD, ...WIND.slice(1), ...ROOF.slice(1), ...BACK.slice(1), ...DECK.slice(1), [ZR, 3.6]];
   const FEND = [[9.5, 2.95], [7.2, 3.3], [4.6, 3.32], [2.6, 3.2]];                  // Kotflügel-Oberkante (außen), nur leicht über der Haube
   const cap = z => along(CENTER, z) - TH;
   const shoulder = z => lerp(3.1, 3.35, (4.3 - z) / 12) + 0.25 * Math.max(0, 1 - Math.abs(z - RA) / 3.2);
@@ -705,10 +705,11 @@ function bonnieModel() {
     }
     // Kotflügel-Volumen unter der Kotflügel-Platte
     if (z < 9.5 && z > 2.6) { const f = along(FEND, z) - TH; if (f > body) for (const s of [-1, 1]) add(s * FX, body - 0.05, z, FW, f - body + 0.05, dz, 'skin'); }
-    if (z < 4.3 && z > -7.7 && c > body) {                                                              // Kabine (Seiten)
-      const wg = lerp(6.0, 4.9, (c - 3.0) / 1.9), winTop = c - 0.22;
-      if (z > -6.6 && winTop > body + 0.15) {
-        add(0, body, z, wg, winTop - body, dz, 'pane');
+    if (z < 4.3 && z > -8.2 && c > body) {                                                              // Kabine (Seiten)
+      const wg = lerp(6.2, 5.3, (c - 3.0) / 2.2), winTop = c - 0.22;
+      if (z > -7.5 && winTop > body + 0.15) {
+        const pillar = Math.abs(z + 1.4) < 0.3 || Math.abs(z + 6.0) < 0.2;                          // B-Säule, Steg vor dem kleinen Fenster
+        add(0, body, z, wg, winTop - body, dz, pillar ? 'clad' : 'pane');
         add(0, winTop, z, wg - 0.2, c - winTop + 0.02, dz, 'skin');                                     // Dachkante
       } else add(0, body, z, wg, c - body + 0.02, dz, 'skin');                                          // C-Säule
     }
@@ -716,22 +717,22 @@ function bonnieModel() {
   // ---- durchgehende Platten oben
   plates(HOOD, 0, 4.4, 'skin');                                                                         // Haube (Mitte)
   for (const s of [-1, 1]) plates(FEND, s * FX, FW + 0.1, 'skin');                                     // Kotflügel-Oberkanten
-  plates(ROOF, 0, 5.0, 'skin');                                                                         // Dach in Wagenfarbe
-  plates(ROOF, 0, 3.0, 'roof', TH + 0.04);                                                              // schmales Glasdach
-  plates(BACK, 0, 4.8, 'skin');
-  plates(BACK, 0, 3.6, 'pane', TH + 0.04);                                                              // Heckscheibe
-  plates(DECK, 0, 7.0, 'skin');                                                                         // Heckdeck mit Abrisskante
+  plates(ROOF, 0, 5.4, 'skin');                                                                         // Dach in Wagenfarbe
+  plates(ROOF, 0, 3.4, 'roof', TH + 0.04);                                                              // schmales Glasdach
+  plates(BACK, 0, 5.2, 'skin');
+  plates(BACK, 0, 4.0, 'pane', TH + 0.04);                                                              // Heckscheibe
+  plates(DECK, 0, 6.5, 'skin');                                                                         // Heckdeck mit Abrisskante
   // Frontscheibe: wird nach oben schmaler (wie die Kabine), pinke A-Säulen als durchgehende Leisten an den Rändern
-  const wsAt = z => lerp(6.0, 4.9, (along(WIND, z) - 3.2) / 1.85);
+  const wsAt = z => lerp(6.2, 5.3, (along(WIND, z) - 3.2) / 2.1);
   for (let k = 0; k < 3; k++) {
-    const za = 4.3 - k * 1.433, zb = za - 1.433, ya = along(WIND, za), yb = along(WIND, zb), wm = wsAt((za + zb) / 2);
+    const za = 4.3 - k * 1.3, zb = za - 1.3, ya = along(WIND, za), yb = along(WIND, zb), wm = wsAt((za + zb) / 2);
     plate(0, wm - 0.3, za, ya, zb, yb, 'pane');
     for (const s of [-1, 1]) plate(s * (wm / 2 - 0.12), 0.32, za, ya + 0.03, zb, yb + 0.03, 'skin');
   }
   // Chromrahmen der Seitenfenster als durchgehende Linien (unten an der Schulter, oben am Dachbogen)
-  const wgAt = z => lerp(6.0, 4.9, (cap(z) - 3.0) / 1.9);
-  const BELT = [4.0, 1.0, -2.0, -4.5, -6.6].map(z => [z, shoulder(z) + 0.1]);
-  const WTOP = [0.3, -1.6, -3.6, -5.4, -6.6].map(z => [z, cap(z) - 0.12]);
+  const wgAt = z => lerp(6.2, 5.3, (cap(z) - 3.0) / 2.2);
+  const BELT = [4.0, 1.0, -2.0, -4.5, -7.4].map(z => [z, shoulder(z) + 0.1]);
+  const WTOP = [0.6, -1.6, -4.4, -6.0, -7.4].map(z => [z, cap(z) - 0.12]);
   for (const s of [-1, 1]) {
     for (let k = 0; k < BELT.length - 1; k++) { const zm = (BELT[k][0] + BELT[k + 1][0]) / 2; plate(s * (wgAt(zm) / 2 + 0.04), 0.1, BELT[k][0], BELT[k][1], BELT[k + 1][0], BELT[k + 1][1], 'chrome', 0.12); }
     for (let k = 0; k < WTOP.length - 1; k++) { const zm = (WTOP[k][0] + WTOP[k + 1][0]) / 2; plate(s * (wgAt(zm) / 2 + 0.02), 0.1, WTOP[k][0], WTOP[k][1], WTOP[k + 1][0], WTOP[k + 1][1], 'chrome', 0.1); }
@@ -755,8 +756,8 @@ function bonnieModel() {
   for (const s of [-1, 1]) {
     add(s * (X + 0.02), 2.0, 3.6, 0.05, 0.85, 0.12, 'clad');
     add(s * (X - 0.02), 0.75, -0.1, 0.32, 0.4, FA - RA - 3.6, 'clad');
-    for (const z of [3.2, -1.4, -4.9]) add(s * (X + 0.01), 1.2, z, 0.04, shoulder(z) - 1.5, 0.07, 'shut');
-    for (const z of [0.6, -3.1]) add(s * (X + 0.02), 2.75, z, 0.04, 0.12, 0.7, 'shut');
+    for (const z of [3.2, -1.4, -5.9]) add(s * (X + 0.01), 1.2, z, 0.04, shoulder(z) - 1.5, 0.07, 'shut');
+    for (const z of [0.6, -3.8]) add(s * (X + 0.02), 2.75, z, 0.04, 0.12, 0.7, 'shut');
     add(s * 3.0, shoulder(2.6) + 0.3, 2.6, 0.7, 0.1, 0.1, 'clad');
     add(s * 3.55, shoulder(2.6) + 0.2, 2.6, 0.6, 0.42, 0.75, 'skin');
   }
