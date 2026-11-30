@@ -291,7 +291,7 @@ function kullinatorModel() {
 // Runde Radläufe, schmale Kabine auf breiten Schultern, Y-Leuchten, große Seitenlufteinlässe.
 function toroModel() {
   const m = [], W = 7.8, X = W / 2, add = (...b) => m.push(b);
-  const FA = 5.3, RA = -5.1, ZF = 9.0, ZR = -8.6, AXY = 1.55, ARCH = 1.75;
+  const FA = 5.3, RA = -5.1, ZF = 9.0, ZR = -8.6, AXY = 1.35, ARCH = 1.55, WR = 1.35;
   const ease = t => t * t * (3 - 2 * t), lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
   // Höhe der Oberkante entlang des Autos (in Klötzchen über dem Boden)
   const top = z => {
@@ -316,6 +316,10 @@ function toroModel() {
       for (const s of [-1, 1]) add(s * (w / 2 - 0.6), Math.min(arch, sh - 0.05), z, 1.2, sh - Math.min(arch, sh - 0.05), D * 1.5, 'skin');
       for (const s of [-1, 1]) add(s * (w / 2 - 0.05), Math.min(arch, sh - 0.12) - 0.08, z, 0.1, 0.1, D * 1.5, 'carbon');   // Radlauf-Kante
     } else add(0, 0.75, z, w, sh - 0.75, D * 1.5, 'skin');
+    // gewölbte Kotflügel: decken die Räder oben komplett ab (ragen über die flache Haube hinaus, wie beim Vorbild)
+    let fender = 0;
+    for (const c of [FA, RA]) { const d = Math.abs(z - c); if (d < ARCH + 0.9) fender = Math.max(fender, AXY + WR + 0.2 - 0.45 * Math.max(0, d - ARCH * 0.4) ** 2); }
+    if (fender > sh) for (const s of [-1, 1]) add(s * (w / 2 - 0.7), sh, z, 1.4, fender - sh, D * 1.5, 'skin');
     if (t > sh + 0.02) {
       if (cabin(z)) {
         const wg = lerp(5.9, 4.9, (t - 2.5) / 2.0);
@@ -342,10 +346,8 @@ function toroModel() {
   for (const s of [-1, 1]) add(s * (X - 0.1), 0.55, 0, 0.3, 0.35, (FA - RA) - 3.4, 'carbon');
   // ---- Seiten: große, nach hinten schräge Lufteinlässe vor den Hinterrädern, Türfuge, Spiegel
   for (const s of [-1, 1]) {
-    // diagonale Seitenkante vom vorderen Radlauf schräg nach hinten oben zum Lufteinlass
+    // diagonale Seitenkante vom vorderen Radlauf schräg nach hinten oben
     for (let k = 0; k < 8; k++) add(s * (X + 0.01), 1.05 + k * 0.12, 3.2 - k * 0.68, 0.05, 0.08, 0.72, 'crease');
-    // Lufteinlass vor dem Hinterrad: flacher, nach hinten breiter werdender Schlitz unter der Kante
-    for (let k = 0; k < 3; k++) add(s * (X + 0.02), 0.8 + k * 0.18, -2.75 + k * 0.15, 0.06, 0.18, 1.6 - k * 0.4, 'intake');   // Einlass unten vor dem Hinterrad
     add(s * (X + 0.01), 0.85, 2.4, 0.04, 1.7, 0.07, 'shut');
     add(s * 3.35, shoulder(2.0) + 0.3, 2.0, 0.6, 0.1, 0.1, 'carbon');                             // Spiegelarm
     add(s * 3.75, shoulder(2.0) + 0.2, 2.0, 0.55, 0.38, 0.75, 'body');                           // Spiegel
@@ -357,11 +359,7 @@ function toroModel() {
       add(x, top(z) - 0.04, z, 0.55, 0.12, 0.4, 'carbon');
       add(x, top(z) + 0.05, z + 0.05, 0.45, 0.04, 0.12, k === 0 ? 'drl' : 'light');
     }
-    add(s * 1.85, 0.45, ZF + 0.08, 1.5, 0.85, 0.14, 'intake');                                     // großer Außeneinlass
-    for (let k = 0; k < 4; k++) add(s * (1.3 + k * 0.38), 0.5, ZF + 0.16, 0.06, 0.75, 0.05, 'carbon');   // Wabengitter
-    add(s * 1.85, 0.88, ZF + 0.16, 1.4, 0.06, 0.05, 'carbon');
   }
-  add(0, 0.55, ZF + 0.08, 0.8, 0.45, 0.14, 'intake');                                             // kleiner Mitteleinlass
   add(0, 0.32, ZF - 0.45, W - 2.2, 0.15, 0.5, 'skin');                                           // Lippe in Wagenfarbe
   add(0, 0.25, ZF - 0.2, W - 2.8, 0.08, 0.4, 'carbon');                                          // Splitter
   add(0, top(ZF - 0.5) + 0.02, ZF - 0.5, 0.4, 0.06, 0.3, 'badge');                               // Wappen auf der Nase
@@ -907,7 +905,7 @@ export const GARAGE_CARS = {
     palette: { ...BASE_PAL, body: 0x7ee81f, skin: 0x7ee81f, pane: 0x1b242c, carbon: 0x1a1c20, crease: 0x6acb14, intake: 0x111316, glass: 0x1b242c,
       shut: 0x4c8f14, badge: 0xd4a72c, drl: 0xffffff, rim: 0x2a2d33, tire: 0x17171b, chrome: 0xb8bec6 },
     model: toroModel(),
-    wheels: { ...wheels4(3.15, 5.3, -5.1, [1.5, 3.1, 3.1]), spokes: 5, slick: true },
+    wheels: { ...wheels4(3.15, 5.3, -5.1, [1.5, 2.7, 2.7]), spokes: 5, slick: true },
   },
 
   maibax: {
