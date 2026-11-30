@@ -393,7 +393,7 @@ function toroModel() {
 // LED-Lichtband über die ganze Front, trapezförmige schwarze Radlauf-Verkleidungen, schwarze Schweller.
 function stahlkeilModel() {
   const m = [], W = 8.0, X = W / 2, add = (...b) => m.push(b);
-  const ZF = 11.3, ZR = -11.3, FA = 7.4, RA = -7.4, AXY = 1.7, BOT = 1.6, BELT = 5.0, APEX = -0.6;
+  const ZF = 11.3, ZR = -11.3, FA = 7.4, RA = -7.4, AXY = 1.7, BOT = 1.6, BELT = 5.0, APEX = -2.6;
   const lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
   const top = z => z > APEX ? lerp(7.2, 3.9, (z - APEX) / (ZF - APEX)) : lerp(7.2, 4.5, (APEX - z) / (APEX - ZR));
   const D = 0.45;
@@ -404,20 +404,24 @@ function stahlkeilModel() {
     for (const c of [FA, RA]) { const d = Math.abs(z - c); if (d < 2.5) arch = Math.max(arch, d < 1.25 ? 4.0 : 4.0 - (d - 1.25) * 1.9); }
     if (arch > BOT) {
       add(0, BOT, z, W - 3.4, belt - BOT, dz, 'skin');
-      for (const s of [-1, 1]) {
-        add(s * (X - 0.85), Math.min(arch, belt - 0.05), z, 1.7, belt - Math.min(arch, belt - 0.05), dz, 'skin');
-        add(s * (X + 0.08), Math.min(arch, belt - 0.4), z, 0.35, 0.45, dz, 'clad');          // schwarze Radlauf-Verkleidung
-      }
+      for (const s of [-1, 1]) add(s * (X - 0.85), Math.min(arch, belt - 0.05), z, 1.7, belt - Math.min(arch, belt - 0.05), dz, 'skin');
     } else {
       add(0, BOT, z, W, belt - BOT, dz, 'skin');
       for (const s of [-1, 1]) add(s * (X + 0.05), BOT, z, 0.12, 0.6, dz, 'clad');           // schwarzer Schweller
     }
     if (t > BELT + 0.02) {
-      const cabin = z < 4.3 && z > -5.0;
+      const cabin = z < 6.2 && z > -6.2;
       add(0, BELT, z, W - 0.5, t - BELT, dz, cabin ? 'pane' : 'skin');
       if (cabin && z < APEX) add(0, t - 0.2, z, W - 0.45, 0.22, dz, 'skin');               // Dach hinter dem First: Stahl
       if (cabin) for (const s of [-1, 1]) add(s * ((W - 0.5) / 2 + 0.02), BELT, z, 0.05, 0.25, dz, 'skin');   // Fensterrahmen unten
     }
+  }
+  // ---- trapezförmige Radlauf-Verkleidungen aus drei durchgehenden Leisten (oben gerade, Flanken schräg)
+  const FL = Math.hypot(1.25, 2.4), ANG = Math.atan2(2.4, 1.25);
+  for (const c of [FA, RA]) for (const s of [-1, 1]) {
+    add(s * (X + 0.1), 3.9, c, 0.4, 0.6, 2.7, 'clad');                                         // obere Leiste
+    add(s * (X + 0.1), 2.55, c + 1.875, 0.4, 0.6, FL + 0.35, 'clad', ANG);                     // vordere Flanke
+    add(s * (X + 0.1), 2.55, c - 1.875, 0.4, 0.6, FL + 0.35, 'clad', -ANG);                    // hintere Flanke
   }
   // ---- Front: LED-Band oben, Stahl-Frontplatte, breiter schwarzer Stoßfänger, Unterfahrschutz
   add(0, 3.72, ZF + 0.08, W - 0.2, 0.16, 0.08, 'drl');
@@ -437,7 +441,7 @@ function stahlkeilModel() {
     add(s * (X + 0.3), 5.1, 3.2, 0.5, 0.45, 0.9, 'clad');                                    // Außenspiegel
     add(s * (X + 0.01), 4.95, -8.0, 0.04, 0.06, 6.4, 'skin2');                               // Kante der Ladefläche
   }
-  add(-1.0, top(4.6) + 0.05, 4.6, 4.6, 0.1, 0.25, 'clad');                                    // Scheibenwischer
+  add(-1.0, top(7.2) + 0.05, 7.2, 4.6, 0.1, 0.25, 'clad');                                    // Scheibenwischer
   return m;
 }
 

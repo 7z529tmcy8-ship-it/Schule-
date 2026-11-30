@@ -7,8 +7,9 @@ const plain = g => g.index ? g.toNonIndexed() : g;
 
 // Einen Quader mit Vertex-Farbe erzeugen. Unterkante etwas dunkler, Oberkante etwas heller:
 // das wirkt wie weiches Umgebungslicht und gibt den Klötzchen mehr Tiefe.
-function box(x, y, z, w, h, d, color, shade = true) {
+function box(x, y, z, w, h, d, color, shade = true, rx = 0) {
   const g = new THREE.BoxGeometry(w * UNIT, h * UNIT, d * UNIT);
+  if (rx) g.rotateX(rx);                                   // schräges Teil (gekippt um die Querachse)
   g.translate(x * UNIT, (y + h / 2) * UNIT, z * UNIT);
   const c = new THREE.Color(color);
   const pos = g.attributes.position, n = pos.count;
@@ -119,8 +120,8 @@ export function buildVehicleMesh(type, { xrayOutline = true } = {}) {
     // Quader nach Material-Art sortieren und als Gruppen zusammenfügen (ein Mesh, wenige Draw-Calls)
     const merge = model => {
       const parts = [[], [], [], [], [], []];
-      for (const [x, y, z, w, h, d, c] of model) {
-        parts[groupOf(c)].push(plain(box(x, y, z, w, h, d, p[c], groupOf(c) !== 3 && groupOf(c) !== 4 && c !== 'skin' && c !== 'pane' && c !== 'clad')));   // Scheiben-Karosserie: ohne Verlauf, sonst Streifen
+      for (const [x, y, z, w, h, d, c, rx = 0] of model) {
+        parts[groupOf(c)].push(plain(box(x, y, z, w, h, d, p[c], groupOf(c) !== 3 && groupOf(c) !== 4 && c !== 'skin' && c !== 'pane' && c !== 'clad', rx)));   // Scheiben-Karosserie: ohne Verlauf, sonst Streifen
         if (c === 'glass' && Math.min(w, h, d) < 0.5) parts[1].push(...glassGlint([x, y, z, w, h, d], p.glass).map(plain));
       }
       const used = parts.map((list, i) => [i, list]).filter(([, list]) => list.length);
