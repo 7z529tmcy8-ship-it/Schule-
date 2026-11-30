@@ -300,9 +300,9 @@ function toroModel() {
     if (z > -2.4) return 4.45;                                                       // Dach
     return lerp(4.4, 2.75, ease((-2.4 - z) / (-2.4 - ZR)));                         // lange Motorabdeckung
   };
-  const shoulder = z => lerp(2.25, 2.95, (3.0 - z) / 11.6);                           // Gürtellinie steigt nach hinten
+  const shoulder = z => lerp(2.25, 3.15, ease((2.0 - z) / 8.5));                      // Gürtellinie steigt nach hinten (kräftige Schulter überm Hinterrad)
   const wLow = z => W - Math.max(0, z - 6.9) * 1.05 - Math.max(0, -7.2 - z) * 0.45;    // spitze Nase (stark angeschrägte Ecken), eingezogenes Heck
-  const cabin = z => z < 3.4 && z > -2.9;
+  const cabin = z => z < 3.4 && z > -1.7;                                              // dahinter große C-Säule in Wagenfarbe
   const D = 0.45;
   // Scheiben überlappen leicht (D × 1,5), damit zwischen ihnen keine Haarrisse sichtbar sind
   for (let z = ZR + D / 2; z < ZF; z += D) {
@@ -321,7 +321,7 @@ function toroModel() {
         const wg = lerp(5.9, 4.9, (t - 2.5) / 2.0);
         add(0, sh, z, wg, t - sh, D * 1.5, 'pane');                                           // Scheiben
         if (z > -2.5 && z < 0.9) add(0, t - 0.14, z, wg + 0.06, 0.16, D * 1.5, 'skin');      // Dach
-        for (const s of [-1, 1]) if (z > 0.6 || z < -2.2) add(s * (wg / 2 + 0.02), sh, z, 0.06, t - sh, D * 1.5, 'skin');   // A-/C-Säule
+        for (const s of [-1, 1]) if (z > 0.6) add(s * (wg / 2 + 0.02), sh, z, 0.06, t - sh, D * 1.5, 'skin');            // A-Säule
       } else {
         add(0, sh, z, lerp(6.6, 5.2, (-3 - z) / 5.6), t - sh, D * 1.5, 'skin');               // Motorabdeckung
       }
@@ -330,7 +330,12 @@ function toroModel() {
   // ---- Details auf der Oberseite
   // zwei Haubensicken: von den Scheinwerfern schräg nach innen zur Frontscheibe
   for (const s of [-1, 1]) for (let k = 0; k < 6; k++) { const z = 8.0 - k * 0.75; add(s * (2.3 - k * 0.14), top(z) + 0.01, z, 0.12, 0.06, 0.8, 'crease'); }
-  for (let k = 0; k < 7; k++) { const z = -3.3 - k * 0.7; add(0, top(z) + 0.01, z, 3.6, 0.08, 0.32, 'carbon'); }   // Lamellen Motorabdeckung
+  // Motorabdeckung: drei große, gestufte schwarze Lamellenöffnungen (nach hinten breiter), mit Rahmen in Wagenfarbe
+  for (let k = 0; k < 3; k++) {
+    const z = -3.4 - k * 1.45, w = 3.4 + k * 0.45;
+    add(0, top(z + 0.5) + 0.01, z, w, 0.07, 1.15, 'intake');                                    // Öffnung (über den Scheiben sichtbar)
+    add(0, top(z + 0.5) + 0.03, z - 0.6, w + 0.3, 0.1, 0.16, 'skin');                           // Steg in Wagenfarbe
+  }
   add(0, top(-2.7) - 0.05, -2.7, 3.4, 0.25, 0.5, 'carbon');                                      // Lufthutze hinter dem Dach
   // ---- Unterboden, Schweller
   add(0, 0.4, 0, 6.6, 0.4, ZF - ZR - 0.8, 'carbon');
@@ -340,7 +345,7 @@ function toroModel() {
     // diagonale Seitenkante vom vorderen Radlauf schräg nach hinten oben zum Lufteinlass
     for (let k = 0; k < 8; k++) add(s * (X + 0.01), 1.05 + k * 0.12, 3.2 - k * 0.68, 0.05, 0.08, 0.72, 'crease');
     // Lufteinlass vor dem Hinterrad: flacher, nach hinten breiter werdender Schlitz unter der Kante
-    for (let k = 0; k < 3; k++) add(s * (X + 0.02), 1.0 + k * 0.22, -2.9 + k * 0.2, 0.06, 0.22, 1.5 - k * 0.35, 'intake');
+    for (let k = 0; k < 3; k++) add(s * (X + 0.02), 0.8 + k * 0.18, -2.75 + k * 0.15, 0.06, 0.18, 1.6 - k * 0.4, 'intake');   // Einlass unten vor dem Hinterrad
     add(s * (X + 0.01), 0.85, 2.4, 0.04, 1.7, 0.07, 'shut');
     add(s * 3.35, shoulder(2.0) + 0.3, 2.0, 0.6, 0.1, 0.1, 'carbon');                             // Spiegelarm
     add(s * 3.75, shoulder(2.0) + 0.2, 2.0, 0.55, 0.38, 0.75, 'body');                           // Spiegel
@@ -360,18 +365,21 @@ function toroModel() {
   add(0, 0.32, ZF - 0.45, W - 2.2, 0.15, 0.5, 'skin');                                           // Lippe in Wagenfarbe
   add(0, 0.25, ZF - 0.2, W - 2.8, 0.08, 0.4, 'carbon');                                          // Splitter
   add(0, top(ZF - 0.5) + 0.02, ZF - 0.5, 0.4, 0.06, 0.3, 'badge');                               // Wappen auf der Nase
-  // ---- Heck: schwarze Blende, Y-Rückleuchten, Endrohre mittig, Diffusor, Abrisskante
-  add(0, 0.9, ZR - 0.17, W - 1.4, 1.7, 0.15, 'carbon');
+  // ---- Heck: Stoßfänger in Wagenfarbe, schmale schräge Rückleuchten außen mit roter Verbindungslinie,
+  //      durchgehendes schwarzes Gitterband, schwarzer Diffusor mit Finnen, vier Endrohre (je zwei außen)
+  const RZ = ZR - 0.15;
+  add(0, 1.95, RZ, W - 1.2, 0.5, 0.12, 'intake');                                                 // Gitterband
+  for (let k = -6; k <= 6; k++) add(k * 0.48, 1.97, RZ - 0.05, 0.05, 0.46, 0.04, 'carbon');
   for (const s of [-1, 1]) {
-    add(s * 2.6, 2.3, ZR - 0.23, 1.7, 0.13, 0.06, 'rear');
-    add(s * 3.15, 2.0, ZR - 0.23, 0.13, 0.4, 0.06, 'rear');
-    add(s * 2.1, 2.0, ZR - 0.23, 0.6, 0.11, 0.06, 'rear');
-    add(s * 0.55, 1.35, ZR - 0.27, 0.6, 0.5, 0.3, 'chrome');
+    for (let k = 0; k < 4; k++) add(s * (1.9 + k * 0.42), 2.55 - k * 0.07, RZ - 0.02, 0.44, 0.16, 0.1, 'rear');   // schräge Leuchte
+    add(s * (X - 0.05), 2.35, ZR + 0.3, 0.06, 0.18, 0.9, 'rear');                                  // um die Ecke
+    for (const dx of [2.55, 3.1]) add(s * dx, 0.75, RZ - 0.1, 0.45, 0.42, 0.3, 'chrome');         // Doppel-Endrohre
   }
-  add(0, 0.4, ZR - 0.35, W - 1.8, 0.5, 0.5, 'carbon');
-  for (let k = -2; k <= 2; k++) add(k * 1.0, 0.42, ZR - 0.55, 0.08, 0.42, 0.4, 'carbon');
-  add(0, top(ZR + 0.3), ZR + 0.3, W - 1.8, 0.12, 0.5, 'body');                                  // Abrisskante
-  add(0, 2.55, ZR - 0.24, 0.6, 0.18, 0.04, 'badge');
+  add(0, 2.62, RZ - 0.02, 2.2, 0.06, 0.06, 'rear');                                                // rote Verbindungslinie
+  add(0, 0.4, RZ - 0.05, W - 1.6, 0.6, 0.4, 'carbon');                                             // Diffusor
+  for (let k = -3; k <= 3; k++) add(k * 0.55, 0.42, RZ - 0.28, 0.07, 0.5, 0.35, 'carbon');        // Finnen
+  add(0, 0.85, RZ - 0.12, 2.0, 0.45, 0.05, 'plate');
+  add(0, 2.85, RZ - 0.02, 0.9, 0.1, 0.04, 'badge');                                                // Schriftzug
   return m;
 }
 
