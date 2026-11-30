@@ -153,6 +153,14 @@ export function createPolice(scene, hooks) {
       wreckVehicleMesh(c.mesh);
     },
 
+    // im Eis eingebrochen: versinkt, ohne zu verkohlen
+    markSunk(v) {
+      const c = cops.find(c => c.v === v);
+      if (!c) return;
+      v.dead = true;
+      v.parked = false;
+    },
+
     render(alpha) {
       for (const c of cops) syncVehicleMesh(c.mesh, c.v, alpha);
     },

@@ -213,6 +213,11 @@ export function syncVehicleMesh(mesh, v, alpha) {
   mesh.body.rotation.z = -v.steer * speedFrac * 0.07;
   mesh.body.rotation.x = v.brake && v.speed > 2 ? 0.04 : 0;
   if (v.type.hover) mesh.body.position.y = 0.5 + Math.sin(performance.now() / 300) * 0.15;   // Ufo schwebt
+  if (v.sinkT != null) {                                    // im Eis eingebrochen: kippt nach vorne und versinkt
+    const k = Math.min(1, v.sinkT / 2.2);
+    mesh.group.position.y = -k * 3.4;
+    mesh.body.rotation.x = 0.4 * k; mesh.body.rotation.z = 0.15 * k;
+  }
   if (v.onBridge) {                                         // Hängebrücke schwankt unter dem Auto
     const t = performance.now() / 1000, k = 0.4 + speedFrac;
     mesh.body.rotation.z += Math.sin(t * 6.5) * 0.05 * k;

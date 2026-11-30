@@ -714,7 +714,29 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
   border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); background: #2b3346;
   pointer-events: none;
 }
+/* Warnung auf dünnem Eis */
+.ice-warn {
+  position: absolute; left: 50%; top: max(150px, calc(env(safe-area-inset-top) + 140px)); transform: translate(-50%, -8px);
+  background: #e8f6fd; color: #14406b; border: 3px solid var(--ink); border-radius: 14px; box-shadow: 0 4px 0 var(--ink);
+  padding: 6px 16px; text-align: center; pointer-events: none; opacity: 0; transition: opacity .2s, transform .2s;
+}
+.ice-warn b { display: block; font-size: 18px; font-weight: 900; }
+.ice-warn small { font-size: 12px; font-weight: 700; opacity: .8; }
+.ice-warn.on { opacity: 1; transform: translate(-50%, 0); animation: ice-shake .25s linear infinite; }
+@keyframes ice-shake { 25% { margin-left: -3px; } 75% { margin-left: 3px; } }
+
+/* Navi-Anzeige unter der Minikarte: Name der Straße, auf der man fährt (wie ein Straßenschild) */
+.street-name {
+  position: absolute; left: 16px; top: calc(max(12px, env(safe-area-inset-top)) + 112px + 128px + 12px);
+  max-width: 240px; padding: 4px 10px; border-radius: 8px;
+  background: #f4f6f8; color: #1d2433; border: 3px solid var(--ink); box-shadow: 0 3px 0 var(--ink);
+  font-weight: 800; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  opacity: 0; transform: translateY(-6px); transition: opacity .25s, transform .25s; pointer-events: none;
+}
+.street-name.on { opacity: 1; transform: none; }
+@media (min-width: 900px) { .street-name { top: calc(max(12px, env(safe-area-inset-top)) + 112px + 160px + 12px); } }
 @media (max-width: 520px) {
+  .street-name { top: calc(max(12px, env(safe-area-inset-top)) + 112px + 104px + 10px); font-size: 12px; max-width: 200px; }
   .minimap { width: 104px; height: 104px; }
   .start-info { top: calc(max(12px, env(safe-area-inset-top)) + 236px); }   /* unter der Minikarte */
 }

@@ -24,10 +24,11 @@ import { createBoxShow } from './ui/boxShow.js';
 import { sfx } from './audio/sfx.js';
 import { createWeather } from './fx/weather.js';
 import { createTumbleweeds } from './fx/tumbleweeds.js';
+import { createIceFx } from './fx/iceFx.js';
 import { ATMOSPHERE } from './world/tiles.js';
 import { MAPS, mapById } from './world/maps.js';
 import { createMinimap } from './ui/minimap.js';
-import { LANDMARKS } from './world/hannover.js';
+import { LANDMARKS, STREET_NAMES, streetAt } from './world/hannover.js';
 import { loadSave, writeSave } from './meta/save.js';
 import { GARAGE_ORDER, TIERS, ensureGarage, buyCar, openBox, priceOf, statBars, BOX_PRICE, BOX_REFUND,
   UPGRADES, UPGRADE_MAX, levelsOf, upgradeCost, buyUpgrade, tunedType,
@@ -49,7 +50,7 @@ const ui = {
   records: $('records'), result: $('result'), mainMenu: $('mainMenu'), garage: $('garage'), settings: $('settings'), shop: $('shop'), maps: $('maps'),
   boosts: $('boosts'),
   busted: $('busted'), sirens: $('sirens'), heatfill: $('heatfill'), banner: $('banner'), hpbar: $('hpbar'), hpfill: $('hpfill'), hptext: $('hptext'), hitFlash: $('hitFlash'),
-  sideL: $('sideL'), sideR: $('sideR'), minimap: $('minimap'), stick: $('stick'), stickKnob: $('stickKnob'),
+  sideL: $('sideL'), sideR: $('sideR'), minimap: $('minimap'), street: $('streetName'), iceWarn: $('iceWarn'), stick: $('stick'), stickKnob: $('stickKnob'),
   pause: $('pause'), wrecked: $('wrecked'),
 };
 const params = new URLSearchParams(location.search);
@@ -94,6 +95,7 @@ const props = createProps(view.scene, () => world);
 const weather = createWeather(view.scene);
 const minimap = createMinimap(document.getElementById('minimap'));
 const tumbleweeds = createTumbleweeds(view.scene, particles);
+const iceFx = createIceFx(view.scene);
 const save = loadSave();
 ensureGarage(save);
 writeSave(save);
@@ -118,6 +120,8 @@ function newRun(seed = newSeed()) {
   wanted.reset();
   lastLevelShown = -1;
   particles.clear();
+  iceFx.clear();
+  showIceWarn(false);
   setPlayerMesh();
   world = createWorld(seed, save.map);
   worldView = createWorldRenderer(view.scene, world, CFG.world.viewRadius);
@@ -252,6 +256,21 @@ function destroyVehicle(v) {
   blastAt(v.x, v.z, E, v);
 }
 
+// Eis bricht: Loch mit Wasser, Platschen, das Fahrzeug versinkt (nicht verkohlt)
+function breakIce(v) {
+  if (v.dead) return;
+  v.dead = true; v.hp = 0; v.sinkT = 0;
+  iceFx.hole(v.x, v.z);
+  particles.splash(v.x, v.z, 40);
+  shakeFrom(v.x, v.z, 0.9);
+  if (v === player) { sfx.splash(); showIceWarn(false); wreck('Eingebrochen!'); }
+  else {
+    police.markSunk(v);
+    if (state === 'play') { copsDestroyed++; updateBusted(); copDestroyedScore(v); wanted.add(heatFor(v.type)); }
+  }
+}
+function showIceWarn(on) { ui.iceWarn?.classList.toggle('on', on); }
+
 function shakeFrom(x, z, strength) {
   const d = Math.hypot(x - player.x, z - player.z);
   cam.addShake(Math.max(0, strength - d / 30));
@@ -286,9 +305,9 @@ function hit(damage, impact) {
   if (player.hp <= 0) destroyVehicle(player);
 }
 
-function wreck() {
+function wreck(title = 'Totalschaden!') {
   state = 'wrecked';
-  $('wreckTitle').innerHTML = `Totalschaden! ${icon('crash')}`;
+  $('wreckTitle').innerHTML = `${title} ${icon('crash')}`;
   loop.setTimeScale(0.25);                      // kurze Zeitlupe
 
   // Ergebnis berechnen und speichern
@@ -381,6 +400,7 @@ function update(dt) {
   for (let i = 0; i < all.length; i++) {
     for (let j = i + 1; j < all.length; j++) {
       const a = all[i], b = all[j];
+      if (a.sinkT != null || b.sinkT != null) continue;        // versinkt im Eisloch
       const imp = collideVehicles(a, b);
       if (imp <= 0) continue;
       if (imp > 7) particles.sparks((a.x + b.x) / 2, (a.z + b.z) / 2, 6);
@@ -401,9 +421,24 @@ function update(dt) {
     else { v.hp -= dmg; if (v.hp <= 0) destroyVehicle(v); }
   });
 
-  // Turbo-Streifen und Hängebrücken (Spieler und Polizei)
+  // Turbo-Streifen, Hängebrücken und dünnes Eis (Spieler und Polizei)
   for (const v of all) {
+    if (v.sinkT != null) { v.sinkT += dt; v.vx *= 0.9; v.vz *= 0.9; continue; }
     if (v.dead) continue;
+    // Eis: wer zu lange auf dem Eis bleibt (langsam noch schneller), bricht ein
+    const onIce = world.tileAt(v.x, v.z) === world.T.ICE;
+    v.iceT = onIce ? (v.iceT ?? 0) + dt * (Math.abs(v.speed) < 6 ? 1.7 : 1) : Math.max(0, (v.iceT ?? 0) - dt * 2);
+    if (onIce && v.iceT > ICE_WARN && !v.iceWarned) {
+      v.iceWarned = true;
+      iceFx.crack(v.x, v.z);
+      if (v === player && state === 'play') { sfx.crack(1); cam.addShake(0.25); showIceWarn(true); }
+    }
+    if (v.iceWarned && v.iceT < ICE_WARN * 0.5) { v.iceWarned = false; if (v === player) showIceWarn(false); }
+    if (v === player && v.iceWarned && state === 'play') {            // es knackt immer schneller
+      crackT -= dt * (1 + (v.iceT - ICE_WARN) * 1.5);
+      if (crackT <= 0) { sfx.crack(2); cam.addShake(0.08); crackT = 0.55; }
+    }
+    if (onIce && v.iceT > ICE_BREAK) { breakIce(v); continue; }
     v.onBridge = world.onBridge(v.x, v.z);
     if ((v.boostT ?? 0) < 0.6 && world.boostAt(v.x, v.z)) {
       v.boostT = 1.2;
@@ -500,7 +535,15 @@ function render(alpha, dt) {
   // Minikarte nur auf der Stadtkarte (dort hilft sie bei der Orientierung; in den Naturwelten stört sie nur)
   const cityMap = world.map.kind === 'hannover';
   ui.minimap.hidden = !cityMap;
-  if (cityMap && state === 'play' && !loop.paused) minimap.update(dt, world, player, police.list.map(c => c.v), LANDMARKS);
+  if (cityMap && state === 'play' && !loop.paused) minimap.update(dt, world, player, police.list.map(c => c.v), LANDMARKS, STREET_NAMES, ui.street.classList.contains('on') ? ui.street.textContent : null);
+  // Navi-Anzeige: auf welcher Straße fährt man gerade?
+  streetTimer -= dt;
+  if (streetTimer <= 0) {
+    streetTimer = 0.3;
+    const name = cityMap && state === 'play' ? streetAt(player.x, player.z) : null;
+    if (name) ui.street.textContent = name;
+    ui.street.classList.toggle('on', !!name);
+  }
   coins.render(pos.x, pos.z, clock);
   props.render(pos.x, pos.z);
   view.render();
@@ -643,6 +686,9 @@ $('btnBuy').addEventListener('click', () => {
   if (buyCar(save, GARAGE_ORDER[gIdx])) { selectIfOwned(); writeSave(save); previewCar(GARAGE_ORDER[gIdx]); renderGarage(); cam.addShake(0.3); sfx.unlock(); sfx.fanfare(0); }
 });
 
+const ICE_WARN = 3.0, ICE_BREAK = 5.2;  // Sekunden auf dem Eis bis zum Knacken bzw. Einbrechen
+let crackT = 0;
+let streetTimer = 0;                    // Navi-Anzeige nur ein paar Mal pro Sekunde prüfen
 let plankT = 0;                         // Takt für das Bohlen-Klappern auf Hängebrücken
 let boxOrigin = 'garage';
 let crateQueue = 0;                     // weitere, schon bezahlte Kisten (Mega-Paket): werden direkt danach geöffnet

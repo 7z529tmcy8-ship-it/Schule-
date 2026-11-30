@@ -25,8 +25,8 @@ export function createMinimap(canvas) {
   let timer = 0;
 
   return {
-    // landmarks: [{ name, x, z }] in Kacheln (nur Stadtkarte)
-    update(dt, world, player, cops, landmarks) {
+    // landmarks: [{ name, x, z }] in Kacheln; streets: [{ name, pts }] in Kacheln (nur Stadtkarte)
+    update(dt, world, player, cops, landmarks, streets = null, current = null) {
       timer -= dt;
       if (timer > 0) return;
       timer = 0.25;                                 // 4× pro Sekunde reicht
@@ -47,6 +47,7 @@ export function createMinimap(canvas) {
         const dx = x / TILE - ptx, dz = z / TILE - ptz;
         return [((dx * RX + dz * RZ + RANGE) / (RANGE * 2)) * S, ((RANGE - (dx * FX + dz * FZ)) / (RANGE * 2)) * S];
       };
+      const placed = [[S / 2, S / 2, S * 0.1]];        // belegte Stellen: Pfeil, Ortsnamen, Straßennamen
       // Ortsnamen
       if (landmarks) {
         ctx.font = `800 ${Math.round(S * 0.09)}px system-ui, sans-serif`;
@@ -55,10 +56,51 @@ export function createMinimap(canvas) {
           let [lx, ly] = toPx(l.x * TILE, l.z * TILE);
           // nicht über den eigenen Pfeil schreiben: Name dann oberhalb der Mitte
           if (Math.abs(lx - S / 2) < S * 0.32 && Math.abs(ly - S / 2) < S * 0.1) ly = S / 2 - S * 0.12;
-          if (lx < -40 || lx > S + 40 || ly < 8 || ly > S - 4) continue;
+          const hw = ctx.measureText(l.name).width / 2;                  // ganzer Name muss in den Kreis passen
+          if (Math.hypot(lx - hw - S / 2, ly - S / 2) > S / 2 - 4 || Math.hypot(lx + hw - S / 2, ly - S / 2) > S / 2 - 4) continue;
+          placed.push([lx, ly - S * 0.03, ctx.measureText(l.name).width / 2]);
           ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(29,36,51,.85)'; ctx.strokeText(l.name, lx, ly);
           ctx.fillStyle = '#fff'; ctx.fillText(l.name, lx, ly);
         }
+      }
+      // Straßennamen: jeder Name ein Stück vom Auto entfernt auf seiner Straße (nicht alle in der Mitte),
+      // entlang der Straße gedreht und lesbar; Namen, die sich überdecken würden, werden ausgelassen
+      if (streets) {
+        const fs = Math.round(S * 0.062);
+        ctx.font = `700 ${fs}px system-ui, sans-serif`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const want = RANGE * 0.58;                          // Wunsch-Abstand vom Auto (in Kacheln)
+        for (const st of streets) {
+          if (st.name === current) continue;              // steht schon im Navi-Schild
+          const w = ctx.measureText(st.name).width, r = w / 2 + 3;
+          let best = null, bscore = Infinity;
+          for (let k = 0; k < st.pts.length - 1; k++) {
+            const [ax, az] = st.pts[k], [bx, bz] = st.pts[k + 1];
+            const [p0x, p0y] = toPx(ax * TILE, az * TILE), [p1x, p1y] = toPx(bx * TILE, bz * TILE);
+            let ang = Math.atan2(p1y - p0y, p1x - p0x);
+            if (ang > Math.PI / 2) ang -= Math.PI; else if (ang < -Math.PI / 2) ang += Math.PI;   // nicht kopfüber
+            const len = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(len / 3));
+            for (let q = 0; q <= n; q++) {
+              const x = ax + (bx - ax) * q / n, z = az + (bz - az) * q / n, d = Math.hypot(x - ptx, z - ptz);
+              const score = Math.abs(d - want);
+              if (score >= bscore) continue;
+              const [lx, ly] = toPx(x * TILE, z * TILE);
+              // ganzer Name muss in den runden Ausschnitt passen
+              const ex = Math.cos(ang) * r, ey = Math.sin(ang) * r, R2 = S / 2 - fs * 0.7;
+              if (Math.hypot(lx + ex - S / 2, ly + ey - S / 2) > R2 || Math.hypot(lx - ex - S / 2, ly - ey - S / 2) > R2) continue;
+              if (placed.some(([px, py, pr]) => Math.hypot(px - lx, py - ly) < pr + r * 0.6)) continue;   // überdeckt etwas anderes
+              bscore = score; best = [lx, ly, ang];
+            }
+          }
+          if (!best) continue;
+          const [lx, ly, ang] = best;
+          placed.push([lx, ly, r * 0.6]);
+          ctx.save(); ctx.translate(lx, ly); ctx.rotate(ang);
+          ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(29,36,51,.9)'; ctx.strokeText(st.name, 0, 0);
+          ctx.fillStyle = '#ffe9a8'; ctx.fillText(st.name, 0, 0);
+          ctx.restore();
+        }
+        ctx.textBaseline = 'alphabetic';
       }
       // Verfolger
       for (const c of cops) {

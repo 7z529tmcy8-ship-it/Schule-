@@ -9,7 +9,7 @@ export const MAPS = [
   { id: 'desert', name: 'Wüste', desc: 'Tafelberge, Kakteen und Oasen', kind: 'single', biome: BIOME.DESERT, colors: ['#f0d49a', '#c0623a'] },
   { id: 'ice', name: 'Eiswelt', desc: 'Iglus, Kristalle und glatte Seen', kind: 'single', biome: BIOME.ICE, colors: ['#f6fafc', '#a9dcf2'] },
   { id: 'prairie', name: 'Prärie', desc: 'Weites Grasland mit Windrädern', kind: 'single', biome: BIOME.PRAIRIE, colors: ['#a9c46a', '#9c7a50'] },
-  { id: 'list', name: 'Hannover-List', desc: 'Gründerzeit-Viertel, Stadtwald und Kanal', kind: 'hannover', start: 'Lister Platz', colors: ['#c9c5bb', '#4f7a3a', '#3d8fd6'] },
+  { id: 'list', name: 'Hannover-List', desc: 'Gründerzeit-Viertel, Stadtwald und Kanal', kind: 'hannover', start: 'Hauptbahnhof', colors: ['#c9c5bb', '#4f7a3a', '#3d8fd6'] },
 ];
 
 export const mapById = id => MAPS.find(m => m.id === id) ?? MAPS[0];

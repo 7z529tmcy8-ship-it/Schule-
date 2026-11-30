@@ -73,6 +73,23 @@ const ROADS = [
   { pts: [[300, 215], [300, 380], [305, 540]], w: 1.1, walk: 1, kind: 'street' },
 ];
 
+// Wichtige Straßen mit Namen (für Minikarte und Navi-Anzeige). Verläufe aus dem Satellitenbild abgelesen
+// (S: Bildpixel → Entwurf), Lister Meile, Podbielski- und Ferdinand-Wallbrecht-Straße aus der Linien-Vorlage.
+const S = pts => pts.map(([px, py]) => [(px - 800) * 0.142, (352 - py) * 0.142]);
+const STREETS = [
+  { name: 'Lister Meile', pts: ROADS[0].pts.map(p => [...p]) },
+  { name: 'Podbielskistraße', pts: ROADS[1].pts.map(p => [...p]) },
+  { name: 'Ferdinand-Wallbrecht-Straße', pts: P([[515, 830], [455, 735], [380, 610], [300, 470], [200, 270]]) },
+  { name: 'Bödekerstraße', pts: S([[820, 380], [890, 600], [960, 800], [1000, 950]]) },
+  { name: 'Hohenzollernstraße', pts: S([[1010, 400], [1070, 560], [1140, 730]]) },
+  { name: 'Wedekindstraße', pts: S([[690, 830], [850, 800], [1000, 780]]) },
+  { name: 'Celler Straße', pts: S([[300, 890], [480, 850], [690, 830]]) },
+  { name: 'Rambergstraße', pts: S([[632, 850], [632, 1120]]) },
+  { name: 'Große Pfahlstraße', pts: S([[420, 1300], [700, 1240]]) },
+  { name: 'Sedanstraße', pts: S([[590, 1480], [612, 1638]]) },
+  { name: 'Eichstraße', pts: S([[778, 1520], [800, 1638]]) },
+];
+
 // Stadtwald (Eilenriede): grüne Fläche rechts in der Vorlage, nach Osten und Süden fortgesetzt
 const FOREST = [...P([[610, 880], [640, 780], [760, 700], [924, 620]]), [230, 140], [330, 205], [700, 380], [700, -560], [70, -560],
   ...P([[640, 1600], [690, 1520], [715, 1390], [760, 1160], [760, 1060], [640, 1000]])];
@@ -92,6 +109,7 @@ const PARKS = [
 const RAIL = [[-178, -560], [-176, -300], [-168, 0], [-150, 250], [-128, 560]];
 const RAIL2 = [[-176, -300], ...P([[0, 1330], [250, 1440], [440, 1540], [640, 1590]]), [160, -270], [420, -330], [700, -380]];
 const STATION = { x0: -205, z0: -318, w: 52, d: 18 };       // Hauptbahnhof (Kacheln)
+const RASCHPLATZ = { x0: -192, x1: -138, z0: -300, z1: -284 };  // Platz hinter dem Bahnhof, dort beginnt die Lister Meile
 const TOWER = { gx: 124, gz: 76 };                           // Lister Turm (am Waldrand an der Allee)
 const LP_PLAZA = 5;
 const canalZ = gx => 472 - gx * 0.06 - Math.sin(gx / 70) * 5;      // (schon gespiegelt)
@@ -100,11 +118,21 @@ const canalZ = gx => 472 - gx * 0.06 - Math.sin(gx / 70) * 5;      // (schon ges
 {
   const flip = pts => { for (const p of pts) p[0] = -p[0]; };
   for (const r of ROADS) flip(r.pts);
+  for (const st of STREETS) flip(st.pts);
   flip(FOREST); FOREST_PATHS.forEach(flip); flip(RAIL); flip(RAIL2);
   for (const pk of PARKS) { flip(pk.pts); if (pk.pond) pk.pond[0] = -pk.pond[0]; }
   for (const l of LANDMARKS) l.x = -l.x;
   STATION.x0 = -(STATION.x0 + STATION.w);
+  [RASCHPLATZ.x0, RASCHPLATZ.x1] = [-RASCHPLATZ.x1, -RASCHPLATZ.x0];
   TOWER.gx = -(TOWER.gx + 3);
+}
+
+export const STREET_NAMES = STREETS;
+// Name der Straße an einer Weltposition (Meter), wenn man nah genug dran ist
+export function streetAt(x, z) {
+  let best = null, bd = 2.6;
+  for (const st of STREETS) { const d = lineDist(st.pts, x / TILE, z / TILE); if (d < bd) { bd = d; best = st.name; } }
+  return best;
 }
 
 // Kachelkarte aus dem Satellitenbild (Spielkoordinaten → Entwurf: x gespiegelt)
@@ -166,6 +194,8 @@ function classify(gx, gz) {
     if (d < r.w + r.walk) return { type: T.WALK, biome: BIOME.CITY, road: 'walk', main: r.kind };
     if (d < minD) minD = d;
   }
+  // 2a. Raschplatz hinter dem Hauptbahnhof
+  if (x >= RASCHPLATZ.x0 && x < RASCHPLATZ.x1 && z >= RASCHPLATZ.z0 && z < RASCHPLATZ.z1) return { type: T.PLAZA, biome: BIOME.CITY, road: 'plaza' };
   // 2. Lister Platz (kleiner gepflasterter Platz an der Kreuzung)
   const lp = Math.hypot(x, z);
   if (lp < LP_PLAZA) return { type: T.PLAZA, biome: BIOME.CITY, road: 'plaza' };
@@ -231,8 +261,9 @@ const U_SIGNS = [[8, -6], [-7, 6], [-46.5, -104.5], [-51.5, -109.5]];
 const VILLA = [0xf2efe6, 0xe8d9b8, 0xd6e2e6, 0xf0d8c8];
 
 export function hannoverStart() {
-  // auf dem Lister Platz (Südseite)
-  return { x: -1 * TILE, z: -2 * TILE, yaw: Math.atan2(-110, 76) };  // Blick die Allee nach Nordosten hinauf (gespiegelt)
+  // am Hauptbahnhof: auf dem Raschplatz direkt vor dem Bahnhofsgebäude, Blick zur Lister Meile
+  const x = STATION.x0 + STATION.w * 0.4, z = RASCHPLATZ.z0 + 2.5, [mx, mz] = ROADS[0].pts[0];
+  return { x: x * TILE, z: z * TILE, yaw: Math.atan2(mx - x, mz - z) };
 }
 
 export function generateHannoverChunk(seed, cx, cz) {
@@ -298,6 +329,9 @@ export function generateHannoverChunk(seed, cx, cz) {
     let w = 1, d = 1;
     while (w < maxW && cand(i + w, j, zone)) w++;
     outer: while (d < maxW) { for (let a = 0; a < w; a++) if (!cand(i + a, j + d, zone)) break outer; d++; }
+    // nichts in den Startbereich bauen (dort kreist die Menü-Kamera)
+    { const qx = Math.max(x0, Math.min(start.x, x0 + w * TILE)), qz = Math.max(z0, Math.min(start.z, z0 + d * TILE));
+      if (Math.hypot(qx - start.x, qz - start.z) < 22) continue; }
     // Straßenseite: die Seite mit den meisten Gehweg-/Straßenkacheln davor (0 = +z, 1 = −z, 2 = +x, 3 = −x)
     const outside = (a, c) => ext[(c + M) * E + (a + M)];
     const sides = [[0, d, w, 1, 0], [0, -1, w, 1, 1], [w, 0, 1, d, 2], [-1, 0, 1, d, 3]];
