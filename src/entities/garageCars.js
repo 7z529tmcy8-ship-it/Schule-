@@ -779,6 +779,121 @@ function bonnieModel() {
   return m;
 }
 
+// Avanti Nero: glanzschwarzer Sport-Kombi (nach Bildern eines deutschen Hochleistungs-Kombis). ~5 m lang, 1,95 m breit,
+// 1,46 m hoch. Lange Haube, langes fast flaches Dach, schräge Heckklappe mit Dachspoiler, kräftig ausgestellte
+// Kotflügel vorn und hinten, großer sechseckiger Wabengrill, schmale kantige Scheinwerfer mit weißem Leuchtband,
+// flache rote Rückleuchten bis in die Klappe, Diffusor mit zwei großen ovalen Endrohren. Große Flächen als Platten.
+function avantiModel() {
+  const m = [], W = 7.8, X = W / 2, add = (...b) => m.push(b);
+  const ZF = 10.0, ZR = -9.7, FA = 5.9, RA = -5.8, AXY = 1.45, AR = 1.75, BOT = 0.75, TH = 0.3;
+  const lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
+  const along = (pts, z) => {
+    if (z >= pts[0][0]) return pts[0][1];
+    for (let k = 1; k < pts.length; k++) if (z >= pts[k][0]) { const [za, ya] = pts[k - 1], [zb, yb] = pts[k]; return lerp(yb, ya, (z - zb) / (za - zb)); }
+    return pts[pts.length - 1][1];
+  };
+  const plate = (x, w, za, ya, zb, yb, key, th = TH) => {
+    const len = Math.hypot(za - zb, ya - yb), ang = Math.atan2(yb - ya, za - zb);
+    add(x, (ya + yb) / 2 - th, (za + zb) / 2, w, th, len + 0.12, key, ang);
+  };
+  const plates = (pts, x, w, key, th) => { for (let k = 0; k < pts.length - 1; k++) plate(x, w, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], key, th); };
+  // Mittellinie: Nase → lange Haube → Frontscheibe → langes Kombi-Dach → schräge Heckklappe → Heckkante
+  const HOOD = [[ZF, 2.45], [9.0, 3.0], [3.7, 3.5]];
+  const WIND = [[3.7, 3.5], [0.4, 5.45]];
+  const ROOF = [[0.4, 5.45], [-3.6, 5.5], [-7.7, 5.28]];                             // Kombi: Dach reicht weit nach hinten
+  const BACK = [[-7.7, 5.28], [-9.25, 3.95]];                                         // steile Heckklappe
+  const CENTER = [...HOOD, ...WIND.slice(1), ...ROOF.slice(1), ...BACK.slice(1), [-9.45, 3.85], [ZR, 3.6]];
+  const cap = z => along(CENTER, z) - TH;
+  const shoulder = z => lerp(3.35, 3.6, (3.7 - z) / 12);                                     // Gürtellinie steigt nach hinten
+  const flare = z => 0.32 * Math.max(0, ...[FA, RA].map(c => 1 - Math.abs(z - c) / 2.8));   // ausgestellte Kotflügel
+  const wid = z => W - 0.35 + flare(z) - Math.max(0, z - 8.9) * 1.5 - Math.max(0, -9.0 - z) * 1.8;
+  const D = 0.45, dz = D * 1.5;
+  const z0 = ZR + D / 2, FZ = z0 + Math.ceil((ZF - z0) / D - 1) * D + dz / 2, RZ = z0 - dz / 2;
+  const wgAt = c => lerp(6.6, 5.7, (c - 3.4) / 2.0);
+  for (let z = z0; z < ZF; z += D) {
+    const c = cap(z), sh = shoulder(z), w = wid(z), body = Math.min(sh, c);
+    let arch = 0;
+    for (const a of [FA, RA]) { const d = Math.abs(z - a); if (d < AR) arch = Math.max(arch, AXY + Math.sqrt(AR * AR - d * d)); }
+    if (arch) {
+      add(0, BOT, z, 4.4, body - BOT, dz, 'skin');
+      const a = Math.min(arch, body - 0.1);
+      for (const s of [-1, 1]) add(s * (w / 2 - 0.85), a, z, 1.7, body - a, dz, 'skin');
+    } else {
+      add(0, BOT, z, w - 0.7, 0.45, dz, 'skin');
+      add(0, BOT + 0.45, z, w, Math.max(0.1, body - BOT - 0.9), dz, 'skin');
+      add(0, body - 0.45, z, w - 0.45, 0.45, dz, 'skin');
+    }
+    if (z < 3.7 && z > -9.25 && c > body) {                                                         // Kabine
+      const wg = wgAt(c), winTop = c - 0.2;
+      if (z > -7.9 && winTop > body + 0.15) {
+        const pillar = Math.abs(z + 0.9) < 0.3 || Math.abs(z + 5.0) < 0.2;                        // B- und C-Säule schwarz
+        add(0, body, z, wg, winTop - body, dz, pillar ? 'clad' : 'pane');
+        add(0, winTop, z, wg - 0.15, c - winTop + 0.02, dz, 'skin');
+      } else add(0, body, z, wg, c - body + 0.02, dz, 'skin');                                       // D-Säule
+    }
+  }
+  // ---- Flächen oben
+  plates(HOOD, 0, W - 0.6, 'skin');
+  for (let k = 0; k < 3; k++) {                                                                      // Frontscheibe, nach oben schmaler
+    const za = 3.7 - k * 1.1, zb = za - 1.1, ya = along(WIND, za), yb = along(WIND, zb), wm = wgAt((ya + yb) / 2);
+    plate(0, wm - 0.3, za, ya, zb, yb, 'pane');
+    for (const s of [-1, 1]) plate(s * (wm / 2 - 0.12), 0.32, za, ya + 0.03, zb, yb + 0.03, 'clad');   // schwarze A-Säule
+  }
+  plates(ROOF, 0, 5.6, 'skin');
+  for (const s of [-1, 1]) plates(ROOF, s * 2.55, 0.28, 'clad', TH + 0.12);                          // Dachreling
+  plates(BACK, 0, 6.0, 'skin'); plates(BACK, 0, 4.6, 'pane', TH + 0.04);                             // deckt die Stufen der D-Säulen ab                             // Heckklappe mit Scheibe
+  plate(0, 5.0, -7.55, 5.43, -8.35, 5.28, 'clad', 0.18);                                              // Dachspoiler
+  for (const s of [-1, 1]) for (let k = 0; k < 2; k++) {                                             // Haubenkanten
+    const za = 8.6 - k * 2.4, zb = za - 2.4; plate(s * 1.3, 0.1, za, along(HOOD, za) + 0.03, zb, along(HOOD, zb) + 0.03, 'crease', 0.08);
+  }
+  // Fensterrahmen schwarz (durchgehend), Gürtellinie
+  const BELT = [3.4, 0.0, -3.5, -7.9].map(z => [z, shoulder(z) + 0.1]);
+  const WTOP = [0.6, -3.6, -7.7, -7.9].map(z => [z, cap(z) - 0.1]);
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < BELT.length - 1; k++) plate(s * (wgAt(cap((BELT[k][0] + BELT[k + 1][0]) / 2)) / 2 + 0.04), 0.1, BELT[k][0], BELT[k][1], BELT[k + 1][0], BELT[k + 1][1], 'clad', 0.12);
+    for (let k = 0; k < WTOP.length - 1; k++) plate(s * (wgAt(cap((WTOP[k][0] + WTOP[k + 1][0]) / 2)) / 2 + 0.02), 0.1, WTOP[k][0], WTOP[k][1], WTOP[k + 1][0], WTOP[k + 1][1], 'clad', 0.1);
+  }
+  // ---- Front: sechseckiger Wabengrill, kantige Scheinwerfer mit Leuchtband, große Einlässe, Lippe
+  add(0, 0.95, FZ + 0.04, 3.6, 1.45, 0.1, 'grille');                                                // Grill unten breit
+  add(0, 2.4, FZ + 0.02, 3.0, 0.35, 0.1, 'grille'); add(0, 2.75, FZ - 0.05, 2.4, 0.25, 0.1, 'grille');   // oben schmaler (Sechseck)
+  for (let i = 0; i < 9; i++) for (let j = 0; j < 6; j++) if ((i + j) % 2 === 0) add(-1.5 + i * 0.375, 1.05 + j * 0.27, FZ + 0.1, 0.2, 0.14, 0.04, 'mesh');
+  add(0, 2.62, FZ + 0.1, 3.7, 0.06, 0.05, 'frame'); add(0, 0.92, FZ + 0.1, 3.7, 0.06, 0.05, 'frame');
+  add(0, 2.05, FZ + 0.12, 0.8, 0.22, 0.04, 'badge');                                                  // schlichtes Emblem
+  for (const s of [-1, 1]) {
+    add(s * 2.85, 2.05, FZ + 0.02, 1.7, 0.42, 0.1, 'clad');                                         // Scheinwerfer (kantig)
+    add(s * 2.95, 2.3, FZ + 0.08, 1.45, 0.08, 0.05, 'drl');                                         // Leuchtband oben
+    add(s * 3.6, 2.12, FZ + 0.08, 0.12, 0.25, 0.05, 'drl');                                         // Haken nach unten außen
+    add(s * 2.85, 2.08, FZ + 0.08, 0.9, 0.16, 0.04, 'lens');
+    add(s * 2.95, 0.85, FZ + 0.02, 1.5, 1.05, 0.1, 'grille');                                        // große Lufteinlässe
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) if ((i + j) % 2 === 0) add(s * 2.95 - 0.55 + i * 0.37, 0.92 + j * 0.3, FZ + 0.08, 0.2, 0.14, 0.04, 'mesh');
+    add(s * 3.75, 0.85, FZ - 0.1, 0.12, 1.05, 0.3, 'clad');                                          // Luftleitblech außen
+  }
+  add(0, 0.55, FZ - 0.15, W - 1.6, 0.14, 0.6, 'clad');                                               // Lippe
+  // ---- Seite: Schweller, Türfugen, Griffe, Spiegel
+  for (const s of [-1, 1]) {
+    add(s * (X - 0.12), 0.8, -0.1, 0.32, 0.4, FA - RA - 3.6, 'clad');
+    for (const z of [3.4, -0.9, -5.0]) add(s * (wid(z) / 2 + 0.01), 1.2, z, 0.04, shoulder(z) - 1.4, 0.07, 'shut');
+    for (const z of [0.6, -3.6]) add(s * (wid(z) / 2 + 0.02), 2.85, z, 0.04, 0.12, 0.7, 'frame');
+    add(s * 3.25, shoulder(2.9) + 0.3, 2.9, 0.7, 0.1, 0.1, 'clad');
+    add(s * 3.75, shoulder(2.9) + 0.2, 2.9, 0.6, 0.45, 0.8, 'clad');                                // schwarze Spiegel
+  }
+  add(0, 0.35, 0, 6.4, 0.45, ZF - ZR - 1.4, 'clad');
+  // ---- Heck: flache Rückleuchten bis in die Klappe, Emblem, Diffusor mit zwei großen ovalen Endrohren
+  const RY = 3.2;
+  for (const s of [-1, 1]) {
+    add(s * 2.55, RY, RZ - 0.04, 2.1, 0.42, 0.08, 'clad');
+    add(s * 2.6, RY + 0.08, RZ - 0.08, 1.9, 0.16, 0.05, 'rear'); add(s * 1.8, RY + 0.24, RZ - 0.08, 0.6, 0.1, 0.05, 'rear');   // Leuchtgrafik
+    add(s * (wid(-9.2) / 2 + 0.02), RY + 0.05, -9.0, 0.06, 0.3, 0.9, 'rear');
+    add(s * 2.7, 0.75, RZ - 0.2, 1.05, 0.55, 0.35, 'frame'); add(s * 2.7, 0.8, RZ - 0.38, 0.85, 0.42, 0.05, 'clad');   // ovales Endrohr
+    add(s * 2.7, 0.65, RZ - 0.2, 0.8, 0.75, 0.35, 'frame');
+  }
+  add(0, RY + 0.12, RZ - 0.06, 0.8, 0.2, 0.04, 'badge');
+  add(0, 0.55, RZ + 0.1, W - 1.4, 0.75, 0.4, 'clad');
+  for (let k = -2; k <= 2; k++) add(k * 0.55, 0.55, RZ - 0.12, 0.07, 0.7, 0.3, 'clad');
+  add(0, 1.7, RZ - 0.06, 1.9, 0.5, 0.05, 'plate');
+  return m;
+}
+
 const wheels4 = (x, zf, zr = -zf, size = [1.4, 2.6, 2.6]) => ({ size, positions: [[-x, zf], [x, zf], [-x, zr], [x, zr]] });
 const two = (r = 0.9, d = 0.9) => ({ circles: [[0, d], [0, -d]], circleRadius: r });
 
@@ -1316,6 +1431,16 @@ export const GARAGE_CARS = {
       light: 0xf2f6ff, rim: 0x9aa0a8, tire: 0x17171a },
     model: barberModel(),
     wheels: { ...wheels4(3.25, 6.0, -6.0, [1.6, 3.4, 3.4]), spokes: 5, slick: true },
+  },
+
+  avanti: {
+    name: 'Avanti Nero', tier: 'rare', desc: 'Glanzschwarzer Sport-Kombi aus den Gassen: schwer, robust und schiebt Verfolger kraftvoll aus dem Weg.',
+    vMax: 25, accel: 21, turnRate: 3.1, grip: 6.0, drag: 0.08, mass: 2.0, hp: 150, ramPower: 1.4, ...two(1.0, 1.25),
+    palette: { ...BASE_PAL, body: 0x343840, skin: 0x343840, crease: 0x2c3036, pane: 0x11151b, glass: 0x11151b, clad: 0x121316,
+      grille: 0x0d0e10, mesh: 0x34383e, frame: 0x55595f, badge: 0x8a8e94, shut: 0x1a1c20, lens: 0x9aa6b4, drl: 0xf4f8ff,
+      light: 0xf4f8ff, rim: 0x4a4e55, tire: 0x17171a },
+    model: avantiModel(),
+    wheels: { ...wheels4(3.15, 5.9, -5.8, [1.5, 2.9, 2.9]), spokes: 5, slick: true },
   },
 
   bonnie: {
