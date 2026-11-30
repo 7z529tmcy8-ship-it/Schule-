@@ -62,8 +62,10 @@ export function carThumb(type, paint = null, key = type.name + ':' + (paint ?? '
   if (!r) setup();
   const t = paint ? Object.assign(Object.create(type), { palette: { ...type.palette, body: paint } }) : type;
   const mesh = buildVehicleMesh(t, { xrayOutline: false });
-  // Größe aus dem Modell, damit große und kleine Autos gleich gut ins Bild passen
-  const box = new THREE.Box3().setFromObject(mesh.group);
+  // Größe nur aus Karosserie und Rädern (der weiche Bodenschatten ist größer als das Auto)
+  mesh.group.updateMatrixWorld(true);
+  const box = new THREE.Box3().expandByObject(mesh.body);
+  for (const w of mesh.wheels) box.expandByObject(w.pivot);
   const size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
   const radius = Math.max(size.x, size.y, size.z) * 0.62;
   const dist = radius / Math.tan(13 * Math.PI / 180);

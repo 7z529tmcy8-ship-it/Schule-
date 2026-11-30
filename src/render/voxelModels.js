@@ -45,7 +45,7 @@ const glass = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 120, 
 const chrome = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: 0x9aa0a8 });
 const lamp = new THREE.MeshBasicMaterial({ vertexColors: true });                            // Scheinwerfer, Leuchtteile
 const REAR_DIM = 0.55;                                                                       // Rücklicht ohne Bremsen
-const GROUP = { glass: 1, rim: 2, chrome: 2, light: 3, glow: 3, neon: 3, rear: 4,
+const GROUP = { grille: 0, glass: 1, rim: 2, chrome: 2, light: 3, glow: 3, neon: 3, rear: 4,
   tire: 0, under: 0, trim: 0, bumper: 0, frame: 0, track: 0, seat: 0, plate: 0, scoop: 0, pillar: 0, bar: 0, engine: 2 };
 const groupOf = key => GROUP[key] ?? 5;                                                      // 5 = Lack
 
@@ -71,24 +71,25 @@ function cyl(r, w, color, segs = 14) {
   return g.toNonIndexed();
 }
 
-function wheelGeometry(ww, wh, p) {
+function wheelGeometry(ww, wh, p, spokeCount = 3, slick = false) {
   const r = wh / 2 * UNIT, w = ww * UNIT;
   const rimC = new THREE.Color(p.rim), dark = rimC.clone().multiplyScalar(0.55).getHex();
   const treads = [];                                                                       // Profilblöcke rundum
   const tc = new THREE.Color(p.tire).multiplyScalar(1.25).getHex();
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < (slick ? 0 : 12); i++) {
     const g = plain(box(0, (wh / 2) - 0.12, 0, ww * 0.92, 0.24, Math.max(0.35, wh * 0.16), tc, false));
     g.rotateX(i * Math.PI / 6);
     treads.push(g);
   }
-  const tire = mergeGeometries([cyl(r * 0.97, w, p.tire), cyl(r * 0.86, w + 0.02, 0x15151a), ...treads]);   // Flanke dunkler
+  const tire = mergeGeometries([cyl(slick ? r : r * 0.97, w, p.tire), cyl(r * 0.86, w + 0.02, 0x15151a), ...treads]);   // Flanke dunkler
   const spokes = [];
-  for (let a = 0; a < 3; a++) {
-    const g = plain(box(0, -0.12 / UNIT / 2, 0, ww + 0.16, 0.12 / UNIT, wh * 0.56, dark));
-    g.rotateX(a * Math.PI / 3);
+  const thin = spokeCount > 3 ? 0.06 : 0.12;                 // viele Speichen = feiner
+  for (let a = 0; a < spokeCount; a++) {
+    const g = plain(box(0, -thin / UNIT / 2, 0, ww + 0.16, thin / UNIT, wh * 0.56, spokeCount > 3 ? p.rim : dark));
+    g.rotateX(a * Math.PI / spokeCount);
     spokes.push(g);
   }
-  const rim = mergeGeometries([cyl(r * 0.6, w + 0.04, p.rim, 12), ...spokes, cyl(r * 0.16, w + 0.1, p.rim, 8)]);
+  const rim = mergeGeometries([cyl(r * 0.6, w + 0.04, spokeCount > 3 ? dark : p.rim, 12), ...spokes, cyl(r * 0.16, w + 0.1, p.rim, 8)]);   // feine Speichen: hell auf dunklem Grund
   return mergeGeometries([tire, rim], true);   // Gruppe 0 = Gummi (matt), 1 = Felge (glänzt)
 }
 
@@ -124,7 +125,7 @@ export function buildVehicleMesh(type, { xrayOutline = true } = {}) {
     geos = {
       body: mergeGeometries(used.map(([, list]) => mergeGeometries(list)), true),
       slots: used.map(([i]) => i),
-      wheel: wheelGeometry(ww, wh, p),
+      wheel: wheelGeometry(ww, wh, p, type.wheels.spokes, type.wheels.slick),
     };
     geoCache.set(type, geos);
   }

@@ -563,19 +563,27 @@ export const GARAGE_CARS = {
     name: 'Maibax XXL', tier: 'legendary', desc: 'Redos Luxuslimousine: extralang, zweifarbig, sehr robust – und +25 % Münzen am Ende jeder Runde.',
     vMax: 27, accel: 21, turnRate: 2.9, grip: 6.2, drag: 0.08, mass: 2.0, hp: 220, coinMul: 1.25,
     circles: [[0, 1.6], [0, 0], [0, -1.6]], circleRadius: 1.0,
-    palette: { ...BASE_PAL, body: 0x16181d, roof: 0x101216, lower: 0xb9bec6, glass: 0x141821, rim: 0xe6eaf0, chrome: 0xe0e4ea },
+    // Zweifarbig wie das Vorbild: oben (Haube, Dach) sehr dunkles Grün-Grau, Seiten und Front Weiß-Silber
+    palette: { ...BASE_PAL, body: 0x26332f, roof: 0x222d29, lower: 0xe3e5e8, glass: 0x1a2128, rim: 0xe9edf2, chrome: 0xe4e8ee,
+      bumper: 0xe3e5e8, grille: 0x15181c },
     model: [
       ...car({ w: 7.8, l: 21, y: 1.2, h: 2.6, cabW: 7.0, cabL: 10, cabH: 2.6, cabZ: -1.6 }),
-      [0, 1.2, 0, 7.9, 1.25, 21.05, 'lower'],                                   // zweifarbig: unten Silber
-      [0, 2.45, 0, 7.95, 0.18, 21.1, 'chrome'],                                 // Chromleiste dazwischen
+      [0, 1.2, 0, 7.9, 2.05, 21.05, 'lower'],                                   // Weiß-Silber bis unter die Fensterlinie
+      [0, 3.25, 0, 7.95, 0.12, 21.1, 'chrome'],                                 // feine Chromlinie an der Farbgrenze
       [0, 3.8, -1.6, 7.25, 0.15, 10.25, 'chrome'],                              // Chromrahmen um die Fenster
-      [0, 1.4, 10.55, 3.2, 2.2, 0.2, 'chrome'],                                 // großer Kühlergrill
-      [-1.2, 1.6, 10.68, 0.12, 1.8, 0.06, 'trim'], [-0.6, 1.6, 10.68, 0.12, 1.8, 0.06, 'trim'], [0, 1.6, 10.68, 0.12, 1.8, 0.06, 'trim'],
-      [0.6, 1.6, 10.68, 0.12, 1.8, 0.06, 'trim'], [1.2, 1.6, 10.68, 0.12, 1.8, 0.06, 'trim'],
-      [0, 3.8, 9.6, 0.3, 0.6, 0.1, 'chrome'],                                   // Kühlerfigur
+      [3.6, 3.95, -1.6, 0.1, 2.1, 0.3, 'chrome'], [-3.6, 3.95, -1.6, 0.1, 2.1, 0.3, 'chrome'],   // Chrom an der Mittelsäule
+      // großer, hoher Kühlergrill (vor dem Stoßfänger): dunkler Grund, viele senkrechte Chromstäbe, Chromrahmen
+      [0, 1.2, 10.98, 3.8, 2.5, 0.2, 'chrome'],
+      [0, 1.35, 11.06, 3.3, 2.2, 0.1, 'grille'],
+      ...[-1.4, -1.05, -0.7, -0.35, 0, 0.35, 0.7, 1.05, 1.4].map(x => [x, 1.4, 11.14, 0.12, 2.1, 0.06, 'chrome']),
+      // dunkle Lufteinlässe unten links und rechts mit Chromrand (statt Nebelscheinwerfern)
+      [-2.85, 0.95, 10.98, 1.6, 0.95, 0.14, 'chrome'], [2.85, 0.95, 10.98, 1.6, 0.95, 0.14, 'chrome'],
+      [-2.85, 1.05, 11.06, 1.3, 0.75, 0.08, 'grille'], [2.85, 1.05, 11.06, 1.3, 0.75, 0.08, 'grille'],
+      [0, 0.75, 11.0, 6.0, 0.14, 0.14, 'chrome'],                               // Chromleiste unten
+      [0, 3.8, 9.6, 0.3, 0.6, 0.1, 'chrome'],                                   // stehende Kühlerfigur
       [-1.8, 1.0, -10.9, 0.6, 0.6, 0.6, 'chrome'], [1.8, 1.0, -10.9, 0.6, 0.6, 0.6, 'chrome'],   // Doppel-Endrohre
     ],
-    wheels: wheels4(3.9, 6.8, -6.4, [1.5, 2.9, 2.9]),
+    wheels: { ...wheels4(3.9, 6.8, -6.4, [1.5, 2.9, 2.9]), spokes: 9, slick: true },   // viele feine Speichen, glatte Straßenreifen
   },
 };
 
