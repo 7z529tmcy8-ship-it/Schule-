@@ -45,7 +45,7 @@ const glass = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 120, 
 const chrome = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: 0x9aa0a8 });
 const lamp = new THREE.MeshBasicMaterial({ vertexColors: true });                            // Scheinwerfer, Leuchtteile
 const REAR_DIM = 0.55;                                                                       // Rücklicht ohne Bremsen
-const GROUP = { grille: 0, shut: 0, drl: 3, blink: 3, glass: 1, rim: 2, chrome: 2, light: 3, glow: 3, neon: 3, rear: 4,
+const GROUP = { grille: 0, shut: 0, mask: 0, bellows: 0, skirt: 0, door: 1, display: 3, drl: 3, blink: 3, glass: 1, rim: 2, chrome: 2, light: 3, glow: 3, neon: 3, rear: 4,
   tire: 0, under: 0, trim: 0, bumper: 0, frame: 0, track: 0, seat: 0, plate: 0, scoop: 0, pillar: 0, bar: 0, engine: 2 };
 const groupOf = key => GROUP[key] ?? 5;                                                      // 5 = Lack
 
@@ -117,15 +117,21 @@ export function buildVehicleMesh(type, { xrayOutline = true } = {}) {
   if (!geos) {
     const [ww, wh] = type.wheels.size;
     // Quader nach Material-Art sortieren und als Gruppen zusammenfügen (ein Mesh, wenige Draw-Calls)
-    const parts = [[], [], [], [], [], []];
-    for (const [x, y, z, w, h, d, c] of type.model) {
-      parts[groupOf(c)].push(plain(box(x, y, z, w, h, d, p[c], groupOf(c) !== 3 && groupOf(c) !== 4)));
-      if (c === 'glass' && Math.min(w, h, d) < 0.5) parts[1].push(...glassGlint([x, y, z, w, h, d], p.glass).map(plain));
-    }
-    const used = parts.map((list, i) => [i, list]).filter(([, list]) => list.length);
+    const merge = model => {
+      const parts = [[], [], [], [], [], []];
+      for (const [x, y, z, w, h, d, c] of model) {
+        parts[groupOf(c)].push(plain(box(x, y, z, w, h, d, p[c], groupOf(c) !== 3 && groupOf(c) !== 4)));
+        if (c === 'glass' && Math.min(w, h, d) < 0.5) parts[1].push(...glassGlint([x, y, z, w, h, d], p.glass).map(plain));
+      }
+      const used = parts.map((list, i) => [i, list]).filter(([, list]) => list.length);
+      return { geo: mergeGeometries(used.map(([, list]) => mergeGeometries(list)), true), slots: used.map(([i]) => i) };
+    };
+    // Gelenkfahrzeug: alles hinter dem Gelenk wird ein eigener Teil, der in Kurven abknickt
+    const J = type.articulated?.joint;
+    const front = merge(J == null ? type.model : type.model.filter(m => m[2] >= J));
+    const back = J == null ? null : merge(type.model.filter(m => m[2] < J));
     geos = {
-      body: mergeGeometries(used.map(([, list]) => mergeGeometries(list)), true),
-      slots: used.map(([i]) => i),
+      body: front.geo, slots: front.slots, trailer: back,
       wheel: wheelGeometry(ww, wh, p, type.wheels.spokes, type.wheels.slick),
     };
     geoCache.set(type, geos);
@@ -145,6 +151,19 @@ export function buildVehicleMesh(type, { xrayOutline = true } = {}) {
   const group = new THREE.Group();
   group.add(body);
 
+  // hinterer Wagen am Gelenk (Kind der Karosserie, damit er mitneigt)
+  let trailer = null, trailerMesh = null;
+  if (geos.trailer) {
+    trailer = new THREE.Group();
+    trailer.position.z = type.articulated.joint * UNIT;
+    trailerMesh = new THREE.Mesh(geos.trailer.geo, geos.trailer.slots.map(i => bySlot[i]));
+    trailerMesh.position.z = -type.articulated.joint * UNIT;
+    trailerMesh.castShadow = true; trailerMesh.renderOrder = 2;
+    if (xrayOutline) { const g = new THREE.Mesh(geos.trailer.geo, xray); g.renderOrder = 1; trailerMesh.add(g); }
+    trailer.add(trailerMesh);
+    body.add(trailer);
+  }
+
   // Blaulicht-Balken: zwei Lampen mit eigenem Material (blinken abwechselnd)
   let sirens = null;
   if (type.siren) {
@@ -161,16 +180,18 @@ export function buildVehicleMesh(type, { xrayOutline = true } = {}) {
 
   const wh = type.wheels.size[1];
   const wheelGeo = geos.wheel;
+  const J = type.articulated?.joint;
   const wheels = type.wheels.positions.map(([x, z, scale = 1]) => {
     const pivot = new THREE.Group();                 // lenkt (Drehung um y)
-    pivot.position.set(x * UNIT, (wh / 2) * scale * UNIT, z * UNIT);
+    const onTrailer = trailer && z < J;
+    pivot.position.set(x * UNIT, (wh / 2) * scale * UNIT, (onTrailer ? z - J : z) * UNIT);
     pivot.scale.setScalar(scale);
     const wheel = new THREE.Mesh(wheelGeo, [material, chrome]); // rollt (Drehung um x)
     wheel.castShadow = true;
     wheel.renderOrder = 2;
     pivot.add(wheel);
-    group.add(pivot);
-    return { pivot, wheel, front: z > 0 };
+    (onTrailer ? trailer : group).add(pivot);
+    return { pivot, wheel, front: z > (type.wheels.steerFrom ?? 0) };
   });
 
   // Weicher Kontaktschatten unter dem Auto (macht es "schwerer" und verbindet es mit dem Boden)
@@ -197,7 +218,7 @@ export function buildVehicleMesh(type, { xrayOutline = true } = {}) {
     group.add(underglow);
   }
 
-  return { group, body, wheels, sirens, rear, underglow, mats };
+  return { group, body, wheels, sirens, rear, underglow, mats, trailer, trailerMesh };
 }
 
 // Darstellung an den Fahrzeug-Zustand anpassen
@@ -229,6 +250,10 @@ export function syncVehicleMesh(mesh, v, alpha) {
     mesh.body.rotation.x += Math.sin(t * 5 + 1.2) * 0.07 * k;
   }
 
+  if (mesh.trailer) {                                       // Gelenk: hinterer Wagen knickt in Kurven ab (weich nachgeführt)
+    const want = v.steer * speedFrac * 0.42 * Math.sign(v.speed || 1);
+    mesh.trailer.rotation.y += (want - mesh.trailer.rotation.y) * 0.12;
+  }
   for (const w of mesh.wheels) {
     if (w.front) w.pivot.rotation.y = -v.steer * 0.45;
     w.wheel.rotation.x = v.wheelSpin;
@@ -248,6 +273,7 @@ export function syncVehicleMesh(mesh, v, alpha) {
 // Wrack: verkohlt, Blaulicht aus
 export function wreckVehicleMesh(mesh) {
   mesh.body.material = charred;
+  if (mesh.trailerMesh) mesh.trailerMesh.material = charred;
   for (const w of mesh.wheels) w.wheel.material = charred;
   if (mesh.sirens) mesh.sirens.on = false;
   if (mesh.underglow) mesh.underglow.visible = false;

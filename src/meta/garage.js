@@ -5,7 +5,7 @@ export const GARAGE_ORDER = [
   'knubbel',
   'buggy', 'pickup', 'taxi', 'quad', 'tuktuk',
   'rallye', 'sportwagen', 'neon', 'cabrio', 'abschlepp', 'safari', 'rettungswagen', 'schulbus', 'camper', 'hotrod',
-  'muscle', 'trophy', 'monstertruck', 'feuerwehr', 'schneepflug', 'polizeiklau', 'expedition', 'hovercraft', 'formel',
+  'muscle', 'trophy', 'stadtbahn', 'monstertruck', 'feuerwehr', 'schneepflug', 'polizeiklau', 'expedition', 'hovercraft', 'formel',
   'minipanzer', 'ufo', 'hyper', 'lowrider', 'maibax', 'rakete',
 ];
 
