@@ -388,6 +388,59 @@ function toroModel() {
   return m;
 }
 
+// Stahlkeil: Elektro-Pick-up aus flachen Edelstahlplatten (nach Foto). ~5,7 m lang, 2 m breit, 1,8 m hoch.
+// Dachlinie als Dreieck: von der Nase gerade hoch zum First über den Vordersitzen, dann gerade runter zum Heck.
+// LED-Lichtband über die ganze Front, trapezförmige schwarze Radlauf-Verkleidungen, schwarze Schweller.
+function stahlkeilModel() {
+  const m = [], W = 8.0, X = W / 2, add = (...b) => m.push(b);
+  const ZF = 11.3, ZR = -11.3, FA = 7.4, RA = -7.4, AXY = 1.7, BOT = 1.6, BELT = 5.0, APEX = -0.6;
+  const lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
+  const top = z => z > APEX ? lerp(7.2, 3.9, (z - APEX) / (ZF - APEX)) : lerp(7.2, 4.5, (APEX - z) / (APEX - ZR));
+  const D = 0.45;
+  for (let z = ZR + D / 2; z < ZF; z += D) {
+    const t = top(z), belt = Math.min(t, BELT), dz = D * 1.5;
+    // trapezförmige Radläufe: flache Oberkante, schräge Flanken
+    let arch = 0;
+    for (const c of [FA, RA]) { const d = Math.abs(z - c); if (d < 2.5) arch = Math.max(arch, d < 1.25 ? 4.0 : 4.0 - (d - 1.25) * 1.9); }
+    if (arch > BOT) {
+      add(0, BOT, z, W - 3.4, belt - BOT, dz, 'skin');
+      for (const s of [-1, 1]) {
+        add(s * (X - 0.85), Math.min(arch, belt - 0.05), z, 1.7, belt - Math.min(arch, belt - 0.05), dz, 'skin');
+        add(s * (X + 0.08), Math.min(arch, belt - 0.4), z, 0.35, 0.45, dz, 'clad');          // schwarze Radlauf-Verkleidung
+      }
+    } else {
+      add(0, BOT, z, W, belt - BOT, dz, 'skin');
+      for (const s of [-1, 1]) add(s * (X + 0.05), BOT, z, 0.12, 0.6, dz, 'clad');           // schwarzer Schweller
+    }
+    if (t > BELT + 0.02) {
+      const cabin = z < 4.3 && z > -5.0;
+      add(0, BELT, z, W - 0.5, t - BELT, dz, cabin ? 'pane' : 'skin');
+      if (cabin && z < APEX) add(0, t - 0.2, z, W - 0.45, 0.22, dz, 'skin');               // Dach hinter dem First: Stahl
+      if (cabin) for (const s of [-1, 1]) add(s * ((W - 0.5) / 2 + 0.02), BELT, z, 0.05, 0.25, dz, 'skin');   // Fensterrahmen unten
+    }
+  }
+  // ---- Front: LED-Band oben, Stahl-Frontplatte, breiter schwarzer Stoßfänger, Unterfahrschutz
+  add(0, 3.72, ZF + 0.08, W - 0.2, 0.16, 0.08, 'drl');
+  for (const s of [-1, 1]) add(s * (X + 0.04), 3.72, ZF - 0.5, 0.06, 0.16, 1.0, 'drl');      // um die Ecke
+  add(0, BOT, ZF + 0.06, W, 0.75, 0.25, 'clad');
+  add(0, 0.95, ZF - 0.2, W - 0.6, 0.7, 0.6, 'clad');
+  add(0, 2.2, ZF + 0.12, W - 1.0, 0.1, 0.05, 'skin2');                                        // feine Fuge in der Frontplatte
+  // ---- Heck: rotes Lichtband oben an der Heckklappe, schwarzer Stoßfänger, Klappenfuge
+  add(0, 4.2, ZR - 0.08, W - 0.3, 0.16, 0.08, 'rear');
+  for (const s of [-1, 1]) add(s * (X + 0.04), 4.2, ZR + 0.5, 0.06, 0.16, 1.0, 'rear');
+  add(0, BOT, ZR - 0.06, W, 0.75, 0.25, 'clad');
+  add(0, 0.95, ZR + 0.2, W - 0.6, 0.7, 0.6, 'clad');
+  add(0, 3.95, ZR - 0.07, W - 0.6, 0.06, 0.05, 'skin2');
+  // ---- Seite: Türfugen, Spiegel, Ladeflächen-Kante; großer Scheibenwischer
+  for (const s of [-1, 1]) {
+    for (const z of [3.9, -1.2, -5.2]) add(s * (X + 0.01), BOT + 0.6, z, 0.04, BELT - BOT - 0.65, 0.07, 'skin2');
+    add(s * (X + 0.3), 5.1, 3.2, 0.5, 0.45, 0.9, 'clad');                                    // Außenspiegel
+    add(s * (X + 0.01), 4.95, -8.0, 0.04, 0.06, 6.4, 'skin2');                               // Kante der Ladefläche
+  }
+  add(-1.0, top(4.6) + 0.05, 4.6, 4.6, 0.1, 0.25, 'clad');                                    // Scheibenwischer
+  return m;
+}
+
 const wheels4 = (x, zf, zr = -zf, size = [1.4, 2.6, 2.6]) => ({ size, positions: [[-x, zf], [x, zf], [-x, zr], [x, zr]] });
 const two = (r = 0.9, d = 0.9) => ({ circles: [[0, d], [0, -d]], circleRadius: r });
 
@@ -882,6 +935,16 @@ export const GARAGE_CARS = {
       [0, 1.2, 9.7, 4.0, 1.0, 0.2, 'chrome'],                                   // Chromgrill
     ],
     wheels: wheels4(4.0, 6.0, -5.8, [1.5, 2.4, 2.4]),
+  },
+
+  stahlkeil: {
+    name: 'Stahlkeil', tier: 'rare', desc: 'Elektro-Pick-up aus Edelstahlplatten: robust, geländegängig und rammt kräftig.',
+    vMax: 24, accel: 19, turnRate: 2.9, grip: 6.0, drag: 0.08, mass: 2.2, hp: 170, ramPower: 1.5, offroad: true,
+    circles: [[0, 1.9], [0, 0], [0, -1.9]], circleRadius: 1.05,
+    palette: { ...BASE_PAL, body: 0xb7bcc0, skin: 0xb7bcc0, skin2: 0x8a9094, pane: 0x1b2229, clad: 0x1c1e21, drl: 0xffffff,
+      rim: 0x2a2d31, tire: 0x1a1a1d },
+    model: stahlkeilModel(),
+    wheels: { ...wheels4(3.25, 7.4, -7.4, [1.6, 3.4, 3.4]), spokes: 6, slick: true },
   },
 
   stadtbahn: {
