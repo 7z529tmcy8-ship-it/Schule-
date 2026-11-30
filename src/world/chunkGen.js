@@ -322,12 +322,16 @@ export function generateChunk(seed, cx, cz, map = null) {
     if (!isGround(k) || isStart(i, j)) continue;
     const b = tileBiome[k], cfg = CFG[b];
     let chance = cfg.build;
+    let inTown = false;
     if (isl) {
-      chance *= 0.5;
-      for (const t of island(seed).towns) if (Math.hypot(ox + i - t.x, oz + j - t.z) < t.r) { chance = 0.32; break; }
+      chance *= 0.4;
+      for (const t of island(seed).towns) if (Math.hypot(ox + i - t.x, oz + j - t.z) < t.r) { chance = 0.09; inTown = true; break; }
     }
     if (rand() > chance) continue;
-    const style = cfg.styles[Math.floor(rand() * cfg.styles.length)];
+    let style = cfg.styles[Math.floor(rand() * cfg.styles.length)];
+    // Windmühlen sind Einzelstücke: höchstens eine je Chunk, nie mitten im Ort (dort Bauernhöfe)
+    if (style === 'windmill' && (inTown || buildings.some(x => x.style === 'windmill'))) style = 'farmhouse';
+    if (isl && style === 'farmhouse' && buildings.filter(x => x.style === 'farmhouse').length >= 2) continue;   // Insel: max. 2 Höfe je Chunk
     const big = style === 'temple' || style === 'mesa' || style === 'farmhouse';
     const w = big ? 2 + Math.floor(rand() * 2) : 1 + Math.floor(rand() * 2);
     const d = big ? 2 + Math.floor(rand() * 2) : 1 + Math.floor(rand() * 2);
