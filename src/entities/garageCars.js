@@ -291,7 +291,7 @@ function kullinatorModel() {
 // Runde Radläufe, schmale Kabine auf breiten Schultern, Y-Leuchten, große Seitenlufteinlässe.
 function toroModel() {
   const m = [], W = 7.8, X = W / 2, add = (...b) => m.push(b);
-  const FA = 5.3, RA = -5.1, ZF = 9.0, ZR = -8.6, AXY = 1.4, ARCH = 1.62;
+  const FA = 5.3, RA = -5.1, ZF = 9.0, ZR = -8.6, AXY = 1.55, ARCH = 1.75;
   const ease = t => t * t * (3 - 2 * t), lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
   // Höhe der Oberkante entlang des Autos (in Klötzchen über dem Boden)
   const top = z => {
@@ -301,7 +301,7 @@ function toroModel() {
     return lerp(4.4, 2.75, ease((-2.4 - z) / (-2.4 - ZR)));                         // lange Motorabdeckung
   };
   const shoulder = z => lerp(2.25, 2.95, (3.0 - z) / 11.6);                           // Gürtellinie steigt nach hinten
-  const wLow = z => W - Math.max(0, z - 6) * 0.38 - Math.max(0, -7.2 - z) * 0.45;     // spitze Nase, eingezogenes Heck
+  const wLow = z => W - Math.max(0, z - 6.9) * 1.05 - Math.max(0, -7.2 - z) * 0.45;    // spitze Nase (stark angeschrägte Ecken), eingezogenes Heck
   const cabin = z => z < 3.4 && z > -2.9;
   const D = 0.45;
   // Scheiben überlappen leicht (D × 1,5), damit zwischen ihnen keine Haarrisse sichtbar sind
@@ -309,10 +309,11 @@ function toroModel() {
     const t = top(z), sh = Math.min(t, shoulder(z)), w = wLow(z);
     // runde Radläufe: außen bleibt über dem Rad nur der Teil oberhalb des Bogens
     let arch = 0;
-    for (const c of [FA, RA]) { const d = Math.abs(z - c); if (d < ARCH) arch = Math.max(arch, AXY + Math.sqrt(ARCH * ARCH - d * d)); }
+    // eckige (sechseckige) Radläufe wie beim Vorbild: flache Oberkante, schräge Flanken
+    for (const c of [FA, RA]) { const d = Math.abs(z - c); if (d < ARCH) arch = Math.max(arch, AXY + Math.min(ARCH * 0.92, (ARCH - d) * 1.9)); }
     if (arch) {
-      add(0, 0.75, z, 5.5, sh - 0.75, D * 1.5, 'skin');                                        // Mitte zwischen den Rädern
-      for (const s of [-1, 1]) add(s * (w / 2 - 0.55 / 2 - 0.0), Math.min(arch, sh - 0.05), z, 0.55, sh - Math.min(arch, sh - 0.05), D * 1.5, 'skin');
+      add(0, 0.75, z, 4.6, sh - 0.75, D * 1.5, 'skin');                                        // Mitte zwischen den Rädern
+      for (const s of [-1, 1]) add(s * (w / 2 - 0.6), Math.min(arch, sh - 0.05), z, 1.2, sh - Math.min(arch, sh - 0.05), D * 1.5, 'skin');
       for (const s of [-1, 1]) add(s * (w / 2 - 0.05), Math.min(arch, sh - 0.12) - 0.08, z, 0.1, 0.1, D * 1.5, 'carbon');   // Radlauf-Kante
     } else add(0, 0.75, z, w, sh - 0.75, D * 1.5, 'skin');
     if (t > sh + 0.02) {
@@ -327,7 +328,8 @@ function toroModel() {
     }
   }
   // ---- Details auf der Oberseite
-  for (const s of [-1, 1]) add(s * 1.6, top(6.2) + 0.01, 6.3, 0.1, 0.05, 3.6, 'crease');           // Haubenkanten
+  // zwei Haubensicken: von den Scheinwerfern schräg nach innen zur Frontscheibe
+  for (const s of [-1, 1]) for (let k = 0; k < 6; k++) { const z = 8.0 - k * 0.75; add(s * (2.3 - k * 0.14), top(z) + 0.01, z, 0.12, 0.06, 0.8, 'crease'); }
   for (let k = 0; k < 7; k++) { const z = -3.3 - k * 0.7; add(0, top(z) + 0.01, z, 3.6, 0.08, 0.32, 'carbon'); }   // Lamellen Motorabdeckung
   add(0, top(-2.7) - 0.05, -2.7, 3.4, 0.25, 0.5, 'carbon');                                      // Lufthutze hinter dem Dach
   // ---- Unterboden, Schweller
@@ -335,35 +337,41 @@ function toroModel() {
   for (const s of [-1, 1]) add(s * (X - 0.1), 0.55, 0, 0.3, 0.35, (FA - RA) - 3.4, 'carbon');
   // ---- Seiten: große, nach hinten schräge Lufteinlässe vor den Hinterrädern, Türfuge, Spiegel
   for (const s of [-1, 1]) {
-    for (let k = 0; k < 5; k++) add(s * (X + 0.02), 1.0 + k * 0.3, -2.05 - k * 0.22, 0.06, 0.3, 1.5 - k * 0.22, 'intake');
-    add(s * (X + 0.01), 0.85, 2.3, 0.04, 1.5, 0.07, 'shut');
-    add(s * (X + 0.01), 1.95, -0.2, 0.04, 0.06, 5.0, 'crease');                                  // scharfe Seitenkante
+    // diagonale Seitenkante vom vorderen Radlauf schräg nach hinten oben zum Lufteinlass
+    for (let k = 0; k < 8; k++) add(s * (X + 0.01), 1.05 + k * 0.12, 3.2 - k * 0.68, 0.05, 0.08, 0.72, 'crease');
+    // Lufteinlass vor dem Hinterrad: flacher, nach hinten breiter werdender Schlitz unter der Kante
+    for (let k = 0; k < 3; k++) add(s * (X + 0.02), 1.0 + k * 0.22, -2.9 + k * 0.2, 0.06, 0.22, 1.5 - k * 0.35, 'intake');
+    add(s * (X + 0.01), 0.85, 2.4, 0.04, 1.7, 0.07, 'shut');
     add(s * 3.35, shoulder(2.0) + 0.3, 2.0, 0.6, 0.1, 0.1, 'carbon');                             // Spiegelarm
     add(s * 3.75, shoulder(2.0) + 0.2, 2.0, 0.55, 0.38, 0.75, 'body');                           // Spiegel
   }
-  // ---- Front: Y-Scheinwerfer auf der Haubenkante, drei schwarze Einlässe, Carbon-Splitter
+  // ---- Front: schmale, schräge Scheinwerfer in der Haubenkante, große schwarze Einlässe mit Wabengitter, Lippe
   for (const s of [-1, 1]) {
-    add(s * 2.55, top(8.1) - 0.05, 8.1, 1.6, 0.12, 0.8, 'carbon');                               // Scheinwerferfeld
-    add(s * 2.45, top(8.1) + 0.06, 8.25, 1.25, 0.04, 0.1, 'light');                              // Y: Querstrich
-    add(s * 3.0, top(8.1) + 0.06, 7.95, 0.1, 0.04, 0.5, 'light');                                // Y: Schenkel
-    add(s * 2.1, top(8.1) + 0.06, 7.95, 0.1, 0.04, 0.5, 'drl');
-    add(s * 2.35, 0.6, ZF - 0.25, 1.8, 0.7, 0.3, 'intake');
+    for (let k = 0; k < 3; k++) {                                                                  // Scheinwerfer: schräg nach außen hinten
+      const z = 7.9 - k * 0.35, x = s * (2.0 + k * 0.45);
+      add(x, top(z) - 0.04, z, 0.55, 0.12, 0.4, 'carbon');
+      add(x, top(z) + 0.05, z + 0.05, 0.45, 0.04, 0.12, k === 0 ? 'drl' : 'light');
+    }
+    add(s * 1.85, 0.45, ZF + 0.08, 1.5, 0.85, 0.14, 'intake');                                     // großer Außeneinlass
+    for (let k = 0; k < 4; k++) add(s * (1.3 + k * 0.38), 0.5, ZF + 0.16, 0.06, 0.75, 0.05, 'carbon');   // Wabengitter
+    add(s * 1.85, 0.88, ZF + 0.16, 1.4, 0.06, 0.05, 'carbon');
   }
-  add(0, 0.6, ZF - 0.05, 2.0, 0.55, 0.15, 'intake');
-  add(0, 0.35, ZF + 0.15, W - 1.2, 0.12, 0.6, 'carbon');                                         // Splitter
-  add(0, 1.2, ZF + 0.02, 0.45, 0.3, 0.05, 'badge');
+  add(0, 0.55, ZF + 0.08, 0.8, 0.45, 0.14, 'intake');                                             // kleiner Mitteleinlass
+  add(0, 0.32, ZF - 0.45, W - 2.2, 0.15, 0.5, 'skin');                                           // Lippe in Wagenfarbe
+  add(0, 0.25, ZF - 0.2, W - 2.8, 0.08, 0.4, 'carbon');                                          // Splitter
+  add(0, top(ZF - 0.5) + 0.02, ZF - 0.5, 0.4, 0.06, 0.3, 'badge');                               // Wappen auf der Nase
   // ---- Heck: schwarze Blende, Y-Rückleuchten, Endrohre mittig, Diffusor, Abrisskante
-  add(0, 0.9, ZR - 0.02, W - 1.4, 1.7, 0.15, 'carbon');
+  add(0, 0.9, ZR - 0.17, W - 1.4, 1.7, 0.15, 'carbon');
   for (const s of [-1, 1]) {
-    add(s * 2.6, 2.3, ZR - 0.08, 1.7, 0.13, 0.06, 'rear');
-    add(s * 3.15, 2.0, ZR - 0.08, 0.13, 0.4, 0.06, 'rear');
-    add(s * 2.1, 2.0, ZR - 0.08, 0.6, 0.11, 0.06, 'rear');
-    add(s * 0.55, 1.35, ZR - 0.12, 0.6, 0.5, 0.3, 'chrome');
+    add(s * 2.6, 2.3, ZR - 0.23, 1.7, 0.13, 0.06, 'rear');
+    add(s * 3.15, 2.0, ZR - 0.23, 0.13, 0.4, 0.06, 'rear');
+    add(s * 2.1, 2.0, ZR - 0.23, 0.6, 0.11, 0.06, 'rear');
+    add(s * 0.55, 1.35, ZR - 0.27, 0.6, 0.5, 0.3, 'chrome');
   }
-  add(0, 0.4, ZR - 0.2, W - 1.8, 0.5, 0.5, 'carbon');
-  for (let k = -2; k <= 2; k++) add(k * 1.0, 0.42, ZR - 0.4, 0.08, 0.42, 0.4, 'carbon');
+  add(0, 0.4, ZR - 0.35, W - 1.8, 0.5, 0.5, 'carbon');
+  for (let k = -2; k <= 2; k++) add(k * 1.0, 0.42, ZR - 0.55, 0.08, 0.42, 0.4, 'carbon');
   add(0, top(ZR + 0.3), ZR + 0.3, W - 1.8, 0.12, 0.5, 'body');                                  // Abrisskante
-  add(0, 2.55, ZR - 0.09, 0.6, 0.18, 0.04, 'badge');
+  add(0, 2.55, ZR - 0.24, 0.6, 0.18, 0.04, 'badge');
   return m;
 }
 
@@ -886,12 +894,12 @@ export const GARAGE_CARS = {
   },
 
   toro: {
-    name: 'Montana Toro', tier: 'legendary', desc: 'Knallgrüner Supersportwagen, flach wie eine Flunder: extrem schnell, enorme Beschleunigung.',
+    name: 'Montes Mambo', tier: 'legendary', desc: 'Knallgrüner Supersportwagen, flach wie eine Flunder: extrem schnell, enorme Beschleunigung.',
     vMax: 31, accel: 28, turnRate: 3.6, grip: 6.2, drag: 0.08, mass: 1.0, hp: 95, ...two(0.95, 1.1),
     palette: { ...BASE_PAL, body: 0x7ee81f, skin: 0x7ee81f, pane: 0x1b242c, carbon: 0x1a1c20, crease: 0x6acb14, intake: 0x111316, glass: 0x1b242c,
       shut: 0x4c8f14, badge: 0xd4a72c, drl: 0xffffff, rim: 0x2a2d33, tire: 0x17171b, chrome: 0xb8bec6 },
     model: toroModel(),
-    wheels: { ...wheels4(3.75, 5.3, -5.1, [1.8, 2.8, 2.8]), spokes: 5, slick: true },
+    wheels: { ...wheels4(3.15, 5.3, -5.1, [1.5, 3.1, 3.1]), spokes: 5, slick: true },
   },
 
   maibax: {
