@@ -1,0 +1,48 @@
+---
+name: auto-entwickeln
+description: Geführte Auto-Entwicklung in Blockjagd im Frage-Antwort-Stil. Benutzen, wenn der Nutzer ein neues Auto entwickeln, erfinden oder ausdenken will (z. B. „Ich will ein Auto entwickeln“, „Auto mit Skill entwickeln“). Stellt erst Fragen mit Auswahl, wartet auf Fotos und baut dann nach dem Skill auto-bauen.
+---
+
+# Auto entwickeln (geführt, mit Fragen)
+
+Antworten auf Deutsch, direkt, ohne Emojis. Fragen immer mit dem Werkzeug `AskUserQuestion` stellen (Auswahl-Knöpfe,
+höchstens 4 Fragen pro Runde, „Other“ gibt es automatisch). Antworten genau lesen: Freitext im „Other“-Feld geht vor.
+Nicht bauen, bevor die Fragen beantwortet sind und ein angekündigtes Foto da ist.
+
+## Runde 1 – Grundidee
+1. **Autotyp:** Sportwagen · Geländewagen/Pick-up · Luxus-Limousine · Spezialfahrzeug (Hinweis: echtes Vorbild unter „Other“ oder Foto schicken).
+2. **Seltenheit:** Legendär (4000) · Episch (1500) · Selten (600) · Gewöhnlich (250).
+3. **Besonderheit:** Mehr Münzen (`coinMul`) · Münz-Magnet (`magnet`) · Rammbock (`ramPower`, robust) · Keine.
+   Freitext wie „geile Beleuchtung“ ernst nehmen und in Runde 2 genauer fragen.
+4. **Hauptfarbe:** Mattschwarz · Knallfarbe · Weiß/Silber · Zweifarbig.
+
+## Runde 2 – genauer (an Runde 1 anpassen)
+- **Vorbild:** Gibt es schon ein ähnliches Auto in der Garage (`src/entities/garageCars.js`), das sagen und fragen,
+  wie sich das neue unterscheiden soll (2–3 passende Stilrichtungen + „Eigenes Vorbild / Foto“).
+- **Je nach Besonderheit:** z. B. Licht → welche Lichter (Grill, Unterboden `underglow`, Lichtleisten, Innenraum;
+  Mehrfachauswahl) und welche Lichtfarbe; Magnet → Reichweite; Rammbock → wie schwer.
+- **Name:** 3 abgewandelte Vorschläge (nie echte Marken-/Modellnamen), Favorit kennzeichnen, „Ich wähle selbst“.
+  Eigene Namen des Nutzers übernehmen, solange sie keine echte Marke sind.
+
+## Nachfragen, die sich bewährt haben
+- Scheinwerfer in Lichtfarbe oder normal? Rücklichter rot lassen? (Rot ist Standard, nur auf Wunsch ändern.)
+- Wenn ein Foto angekündigt ist: kurz bestätigen, was feststeht, und auf das Foto warten (nicht nachfragen, nicht bauen).
+
+## Plan zusammenfassen
+Vor dem Bauen eine kurze Liste: Name, Art/Vorbild, Seltenheit, Farbe, Licht/Besonderheit, Fahrwerte (grob),
+offene Punkte. Bei Foto: erst die erkennbaren Merkmale nach Bereichen aufzählen (Form, Front, Seite, Heck),
+dann direkt bauen.
+
+## Bauen und prüfen
+Ab hier gilt der Skill **auto-bauen** (Modell, Farbschlüssel, Rendern, Entwickler-Test, Kartentest, README,
+Commit, Push). Erfahrungen:
+- Mattschwarz: Schlüssel `matt` (matt, ohne Verlauf); nicht ganz schwarz wählen (ca. `0x3a3d42`), sonst ist die
+  Form im Spiel nicht zu erkennen. Scheiben deutlich dunkler, Chromleisten an den Fenstern für Kontrast.
+- Dunkle Felgen mit vielen Speichen: Felgenfarbe nicht zu dunkel (ca. `0x5a5e66`), sonst sieht man die Speichen nicht.
+- Werte an der Seltenheit ausrichten: episch langsamer als die legendären Sportwagen (`toro`: vMax 31).
+- Bremssättel gehen nicht (Räder drehen als Ganzes) – ehrlich sagen.
+
+## Abschluss
+Bilder schicken (Garage + vorne), kurz nach Bereichen berichten, ehrlich sagen, was vom Foto abweicht, anbieten,
+was geändert werden kann. Am Ende immer:
+„iPad: Lade die Seite neu. Wenn noch die alte Version erscheint, schließ die App ganz und öffne sie wieder.“

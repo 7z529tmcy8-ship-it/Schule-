@@ -5,6 +5,9 @@ description: Ablauf für neue Autos und Umbauten bestehender Autos in Blockjagd 
 
 # Auto bauen (Blockjagd)
 
+Will der Nutzer ein Auto erst *entwickeln* (Ideen, Fragen mit Auswahl), zuerst den Skill **auto-entwickeln** nutzen;
+danach geht es hier weiter.
+
 So arbeiten wir bei jedem Fahrzeug. Antworten an den Nutzer auf Deutsch, direkt, ohne Emojis.
 
 ## 1. Vorher klären (kurzer Plan, bevor gebaut wird)
