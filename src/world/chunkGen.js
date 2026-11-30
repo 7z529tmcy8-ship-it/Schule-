@@ -4,6 +4,7 @@ import { T, TILE, CHUNK, BIOME } from './tiles.js';
 import { generateHannoverChunk } from './hannover.js';
 import { placeStation, stationAllowed } from './stations.js';
 import { generateCostaChunk } from './costa.js';
+import { generateRioneChunk } from './rione.js';
 import { placeVillaPlots } from './villas.js';
 import { island, landness, climate, islandStart, medCoast, lineDist as islLineDist, ISL_MED_T, ISL_MED_W } from './island.js';
 
@@ -225,6 +226,7 @@ function pickWeighted(list, r) {
 export function generateChunk(seed, cx, cz, map = null) {
   if (map?.kind === 'hannover') return generateHannoverChunk(seed, cx, cz);
   if (map?.kind === 'costa') return generateCostaChunk(seed, cx, cz);
+  if (map?.kind === 'rione') return generateRioneChunk(seed, cx, cz);
   const N = CHUNK * CHUNK;
   const tiles = new Uint8Array(N);
   const tileBiome = new Uint8Array(N);

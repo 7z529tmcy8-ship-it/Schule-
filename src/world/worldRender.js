@@ -12,7 +12,7 @@ const GLASS = 0x35506e;
 const MARK = 0xf4f1e8;
 
 const tmp = new THREE.Color(), tmp2 = new THREE.Color();
-const BIOME_GROUND = [T.GRASS, T.GRASS, T.SAND, T.SNOW, T.GRASS, T.GRASS, T.GRASS, T.SAND, T.GRASS, T.GRASS, T.GRASS];   // Grundboden je Welt (Savanne, Dschungel, Wüste, Eis, Prärie)
+const BIOME_GROUND = [T.GRASS, T.GRASS, T.SAND, T.SNOW, T.GRASS, T.GRASS, T.GRASS, T.SAND, T.GRASS, T.GRASS, T.GRASS, T.PLAZA];   // Grundboden je Welt (Savanne, Dschungel, Wüste, Eis, Prärie)
 const blendHex = (a, b, t) => tmp.setHex(a).lerp(tmp2.setHex(b), t).getHex();
 const shade = (hex, f) => tmp.setHex(hex).multiplyScalar(f).getHex();
 
@@ -157,7 +157,7 @@ function buildGround(c) {
   for (const bp of c.boosts ?? []) boostPad(q, bp);
   // Erdpisten: Reifenspuren und heller Mittelstreifen folgen den Kurven (pro Kachelreihe ein Stück)
   // (im Canyonland sind die Straßen Asphalt-Highways: dort keine Reifenspuren)
-  const asphalt = b => b === BIOME.CANYON || b === BIOME.COSTA || b === BIOME.GOLF || b === BIOME.VINE;   // dort keine Reifenspuren
+  const asphalt = b => b === BIOME.CANYON || b === BIOME.COSTA || b === BIOME.GOLF || b === BIOME.VINE || b === BIOME.RIONE;   // dort keine Reifenspuren
   const isRoad = (i, j) => i >= 0 && j >= 0 && i < CHUNK && j < CHUNK && c.tiles[j * CHUNK + i] === T.ROAD && !asphalt(c.tileBiome[j * CHUNK + i]);
   for (const [, cs] of c.vLines) {
     for (let j = 0; j < CHUNK; j++) {
@@ -200,6 +200,11 @@ function buildGround(c) {
       q.quad(x, z - 1.9, x + TILE, z - 1.6, 0.03, 0x6a6e78); q.quad(x, z - 0.4, x + TILE, z - 0.1, 0.03, 0x6a6e78);
       q.quad(x, z + 0.9, x + TILE, z + 1.2, 0.03, 0x6a6e78); q.quad(x, z + 2.4, x + TILE, z + 2.7, 0.03, 0x6a6e78);
       for (const o of [0.5, 1.5, 2.5, 3.5]) { q.quad(x + o - 0.15, z - 2.2, x + o + 0.15, z + 0.2, 0.02, 0x6b5340); q.quad(x + o - 0.15, z + 0.6, x + o + 0.15, z + 3.0, 0.02, 0x6b5340); }
+    } else if (d.kind === 'donut') {                // Reifenspuren vom Driften: Kreis aus dunklen Stücken
+      const r = 2.2 + d.c * 1.4;
+      for (const rr of [r, r + 0.55]) for (let n = 0; n < 28; n++) { const a = n / 28 * Math.PI * 2; q.quad(x + Math.cos(a) * rr - 0.22, z + Math.sin(a) * rr - 0.22, x + Math.cos(a) * rr + 0.22, z + Math.sin(a) * rr + 0.22, 0.012, 0x303033); }
+    } else if (d.kind === 'startline') {            // Startlinie: Schachbrett quer über den Platz
+      for (let n = -10; n < 10; n++) for (const r of [0, 1]) q.quad(x + n * 0.8, z + r * 0.8, x + n * 0.8 + 0.8, z + r * 0.8 + 0.8, 0.015, (n + r) & 1 ? 0x111111 : 0xf2f2f2);
     } else if (d.kind === 'foam') {                 // heller Schaumsaum am Strand (ruhiges Meer)
       const o = d.c * 1.2;
       q.quad(x - 2, z + 0.6 + o * 0.3, x + 2, z + 1.0 + o * 0.3, 0.025, 0xeafaf8);
@@ -929,7 +934,83 @@ function sierra(q, b) {
   }
 }
 
-const BUILD = { casa, hotel, medvilla, modvilla, sierra, butte, rockarch, cabin, gasstation, altbau, villa, modern, factory, tower, station, gardenhut, farmhouse, windmill, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge };
+// ---------------------------------------------------------------- Rione Notte (raue Hafenstadt im Süden)
+// Altes Mehrfamilienhaus: verblasster Putz mit Schadstellen, Fensterläden, Balkone mit Eisengeländer und Wäsche,
+// Laden im Erdgeschoss (Markise, Rollgitter, Schild) oder Haustür, Graffiti unten, Wassertank und Schüssel auf dem Dach.
+// Details sind meist flache Flächen (face), damit viele Häuser auf dem iPad flüssig bleiben.
+function palazzo(q, b) {
+  const FLOOR = 3.1, cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2, w = b.w - 0.2, d = b.d - 0.2;
+  const h = b.floors * FLOOR + 0.5, wall = b.color;
+  const rnd = k => ((b.seed * 9301 + k * 49297) % 1 + 1) % 1;
+  const shutter = [0x3f6a4a, 0x6a4a2e, 0x4a5a6a, 0x5a6a3a][Math.floor(rnd(1) * 4)];
+  const SIDES = { s: [4, 0, -1], n: [3, 0, 1], w: [1, -1, 0], e: [0, 1, 0] };
+  const len = s => (s === 's' || s === 'n' ? w : d);
+  // Fläche auf der Fassade: a = entlang der Fassade, off = Abstand vor der Wand
+  const face = (s, a, y, wa, hh, off, col) => {
+    const [fi, nx, nz] = SIDES[s];
+    if (nz) q.face(cx + a, y, cz + nz * (d / 2 + off), wa, hh, 0, col, fi);
+    else q.face(cx + nx * (w / 2 + off), y, cz + a, 0, hh, wa, col, fi);
+  };
+  const box = (s, a, y, c, wa, hh, th, col) => {
+    const [, nx, nz] = SIDES[s];
+    if (nz) q.box(cx + a, y, cz + nz * (d / 2 + c), wa, hh, th, col);
+    else q.box(cx + nx * (w / 2 + c), y, cz + a, th, hh, wa, col);
+  };
+  // Balkonplatte: nur Oberseite und Vorderkante (statt ganzem Quader)
+  const slab = (s, a, y, c, wa, th, dep, col) => {
+    const [fi, nx, nz] = SIDES[s];
+    if (nz) q.face(cx + a, y, cz + nz * (d / 2 + c), wa, th, dep, col, 2);
+    else q.face(cx + nx * (w / 2 + c), y, cz + a, dep, th, wa, col, 2);
+    face(s, a, y, wa, th, c + dep / 2, shade(col, 0.85));
+  };
+  q.box(cx, 0, cz, w, h, d, wall);
+  const TAGS = [0xff3d8b, 0x2fd3e0, 0xffd21f, 0x8bff3a, 0xff7a1a, 0xb36bff, 0xf4f4f4];
+  let n = 0;
+  for (const s of ['s', 'n', 'w', 'e']) {
+    if (b.hide?.includes(s)) continue;                                                     // Wand am Nachbarhaus
+    const L = len(s), front = s === b.front, axes = Math.max(2, Math.round(L / 2.7)), step = L / axes;
+    face(s, 0, 0, L, 0.9, 0.01, shade(wall, 0.62));                                       // dunkler, verschmutzter Sockel
+    face(s, 0, h - 0.45, L, 0.45, 0.01, shade(wall, 1.12));                                // helles Gesimsband
+    // Putzschäden (hellere/dunklere Flecken)
+    for (let k = 0; k < 2; k++) if (rnd(++n) < 0.6) face(s, (rnd(++n) - 0.5) * (L - 2), 2 + rnd(++n) * (h - 4), 1.2 + rnd(++n) * 1.5, 0.8 + rnd(++n), 0.01, shade(wall, rnd(++n) < 0.5 ? 0.86 : 1.08));
+    for (let f = 1; f < b.floors; f++) for (let k = 0; k < axes; k++) {
+      const a = -L / 2 + step * (k + 0.5), y = f * FLOOR + 0.7;
+      face(s, a, y, 1.45, 1.6, 0.02, shutter);                                            // Fensterläden (offen)
+      face(s, a, y + 0.05, 0.78, 1.5, 0.04, 0x262a30);                                     // Fenster
+      if ((front || s === 's') && rnd(++n) < 0.4) {                                       // Balkon mit Eisengeländer
+        slab(s, a, f * FLOOR + 0.25, 0.4, 1.7, 0.16, 0.8, shade(wall, 0.9));
+        face(s, a, f * FLOOR + 0.41, 1.7, 0.85, 0.8, 0x2a2b2e);
+        if (rnd(++n) < 0.55) for (let m = 0; m < 3; m++)                                   // Wäsche an der Leine
+          face(s, a - 0.5 + m * 0.5, f * FLOOR + 1.35, 0.32, 0.5, 0.82, TAGS[Math.floor(rnd(++n) * TAGS.length)]);
+      }
+    }
+    // Erdgeschoss
+    if (front && b.shop) {
+      face(s, 0, 0.25, L - 0.8, 2.4, 0.03, 0x232830);                                     // Schaufenster
+      face(s, 0, 1.55, L - 0.8, 1.1, 0.06, 0x8a8d92);                                      // halb heruntergelassenes Rollgitter
+      for (let m = 0; m < 4; m++) face(s, 0, 1.7 + m * 0.25, L - 0.8, 0.04, 0.07, 0x5e6166);
+      const aw = [0xb3262a, 0x1f6b3a, 0x2a4a8a, 0xd0802a][Math.floor(rnd(++n) * 4)];
+      box(s, 0, 2.75, 0.6, L - 0.6, 0.22, 1.2, aw);                                         // Markise
+      for (let m = 0; m < 5; m++) face(s, -L / 2 + 0.6 + m * (L - 1.2) / 4, 2.75, 0.35, 0.22, 1.21, 0xf2f0ea);   // Streifen
+      face(s, 0, 3.1, L * 0.5, 0.5, 0.03, 0xf0e6c8);                                       // Ladenschild
+      for (let m = 0; m < 4; m++) face(s, -L * 0.18 + m * L * 0.12, 3.22, L * 0.08, 0.26, 0.05, aw);   // Schrift
+    } else if (front) {
+      face(s, 0, 0.3, 1.3, 2.5, 0.03, 0x4a3324);                                           // alte Holztür
+      face(s, 0, 2.85, 1.5, 0.25, 0.03, shade(wall, 1.15));
+    } else for (let k = 0; k < axes; k++) face(s, -L / 2 + step * (k + 0.5), 1.2, 0.6, 0.8, 0.02, 0x2f3236);   // vergitterte kleine Fenster
+    // Graffiti unten (Schrift-Blöcke mit dunklem Rand)
+    if (front || rnd(++n) < 0.5) for (let t = 0; t < 2; t++) if (rnd(++n) < 0.7) {
+      const a = (rnd(++n) - 0.5) * (L - 2.5), y = 0.35 + rnd(++n) * 0.5, col = TAGS[Math.floor(rnd(++n) * TAGS.length)];
+      face(s, a, y - 0.06, 1.9, 0.82, 0.015, 0x1c1c1e);
+      for (let m = 0; m < 3; m++) face(s, a - 0.6 + m * 0.6, y + (m % 2) * 0.12, 0.5, 0.55, 0.025, col);
+    }
+  }
+  // Dach: Wassertank, Satellitenschüssel, Antenne
+  q.box(cx - w / 4, h, cz + d / 5, 1.0, 1.1, 1.0, 0xd8d6d0);                              // Wassertank
+  if (rnd(++n) < 0.6) q.box(cx + w / 4, h + 0.6, cz - d / 5, 0.9, 0.9, 0.12, 0xe8e8e6);   // Satellitenschüssel
+}
+
+const BUILD = { palazzo, casa, hotel, medvilla, modvilla, sierra, butte, rockarch, cabin, gasstation, altbau, villa, modern, factory, tower, station, gardenhut, farmhouse, windmill, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge };
 
 // ---------------------------------------------------------------- Einzel-Hindernisse
 function obstacle(q, t) {

@@ -21,9 +21,9 @@ export const T = {
 // Themenwelten (als Zahl pro Kachel gespeichert)
 // CITY und FOREST gibt es nur auf der Stadtkarte (Hannover-List)
 // COSTA, GOLF und VINE gibt es nur auf der Küstenkarte (Costa Bonita)
-export const BIOME = { SAVANNA: 0, JUNGLE: 1, DESERT: 2, ICE: 3, PRAIRIE: 4, CITY: 5, FOREST: 6, CANYON: 7, COSTA: 8, GOLF: 9, VINE: 10 };
-export const BIOME_KEY = ['savanna', 'jungle', 'desert', 'ice', 'prairie', 'city', 'forest', 'canyon', 'costa', 'golf', 'vine'];
-export const BIOME_NAME = ['Savanne', 'Dschungel', 'Wüste', 'Eiswelt', 'Prärie', 'Stadt', 'Stadtwald', 'Canyonland', 'Mittelmeer', 'Golfplatz', 'Weinberg'];
+export const BIOME = { SAVANNA: 0, JUNGLE: 1, DESERT: 2, ICE: 3, PRAIRIE: 4, CITY: 5, FOREST: 6, CANYON: 7, COSTA: 8, GOLF: 9, VINE: 10, RIONE: 11 };
+export const BIOME_KEY = ['savanna', 'jungle', 'desert', 'ice', 'prairie', 'city', 'forest', 'canyon', 'costa', 'golf', 'vine', 'rione'];
+export const BIOME_NAME = ['Savanne', 'Dschungel', 'Wüste', 'Eiswelt', 'Prärie', 'Stadt', 'Stadtwald', 'Canyonland', 'Mittelmeer', 'Golfplatz', 'Weinberg', 'Rione Notte'];
 
 // Untergrund-Werte: grip = Haftung, drag = Bremswirkung, speedMul = Anteil vom Höchsttempo
 export const GROUND = {
@@ -112,6 +112,12 @@ GROUND_COLOR[BIOME.GOLF] = { ...GROUND_COLOR[BIOME.COSTA],
   [T.GRASS]: [0x5cbf48, 0x52b440], [T.SAND]: [0xf7eed4, 0xf2e8cb], [T.WATER]: [0x3aa6c8, 0x369fc0] };
 // Weinberg: rotbraune Erde zwischen den Rebzeilen
 GROUND_COLOR[BIOME.VINE] = { ...GROUND_COLOR[BIOME.COSTA], [T.GRASS]: [0xb48a5a, 0xab8252] };
+// Rione Notte: dunkler Asphalt, Basalt-Gehwege, Lavastein-Pflaster in Gassen, Höfen und auf den Piazze
+GROUND_COLOR[BIOME.RIONE] = {
+  [T.ROAD]: [0x47494d, 0x47494d], [T.WALK]: [0x6f6c67, 0x6a6762], [T.LOT]: [0x5a5752, 0x5a5752],
+  [T.PLAZA]: [0x85807a, 0x7e7973], [T.GRASS]: [0x6f7d4a, 0x6a7746], [T.WATER]: [0x4a6a7a, 0x46657a],
+  [T.SAND]: [0xb8a88a, 0xb2a284], [T.SNOW]: [0xf4f8fb, 0xe9f0f5], [T.ICE]: [0xbfe6f5, 0xb3def0], [T.RAIL]: [0x8a8580, 0x837e79],
+};
 // Tiefes Meer (Inselwelt, Küste), für alle Welten gleich; an der Costa türkisblau
 for (const g of GROUND_COLOR) g[T.SEA] = [0x1f63a4, 0x1d5e9c];
 GROUND_COLOR[BIOME.COSTA][T.SEA] = [0x2a93c6, 0x288cbe];
@@ -129,4 +135,5 @@ export const ATMOSPHERE = [
   { sky: 0x8fd0f5, sun: 0xfff4dc, sunI: 2.15, hemiSky: 0xeaf7ff, hemiGround: 0x9a8a5a, hemiI: 1.2, fogNear: 150, fogFar: 300 },   // Küste
   { sky: 0x8fd0f5, sun: 0xfff4dc, sunI: 2.15, hemiSky: 0xeaf7ff, hemiGround: 0x7a9a4a, hemiI: 1.2, fogNear: 150, fogFar: 300 },   // Golfplatz
   { sky: 0x92cff0, sun: 0xfff0d4, sunI: 2.15, hemiSky: 0xeef6ff, hemiGround: 0x9a7a4a, hemiI: 1.2, fogNear: 150, fogFar: 300 },   // Weinberg
+  { sky: 0xaab2ba, sun: 0xe4e6e8, sunI: 1.35, hemiSky: 0xd2d8de, hemiGround: 0x5e5a55, hemiI: 1.25, fogNear: 95, fogFar: 220 },   // Rione Notte: grauer, bewölkter Tag
 ];

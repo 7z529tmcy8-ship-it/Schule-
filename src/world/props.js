@@ -59,6 +59,30 @@ const KINDS = {
       q.box(-0.5, 1.2, -0.1, 0.2, 0.15, 0.2, 0xff6fa0); q.box(0.3, 1.3, 0.15, 0.2, 0.15, 0.2, 0xffd21f); q.box(0.05, 1.15, -0.2, 0.2, 0.15, 0.2, 0xffffff);
     },
   },
+  // Rione Notte: Motorroller und getunte Autos (Titan-Endrohre, blau-violett angelaufen)
+  scooter: {
+    r: 0.6, colors: [0xd9d9d4, 0x1d1d20],
+    draw: q => {
+      for (const z of [0.55, -0.55]) q.box(0, 0, z, 0.14, 0.42, 0.42, 0x1d1d20);                 // Räder
+      q.box(0, 0.2, -0.15, 0.36, 0.38, 0.9, 0xd9d9d4); q.box(0, 0.58, -0.25, 0.3, 0.12, 0.6, 0x2a2a2c);   // Heck, Sitz
+      q.box(0, 0.2, 0.5, 0.3, 0.7, 0.18, 0xd9d9d4); q.box(0, 0.9, 0.5, 0.6, 0.06, 0.06, 0x3a3a3e);    // Front, Lenker
+      q.box(0.18, 0.2, -0.45, 0.08, 0.08, 0.35, 0x6a7fc0);                                          // Titan-Auspuff
+    },
+  },
+  tuned: {
+    r: 1.3, heavy: true, colors: [0xc9ced6, 0x6a7fc0],
+    draw: q => {
+      q.box(0, 0.15, 0, 1.85, 0.65, 4.2, 0xffffff);                                                  // tiefergelegt
+      q.box(0, 0.8, -0.35, 1.55, 0.5, 2.0, 0xffffff);
+      q.box(0, 0.85, 0.66, 1.4, 0.42, 0.06, 0x1c2128); q.box(0, 0.85, -1.36, 1.4, 0.4, 0.06, 0x1c2128);
+      q.box(0, 1.15, -2.0, 1.8, 0.08, 0.4, 0x151517); for (const x of [-0.7, 0.7]) q.box(x, 0.8, -2.0, 0.08, 0.36, 0.2, 0x151517);   // Flügel
+      for (const [x, z] of [[0.86, 1.3], [-0.86, 1.3], [0.86, -1.3], [-0.86, -1.3]]) q.box(x, 0, z, 0.24, 0.6, 0.6, 0x16161a);
+      q.box(0, 0.05, 2.12, 1.7, 0.2, 0.1, 0x151517);                                                // Frontlippe
+      for (const x of [-0.6, -0.42, 0.42, 0.6]) q.box(x, 0.22, -2.14, 0.14, 0.14, 0.12, 0x6a7fc0);  // vier Titan-Endrohre
+      q.box(-0.6, 0.55, 2.1, 0.4, 0.12, 0.04, 0xe8f0ff); q.box(0.6, 0.55, 2.1, 0.4, 0.12, 0.04, 0xe8f0ff);
+      q.box(0, 0.62, -2.11, 1.5, 0.08, 0.04, 0xd01818);                                              // durchgehendes Rücklicht
+    },
+  },
   // Strand und Golfplatz (Costa Bonita)
   parasol: {
     r: 0.5, colors: [0xf2f2ee, 0x2f8fc4],
