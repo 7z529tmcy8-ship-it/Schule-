@@ -21,7 +21,6 @@ export const TIERS = {
 };
 
 export const BOX_PRICE = 100;
-export const LEGEND_BOX_PRICE = 3000;   // Legendäre Kiste: garantiert legendär
 export const BOX_REFUND = 50;          // für ein doppeltes Auto
 export const BOX_ODDS = [['common', 0.60], ['rare', 0.28], ['epic', 0.10], ['legendary', 0.02]];
 const PITY_AFTER = 9;                   // spätestens jede 10. Kiste mindestens episch
@@ -54,7 +53,16 @@ export const GOLD_ODDS = [['rare', 0.70], ['epic', 0.25], ['legendary', 0.05]];
 export const GIFTS = [
   { id: 'legend1', name: 'Legendäre Kiste', desc: 'Garantiert ein legendäres Auto' },
   { id: 'legend2', name: 'Legendäre Kiste', desc: 'Zweites Geschenk: wieder garantiert legendär' },
+  { id: 'coins3000', name: 'Münzkiste', desc: '3.000 Münzen geschenkt', coins: 3000 },
 ];
+// Münz-Geschenk abholen: Münzen gutschreiben (einmal pro Spielstand)
+export function claimCoinGift(save, id) {
+  const g = openGifts(save).find(x => x.id === id && x.coins);
+  if (!g) return 0;
+  save.gifts.push(g.id);
+  save.coins += g.coins;
+  return g.coins;
+}
 const giftsClaimed = save => {
   if (save.giftLegend && !save.gifts.includes('legend1')) save.gifts.push('legend1');   // alter Spielstand
   return save.gifts;
@@ -71,19 +79,9 @@ export function claimDailyGift(save, now = Date.now()) {
 }
 
 export function openBox(save, rand = Math.random, kind = 'wood', giftId = null) {
-  if (kind === 'legendbox') {
-    if (save.coins < LEGEND_BOX_PRICE) return null;
-    save.coins -= LEGEND_BOX_PRICE;
-    const all = GARAGE_ORDER.filter(id => VEHICLES[id].tier === 'legendary');
-    const fresh = all.filter(id => !save.owned.includes(id));
-    const pool = fresh.length ? fresh : all;               // möglichst ein Auto, das man noch nicht hat
-    const id = pool[Math.floor(rand() * pool.length)];
-    const duplicate = save.owned.includes(id);
-    if (duplicate) save.coins += BOX_REFUND; else save.owned.push(id);
-    return { id, tier: 'legendary', duplicate, kind: 'legend' };
-  }
   if (kind === 'gift') {
-    const gift = openGifts(save).find(g => g.id === giftId) ?? openGifts(save)[0];
+    const crates = openGifts(save).filter(g => !g.coins);
+    const gift = crates.find(g => g.id === giftId) ?? crates[0];
     if (!gift) return null;
     save.gifts.push(gift.id);
     const all = GARAGE_ORDER.filter(id => VEHICLES[id].tier === 'legendary');

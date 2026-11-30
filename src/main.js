@@ -32,7 +32,7 @@ import { LANDMARKS, STREET_NAMES, streetAt } from './world/hannover.js';
 import { loadSave, writeSave } from './meta/save.js';
 import { GARAGE_ORDER, TIERS, ensureGarage, buyCar, openBox, priceOf, statBars, BOX_PRICE, BOX_REFUND,
   UPGRADES, UPGRADE_MAX, levelsOf, upgradeCost, buyUpgrade, tunedType,
-  GOLD_BOX_PRICE, GOLD_ODDS, BOX_ODDS, BOOSTERS, BOOSTER_MAX, buyBooster, PAINTS, buyPaint, dailyDeal, buyDeal, giftAvailable, openGifts, weeklyBundles, buyBundle, openPaidBox, msToNextWeek, dailyGiftReady, claimDailyGift, LEGEND_BOX_PRICE } from './meta/garage.js';
+  GOLD_BOX_PRICE, GOLD_ODDS, BOX_ODDS, BOOSTERS, BOOSTER_MAX, buyBooster, PAINTS, buyPaint, dailyDeal, buyDeal, giftAvailable, openGifts, weeklyBundles, buyBundle, openPaidBox, msToNextWeek, dailyGiftReady, claimDailyGift, claimCoinGift } from './meta/garage.js';
 import { carThumb, crateThumb } from './ui/carThumb.js';
 
 hydrateIcons();
@@ -808,6 +808,24 @@ function purchaseFx(tileId, fromRect) {
   }
 }
 
+// Münz-Geschenk: viele Münzen fliegen von der Kachel in den Münzzähler
+function coinsToCounter(fromRect) {
+  const pill = $('shopCoins').getBoundingClientRect();
+  const sx = fromRect.left + fromRect.width / 2, sy = fromRect.top + fromRect.height / 2;
+  for (let i = 0; i < 18; i++) {
+    const c = document.createElement('i');
+    c.className = 'coin-fly';
+    c.innerHTML = icon('coin');
+    c.style.left = `${sx + (Math.random() - 0.5) * 60}px`; c.style.top = `${sy + (Math.random() - 0.5) * 30}px`;
+    c.style.setProperty('--dx', `${pill.left + pill.width * 0.25 - sx}px`);
+    c.style.setProperty('--dy', `${pill.top + pill.height / 2 - sy}px`);
+    c.style.animationDelay = `${i * 0.04}s`;
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 1400);
+  }
+  setTimeout(() => sfx.coin(), 400); setTimeout(() => sfx.coin(), 600); setTimeout(() => sfx.coin(), 800);
+}
+
 function renderShop(animateCoins = false) {
   setShopCoins(animateCoins);
   const parts = [];
@@ -818,8 +836,9 @@ function renderShop(animateCoins = false) {
     done: !daily, doneText: 'Morgen wieder',
     buy: `<button class="tile-buy free" data-buy="daily">Gratis</button>`,
   }) + gifts.map(g => tile({
-    id: `gift-${g.id}`, theme: 'gift', tag: 'Geschenk', title: g.name, sub: g.desc, art: crateArt('legend'),
-    buy: `<button class="tile-buy free" data-buy="gift" data-gift="${g.id}">Gratis</button>`,
+    id: `gift-${g.id}`, theme: g.coins ? 'coingift' : 'gift', tag: 'Geschenk', title: g.name, sub: g.desc,
+    art: g.coins ? `${crateArt('gold')}<span class="coin-burst">${icon('coin')}${icon('coin')}${icon('coin')}</span>` : crateArt('legend'),
+    buy: `<button class="tile-buy free" data-buy="${g.coins ? 'coingift' : 'gift'}" data-gift="${g.id}">Gratis</button>`,
   })).join('')));
   // Wochen-Pakete
   const w = weeklyBundles(save);
@@ -852,8 +871,6 @@ function renderShop(animateCoins = false) {
       art: carArt(d.id), buy: priceBtn('deal', d.price) });
   })() : '';
   parts.push(section('boxes', 'Tagesangebot & Kisten', '', deal +
-    tile({ id: 'legendbox', theme: 'legendbox', tag: 'Garantiert legendär', title: 'Legendäre Kiste', sub: 'Immer ein legendäres Auto, bevorzugt eins, das du noch nicht hast',
-      art: crateArt('legend'), buy: priceBtn('legendbox', LEGEND_BOX_PRICE) }) +
     tile({ id: 'wood', theme: 'wood', title: 'Holzkiste', sub: pct(BOX_ODDS), art: crateArt('wood'), buy: priceBtn('wood', BOX_PRICE) }) +
     tile({ id: 'gold', theme: 'crate', title: 'Goldkiste', sub: pct(GOLD_ODDS), art: crateArt('gold'), buy: priceBtn('gold', GOLD_BOX_PRICE) })));
   // Booster
@@ -899,7 +916,16 @@ $('shopBody').addEventListener('click', e => {
   if (!b || b.disabled) return;
   const act = b.dataset.buy;
   const tileId = b.closest('[data-tile]')?.dataset.tile, rect = b.getBoundingClientRect(), before = save.coins;
-  if (act === 'wood' || act === 'gold' || act === 'legendbox') { openCrate(act); return; }
+  if (act === 'wood' || act === 'gold') { openCrate(act); return; }
+  if (act === 'coingift') {                                   // Münzkiste: Münzen fliegen in den Zähler
+    const got = claimCoinGift(save, b.dataset.gift);
+    if (!got) return;
+    writeSave(save);
+    sfx.unlock(); sfx.fanfare(2);
+    coinsToCounter(rect);
+    renderShop(true);
+    return;
+  }
   if (act === 'gift') { openCrate('gift', b.dataset.gift); return; }
   if (act === 'daily') { openCrate('daily'); return; }
   if (act === 'deal') {
