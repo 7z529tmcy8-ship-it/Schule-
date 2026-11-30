@@ -44,6 +44,51 @@ export function highwayDist(seed, gx, gz) {
   for (let k = ke - 1; k <= ke + 1; k++) if (hwHasEW(seed, k)) d = Math.min(d, Math.abs(gz - hwZ(seed, k, gx)) * 0.963);
   return d;
 }
+// ---- Interstate (Canyonland): breiter Highway Ost-West, je Richtung zwei Spuren, Mittelstreifen,
+// Kleeblatt-Anschlüsse an jeder Kreuzung mit einem Nord-Süd-Highway (vier Schleifen + Einfädelungsspuren)
+const IS_HALF = 3.6, IS_SHOULDER = 4.4, LOOP_R = 8, MERGE_LEN = LOOP_R * 3 + 12;
+export const interstateZ = (seed, gx) => 40 + (fbm(seed ^ 0x5151, gx / 420, 1.3, 2) - 0.5) * 90;
+function crossingsNear(seed, gx) {                     // Kreuzungen (Kachel-x, Kachel-z) mit Nord-Süd-Highways in der Nähe
+  const out = [], kn = Math.round((gx - 25) / HW_NS);
+  for (let k = kn - 1; k <= kn + 1; k++) {
+    if (!hwHasNS(seed, k)) continue;
+    let x = k * HW_NS + 25;
+    for (let n = 0; n < 3; n++) x = hwX(seed, k, interstateZ(seed, x));
+    out.push([x, interstateZ(seed, x)]);
+  }
+  return out;
+}
+// Rückgabe: 0 nichts, 1 Fahrbahn, 2 Seitenstreifen/Mittelstreifen (Gehweg-Kachel), Bit 4: Spurmarkierung hier
+export function interstateTile(seed, gx, gz) {
+  const d = gz - interstateZ(seed, gx), ad = Math.abs(d);
+  let code = 0;
+  if (ad < 0.6) code = 2;                                                  // Mittelstreifen
+  else if (ad < IS_HALF) code = 1 | (Math.abs(ad - 2.1) < 0.3 ? 4 : 0);    // zwei Spuren je Richtung
+  else if (ad < IS_SHOULDER) code = 2;
+  for (const [cx, cz] of crossingsNear(seed, gx)) {
+    const dx = gx - cx;
+    if (Math.abs(dx) > MERGE_LEN + 2 && Math.abs(gz - cz) > LOOP_R * 2 + 8) continue;
+    // Einfädelungsspur außen an beiden Fahrbahnen, läuft zu den Enden hin aus
+    const taper = Math.max(0, 1 - Math.max(0, Math.abs(dx) - (MERGE_LEN - 10)) / 10);
+    if (Math.abs(dx) < MERGE_LEN && ad >= IS_SHOULDER - 0.8 && ad < IS_SHOULDER - 0.8 + 1.6 * taper) code = 1;
+    // vier Schleifen (Kleeblatt) in den Ecken zwischen Highway und Nord-Süd-Straße
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const lx = cx + sx * (LOOP_R + 1.4), lz = cz + sz * (LOOP_R + IS_SHOULDER + 0.6);
+      const r = Math.hypot(gx - lx, gz - lz);
+      if (Math.abs(r - LOOP_R) < 1.0) code = 1;
+      else if (code === 0 && Math.abs(r - LOOP_R) < 1.7) code = 2;
+    }
+  }
+  return code;
+}
+// Bereich, der frei bleiben soll (keine Felsen/Gebäude/Schluchten): Highway-Korridor und Kleeblätter
+export function interstateClear(seed, gx, gz) {
+  if (Math.abs(gz - interstateZ(seed, gx)) < IS_SHOULDER + 3) return true;
+  for (const [cx, cz] of crossingsNear(seed, gx)) if (Math.abs(gx - cx) < LOOP_R * 2 + 5 && Math.abs(gz - cz) < LOOP_R * 2 + IS_SHOULDER + 4) return true;
+  return false;
+}
+export const interstateCrossings = crossingsNear;
+
 // Startpunkt je Karte: Canyonland auf dem Highway 0, sonst Kreuzung des Pisten-Rasters
 export function mapStart(seed, map) {
   if (map?.kind === 'island') return islandStart(seed);
@@ -145,7 +190,7 @@ export function canyonAt(seed, gx, gz, map = null) {
   if (!canyonRaw(seed, gx, gz, map)) return false;
   // Canyonland hat kein Pisten-Raster (nur Highways, die per Brücke queren) → keine Felsdämme nötig
   const b = map?.kind === 'single' ? map.biome : map?.kind === 'island' ? null : biomeInfo(seed, gx, gz).b;
-  if (b === BIOME.CANYON) return true;
+  if (b === BIOME.CANYON) return !interstateClear(seed, gx, gz);
   const dir = roadDir(seed, gx, gz);
   if (!dir) return true;
   let run = 1;
@@ -235,6 +280,11 @@ export function generateChunk(seed, cx, cz, map = null) {
       }
       if (d < 1.05) tiles[k] = T.ROAD;
       else if (d < 2.05) tiles[k] = T.WALK;
+      if (canyon && tileMix[k] <= 0.25) {                       // Interstate mit Kleeblatt-Anschlüssen
+        const it = interstateTile(seed, ox + i + 0.5, oz + j + 0.5);
+        if (it & 1) tiles[k] = T.ROAD; else if (it & 2 && tiles[k] !== T.ROAD) tiles[k] = T.WALK;
+        if (it & 4 && (ox + i) % 3 === 0) decor.push({ kind: 'dash', x: (ox + i + 0.5) * TILE, z: (oz + j + 0.5) * TILE, c: 0 });
+      }
     }
   }
   // Freier Platz rund um den Start (auch über Chunk-Grenzen hinweg) – dort kreist die Garagen-Kamera
@@ -368,6 +418,7 @@ export function generateChunk(seed, cx, cz, map = null) {
     const k = at(i, j);
     if (!isGround(k) || isStart(i, j)) continue;
     const b = tileBiome[k], cfg = CFG[b];
+    if (b === BIOME.CANYON && interstateClear(seed, ox + i, oz + j)) continue;   // Highway-Bereich frei
     let chance = cfg.build;
     let inTown = false;
     if (isl) {
@@ -397,7 +448,7 @@ export function generateChunk(seed, cx, cz, map = null) {
 
   // 3b. Canyonland: natürliche Felsbögen (zwei Pfeiler fest, darunter kann man durchfahren)
   for (let j = 1; j < CHUNK - 1; j++) for (let i = 1; i < CHUNK - 3; i++) {
-    if (tileBiome[at(i, j)] !== BIOME.CANYON || rand() > 0.006) continue;
+    if (tileBiome[at(i, j)] !== BIOME.CANYON || rand() > 0.006 || interstateClear(seed, ox + i, oz + j)) continue;
     const horiz = rand() < 0.5, cells = horiz ? [[i, j], [i + 1, j], [i + 2, j]] : [[i, j], [i, j + 1], [i, j + 2]];
     if (!horiz && j + 2 >= CHUNK) continue;
     if (!cells.every(([a, c]) => isGround(at(a, c)) && solidAt[at(a, c)] < 0 && !isStart(a, c))) continue;
@@ -408,6 +459,15 @@ export function generateChunk(seed, cx, cz, map = null) {
     }
     const [a0, c0] = cells[0];
     buildings.push({ x0: (ox + a0) * TILE, z0: (oz + c0) * TILE, w: (horiz ? 3 : 1) * TILE, d: (horiz ? 1 : 3) * TILE, style: 'rockarch', floors: 1, color: 0, roof: rand(), side: horiz ? 0 : 1, seed: rand() });
+  }
+
+  // 3c. Schilderbrücken über der Interstate vor jedem Kleeblatt (nur Optik, Pfosten auf dem Seitenstreifen)
+  if (centerBiome === BIOME.CANYON) {
+    for (const [cx0, cz0] of interstateCrossings(seed, ox + 8)) for (const sx of [-1, 1]) {
+      const gx = cx0 + sx * (LOOP_R * 3 + 4), gz = interstateZ(seed, gx);
+      if (gx >= ox && gx < ox + CHUNK && gz >= oz && gz < oz + CHUNK)
+        trees.push({ x: gx * TILE, z: gz * TILE, kind: 'gantry', size: 1, rot: sx > 0 ? 1 : 0, span: IS_SHOULDER * TILE });
+    }
   }
 
   // 4. Freie Flächen: Hindernisse, Palmen am Wasser und am Strand
@@ -424,6 +484,7 @@ export function generateChunk(seed, cx, cz, map = null) {
     if (!isGround(k)) continue;
     const b = mixBiome(k), cfg = CFG[b];
     if (rand() < cfg.plaza) { tiles[k] = T.PLAZA; continue; }
+    if (tileBiome[k] === BIOME.CANYON && interstateClear(seed, ox + i, oz + j)) continue;
     if (isStart(i, j)) continue;
     const shore = nearWater(i, j);
     let chance = cfg.obstChance;

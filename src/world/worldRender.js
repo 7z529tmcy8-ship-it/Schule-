@@ -841,6 +841,23 @@ function obstacle(q, t) {
       q.box(x - 0.9 * s, 1.8 * s, z, 0.45 * s, 1.1 * s, 0.45 * s, 0x5aad54);
       if (t.rot > 0.6) q.box(x, 3.2 * s, z, 0.4, 0.3, 0.4, 0xff6fa0);           // Blüte
       break;
+    case 'gantry': {
+      // grüne Schilderbrücke quer über die Interstate (Fachwerk-Träger, zwei Schilder mit Schrift und Pfeil)
+      const hz = t.span, post = 0x8a9096, sign = 0x1f6b3a;
+      for (const sz of [-1, 1]) { q.box(x, 0, z + sz * hz, 0.5, 7.6, 0.5, post); q.box(x, 0, z + sz * hz, 1.0, 0.4, 1.0, 0x6b717c); }
+      q.box(x, 7.0, z, 0.35, 0.35, hz * 2 + 0.6, post); q.box(x, 7.9, z, 0.35, 0.35, hz * 2 + 0.6, post);
+      for (let k = -5; k <= 5; k++) q.box(x, 7.0, z + k * hz / 5.5, 0.2, 1.2, 0.2, post);
+      for (const sz of [-1, 1]) {
+        const c = z + sz * hz * 0.5, face = t.rot ? 0.32 : -0.32;
+        q.box(x + face, 5.9, c, 0.12, 2.0, hz * 0.8, sign);
+        q.box(x + face * 1.25, 6.05, c, 0.04, 1.72, hz * 0.76, 0xf4f4ee);                        // weißer Rand
+        q.box(x + face * 1.3, 6.1, c, 0.04, 1.62, hz * 0.72, sign);
+        for (let n = 0; n < 4; n++) q.box(x + face * 1.4, 7.05, c - hz * 0.25 + n * 0.75, 0.04, 0.28, 0.5, 0xf4f4ee);   // Schrift
+        for (let n = 0; n < 3; n++) q.box(x + face * 1.4, 6.55, c - hz * 0.25 + n * 0.75, 0.04, 0.22, 0.42, 0xf4f4ee);
+        q.box(x + face * 1.4, 6.25, c + hz * 0.22, 0.04, 0.6, 0.14, 0xf4f4ee); q.box(x + face * 1.4, 6.7, c + hz * 0.22, 0.04, 0.16, 0.42, 0xf4f4ee);   // Pfeil
+      }
+      break;
+    }
     case 'juniper': {
       // Wacholder: knorriger, schiefer Stamm, flache, unregelmäßige Nadelpolster
       q.box(x, 0, z, 0.4 * s, 1.4 * s, 0.4 * s, 0x6b4a32);
