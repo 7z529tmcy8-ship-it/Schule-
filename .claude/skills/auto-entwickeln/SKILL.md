@@ -10,7 +10,13 @@ höchstens 4 Fragen pro Runde, „Other“ gibt es automatisch). Antworten genau
 Nicht bauen, bevor die Fragen beantwortet sind und ein angekündigtes Foto da ist.
 
 ## Runde 1 – Grundidee
-1. **Autotyp:** Sportwagen · Geländewagen/Pick-up · Luxus-Limousine · Spezialfahrzeug (Hinweis: echtes Vorbild unter „Other“ oder Foto schicken).
+1. **Autogruppe:** Schnell & sportlich · Groß & robust · Alltag & Luxus · Ausgefallen (Hinweis: echtes Vorbild unter „Other“ oder Foto schicken).
+   Danach **in einer eigenen Frage die genaue Art** aus der gewählten Gruppe (4 Knöpfe, „Other“ für weitere):
+   - Schnell & sportlich: Supersportwagen · Sport-Coupé · Muscle-Car · Rennwagen (weitere: Drift-/Tuning-Auto, Roadster/Cabrio, Rallye-Auto, Elektro-Sportwagen)
+   - Groß & robust: SUV · Pick-up · Geländewagen/6x6 · Monstertruck (weitere: Militärfahrzeug, Wüsten-Buggy, LKW/Sattelzug, Panzer)
+   - Alltag & Luxus: Luxus-Limousine · Sport-Kombi · Kleinwagen/Stadtflitzer · Van/Bus (weitere: Taxi, Oldtimer, Lowrider, Wohnmobil)
+   - Ausgefallen: Einsatzfahrzeug (Polizei, Feuerwehr, Rettung) · Arbeitsfahrzeug (Bagger, Traktor, Müllauto) · Retro-/Zukunftsauto · Fantasie (Hovercraft, Rakete, UFO)
+   Diese Unterfrage darf mit Seltenheit/Besonderheit/Farbe in einer Runde stehen (max. 4 Fragen) – dann fällt eine davon in Runde 2.
 2. **Seltenheit:** Legendär (4000) · Episch (1500) · Selten (600) · Gewöhnlich (250).
 3. **Besonderheit:** Mehr Münzen (`coinMul`) · Münz-Magnet (`magnet`) · Rammbock (`ramPower`, robust) · Keine.
    Freitext wie „geile Beleuchtung“ ernst nehmen und in Runde 2 genauer fragen.
