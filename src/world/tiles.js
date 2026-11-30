@@ -21,9 +21,9 @@ export const T = {
 // Themenwelten (als Zahl pro Kachel gespeichert)
 // CITY und FOREST gibt es nur auf der Stadtkarte (Hannover-List)
 // COSTA, GOLF und VINE gibt es nur auf der Küstenkarte (Costa Bonita)
-export const BIOME = { SAVANNA: 0, JUNGLE: 1, DESERT: 2, ICE: 3, PRAIRIE: 4, CITY: 5, FOREST: 6, CANYON: 7, COSTA: 8, GOLF: 9, VINE: 10, RIONE: 11 };
-export const BIOME_KEY = ['savanna', 'jungle', 'desert', 'ice', 'prairie', 'city', 'forest', 'canyon', 'costa', 'golf', 'vine', 'rione'];
-export const BIOME_NAME = ['Savanne', 'Dschungel', 'Wüste', 'Eiswelt', 'Prärie', 'Stadt', 'Stadtwald', 'Canyonland', 'Mittelmeer', 'Golfplatz', 'Weinberg', 'Rione Notte'];
+export const BIOME = { SAVANNA: 0, JUNGLE: 1, DESERT: 2, ICE: 3, PRAIRIE: 4, CITY: 5, FOREST: 6, CANYON: 7, COSTA: 8, GOLF: 9, VINE: 10, RIONE: 11, GULF: 12, SWAMP: 13 };
+export const BIOME_KEY = ['savanna', 'jungle', 'desert', 'ice', 'prairie', 'city', 'forest', 'canyon', 'costa', 'golf', 'vine', 'rione', 'gulf', 'swamp'];
+export const BIOME_NAME = ['Savanne', 'Dschungel', 'Wüste', 'Eiswelt', 'Prärie', 'Stadt', 'Stadtwald', 'Canyonland', 'Mittelmeer', 'Golfplatz', 'Weinberg', 'Rione Notte', 'Mangrovenbucht', 'Sumpf'];
 
 // Untergrund-Werte: grip = Haftung, drag = Bremswirkung, speedMul = Anteil vom Höchsttempo
 export const GROUND = {
@@ -47,6 +47,9 @@ export const PRAIRIE_GROUND = { grip: 0.85, drag: 2.5, speedMul: 0.92 };  // kur
 export const CANYON_GROUND = { grip: 0.85, drag: 2.8, speedMul: 0.9 };    // harter, roter Felsboden
 export const FAIRWAY = { grip: 0.95, drag: 1.4, speedMul: 0.98 };          // kurz gemähter Golfrasen: schnelle Abkürzung
 export const BUNKER = { grip: 0.55, drag: 9, speedMul: 0.5 };              // tiefer Sandbunker: bremst stark
+export const MARSH = { grip: 0.85, drag: 2.2, speedMul: 0.93 };            // Sägegras-Marsch: offen und schnell
+export const SANDY = { grip: 0.8, drag: 3, speedMul: 0.88 };              // Strand, Dünen, Palmetto-Sand
+export const MUD = { grip: 0.7, drag: 4.5, speedMul: 0.78 };               // Matsch im Sumpf und an den Mangroven
 export const VINEYARD = { grip: 0.8, drag: 3.5, speedMul: 0.86 };          // lockere Erde zwischen den Rebzeilen
 
 // Bodenfarben je Welt [Ton A, Ton B] (leichtes Schachbrett)
@@ -118,6 +121,15 @@ GROUND_COLOR[BIOME.RIONE] = {
   [T.PLAZA]: [0x85807a, 0x7e7973], [T.GRASS]: [0x6f7d4a, 0x6a7746], [T.WATER]: [0x4a6a7a, 0x46657a],
   [T.SAND]: [0xb8a88a, 0xb2a284], [T.SNOW]: [0xf4f8fb, 0xe9f0f5], [T.ICE]: [0xbfe6f5, 0xb3def0], [T.RAIL]: [0x8a8580, 0x837e79],
 };
+// Mangrovenbucht: türkisgrünes Flachwasser, Marschgras, heller Sand (feinere Farben je Zone über paint)
+GROUND_COLOR[BIOME.GULF] = {
+  [T.ROAD]: [0xc9b48a, 0xc3ae84], [T.WALK]: [0xd8c8a0, 0xd2c29a], [T.LOT]: [0xb8a888, 0xb8a888],
+  [T.PLAZA]: [0x8a6440, 0x83603c], [T.GRASS]: [0xa8b25a, 0xa1ab54], [T.WATER]: [0x45b5b0, 0x42afaa],
+  [T.SAND]: [0xe2d2a6, 0xdccca0], [T.SNOW]: [0xf4f8fb, 0xe9f0f5], [T.ICE]: [0xbfe6f5, 0xb3def0], [T.RAIL]: [0x8a8580, 0x837e79],
+};
+// Sumpf: dunkler Matsch, dunkles Wasser
+GROUND_COLOR[BIOME.SWAMP] = { ...GROUND_COLOR[BIOME.GULF],
+  [T.GRASS]: [0x4f5a34, 0x4a5531], [T.WATER]: [0x3d4a32, 0x3a472f], [T.ROAD]: [0x6a5a40, 0x655539] };
 // Tiefes Meer (Inselwelt, Küste), für alle Welten gleich; an der Costa türkisblau
 for (const g of GROUND_COLOR) g[T.SEA] = [0x1f63a4, 0x1d5e9c];
 GROUND_COLOR[BIOME.COSTA][T.SEA] = [0x2a93c6, 0x288cbe];
@@ -136,4 +148,6 @@ export const ATMOSPHERE = [
   { sky: 0x8fd0f5, sun: 0xfff4dc, sunI: 2.15, hemiSky: 0xeaf7ff, hemiGround: 0x7a9a4a, hemiI: 1.2, fogNear: 150, fogFar: 300 },   // Golfplatz
   { sky: 0x92cff0, sun: 0xfff0d4, sunI: 2.15, hemiSky: 0xeef6ff, hemiGround: 0x9a7a4a, hemiI: 1.2, fogNear: 150, fogFar: 300 },   // Weinberg
   { sky: 0xaab2ba, sun: 0xe4e6e8, sunI: 1.35, hemiSky: 0xd2d8de, hemiGround: 0x5e5a55, hemiI: 1.25, fogNear: 95, fogFar: 220 },   // Rione Notte: grauer, bewölkter Tag
+  { sky: 0xa8d8e8, sun: 0xfff0d2, sunI: 2.1, hemiSky: 0xeaf6f6, hemiGround: 0x7a8a5a, hemiI: 1.2, fogNear: 130, fogFar: 270 },   // Mangrovenbucht: schwül, warmes Licht
+  { sky: 0x9ec2b2, sun: 0xf6ecd0, sunI: 1.7, hemiSky: 0xdcece2, hemiGround: 0x3f4a2a, hemiI: 1.2, fogNear: 90, fogFar: 200 },    // Sumpf: dunstiger
 ];

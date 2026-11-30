@@ -12,7 +12,7 @@ const GLASS = 0x35506e;
 const MARK = 0xf4f1e8;
 
 const tmp = new THREE.Color(), tmp2 = new THREE.Color();
-const BIOME_GROUND = [T.GRASS, T.GRASS, T.SAND, T.SNOW, T.GRASS, T.GRASS, T.GRASS, T.SAND, T.GRASS, T.GRASS, T.GRASS, T.PLAZA];   // Grundboden je Welt (Savanne, Dschungel, Wüste, Eis, Prärie)
+const BIOME_GROUND = [T.GRASS, T.GRASS, T.SAND, T.SNOW, T.GRASS, T.GRASS, T.GRASS, T.SAND, T.GRASS, T.GRASS, T.GRASS, T.PLAZA, T.GRASS, T.GRASS];   // Grundboden je Welt (Savanne, Dschungel, Wüste, Eis, Prärie)
 const blendHex = (a, b, t) => tmp.setHex(a).lerp(tmp2.setHex(b), t).getHex();
 const shade = (hex, f) => tmp.setHex(hex).multiplyScalar(f).getHex();
 
@@ -158,7 +158,7 @@ function buildGround(c) {
   for (const bp of c.boosts ?? []) boostPad(q, bp);
   // Erdpisten: Reifenspuren und heller Mittelstreifen folgen den Kurven (pro Kachelreihe ein Stück)
   // (im Canyonland sind die Straßen Asphalt-Highways: dort keine Reifenspuren)
-  const asphalt = b => b === BIOME.CANYON || b === BIOME.COSTA || b === BIOME.GOLF || b === BIOME.VINE || b === BIOME.RIONE;   // dort keine Reifenspuren
+  const asphalt = b => b === BIOME.CANYON || b === BIOME.COSTA || b === BIOME.GOLF || b === BIOME.VINE || b === BIOME.RIONE || b === BIOME.GULF || b === BIOME.SWAMP;   // dort keine Reifenspuren
   const isRoad = (i, j) => i >= 0 && j >= 0 && i < CHUNK && j < CHUNK && c.tiles[j * CHUNK + i] === T.ROAD && !asphalt(c.tileBiome[j * CHUNK + i]);
   for (const [, cs] of c.vLines) {
     for (let j = 0; j < CHUNK; j++) {
@@ -201,6 +201,30 @@ function buildGround(c) {
       q.quad(x, z - 1.9, x + TILE, z - 1.6, 0.03, 0x6a6e78); q.quad(x, z - 0.4, x + TILE, z - 0.1, 0.03, 0x6a6e78);
       q.quad(x, z + 0.9, x + TILE, z + 1.2, 0.03, 0x6a6e78); q.quad(x, z + 2.4, x + TILE, z + 2.7, 0.03, 0x6a6e78);
       for (const o of [0.5, 1.5, 2.5, 3.5]) { q.quad(x + o - 0.15, z - 2.2, x + o + 0.15, z + 0.2, 0.02, 0x6b5340); q.quad(x + o - 0.15, z + 0.6, x + o + 0.15, z + 3.0, 0.02, 0x6b5340); }
+    } else if (d.kind === 'curb') {                 // Randstein am Damm über dem Wasser
+      if (d.c) q.box(x + 1.75, 0, z, 0.35, 0.35, TILE, 0xc8c4bc); else q.box(x, 0, z + 1.75, TILE, 0.35, 0.35, 0xc8c4bc);
+    } else if (d.kind === 'planks') {               // Holzsteg: Bohlenfugen
+      for (let n = 0; n < 5; n++) q.quad(x - 2, z - 2 + n * 0.8, x + 2, z - 1.94 + n * 0.8, 0.012, 0x5e4228);
+    } else if (d.kind === 'seagrass') {              // Seegras im flachen Wasser (dunklere Flecken mit Halmen)
+      q.quad(x - 1.2, z - 0.9, x + 1.2, z + 0.9, 0.02, 0x3a8a6a);
+      for (let n = 0; n < 3; n++) q.box(x - 0.6 + n * 0.6, 0, z + (n - 1) * 0.3, 0.1, 0.35, 0.1, 0x4a9a5a);
+    } else if (d.kind === 'oyster') {                // Austernbank: helle, raue Flecken
+      for (let n = 0; n < 5; n++) q.box(x + ((n * 37 + d.c * 90) % 9) * 0.25 - 1, 0, z + ((n * 53 + d.c * 70) % 9) * 0.25 - 1, 0.4, 0.15, 0.3, n % 2 ? 0xd8d0c0 : 0xb8b0a0);
+    } else if (d.kind === 'manatee') {               // Seekuh-Schatten unter Wasser
+      q.quad(x - 1.6, z - 0.6, x + 1.6, z + 0.6, 0.015, 0x2a7a80); q.quad(x + 1.4, z - 0.4, x + 2.1, z + 0.4, 0.015, 0x2a7a80);
+    } else if (d.kind === 'heron') {                 // Reiher im Flachwasser
+      q.box(x, 0, z, 0.12, 1.1, 0.12, 0x3a3a3a); q.box(x, 1.1, z, 0.35, 0.5, 0.7, 0xf2f2ee); q.box(x, 1.55, z + 0.4, 0.12, 0.6, 0.12, 0xf2f2ee); q.box(x, 2.0, z + 0.6, 0.1, 0.1, 0.45, 0xe8b23a);
+    } else if (d.kind === 'pelican') {               // Pelikan auf einem Pfahl neben dem Damm
+      q.box(x, 0, z, 0.3, 1.6, 0.3, 0x6a5a48); q.box(x, 1.6, z, 0.55, 0.55, 0.9, 0x9a9a92); q.box(x, 2.0, z + 0.45, 0.25, 0.3, 0.25, 0xf2f0ea); q.box(x, 2.0, z + 0.85, 0.12, 0.18, 0.6, 0xe0a050);
+    } else if (d.kind === 'shells') {                 // Muscheln am Strand
+      for (let n = 0; n < 4; n++) q.box(x + ((n * 37 + d.c * 90) % 7) * 0.3 - 1, 0, z + ((n * 53 + d.c * 70) % 7) * 0.3 - 1, 0.22, 0.08, 0.18, n % 2 ? 0xf2c8b8 : 0xf8f0e0);
+    } else if (d.kind === 'knees') {                  // Zypressen-Knie, ragen aus Matsch und Wasser
+      for (let n = 0; n < 3; n++) q.box(x + ((n * 41 + d.c * 80) % 7) * 0.3 - 1, 0, z + ((n * 29 + d.c * 60) % 7) * 0.3 - 1, 0.3, 0.4 + n * 0.15, 0.3, 0x7a6048);
+    } else if (d.kind === 'gator') {                 // Alligator: nur Rücken, Augen und Schnauze schauen aus dem Wasser
+      const r = d.c > 0.5;
+      const L = (a, b, w, l, h, col) => r ? q.box(x + b, 0, z + a, l, h, w, col) : q.box(x + a, 0, z + b, w, h, l, col);
+      L(0, 0, 0.7, 2.6, 0.22, 0x3e4a2c); L(0, 1.6, 0.45, 0.8, 0.18, 0x3e4a2c); L(0, -1.8, 0.3, 1.2, 0.12, 0x3e4a2c);
+      L(0.15, 1.2, 0.12, 0.12, 0.3, 0xd8c040); L(-0.15, 1.2, 0.12, 0.12, 0.3, 0xd8c040);
     } else if (d.kind === 'pline') {                // weiße Spielfeldlinie (aus kleinen Stücken, auch schräg)
       const len = Math.hypot(d.x1 - x, d.z1 - z), n = Math.max(1, Math.ceil(len / 0.5));
       if (x === d.x1 || z === d.z1) q.quad(Math.min(x, d.x1) - 0.14, Math.min(z, d.z1) - 0.14, Math.max(x, d.x1) + 0.14, Math.max(z, d.z1) + 0.14, 0.02, 0xf4f6f2);
@@ -1249,6 +1273,20 @@ function obstacle(q, t) {
       q.box(x, 1.0, z, 0.6, 27, 0.6, 0xb8bcc2);
       q.box(x + Math.cos(t.rot) * 0.6, 26, z + Math.sin(t.rot) * 0.6, 4.2, 3.0, 4.2, 0x5a5e64);
       q.box(x + Math.cos(t.rot) * 1.2, 26.3, z + Math.sin(t.rot) * 1.2, 3.8, 2.4, 3.8, 0xfffbe6);
+      break;
+    }
+    case 'baldcypress': {
+      // Sumpfzypresse: verbreiterter Stammfuß, hoher Stamm, flache Kronen-Etagen, Spanisches Moos hängt herab
+      q.box(x, 0, z, 1.6 * s, 1.0 * s, 1.6 * s, 0x6a5240);
+      q.box(x, 0, z, 0.7 * s, 8.5 * s, 0.7 * s, 0x7a6048);
+      for (const [y, w] of [[5.5, 4.2], [7.0, 3.4], [8.4, 2.4]]) q.box(x + (t.rot - 0.5), y * s, z, w * s, 0.7 * s, w * s, 0x55703a);
+      for (const [dx, dz, h] of [[1.6, 0.4, 1.8], [-1.4, -0.6, 2.2], [0.3, 1.5, 1.6], [-0.5, -1.6, 2.0]]) q.box(x + dx * s, (5.5 - h) * s, z + dz * s, 0.25, h * s, 0.25, 0x9aa88a);
+      break;
+    }
+    case 'slashpine': {
+      // Kiefer: langer, kahler Stamm, kleine Krone oben
+      q.box(x, 0, z, 0.55 * s, 8 * s, 0.55 * s, 0x8a5a3a);
+      q.box(x, 7.2 * s, z, 2.8 * s, 1.0 * s, 2.8 * s, 0x3f6a34); q.box(x + 0.3, 8.0 * s, z - 0.2, 1.8 * s, 0.8 * s, 1.8 * s, 0x4a7a3c);
       break;
     }
     case 'gatepost': {

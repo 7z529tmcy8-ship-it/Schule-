@@ -59,6 +59,31 @@ const KINDS = {
       q.box(-0.5, 1.2, -0.1, 0.2, 0.15, 0.2, 0xff6fa0); q.box(0.3, 1.3, 0.15, 0.2, 0.15, 0.2, 0xffd21f); q.box(0.05, 1.15, -0.2, 0.2, 0.15, 0.2, 0xffffff);
     },
   },
+  // Mangrovenbucht: zerbrechliche Pflanzen (bremsen kaum, beschädigen das Auto nicht)
+  mangrove: {
+    r: 0.9, colors: [0x3f6a34, 0x6a5240],
+    draw: q => {
+      for (const [x, z] of [[0.5, 0.4], [-0.5, 0.3], [0.2, -0.5], [-0.3, -0.4]]) q.box(x, 0, z, 0.14, 1.0, 0.14, 0x6a5240);   // Stelzwurzeln
+      q.box(0, 0.9, 0, 0.3, 1.0, 0.3, 0x6a5240);
+      q.box(0, 1.7, 0, 2.2, 0.9, 2.0, 0x3f6a34); q.box(0.3, 2.4, -0.2, 1.4, 0.6, 1.4, 0x4f7a3c);
+    },
+  },
+  palmetto: {
+    r: 0.7, colors: [0x6a8a3a, 0x4f6f2e],
+    draw: q => {
+      q.box(0, 0, 0, 0.35, 0.5, 0.35, 0x7a6a48);
+      for (const [x, z, w, d] of [[0.7, 0, 1.4, 0.4], [-0.7, 0, 1.4, 0.4], [0, 0.7, 0.4, 1.4], [0, -0.7, 0.4, 1.4], [0.5, 0.5, 0.8, 0.8]])
+        q.box(x, 0.5, z, w, 0.12, d, 0x6a8a3a);
+    },
+  },
+  sawgrass: {
+    r: 0.5, colors: [0xc8b860, 0x9aa84a],
+    draw: q => { for (const [x, z, h] of [[0, 0, 1.2], [0.3, 0.2, 0.9], [-0.3, 0.1, 1.0], [0.1, -0.3, 0.8]]) q.box(x, 0, z, 0.12, h, 0.12, h > 1 ? 0xc8b860 : 0x9aa84a); },
+  },
+  seaoats: {
+    r: 0.5, colors: [0xd8c890, 0x9aa870],
+    draw: q => { for (const [x, z] of [[0, 0], [0.35, 0.2], [-0.3, -0.2]]) { q.box(x, 0, z, 0.08, 1.1, 0.08, 0x9aa870); q.box(x, 1.0, z, 0.18, 0.3, 0.18, 0xd8c890); } },
+  },
   // Rione Notte: Motorroller und getunte Autos (Titan-Endrohre, blau-violett angelaufen)
   scooter: {
     r: 0.6, colors: [0xd9d9d4, 0x1d1d20],
