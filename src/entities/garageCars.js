@@ -741,10 +741,13 @@ function bonnieModel() {
   add(0, along(HOOD, 8.2) + 0.02, 8.2, 0.42, 0.06, 0.42, 'badge');                                      // Wappen
   // ---- Front: Leuchteinheiten vorn auf den Kotflügeln, senkrechte Einlässe darunter, breiter unterer Einlass
   for (const s of [-1, 1]) {
-    add(s * 2.3, 2.45, FZ + 0.04, 1.3, 0.5, 0.1, 'clad');
-    add(s * 1.85, 2.2, FZ + 0.04, 0.55, 0.35, 0.1, 'clad');
-    add(s * 2.65, 2.9, FZ + 0.02, 0.65, 0.12, 0.1, 'clad');
-    for (const [dx, dy] of [[2.0, 2.52], [2.55, 2.68], [2.0, 2.27], [2.55, 2.5]]) add(s * dx, dy, FZ + 0.1, 0.34, 0.12, 0.05, 'drl');
+    // runde, ovale Leuchte (innen leicht tiefer): dunkler Rand, helle Glasfläche, vier kleine, dezente Leuchtpunkte
+    const cx = s * 2.3, cy = 2.5;
+    add(cx, cy - 0.3, FZ + 0.03, 1.1, 0.6, 0.1, 'clad'); add(cx, cy - 0.18, FZ + 0.03, 1.4, 0.36, 0.1, 'clad');   // Rand (oval)
+    add(cx, cy - 0.38, FZ + 0.03, 0.7, 0.76, 0.1, 'clad');
+    add(cx, cy - 0.22, FZ + 0.07, 0.95, 0.44, 0.06, 'lens'); add(cx, cy - 0.12, FZ + 0.07, 1.2, 0.24, 0.06, 'lens');   // Glas
+    add(cx, cy - 0.3, FZ + 0.07, 0.55, 0.6, 0.06, 'lens');
+    for (const [dx, dy] of [[-0.2, 0.12], [0.2, 0.12], [-0.2, -0.12], [0.2, -0.12]]) add(cx + dx, cy + dy - 0.05, FZ + 0.1, 0.1, 0.06, 0.04, 'drl');
     add(s * 2.75, 0.95, FZ + 0.04, 0.34, 1.35, 0.1, 'clad');
     add(s * (wid(8.0) / 2 + 0.02), 1.4, 7.9, 0.06, 1.0, 0.12, 'clad');
   }
@@ -1319,7 +1322,7 @@ export const GARAGE_CARS = {
     name: 'Bonnie Blue', tier: 'legendary', desc: 'Knallpinke Elektro-Sportlimousine: lautlos schnell, enorme Beschleunigung und zieht Münzen von weit her an.',
     vMax: 29, accel: 27, turnRate: 3.4, grip: 6.3, drag: 0.08, mass: 1.4, hp: 120, magnet: 4.5, ...two(0.95, 1.2),
     palette: { ...BASE_PAL, body: 0xff3fa4, skin: 0xff3fa4, roof: 0x1b1f26, pane: 0x161c25, glass: 0x161c25, clad: 0x18191c,
-      shut: 0x2a2d31, crease: 0xe0328e, chrome: 0xd2d7de, badge: 0xd4a72c, drl: 0xf4fbff, light: 0xf4fbff, rim: 0x5a5e66, tire: 0x17171a },
+      shut: 0x2a2d31, crease: 0xe0328e, lens: 0xa9b4c2, chrome: 0xd2d7de, badge: 0xd4a72c, drl: 0xe4edf6, light: 0xf4fbff, rim: 0x5a5e66, tire: 0x17171a },
     model: bonnieModel(),
     wheels: { ...wheels4(3.1, 5.9, -5.7, [1.5, 2.9, 2.9]), spokes: 5, slick: true },
   },
