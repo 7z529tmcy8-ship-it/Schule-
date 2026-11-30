@@ -1001,6 +1001,124 @@ function goldModel() {
   return m;
 }
 
+// AnikAchter: großer Luxus-SUV (nach Fotos), zweifarbig dunkelgrün (oben) / beige (unten). ~5,3 m lang, 2 m breit, 1,8 m hoch.
+// Große Flächen als durchgehende Platten: lange Haube, Frontscheibe, langes Dach, steile Heckscheibe mit Spoiler.
+// Riesiger Chromgrill mit senkrechten Streben, schmale Scheinwerfer, breiter Chromrahmen um die Fenster,
+// Chrom an Schweller und Radläufen, Turbinenfelgen, schmale Rückleuchten, Chrom-Endrohrblenden.
+function anikModel() {
+  const m = [], W = 8.0, X = W / 2, add = (...b) => m.push(b);
+  const ZF = 10.4, ZR = -10.4, FA = 6.6, RA = -6.6, AXY = 1.75, AR = 2.0, BOT = 1.3, TH = 0.3, SPLIT = 3.4;
+  const lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
+  const along = (pts, z) => {
+    if (z >= pts[0][0]) return pts[0][1];
+    for (let k = 1; k < pts.length; k++) if (z >= pts[k][0]) { const [za, ya] = pts[k - 1], [zb, yb] = pts[k]; return lerp(yb, ya, (z - zb) / (za - zb)); }
+    return pts[pts.length - 1][1];
+  };
+  const plate = (x, w, za, ya, zb, yb, key, th = TH) => {
+    const len = Math.hypot(za - zb, ya - yb), ang = Math.atan2(yb - ya, za - zb);
+    add(x, (ya + yb) / 2 - th, (za + zb) / 2, w, th, len + 0.12, key, ang);
+  };
+  const plates = (pts, x, w, key, th) => { for (let k = 0; k < pts.length - 1; k++) plate(x, w, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], key, th); };
+  const HOOD = [[ZF, 4.4], [9.5, 4.95], [3.4, 5.35]];
+  const WIND = [[3.4, 5.35], [0.4, 7.15]];
+  const ROOF = [[0.4, 7.15], [-4.0, 7.25], [-8.3, 7.0]];
+  const BACK = [[-8.3, 7.0], [-9.95, 5.4]];
+  const CENTER = [...HOOD, ...WIND.slice(1), ...ROOF.slice(1), ...BACK.slice(1), [ZR, 4.9]];
+  const cap = z => along(CENTER, z) - TH;
+  const shoulder = z => lerp(5.2, 5.45, (3.4 - z) / 13);
+  const wid = z => W - Math.max(0, z - 9.4) * 1.3 - Math.max(0, -9.6 - z) * 1.6;
+  const wgAt = c => lerp(7.3, 6.4, (c - 5.3) / 1.9);
+  const D = 0.45, dz = D * 1.5;
+  const z0 = ZR + D / 2, FZ = z0 + Math.ceil((ZF - z0) / D - 1) * D + dz / 2, RZ = z0 - dz / 2;
+  for (let z = z0; z < ZF; z += D) {
+    const c = cap(z), w = wid(z), body = Math.min(shoulder(z), c);
+    let arch = 0;
+    for (const a of [FA, RA]) { const d = Math.abs(z - a); if (d < AR) arch = Math.max(arch, AXY + Math.sqrt(AR * AR - d * d)); }
+    const two = (x, y0, y1, ww, key = null) => {                                                    // unten beige, oben grün
+      if (y1 <= y0) return;
+      if (y0 < SPLIT) add(x, y0, z, ww, Math.min(y1, SPLIT) - y0, dz, key ?? 'tone');
+      if (y1 > SPLIT) add(x, Math.max(y0, SPLIT), z, ww, y1 - Math.max(y0, SPLIT), dz, key ?? 'skin');
+    };
+    if (arch) {
+      two(0, BOT, body, 4.6);
+      const a = Math.min(arch, body - 0.1);
+      for (const s of [-1, 1]) two(s * (w / 2 - 0.8), a, body, 1.6);
+    } else {
+      add(0, BOT, z, w - 0.6, 0.45, dz, 'tone');
+      two(0, BOT + 0.45, body - 0.45, w);
+      add(0, body - 0.45, z, w - 0.45, 0.45, dz, 'skin');
+    }
+    if (z < 3.4 && z > -9.95 && c > body) {                                                         // Kabine
+      const wg = wgAt(c), winTop = c - 0.22;
+      if (z > -9.3 && winTop > body + 0.15) {
+        const pillar = Math.abs(z + 1.0) < 0.3 || Math.abs(z + 5.6) < 0.22;
+        add(0, body, z, wg, winTop - body, dz, pillar ? 'pane2' : 'pane');
+        add(0, winTop, z, wg - 0.15, c - winTop + 0.02, dz, 'skin');
+      } else add(0, body, z, wg, c - body + 0.02, dz, 'skin');
+    }
+  }
+  // ---- glatte Radlauf-Bögen (dunkle Einfassung, außen Chromkante) – decken die Stufen der Scheiben ab
+  for (const c of [FA, RA]) for (const s of [-1, 1]) {
+    const pts = [];
+    for (let n = 0; n <= 8; n++) { const a = n / 8 * Math.PI; pts.push([c + Math.cos(a) * (AR + 0.28), AXY + Math.sin(a) * (AR + 0.28)]); }
+    plates(pts, s * (wid(c) / 2 - 0.05), 0.3, 'clad', 0.6);
+    const pc = pts.map(([z, y]) => [c + (z - c) * 1.17, AXY + (y - AXY) * 1.17]);
+    plates(pc, s * (wid(c) / 2 + 0.03), 0.14, 'chrome', 0.14);
+  }
+  // ---- Flächen oben
+  plates(HOOD, 0, W - 0.5, 'skin');
+  for (let k = 0; k < 3; k++) {
+    const za = 3.4 - k * 1.0, zb = za - 1.0, ya = along(WIND, za), yb = along(WIND, zb), wm = wgAt((ya + yb) / 2);
+    plate(0, wm - 0.3, za, ya, zb, yb, 'pane');
+    for (const s of [-1, 1]) plate(s * (wm / 2 - 0.12), 0.32, za, ya + 0.03, zb, yb + 0.03, 'skin');
+  }
+  plates(ROOF, 0, 6.6, 'skin');
+  for (const s of [-1, 1]) plates(ROOF, s * 3.05, 0.22, 'chrome', TH + 0.14);                        // Dachreling (Chrom)
+  plates(BACK, 0, 6.6, 'skin'); plates(BACK, 0, 5.4, 'pane', TH + 0.04);
+  plate(0, 6.0, -8.1, 7.3, -8.9, 7.15, 'skin', 0.2);                                                 // Dachspoiler
+  for (const s of [-1, 1]) plate(s * 1.3, 0.1, 9.2, along(HOOD, 9.2) + 0.03, 4.0, along(HOOD, 4.0) + 0.03, 'crease', 0.08);   // Haubenkanten
+  add(0, along(HOOD, 9.6) + 0.05, 9.6, 0.12, 0.5, 0.12, 'chrome'); add(0, along(HOOD, 9.6) + 0.5, 9.6, 0.45, 0.45, 0.06, 'chrome');   // Kühlerfigur
+  // ---- breiter Chromrahmen um die Fenster (unten Gürtellinie, oben Dachlinie, vorn und hinten)
+  const BELT = [3.2, 0.0, -4.5, -9.3].map(z => [z, shoulder(z) + 0.1]);
+  const WTOP = [0.6, -4.0, -8.3, -9.3].map(z => [z, cap(z) - 0.12]);
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < BELT.length - 1; k++) plate(s * (wgAt(cap((BELT[k][0] + BELT[k + 1][0]) / 2)) / 2 + 0.05), 0.12, BELT[k][0], BELT[k][1], BELT[k + 1][0], BELT[k + 1][1], 'chrome', 0.16);
+    for (let k = 0; k < WTOP.length - 1; k++) plate(s * (wgAt(cap((WTOP[k][0] + WTOP[k + 1][0]) / 2)) / 2 + 0.03), 0.12, WTOP[k][0], WTOP[k][1], WTOP[k + 1][0], WTOP[k + 1][1], 'chrome', 0.14);
+    add(s * (X + 0.04), BOT + 0.25, -0.1, 0.08, 0.2, FA - RA - 4.2, 'chrome');                        // Chromleiste am Schweller
+    for (const z of [3.2, -1.0, -5.8]) add(s * (X + 0.01), BOT + 0.5, z, 0.04, shoulder(z) - BOT - 0.6, 0.07, 'shut');   // Türfugen
+    for (const z of [1.4, -3.4]) add(s * (X + 0.03), 4.75, z, 0.06, 0.14, 0.8, 'chrome');             // Türgriffe
+    add(s * 3.6, shoulder(2.8) + 0.25, 2.8, 0.7, 0.5, 0.9, 'skin');                                   // Spiegel
+    add(s * 3.25, shoulder(2.8) + 0.35, 2.8, 0.5, 0.12, 0.5, 'clad');
+  }
+  // ---- Front: riesiger aufrechter Chromgrill mit senkrechten Streben, schmale Scheinwerfer, Einlass mit Chrom
+  add(0, 1.95, FZ + 0.06, 3.4, 2.55, 0.16, 'chrome');                                              // Rahmen
+  add(0, 2.1, FZ + 0.12, 3.1, 2.25, 0.1, 'grille');
+  for (let k = -9; k <= 9; k++) add(k * 0.165, 2.15, FZ + 0.18, 0.08, 2.15, 0.06, 'chrome');      // senkrechte Streben
+  for (const s of [-1, 1]) {
+    add(s * 2.85, 3.85, FZ - 0.05, 1.7, 0.42, 0.12, 'clad');                                       // schmaler Scheinwerfer
+    add(s * 2.85, 3.95, FZ + 0.03, 1.5, 0.16, 0.05, 'lens');
+    add(s * 2.95, 3.88, FZ + 0.05, 1.4, 0.07, 0.05, 'drl');                                         // Leuchtband
+    add(s * 3.0, 1.6, FZ + 0.02, 1.2, 0.9, 0.1, 'grille');                                          // seitlicher Einlass
+    add(s * 3.0, 1.55, FZ + 0.07, 1.25, 0.08, 0.05, 'chrome');
+  }
+  add(0, 1.25, FZ + 0.04, W - 1.6, 0.6, 0.12, 'grille');                                            // breiter unterer Einlass
+  for (let k = 0; k < 3; k++) add(0, 1.32 + k * 0.17, FZ + 0.1, W - 1.8, 0.05, 0.05, 'chrome');
+  add(0, 1.0, FZ - 0.1, W - 1.2, 0.2, 0.5, 'chrome');                                               // Chrom-Lippe
+  // ---- Heck: schmale Rückleuchten, Chromleiste, Chrom-Endrohrblenden, Chrom unten
+  for (const s of [-1, 1]) {
+    add(s * 2.6, 4.55, RZ - 0.04, 2.2, 0.3, 0.08, 'clad'); add(s * 2.65, 4.6, RZ - 0.08, 2.0, 0.16, 0.05, 'rear');
+    add(s * (wid(-9.9) / 2 + 0.02), 4.6, -9.6, 0.06, 0.2, 1.0, 'rear');
+    add(s * 2.6, 1.15, RZ - 0.12, 1.5, 0.4, 0.2, 'chrome'); add(s * 2.6, 1.2, RZ - 0.24, 1.2, 0.25, 0.05, 'clad');   // Endrohrblende
+  }
+  add(0, 4.15, RZ - 0.06, 2.6, 0.1, 0.05, 'chrome');
+  add(0, 4.6, RZ - 0.06, 0.6, 0.18, 0.05, 'chrome');                                                 // Schriftzug
+  add(0, 2.4, RZ - 0.06, 2.0, 0.55, 0.05, 'plate');
+  add(0, 1.6, RZ - 0.08, W - 1.4, 0.12, 0.08, 'chrome');
+  add(0, 0.95, RZ + 0.1, W - 1.2, 0.5, 0.4, 'tone');
+  add(0, 0.7, 0, 6.6, 0.6, ZF - ZR - 2, 'clad');                                                    // Unterboden
+  return m;
+}
+
 const wheels4 = (x, zf, zr = -zf, size = [1.4, 2.6, 2.6]) => ({ size, positions: [[-x, zf], [x, zf], [-x, zr], [x, zr]] });
 const two = (r = 0.9, d = 0.9) => ({ circles: [[0, d], [0, -d]], circleRadius: r });
 
@@ -1550,6 +1668,17 @@ export const GARAGE_CARS = {
     model: goldModel(),
     // Lenkung an allen drei Achsen: vorn voll, Mitte und hinten gegenläufig (kleinerer Wendekreis)
     wheels: { size: [1.8, 4.0, 4.0], spokes: 6, positions: [[-4.1, 6.3, 1, 1], [4.1, 6.3, 1, 1], [-4.1, -5.3, 1, -0.45], [4.1, -5.3, 1, -0.45], [-4.1, -9.5, 1, -0.8], [4.1, -9.5, 1, -0.8]] },
+  },
+
+  anik: {
+    name: 'AnikAchter', tier: 'epic', desc: 'Luxus-SUV in Dunkelgrün und Beige mit riesigem Chromgrill: geländegängig, robust und trotzdem flott.',
+    vMax: 26, accel: 21, turnRate: 3.0, grip: 6.2, drag: 0.08, mass: 2.1, hp: 170, offroad: true,
+    circles: [[0, 1.8], [0, 0], [0, -1.8]], circleRadius: 1.1,
+    palette: { ...BASE_PAL, body: 0x23402f, skin: 0x23402f, tone: 0xd8c9a6, crease: 0x1d3527, pane: 0x141b22, pane2: 0x0f1418, glass: 0x141b22,
+      clad: 0x16181b, grille: 0x101214, chrome: 0xe4e8ee, shut: 0x182a20, lens: 0xaab4c0, drl: 0xf4f8ff, light: 0xf4f8ff,
+      rim: 0xd8dde4, tire: 0x17171a },
+    model: anikModel(),
+    wheels: { ...wheels4(3.35, 6.6, -6.6, [1.7, 3.5, 3.5]), spokes: 12, slick: true },
   },
 
   avanti: {
