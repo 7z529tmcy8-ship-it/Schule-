@@ -40,6 +40,10 @@ Vor dem Code die **Silhouette** aus dem Foto ablesen und aufschreiben, nicht nur
 - Front von vorn: Wo sitzen die Scheinwerfer (auf den Kotflügeln, in einer Maske)? Wie tief ist die Nase?
 - Heck: Hüfte überm Hinterrad? Wo sitzt das Leuchtband (unter der Abrisskante)?
 Nach dem ersten Rendern die drei Ansichten gezielt mit dem Foto vergleichen (Kontur für Kontur) und erst dann zeigen.
+**Große Flächen durchgehend** (Nutzer will keine „Pixel-Dellen“): Haube, Kotflügel-Oberkanten, Scheiben, Dach, Deck
+als schräge Platten entlang einer Linie bauen (`plate()`/`plates()` in `bonnieModel()`, Kippung `rx`); die Querscheiben
+nur für die Seiten und knapp unter den Platten enden lassen. Zierleisten (Fensterchrom) ebenfalls als Platten.
+Frontscheibe nach oben schmaler werden lassen, sonst steht sie seitlich über. Stufen nur, wo sie Rundungen andeuten.
 Scheinwerfer als **geschlossene** Flächen bauen, nicht aus einzeln versetzten Klötzen (wirkt verstreut).
 
 ## Bauen und prüfen

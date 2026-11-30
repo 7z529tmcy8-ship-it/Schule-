@@ -656,36 +656,44 @@ function barberModel() {
 }
 
 // Bonnie Blue: flache Elektro-Sportlimousine in Knallpink (nach Fotos einer deutschen E-Sportlimousine). ~5 m lang,
-// 2 m breit, 1,4 m hoch. Konturen wie beim Vorbild: hohe vordere Kotflügel-"Hügel" mit Mulde in der Haube, ganz tiefe
-// Nase, Scheinwerfer vorn auf den Kotflügeln mit senkrechtem Lufteinlass darunter, Dach als durchgehender Bogen,
-// schmale Kabine auf breiten Schultern, kräftige Hüfte überm Hinterrad, Leuchtband direkt unter der Abrisskante.
+// 2 m breit, 1,4 m hoch. Große Flächen (Haube, Kotflügel-Oberkanten, Scheiben, Dach, Heckdeck) sind durchgehende
+// schräge Platten; nur die Seiten bestehen aus Querscheiben (Stufen dort, wo sie Rundungen andeuten).
+// Kotflügel vorn etwas höher als die Haube, tiefe Nase, Dachbogen, schmale Kabine, Hüfte überm Hinterrad.
 function bonnieModel() {
   const m = [], W = 7.9, X = W / 2, add = (...b) => m.push(b);
-  const ZF = 9.9, ZR = -9.7, FA = 5.9, RA = -5.7, AXY = 1.45, AR = 1.75, BOT = 0.7;
+  const ZF = 9.9, ZR = -9.7, FA = 5.9, RA = -5.7, AXY = 1.45, AR = 1.75, BOT = 0.7, TH = 0.3;
   const lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
-  // Mittellinie (Haube in der Mulde, Dachbogen, Fließheck)
-  const top = z => {
-    if (z > 8.3) return lerp(2.65, 1.95, ((z - 8.3) / (ZF - 8.3)) ** 1.5);      // tiefe, runde Nase
-    if (z > 4.3) return lerp(3.0, 2.65, (z - 4.3) / 4.0);                       // Haube in der Mulde
-    if (z > -1.4) return 5.2 - 2.2 * ((z + 1.4) / 5.7) ** 1.7;                  // Frontscheibe → Dachbogen
-    if (z > -8.0) return 5.2 - 1.55 * ((-1.4 - z) / 6.6) ** 1.8;                // Bogen → Fließheck
-    if (z > -9.3) return lerp(3.65, 3.78, (-8.0 - z) / 1.3);                    // kurzes Deck mit Abrisskante
-    return lerp(3.78, 3.45, (-9.3 - z) / 0.4);
+  // Höhe entlang einer Linie aus Punkten [z, y] (z absteigend)
+  const along = (pts, z) => {
+    if (z >= pts[0][0]) return pts[0][1];
+    for (let k = 1; k < pts.length; k++) if (z >= pts[k][0]) { const [za, ya] = pts[k - 1], [zb, yb] = pts[k]; return lerp(yb, ya, (z - zb) / (za - zb)); }
+    return pts[pts.length - 1][1];
   };
-  // Schulter: steigt nach hinten, Hüfte überm Hinterrad
+  // durchgehende Platte entlang einer Linie: Oberkante verläuft von (za, ya) nach (zb, yb)
+  const plate = (x, w, za, ya, zb, yb, key, th = TH) => {
+    const len = Math.hypot(za - zb, ya - yb), ang = Math.atan2(yb - ya, za - zb);   // vorne tiefer → positiv
+    add(x, (ya + yb) / 2 - th / 2 - th / 2, (za + zb) / 2, w, th, len + 0.12, key, ang);
+  };
+  const plates = (pts, x, w, key, th) => { for (let k = 0; k < pts.length - 1; k++) plate(x, w, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], key, th); };
+  // Linien (Mitte): Nase → Haube → Frontscheibe → Dachbogen → Heckscheibe → Deck
+  const HOOD = [[ZF, 2.05], [8.7, 2.65], [4.3, 3.05]];
+  const WIND = [[4.3, 3.05], [0.0, 5.05]];
+  const ROOF = [[0.0, 5.05], [-1.6, 5.2], [-3.6, 5.08]];
+  const BACK = [[-3.6, 5.08], [-5.8, 4.55], [-7.7, 3.8]];
+  const DECK = [[-7.7, 3.8], [-9.25, 3.86]];
+  const CENTER = [...HOOD, ...WIND.slice(1), ...ROOF.slice(1), ...BACK.slice(1), ...DECK.slice(1), [ZR, 3.5]];
+  const FEND = [[9.5, 2.95], [7.2, 3.3], [4.6, 3.32], [2.6, 3.2]];                  // Kotflügel-Oberkante (außen), nur leicht über der Haube
+  const cap = z => along(CENTER, z) - TH;
   const shoulder = z => lerp(3.1, 3.35, (4.3 - z) / 12) + 0.25 * Math.max(0, 1 - Math.abs(z - RA) / 3.2);
-  // Kotflügel-Hügel vorn (außen), höher als die Haube
-  const fender = z => z > 2.4 ? 3.72 - 0.05 * (z - 6.0) ** 2 : 0;
   const wid = z => W + 0.25 * Math.max(0, 1 - Math.abs(z - RA) / 3.0) - Math.max(0, z - 8.6) * 1.5 - Math.max(0, -9.0 - z) * 1.8;
   const D = 0.45, dz = D * 1.5;
   const z0 = ZR + D / 2, FZ = z0 + Math.ceil((ZF - z0) / D - 1) * D + dz / 2, RZ = z0 - dz / 2;
-  const surfF = x => Math.min(FZ, 8.6 + (W - 2 * Math.abs(x)) / 1.5 + dz / 2) + 0.06;
   const surfR = x => Math.max(RZ, -9.0 - (W - 2 * Math.abs(x)) / 1.8 - dz / 2) - 0.06;
+  const FX = 2.75, FW = 1.6;                                                          // Lage der Kotflügel-Oberkante
   for (let z = z0; z < ZF; z += D) {
-    const t = top(z), sh = Math.min(t, shoulder(z)), w = wid(z), fh = fender(z);
+    const c = cap(z), sh = shoulder(z), w = wid(z), body = Math.min(sh, c);
     let arch = 0;
-    for (const c of [FA, RA]) { const d = Math.abs(z - c); if (d < AR) arch = Math.max(arch, AXY + Math.sqrt(AR * AR - d * d)); }
-    const body = Math.min(sh, t);
+    for (const a of [FA, RA]) { const d = Math.abs(z - a); if (d < AR) arch = Math.max(arch, AXY + Math.sqrt(AR * AR - d * d)); }
     if (arch) {
       add(0, BOT, z, 4.4, body - BOT, dz, 'skin');
       const a = Math.min(arch, body - 0.1);
@@ -695,47 +703,55 @@ function bonnieModel() {
       add(0, BOT + 0.45, z, w, Math.max(0.1, body - BOT - 0.9), dz, 'skin');
       add(0, body - 0.45, z, w - 0.45, 0.45, dz, 'skin');
     }
-    // Kotflügel-Hügel: außen über der Mittellinie, zur Mitte hin abgestuft (Mulde)
-    if (fh > body + 0.05) for (const s of [-1, 1]) {
-      add(s * (w / 2 - 1.0), body - 0.05, z, 1.8, fh - body + 0.05 - 0.12, dz, 'skin');
-      add(s * (w / 2 - 1.05), fh - 0.17, z, 1.4, 0.17, dz, 'skin');                                     // gerundete Kuppe
-      if (fh - 0.35 > body) add(s * (w / 2 - 2.05), body - 0.05, z, 0.5, (fh - body) * 0.55, dz, 'skin');   // Übergang in die Mulde
-    }
-    if (t > body + 0.02) {
-      if (z < 4.3 && z > -8.0) {                                                                         // Kabine: schmal, oben eingezogen
-        const wg = lerp(6.2, 4.9, (t - 3.2) / 2.0);
-        const winTop = t - 0.38;
-        if (winTop > body + 0.15 && z > -6.9) add(0, body, z, wg, winTop - body, dz, 'pane');             // Seitenfenster/Frontscheibe
-        else add(0, body, z, wg, Math.max(0.1, winTop - body), dz, 'skin');                               // C-Säule
-        add(0, Math.max(body, winTop), z, wg - 0.25, t - Math.max(body, winTop), dz, 'skin');             // Dachkante in Wagenfarbe
-        if (z < 1.0 && z > -5.6) add(0, t - 0.08, z, wg - 2.0, 0.12, dz, 'roof');                         // schmales Glasdach
-        if (z <= -5.4) add(0, t - 0.5, z, 3.6, 0.52, dz, 'pane');                                          // Heckscheibe
-        for (const s of [-1, 1]) {
-          if (z > -6.9) add(s * (wg / 2 + 0.02), body, z, 0.08, 0.12, dz, 'chrome');                     // Chrom unten
-          if (z < 1.2 && z > -6.9 && winTop > body + 0.15) add(s * (wg / 2 - 0.02), winTop - 0.04, z, 0.1, 0.1, dz, 'chrome');   // Chrom oben (Bogen)
-        }
-      } else {
-        add(0, body, z, w - 0.6, t - body, dz, 'skin');
-      }
+    // Kotflügel-Volumen unter der Kotflügel-Platte
+    if (z < 9.5 && z > 2.6) { const f = along(FEND, z) - TH; if (f > body) for (const s of [-1, 1]) add(s * FX, body - 0.05, z, FW, f - body + 0.05, dz, 'skin'); }
+    if (z < 4.3 && z > -7.7 && c > body) {                                                              // Kabine (Seiten)
+      const wg = lerp(6.0, 4.9, (c - 3.0) / 1.9), winTop = c - 0.22;
+      if (z > -6.6 && winTop > body + 0.15) {
+        add(0, body, z, wg, winTop - body, dz, 'pane');
+        add(0, winTop, z, wg - 0.2, c - winTop + 0.02, dz, 'skin');                                     // Dachkante
+      } else add(0, body, z, wg, c - body + 0.02, dz, 'skin');                                          // C-Säule
     }
   }
-  for (const s of [-1, 1]) for (let z = 8.0; z > 4.6; z -= 0.6) add(s * 1.05, top(z) + 0.01, z, 0.1, 0.05, 0.7, 'crease');   // Haubenkanten zur Mulde
-  add(0, top(8.2) + 0.02, 8.2, 0.42, 0.06, 0.42, 'badge');                                                   // Wappen
-  // ---- Front: Scheinwerfer vorn auf den Kotflügel-Hügeln (Tropfen nach innen unten), Lufteinlass senkrecht darunter
+  // ---- durchgehende Platten oben
+  plates(HOOD, 0, 4.4, 'skin');                                                                         // Haube (Mitte)
+  for (const s of [-1, 1]) plates(FEND, s * FX, FW + 0.1, 'skin');                                     // Kotflügel-Oberkanten
+  plates(ROOF, 0, 5.0, 'skin');                                                                         // Dach in Wagenfarbe
+  plates(ROOF, 0, 3.0, 'roof', TH + 0.04);                                                              // schmales Glasdach
+  plates(BACK, 0, 4.8, 'skin');
+  plates(BACK, 0, 3.6, 'pane', TH + 0.04);                                                              // Heckscheibe
+  plates(DECK, 0, 7.0, 'skin');                                                                         // Heckdeck mit Abrisskante
+  // Frontscheibe: wird nach oben schmaler (wie die Kabine), pinke A-Säulen als durchgehende Leisten an den Rändern
+  const wsAt = z => lerp(6.0, 4.9, (along(WIND, z) - 3.2) / 1.85);
+  for (let k = 0; k < 3; k++) {
+    const za = 4.3 - k * 1.433, zb = za - 1.433, ya = along(WIND, za), yb = along(WIND, zb), wm = wsAt((za + zb) / 2);
+    plate(0, wm - 0.3, za, ya, zb, yb, 'pane');
+    for (const s of [-1, 1]) plate(s * (wm / 2 - 0.12), 0.32, za, ya + 0.03, zb, yb + 0.03, 'skin');
+  }
+  // Chromrahmen der Seitenfenster als durchgehende Linien (unten an der Schulter, oben am Dachbogen)
+  const wgAt = z => lerp(6.0, 4.9, (cap(z) - 3.0) / 1.9);
+  const BELT = [4.0, 1.0, -2.0, -4.5, -6.6].map(z => [z, shoulder(z) + 0.1]);
+  const WTOP = [0.3, -1.6, -3.6, -5.4, -6.6].map(z => [z, cap(z) - 0.12]);
   for (const s of [-1, 1]) {
-    // Leuchteinheit: außen höher, innen tiefer (Tropfen), eine geschlossene dunkle Fläche auf der Front des Hügels
+    for (let k = 0; k < BELT.length - 1; k++) { const zm = (BELT[k][0] + BELT[k + 1][0]) / 2; plate(s * (wgAt(zm) / 2 + 0.04), 0.1, BELT[k][0], BELT[k][1], BELT[k + 1][0], BELT[k + 1][1], 'chrome', 0.12); }
+    for (let k = 0; k < WTOP.length - 1; k++) { const zm = (WTOP[k][0] + WTOP[k + 1][0]) / 2; plate(s * (wgAt(zm) / 2 + 0.02), 0.1, WTOP[k][0], WTOP[k][1], WTOP[k + 1][0], WTOP[k + 1][1], 'chrome', 0.1); }
+  }
+  for (const s of [-1, 1]) plate(s * 1.15, 0.1, 8.3, along(HOOD, 8.3) + 0.03, 4.6, along(HOOD, 4.6) + 0.03, 'crease', 0.08);   // feine Haubenkanten
+  add(0, along(HOOD, 8.2) + 0.02, 8.2, 0.42, 0.06, 0.42, 'badge');                                      // Wappen
+  // ---- Front: Leuchteinheiten vorn auf den Kotflügeln, senkrechte Einlässe darunter, breiter unterer Einlass
+  for (const s of [-1, 1]) {
     add(s * 2.3, 2.45, FZ + 0.04, 1.3, 0.5, 0.1, 'clad');
     add(s * 1.85, 2.2, FZ + 0.04, 0.55, 0.35, 0.1, 'clad');
     add(s * 2.65, 2.9, FZ + 0.02, 0.65, 0.12, 0.1, 'clad');
-    for (const [dx, dy] of [[2.0, 2.52], [2.55, 2.68], [2.0, 2.27], [2.55, 2.5]]) add(s * dx, dy, FZ + 0.1, 0.34, 0.12, 0.05, 'drl');   // vier Leuchtpunkte
-    add(s * 2.75, 0.95, FZ + 0.04, 0.34, 1.35, 0.1, 'clad');                                              // senkrechter Einlass unterm Scheinwerfer
-    add(s * (wid(8.0) / 2 + 0.02), 1.4, 7.9, 0.06, 1.0, 0.12, 'clad');                                    // Einlass um die Ecke
+    for (const [dx, dy] of [[2.0, 2.52], [2.55, 2.68], [2.0, 2.27], [2.55, 2.5]]) add(s * dx, dy, FZ + 0.1, 0.34, 0.12, 0.05, 'drl');
+    add(s * 2.75, 0.95, FZ + 0.04, 0.34, 1.35, 0.1, 'clad');
+    add(s * (wid(8.0) / 2 + 0.02), 1.4, 7.9, 0.06, 1.0, 0.12, 'clad');
   }
-  add(0, 0.8, FZ + 0.03, 4.8, 0.55, 0.12, 'clad');                                                          // unterer Einlass
+  add(0, 0.8, FZ + 0.03, 4.8, 0.55, 0.12, 'clad');
   for (let k = 0; k < 3; k++) add(0, 0.86 + k * 0.16, FZ + 0.09, 4.6, 0.05, 0.05, 'shut');
-  add(0, 0.58, FZ - 0.15, W - 1.8, 0.14, 0.6, 'clad');                                                       // Lippe
+  add(0, 0.58, FZ - 0.15, W - 1.8, 0.14, 0.6, 'clad');
   add(0, 1.45, FZ + 0.04, 1.8, 0.38, 0.05, 'plate');
-  // ---- Seite: Kiemen hinterm Vorderrad, schwarzer Schweller, versenkte Griffe, Spiegel
+  // ---- Seite
   for (const s of [-1, 1]) {
     add(s * (X + 0.02), 2.0, 3.6, 0.05, 0.85, 0.12, 'clad');
     add(s * (X - 0.02), 0.75, -0.1, 0.32, 0.4, FA - RA - 3.6, 'clad');
@@ -744,18 +760,18 @@ function bonnieModel() {
     add(s * 3.0, shoulder(2.6) + 0.3, 2.6, 0.7, 0.1, 0.1, 'clad');
     add(s * 3.55, shoulder(2.6) + 0.2, 2.6, 0.6, 0.42, 0.75, 'skin');
   }
-  add(0, 0.35, 0, 6.4, 0.4, ZF - ZR - 1.4, 'clad');                                                          // Unterboden
-  // ---- Heck: Leuchtband direkt unter der Abrisskante (um die Ecken), Luftauslässe, großer schwarzer Diffusor
+  add(0, 0.35, 0, 6.4, 0.4, ZF - ZR - 1.4, 'clad');
+  // ---- Heck
   add(0, 3.25, RZ - 0.05, W - 1.6, 0.2, 0.08, 'rear');
   for (const s of [-1, 1]) {
     add(s * (wid(-9.2) / 2 + 0.03), 3.25, -9.05, 0.06, 0.2, 0.8, 'rear');
     add(s * 2.95, 1.45, surfR(s * 3.25) - 0.02, 0.4, 0.95, 0.08, 'clad');
     for (let k = 0; k < 3; k++) add(s * 2.95, 1.55 + k * 0.28, surfR(s * 3.25) - 0.06, 0.34, 0.06, 0.04, 'shut');
   }
-  add(0, 0.6, RZ + 0.1, W - 1.4, 0.75, 0.4, 'clad');                                                          // Diffusor (ohne Endrohre)
+  add(0, 0.6, RZ + 0.1, W - 1.4, 0.75, 0.4, 'clad');
   for (let k = -3; k <= 3; k++) add(k * 0.6, 0.6, RZ - 0.12, 0.07, 0.7, 0.3, 'clad');
   add(0, 1.75, RZ - 0.06, 1.9, 0.5, 0.05, 'plate');
-  add(0, 2.85, RZ - 0.04, 0.9, 0.08, 0.04, 'chrome');                                                        // Schriftzug
+  add(0, 2.85, RZ - 0.04, 0.9, 0.08, 0.04, 'chrome');
   return m;
 }
 
