@@ -67,6 +67,22 @@ function canyonTile(q, c, i, j, k, parity) {
   }
 }
 
+// Fußgängerzone (Lister Meile): rotes Betonsteinpflaster im Fischgrät-Wechsel, dunklere Fugen
+const PAVERS = [0xb85a43, 0xc0644b, 0xad5340, 0xb5604a];
+function pedTile(q, x0, z0, gx, gz) {
+  q.quad(x0, z0, x0 + TILE, z0 + TILE, 0, 0x8e4636);                            // Fugen
+  for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) {
+    const cx = x0 + a, cz = z0 + b, n = (gx * 4 + a) * 7 + (gz * 4 + b) * 13;
+    if (((gx * 4 + a) + (gz * 4 + b)) & 1) {                                    // zwei Steine längs …
+      q.quad(cx + 0.04, cz + 0.04, cx + 0.96, cz + 0.47, 0.004, PAVERS[n & 3]);
+      q.quad(cx + 0.04, cz + 0.53, cx + 0.96, cz + 0.96, 0.004, PAVERS[(n >> 2) & 3]);
+    } else {                                                                     // … und quer im Wechsel
+      q.quad(cx + 0.04, cz + 0.04, cx + 0.47, cz + 0.96, 0.004, PAVERS[n & 3]);
+      q.quad(cx + 0.53, cz + 0.04, cx + 0.96, cz + 0.96, 0.004, PAVERS[(n >> 2) & 3]);
+    }
+  }
+}
+
 // Turbo-Streifen: dunkles Feld mit gelben Pfeilen (je Fahrspur eine Richtung) und orangem Rand
 function boostPad(q, bp) {
   const along = bp.yaw === 0;                       // Pfeile zeigen entlang z (sonst entlang x)
@@ -93,6 +109,7 @@ function buildGround(c) {
       const k = j * CHUNK + i, type = c.tiles[k], b = c.tileBiome[k];
       const parity = (i + j + c.cx + c.cz) & 1;
       if (type === T.CANYON || c.bridge?.[k]) { canyonTile(q, c, i, j, k, parity); continue; }
+      if (c.ped?.[k]) { pedTile(q, c.cx * CHUNK_M + i * TILE, c.cz * CHUNK_M + j * TILE, c.cx * CHUNK + i, c.cz * CHUNK + j); continue; }
       let color = GROUND_COLOR[b][type][parity];
       // Weicher Übergang: Bodenfarbe zur Nachbarwelt hin überblenden
       const mix = c.tileMix[k];
@@ -150,6 +167,10 @@ function buildGround(c) {
       q.quad(x - 1.9, z, x - 1.6, z + TILE, 0.03, 0x6a6e78); q.quad(x - 0.4, z, x - 0.1, z + TILE, 0.03, 0x6a6e78);
       q.quad(x + 0.9, z, x + 1.2, z + TILE, 0.03, 0x6a6e78); q.quad(x + 2.4, z, x + 2.7, z + TILE, 0.03, 0x6a6e78);
       for (const o of [0.5, 1.5, 2.5, 3.5]) { q.quad(x - 2.2, z + o - 0.15, x + 0.2, z + o + 0.15, 0.02, 0x6b5340); q.quad(x + 0.6, z + o - 0.15, x + 3.0, z + o + 0.15, 0.02, 0x6b5340); }
+    } else if (d.kind === 'railsX') {                // dieselben Gleise, in Ost-West-Richtung
+      q.quad(x, z - 1.9, x + TILE, z - 1.6, 0.03, 0x6a6e78); q.quad(x, z - 0.4, x + TILE, z - 0.1, 0.03, 0x6a6e78);
+      q.quad(x, z + 0.9, x + TILE, z + 1.2, 0.03, 0x6a6e78); q.quad(x, z + 2.4, x + TILE, z + 2.7, 0.03, 0x6a6e78);
+      for (const o of [0.5, 1.5, 2.5, 3.5]) { q.quad(x + o - 0.15, z - 2.2, x + o + 0.15, z + 0.2, 0.02, 0x6b5340); q.quad(x + o - 0.15, z + 0.6, x + o + 0.15, z + 3.0, 0.02, 0x6b5340); }
     } else if (d.kind === 'wildflowers') {
       const cols = [0xffe14d, 0xffffff, 0xb36bff, 0xff8a3a];
       for (let n = 0; n < 5; n++) {

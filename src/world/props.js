@@ -33,6 +33,20 @@ const KINDS = {
       q.box(0.62, 0, -0.2, 0.08, 1.0, 3.2, 0xc0c6cf); q.box(2.58, 0, -0.2, 0.08, 1.0, 3.2, 0xc0c6cf); q.box(1.6, 0, -1.78, 2.0, 1.0, 0.08, 0xc0c6cf);
     },
   },
+  // Poller an der Einfahrt zur Fußgängerzone (grau mit rot-weißem Reflektor)
+  bollard: {
+    r: 0.3, colors: [0x8a9096, 0xd23a2a],
+    draw: q => { q.box(0, 0, 0, 0.26, 0.95, 0.26, 0x8a9096); q.box(0, 0.62, 0, 0.28, 0.12, 0.28, 0xd23a2a); q.box(0, 0.74, 0, 0.28, 0.08, 0.28, 0xf2f2ee); q.box(0, 0.95, 0, 0.3, 0.06, 0.3, 0x6b717c); },
+  },
+  // Pflanzkübel aus Beton mit Blumen
+  planter: {
+    r: 0.8, colors: [0xb8b4ac, 0x4f9d4a],
+    draw: q => {
+      q.box(0, 0, 0, 1.8, 0.7, 1.0, 0xb8b4ac); q.box(0, 0.7, 0, 1.6, 0.12, 0.8, 0x5a4636);
+      q.box(-0.4, 0.82, 0, 0.6, 0.4, 0.55, 0x4f9d4a); q.box(0.35, 0.82, 0.05, 0.6, 0.5, 0.5, 0x5aad54);
+      q.box(-0.5, 1.2, -0.1, 0.2, 0.15, 0.2, 0xff6fa0); q.box(0.3, 1.3, 0.15, 0.2, 0.15, 0.2, 0xffd21f); q.box(0.05, 1.15, -0.2, 0.2, 0.15, 0.2, 0xffffff);
+    },
+  },
   lamp: {
     r: 0.45, colors: [0x3a3f4b, 0xfff2b0],
     draw: q => { q.box(0, 0, 0, 0.25, 4.4, 0.25, 0x2f4a3a); q.box(0, 4.2, 0.5, 0.2, 0.2, 1.1, 0x2f4a3a); q.box(0, 3.9, 1.0, 0.6, 0.35, 0.6, 0xfff2b0); },

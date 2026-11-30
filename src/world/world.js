@@ -72,6 +72,7 @@ export function createWorld(seed, mapId = 'world') {
     spawnable(x, z) {
       const t = tileInfo(x, z);
       if (t.type !== T.ROAD && t.type !== T.WALK && t.type !== T.PLAZA) return false;
+      if (t.c.ped?.[t.idx]) return false;                     // Fußgängerzone: dort tauchen keine Autos auf
       return this.solidsNear(x, z, 2.5).length === 0;
     },
 
