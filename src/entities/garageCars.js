@@ -549,6 +549,112 @@ function machoModel() {
   return m;
 }
 
+// Barbershop Dienstwagen: großer, eleganter Luxus-SUV (nach Fotos eines britischen Luxus-SUV), zweifarbig oliv/sand.
+// ~5,2 m lang, 2 m breit, 1,75 m hoch. Rundliche Form, großer aufrechter Rautengrill, je Seite zwei runde Scheinwerfer,
+// schwarze Fensterrahmen, Dachreling und Dachkante, ovale Rückleuchten, Diffusor mit vier ovalen Endrohren.
+// Karosserie aus Querscheiben: unten Sand ('tone'), oben Oliv ('skin').
+function barberModel() {
+  const m = [], W = 8.0, X = W / 2, add = (...b) => m.push(b);
+  const ZF = 10.3, ZR = -10.3, FA = 6.0, RA = -6.0, AXY = 1.6, AR = 1.9, BOT = 1.0, SPLIT = 3.5;
+  const lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
+  const top = z => {
+    if (z > 9.4) return lerp(4.9, 4.3, (z - 9.4) / (ZF - 9.4));                 // runde Nase
+    if (z > 3.4) return lerp(5.15, 4.9, (z - 3.4) / 6.0);                       // lange Haube
+    if (z > 0.6) return lerp(5.15, 7.0, (3.4 - z) / 2.8);                       // Frontscheibe
+    if (z > -7.4) return lerp(7.0, 6.8, (0.6 - z) / 8.0);                       // langes Dach
+    if (z > -9.6) return lerp(6.8, 5.5, (-7.4 - z) / 2.2);                      // schräge Heckscheibe
+    return lerp(5.5, 4.7, (-9.6 - z) / 0.7);                                    // runde Heckklappe
+  };
+  const shoulder = z => lerp(5.0, 5.25, (3.4 - z) / 12) + (Math.abs(z - RA) < 2.6 ? 0.12 * (1 - Math.abs(z - RA) / 2.6) : 0);   // Hüftschwung überm Hinterrad
+  const wid = z => W - Math.max(0, z - 9.4) * 1.4 - Math.max(0, -9.4 - z) * 1.6;
+  const D = 0.45, dz = D * 1.5;
+  // echte Außenflächen der Scheiben (vorn/hinten), damit Grill, Lichter usw. außen aufsitzen
+  const z0 = ZR + D / 2, FZ = z0 + Math.ceil((ZF - z0) / D - 1) * D + dz / 2, RZ = z0 - dz / 2;
+  const surfF = x => Math.min(FZ, 9.4 + (W - 2 * Math.abs(x)) / 1.4 + dz / 2) + 0.06;
+  const surfR = x => Math.max(RZ, -9.4 - (W - 2 * Math.abs(x)) / 1.6 - dz / 2) - 0.06;
+  for (let z = ZR + D / 2; z < ZF; z += D) {
+    const t = top(z), sh = Math.min(t, shoulder(z)), w = wid(z);
+    let arch = 0;
+    for (const c of [FA, RA]) { const d = Math.abs(z - c); if (d < AR) arch = Math.max(arch, AXY + Math.sqrt(AR * AR - d * d)); }
+    if (arch) {
+      add(0, BOT, z, 4.2, SPLIT - BOT, dz, 'tone');
+      add(0, SPLIT, z, 4.2, sh - SPLIT, dz, 'skin');
+      const a = Math.min(arch, sh - 0.1);
+      for (const s of [-1, 1]) {
+        if (a < SPLIT) add(s * (w / 2 - 0.9), a, z, 1.8, SPLIT - a, dz, 'tone');
+        add(s * (w / 2 - 0.9), Math.max(a, SPLIT), z, 1.8, sh - Math.max(a, SPLIT), dz, 'skin');
+      }
+    } else {
+      add(0, BOT, z, w - 0.6, 0.45, dz, 'tone');
+      add(0, BOT + 0.45, z, w, SPLIT - BOT - 0.45, dz, 'tone');
+      add(0, SPLIT, z, w, sh - SPLIT - 0.45, dz, 'skin');
+      add(0, sh - 0.45, z, w - 0.5, 0.45, dz, 'skin');                                                  // runde Schulter
+    }
+    if (t > sh + 0.02) {
+      if (z < 3.4 && z > -9.2) {                                                                        // Kabine
+        const wg = lerp(7.3, 6.6, (t - 5.1) / 1.9);
+        const pillar = Math.abs(z + 1.4) < 0.35 || Math.abs(z + 5.3) < 0.3;                            // B- und C-Säule schwarz
+        const dPillar = z < -7.0;                                                                       // D-Säule in Wagenfarbe
+        add(0, sh, z, wg, t - sh, dz, dPillar ? 'skin' : pillar ? 'clad' : 'pane');
+        if (dPillar && z > -9.6) add(0, t - 0.6, z, 5.4, 0.62, dz, 'pane');                            // Heckscheibe
+        if (z < 0.8 && z > -7.6) add(0, t - 0.18, z, wg + 0.06, 0.2, dz, 'clad');                     // schwarzes Dach
+        for (const s of [-1, 1]) add(s * (wg / 2 + 0.02), sh, z, 0.08, 0.14, dz, 'clad');              // Fensterrahmen unten
+      } else {
+        add(0, sh, z, w - 0.7, t - sh, dz, 'skin');                                                     // Haube
+      }
+    }
+  }
+  // ---- Dachreling, Dachspoiler, Haube
+  for (const s of [-1, 1]) add(s * 2.9, top(-3) + 0.05, -3.2, 0.3, 0.22, 8.6, 'clad');
+  add(0, top(-8.6) + 0.05, -8.9, 6.0, 0.22, 1.1, 'clad');
+  for (const s of [-1, 1]) for (let z = 9.0; z > 3.6; z -= 0.6) add(s * 1.6, top(z) + 0.01, z, 0.1, 0.06, 0.7, 'crease');
+  add(0, top(9.4) + 0.03, 9.3, 0.9, 0.08, 0.3, 'chrome');                                               // geflügeltes Emblem
+  add(0, top(9.4) + 0.06, 9.3, 0.3, 0.1, 0.32, 'chrome');
+  // ---- Front: aufrechter Rautengrill mit Chromrahmen, zwei runde Scheinwerfer je Seite, Einlässe, Lippe mit roter Linie
+  add(0, 2.0, FZ + 0.08, 4.0, 2.55, 0.14, 'chrome');
+  add(0, 2.1, FZ + 0.14, 3.7, 2.35, 0.1, 'grille');
+  for (let i = 0; i < 12; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2 === 0)
+    add(-1.65 + i * 0.3, 2.22 + j * 0.28, FZ + 0.2, 0.16, 0.16, 0.04, 'mesh');                          // Rautenmuster
+  add(0, 4.62, FZ - 0.08, 4.1, 0.14, 0.3, 'chrome');                                                    // Abschluss oben
+  const round = (x, y, z, r, key) => { add(x, y - r, z, r * 1.2, r * 2, 0.08, key); add(x, y - r * 0.6, z, r * 2, r * 1.2, 0.08, key); };
+  for (const s of [-1, 1]) {
+    round(s * 3.05, 3.85, surfF(s * 3.5), 0.62, 'chrome');                                              // großer Scheinwerfer: Chromring
+    round(s * 3.05, 3.85, surfF(s * 3.5) + 0.05, 0.5, 'light');
+    round(s * 3.05, 3.85, surfF(s * 3.5) + 0.09, 0.18, 'chrome');                                       // Linse
+    round(s * 2.3, 3.7, surfF(s * 2.6) + 0.02, 0.42, 'chrome');                                         // kleiner Scheinwerfer
+    round(s * 2.3, 3.7, surfF(s * 2.6) + 0.07, 0.32, 'light');
+    add(s * 2.95, 1.45, surfF(s * 3.4) + 0.02, 1.3, 1.0, 0.1, 'grille');                                // seitliche Einlässe
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) if ((i + j) % 2 === 0) add(s * 2.95 - 0.45 + i * 0.3, 1.55 + j * 0.28, surfF(s * 3.4) + 0.08, 0.15, 0.15, 0.04, 'mesh');
+  }
+  add(0, 1.2, FZ + 0.06, 3.6, 0.6, 0.12, 'grille');                                                     // unterer Einlass
+  add(0, 0.9, FZ - 0.1, W - 1.0, 0.3, 0.5, 'clad');                                                     // schwarze Lippe
+  add(0, 1.12, FZ + 0.12, W - 1.6, 0.07, 0.06, 'pin');                                                  // rote Zierlinie
+  // ---- Seite: Luftauslass hinterm Vorderrad, Türfugen, Griffe, Spiegel, schwarzer Schweller mit roter Linie
+  for (const s of [-1, 1]) {
+    add(s * (X + 0.02), 3.7, 3.4, 0.05, 0.45, 0.9, 'clad');
+    for (const z of [3.2, -1.4, -5.6]) add(s * (X + 0.01), 1.6, z, 0.04, shoulder(z) - 1.9, 0.07, 'shut');
+    for (const z of [0.6, -3.9]) add(s * (X + 0.03), 4.5, z, 0.05, 0.16, 0.8, 'chrome');
+    add(s * 4.4, shoulder(2.6) + 0.15, 2.6, 0.7, 0.6, 0.9, 'skin');                                    // Spiegel
+    add(s * 4.0, shoulder(2.6) + 0.05, 2.6, 0.4, 0.15, 0.6, 'clad');
+    add(s * (X + 0.05), 1.0, 0, 0.3, 0.45, FA - RA - 3.9, 'clad');
+    add(s * (X + 0.2), 1.1, 0, 0.04, 0.07, FA - RA - 4.0, 'pin');
+  }
+  add(0, 0.7, 0, 6.6, 0.4, FZ - RZ - 1.6, 'clad');                                                      // Unterboden
+  // ---- Heck: ovale Rückleuchten, Emblem, rote Reflektoren, Diffusor mit vier ovalen Endrohren
+  for (const s of [-1, 1]) {
+    const x = s * 2.55, z = surfR(s * 3.2);
+    add(x, 4.5, z, 1.7, 0.32, 0.1, 'rear'); add(x, 4.4, z + 0.03, 1.2, 0.52, 0.08, 'rear');
+    add(x, 4.58, z - 0.06, 0.9, 0.12, 0.04, 'chrome');                                                  // Leuchtgrafik
+    add(s * 2.75, 2.25, surfR(s * 3.2), 1.0, 0.16, 0.08, 'rear');                                       // Reflektor unten
+    for (const dx of [2.25, 2.95]) { add(s * dx, 1.15, RZ - 0.18, 0.62, 0.36, 0.3, 'chrome'); add(s * dx, 1.2, RZ - 0.35, 0.44, 0.24, 0.05, 'clad'); }
+  }
+  add(0, 4.6, RZ - 0.06, 0.6, 0.35, 0.06, 'chrome');                                                    // Emblem
+  add(0, 1.05, RZ + 0.1, W - 1.2, 0.75, 0.4, 'clad');                                                   // Diffusor
+  for (let k = -2; k <= 2; k++) add(k * 0.5, 1.05, RZ - 0.12, 0.07, 0.65, 0.3, 'clad');
+  add(0, 2.65, RZ - 0.1, 2.0, 0.55, 0.05, 'plate');
+  return m;
+}
+
 const wheels4 = (x, zf, zr = -zf, size = [1.4, 2.6, 2.6]) => ({ size, positions: [[-x, zf], [x, zf], [-x, zr], [x, zr]] });
 const two = (r = 0.9, d = 0.9) => ({ circles: [[0, d], [0, -d]], circleRadius: r });
 
@@ -1075,6 +1181,17 @@ export const GARAGE_CARS = {
       glass: 0x24323e, shut: 0xa9aeb5, drl: 0xffffff, blink: 0xffa02a, skirt: 0x1c1f23, bumper: 0xf3f4f6, rim: 0xe9edf2, tire: 0x18181c },
     model: kullinatorModel(),
     wheels: { ...wheels4(3.95, 6.6, -6.4, [1.7, 3.5, 3.5]), spokes: 9 },
+  },
+
+  barber: {
+    name: 'Barbershop Dienstwagen', tier: 'legendary', desc: 'Edler Luxus-SUV in Oliv und Sand: geländegängig, sehr robust und rammt Verfolger kraftvoll aus dem Weg.',
+    vMax: 27, accel: 20, turnRate: 3.0, grip: 6.3, drag: 0.08, mass: 2.3, hp: 240, ramPower: 1.55, offroad: true,
+    circles: [[0, 1.7], [0, 0], [0, -1.7]], circleRadius: 1.08,
+    palette: { ...BASE_PAL, body: 0x5b6a3a, skin: 0x5b6a3a, tone: 0xcdb98a, crease: 0x4e5c31, pane: 0x1a222b, glass: 0x1a222b,
+      clad: 0x17191c, grille: 0x0f1012, mesh: 0x3a3e44, chrome: 0xd2d7de, shut: 0x3d4727, pin: 0xc4262e,
+      light: 0xf2f6ff, rim: 0x9aa0a8, tire: 0x17171a },
+    model: barberModel(),
+    wheels: { ...wheels4(3.25, 6.0, -6.0, [1.6, 3.4, 3.4]), spokes: 5, slick: true },
   },
 
   toro: {

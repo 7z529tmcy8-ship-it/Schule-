@@ -6,7 +6,7 @@ export const GARAGE_ORDER = [
   'buggy', 'pickup', 'taxi', 'quad', 'tuktuk',
   'rallye', 'sportwagen', 'neon', 'cabrio', 'abschlepp', 'stahlkeil', 'safari', 'rettungswagen', 'schulbus', 'camper', 'hotrod',
   'muscle', 'trophy', 'macho', 'stadtbahn', 'monstertruck', 'feuerwehr', 'schneepflug', 'polizeiklau', 'expedition', 'hovercraft', 'formel',
-  'minipanzer', 'ufo', 'hyper', 'lowrider', 'maibax', 'kullinator', 'toro', 'rakete',
+  'minipanzer', 'ufo', 'hyper', 'lowrider', 'maibax', 'kullinator', 'barber', 'toro', 'rakete',
 ];
 
 // Aus dem Spiel genommene Fahrzeuge: Wer sie besaß, bekommt den Kaufpreis zurück

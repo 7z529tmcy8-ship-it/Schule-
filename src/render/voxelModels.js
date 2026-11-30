@@ -121,7 +121,7 @@ export function buildVehicleMesh(type, { xrayOutline = true } = {}) {
     const merge = model => {
       const parts = [[], [], [], [], [], []];
       for (const [x, y, z, w, h, d, c, rx = 0] of model) {
-        parts[groupOf(c)].push(plain(box(x, y, z, w, h, d, p[c], groupOf(c) !== 3 && groupOf(c) !== 4 && c !== 'skin' && c !== 'pane' && c !== 'clad' && c !== 'matt', rx)));   // Scheiben-Karosserie: ohne Verlauf, sonst Streifen
+        parts[groupOf(c)].push(plain(box(x, y, z, w, h, d, p[c], groupOf(c) !== 3 && groupOf(c) !== 4 && !['skin', 'pane', 'clad', 'matt', 'tone'].includes(c), rx)));   // Scheiben-Karosserie: ohne Verlauf, sonst Streifen
         if (c === 'glass' && Math.min(w, h, d) < 0.5) parts[1].push(...glassGlint([x, y, z, w, h, d], p.glass).map(plain));
       }
       const used = parts.map((list, i) => [i, list]).filter(([, list]) => list.length);

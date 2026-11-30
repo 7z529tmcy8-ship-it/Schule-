@@ -40,6 +40,10 @@ Commit, Push). Erfahrungen:
   Form im Spiel nicht zu erkennen. Scheiben deutlich dunkler, Chromleisten an den Fenstern für Kontrast.
 - Dunkle Felgen mit vielen Speichen: Felgenfarbe nicht zu dunkel (ca. `0x5a5e66`), sonst sieht man die Speichen nicht.
 - Werte an der Seltenheit ausrichten: episch langsamer als die legendären Sportwagen (`toro`: vMax 31).
+- Scheiben-Karosserie: Front- und Heckteile an der **echten Außenfläche** ausrichten (letzte Scheibe + halbe Tiefe,
+  siehe `FZ`/`RZ` in `barberModel()`), nicht an `ZF`/`ZR` – sonst verschwinden Grill und Lichter in der Karosserie.
+- Zweifarbig mit Scheiben: unten `tone`, oben `skin` (beide ohne Verlauf), Trennhöhe als Konstante (`SPLIT`).
+- Runde Teile (Scheinwerfer) als Kreuz aus zwei Quadern (`round()` in `barberModel()`).
 - Bremssättel gehen nicht (Räder drehen als Ganzes) – ehrlich sagen.
 
 ## Abschluss
