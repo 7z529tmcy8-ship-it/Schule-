@@ -445,6 +445,110 @@ function stahlkeilModel() {
   return m;
 }
 
+// MachoMobil: mattschwarzes Sport-Coupé (nach Fotos eines großen deutschen V8-Coupés). ~4,75 m lang, 1,9 m breit, 1,4 m hoch.
+// Lange Haube mit zwei Powerdomes, flach abfallendes Fließheck, ausgestellte Kotflügel, Grill mit senkrechten Streben,
+// schmale eisblaue Scheinwerfer, flache rote Rückleuchten, Diffusor mit vier eckigen Endrohren. Karosserie matt ('matt').
+function machoModel() {
+  const m = [], W = 7.6, X = W / 2, add = (...b) => m.push(b);
+  const ZF = 9.4, ZR = -9.4, FA = 5.9, RA = -5.5, AXY = 1.4, AR = 1.7;
+  const lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
+  const top = z => {
+    if (z > 8.4) return lerp(3.0, 2.6, (z - 8.4) / (ZF - 8.4));                 // Nase
+    if (z > 2.4) return lerp(3.3, 3.0, (z - 2.4) / 6.0);                        // lange Haube, steigt leicht zur Scheibe
+    if (z > -0.4) return lerp(3.3, 5.4, (2.4 - z) / 2.8);                       // flache Frontscheibe
+    if (z > -2.8) return lerp(5.4, 5.25, (-0.4 - z) / 2.4);                     // Dach
+    if (z > -6.8) return lerp(5.25, 3.55, (-2.8 - z) / 4.0);                    // Fließheck (Heckscheibe)
+    if (z > -8.9) return 3.55;                                                  // kurzer Kofferraum
+    return lerp(3.55, 3.2, (-8.9 - z) / 0.5);
+  };
+  const shoulder = z => lerp(3.25, 3.5, (2.4 - z) / 11);                        // Gürtellinie steigt leicht nach hinten
+  const flare = z => Math.max(0, ...[FA, RA].map(c => 1 - Math.abs(z - c) / 2.6)) * 0.4;   // ausgestellte Kotflügel
+  const wid = z => 7.2 + flare(z) - Math.max(0, z - 8.4) * 1.4 - Math.max(0, -8.6 - z) * 1.6;
+  const surfF = x => Math.min(ZF, 8.4 + (7.4 - 2 * Math.abs(x)) / 1.4) + 0.1;   // Vorderfläche bei Querposition x
+  const surfR = x => Math.max(ZR, -8.6 - (7.4 - 2 * Math.abs(x)) / 1.6) - 0.1;
+  const D = 0.45, dz = D * 1.5;
+  for (let z = ZR + D / 2; z < ZF; z += D) {
+    const t = top(z), sh = Math.min(t, shoulder(z)), w = wid(z);
+    // Radläufe: rund (Kreis um die Achse), außen bleibt nur der Teil über dem Bogen
+    let arch = 0;
+    for (const c of [FA, RA]) { const d = Math.abs(z - c); if (d < AR) arch = Math.max(arch, AXY + Math.sqrt(AR * AR - d * d)); }
+    if (arch) {
+      add(0, 0.7, z, 4.4, sh - 0.7, dz, 'matt');
+      const a = Math.min(arch, sh - 0.1);
+      for (const s of [-1, 1]) add(s * (w / 2 - 0.75), a, z, 1.5, sh - a, dz, 'matt');
+      for (const s of [-1, 1]) add(s * (w / 2 - 0.05), a - 0.08, z, 0.12, 0.12, dz, 'clad');            // Radlauf-Kante
+    } else {
+      add(0, 0.7, z, w - 0.7, 0.4, dz, 'matt');                                                          // unten eingezogen
+      add(0, 1.1, z, w, Math.max(0.1, sh - 1.6), dz, 'matt');
+      add(0, sh - 0.5, z, w - 0.5, 0.5, dz, 'matt');                                                     // runde Schulter
+    }
+    if (t > sh + 0.02) {
+      if (z < 2.4 && z > -5.0) {                                                                         // Kabine: Scheiben, Dach in Wagenfarbe
+        const wg = lerp(6.6, 5.5, (t - 3.3) / 2.1);
+        add(0, sh, z, wg, t - sh, dz, 'pane');
+        if (z < 0.3) add(0, t - 0.16, z, wg + 0.04, 0.18, dz, 'matt');
+        for (const s of [-1, 1]) {
+          add(s * (wg / 2 + 0.02), sh, z, 0.08, 0.14, dz, 'chrome');                                    // Fensterleiste unten
+          if (z < 0.3 && z > -4.6) add(s * (wg / 2 + 0.02), t - 0.32, z, 0.08, 0.12, dz, 'chrome');                  // oben
+        }
+      } else if (z <= -5.0) {                                                                            // C-Säule matt, Heckscheibe oben
+        add(0, sh, z, lerp(6.0, 5.4, (-5 - z) / 4), t - sh - 0.1, dz, 'matt');
+        if (z > -6.8) add(0, t - 0.55, z, 4.2, 0.57, dz, 'pane');                   // Heckscheibe (deckt auch die Stufen ab)
+      } else {
+        add(0, sh, z, w - 0.6, t - sh, dz, 'matt');                                                      // Haube
+      }
+    }
+  }
+  // ---- Haube: zwei Powerdomes und Mittelkante
+  for (const s of [-1, 1]) for (let z = 7.8; z > 2.8; z -= 0.6) add(s * 1.25, top(z), z, 1.0, 0.13, 0.7, 'matt');
+  for (let z = 7.8; z > 2.8; z -= 0.6) add(0, top(z) + 0.01, z, 0.12, 0.05, 0.7, 'shut');
+  // ---- Front: Grill mit senkrechten Streben und Stern, eisblaue Scheinwerfer mit Leuchtband, große Lufteinlässe, Lippe
+  add(0, 1.15, ZF + 0.08, 3.4, 1.35, 0.12, 'grille');
+  for (let k = -7; k <= 7; k++) add(k * 0.22, 1.2, ZF + 0.16, 0.07, 1.25, 0.06, 'chrome');
+  add(0, 1.15, ZF + 0.2, 3.5, 0.08, 0.06, 'chrome'); add(0, 2.45, ZF + 0.2, 3.5, 0.08, 0.06, 'chrome');
+  add(0, 1.55, ZF + 0.24, 0.62, 0.62, 0.06, 'badge');                                                    // Stern
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 3; k++) {                                                                        // Scheinwerfer, schräg nach außen
+      const x = s * (2.0 + k * 0.5), y = 2.0 + k * 0.12;
+      add(x, y, surfF(x + s * 0.25), 0.54, 0.5, 0.1, 'clad');
+      add(x, y + 0.06, surfF(x + s * 0.25) + 0.05, 0.5, 0.36, 0.06, k === 2 ? 'drl' : 'light');
+    }
+    add(s * 2.55, 2.55, surfF(s * 2.9) + 0.06, 1.5, 0.1, 0.06, 'drl');                                   // Leuchtband (Augenbraue)
+    add(s * 2.75, 0.75, surfF(s * 3.25) + 0.04, 1.3, 0.75, 0.1, 'intake');                              // seitliche Einlässe
+    add(s * 2.75, 1.08, surfF(s * 3.25) + 0.08, 1.3, 0.06, 0.06, 'clad');                               // Steg darin
+  }
+  add(0, 0.55, ZF + 0.1, 3.0, 0.45, 0.1, 'intake');                                                      // unterer Mitteleinlass
+  add(0, 0.32, ZF - 0.2, W - 1.6, 0.12, 0.7, 'clad');                                                    // Frontlippe
+  add(0, 0.62, ZF + 0.17, 1.9, 0.38, 0.05, 'plate');
+  // ---- Seite: Schweller mit Silberleiste, Türfuge, Türgriff, Spiegel, Emblem am Kotflügel
+  for (const s of [-1, 1]) {
+    add(s * (X - 0.05), 0.6, -0.1, 0.35, 0.35, FA - RA - 3.6, 'clad');
+    add(s * (X + 0.13), 0.82, -0.1, 0.05, 0.08, FA - RA - 3.8, 'chrome');
+    add(s * (X + 0.02), 1.05, 2.5, 0.04, 2.1, 0.07, 'shut');
+    add(s * (X + 0.02), 1.05, -2.6, 0.04, 2.25, 0.07, 'shut');
+    add(s * (X + 0.04), 2.85, -1.6, 0.06, 0.12, 0.6, 'chrome');
+    add(s * 3.3, shoulder(1.8) + 0.32, 1.8, 0.6, 0.1, 0.1, 'clad');                                     // Spiegelarm
+    add(s * 3.75, shoulder(1.8) + 0.22, 1.8, 0.55, 0.4, 0.75, 'matt');                                  // Spiegel
+    add(s * (wid(3.4) / 2 + 0.02), 2.3, 3.4, 0.04, 0.12, 0.7, 'chrome');                                // Emblem am Kotflügel
+  }
+  add(0, 0.3, 0, 6.4, 0.4, ZF - ZR - 1.2, 'clad');                                                       // Unterboden
+  // ---- Heck: flache, breite Rückleuchten, Abrisskante, Stern, Diffusor mit vier eckigen Endrohren
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 4; k++) { const x = s * (1.25 + k * 0.6); add(x, 2.75, surfR(x + s * 0.3), 0.62, 0.32, 0.1, 'rear'); }
+    add(s * (wid(-8.9) / 2 + 0.03), 2.75, -8.6, 0.06, 0.32, 0.9, 'rear');                              // um die Ecke
+    for (const dx of [2.05, 2.75]) {
+      add(s * dx, 0.62, ZR - 0.15, 0.55, 0.36, 0.3, 'chrome');
+      add(s * dx, 0.68, ZR - 0.32, 0.38, 0.22, 0.05, 'clad');                                           // Öffnung
+    }
+  }
+  add(0, 3.6, -8.8, W - 2.0, 0.14, 0.5, 'clad');                                                         // Abrisskante
+  add(0, 3.05, ZR - 0.02, 0.5, 0.5, 0.06, 'badge');                                                      // Stern auf dem Deckel
+  add(0, 0.45, ZR + 0.05, W - 1.4, 0.65, 0.4, 'clad');                                                   // Diffusor
+  for (let k = -2; k <= 2; k++) add(k * 0.55, 0.45, ZR - 0.18, 0.07, 0.6, 0.3, 'clad');
+  add(0, 1.55, ZR - 0.12, 1.9, 0.5, 0.05, 'plate');
+  return m;
+}
+
 const wheels4 = (x, zf, zr = -zf, size = [1.4, 2.6, 2.6]) => ({ size, positions: [[-x, zf], [x, zf], [-x, zr], [x, zr]] });
 const two = (r = 0.9, d = 0.9) => ({ circles: [[0, d], [0, -d]], circleRadius: r });
 
@@ -980,6 +1084,17 @@ export const GARAGE_CARS = {
       shut: 0x4c8f14, badge: 0xd4a72c, drl: 0xffffff, rim: 0x2a2d33, tire: 0x17171b, chrome: 0xb8bec6 },
     model: toroModel(),
     wheels: { ...wheels4(3.15, 5.3, -5.1, [1.5, 2.7, 2.7]), spokes: 5, slick: true },
+  },
+
+  macho: {
+    name: 'MachoMobil', tier: 'epic', desc: 'Mattschwarzes V8-Coupé mit eisblauen Scheinwerfern und Unterbodenlicht: schnell, satt auf der Straße.',
+    vMax: 27, accel: 23, turnRate: 3.2, grip: 6.0, drag: 0.08, mass: 1.4, hp: 125, ...two(0.95, 1.2),
+    palette: { ...BASE_PAL, body: 0x3a3d42, matt: 0x3a3d42, pane: 0x0e141c, glass: 0x0e141c, clad: 0x18191c, shut: 0x24262a,
+      grille: 0x111316, intake: 0x0f1012, chrome: 0xc9ced6, badge: 0xdfe3e8, light: 0x9fe8ff, drl: 0xd2f6ff,
+      rim: 0x5a5e66, tire: 0x17171a },
+    underglow: { size: [11, 21], color: 0x6fdcff },
+    model: machoModel(),
+    wheels: { ...wheels4(3.05, 5.9, -5.5, [1.5, 2.9, 2.9]), spokes: 5, slick: true },
   },
 
   maibax: {
