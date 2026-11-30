@@ -34,6 +34,7 @@ Dateien: `src/entities/garageCars.js` (Modelle + Werte), `src/meta/garage.js` (`
   (ggf. schräge) Leisten, nicht als Treppe aus Klötzchen.
 - **Farbschlüssel**: neue Schlüssel in der Palette anlegen; Material-Gruppe in `GROUP` in `voxelModels.js` eintragen
   (0 matt, 1 Glas, 2 Chrom, 3 leuchtend, 4 Rücklicht, sonst Lack).
+- Mehr als zwei Achsen / Allradlenkung: `wheels.positions` mit 4. Wert je Rad = Lenkanteil (1 voll, negativ = gegenläufig), siehe `goldstunde`.
 - Optionen am Fahrzeugtyp: `meshScale`, `articulated: { joint }`, `wheels.spokes`, `wheels.slick`, `wheels.steerFrom`,
   `offroad`, `ramPower`, `coinMul`, `magnet`, `hydraulic`, `underglow`.
 - Gratis-Zweifarblackierungen für Besitzer: `SCHEMES` in `src/meta/garage.js`.

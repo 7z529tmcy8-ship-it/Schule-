@@ -894,66 +894,110 @@ function avantiModel() {
   return m;
 }
 
-// Goldene Stunde (mythisch, nur als Belohnung für 1 Stunde Spielzeit): futuristischer Hypercar-Keil in Gold-Chrom.
-// Flache Nase, Kanzel-Kabine aus dunklem Glas, Leuchtlinien in Pink und Cyan rundum, Finnen hinten, Unterbodenlicht.
+// Goldene Stunde (mythisch, nur als Belohnung für 1 Stunde Spielzeit): silberner Sechsrad-Geländewagen
+// (nach Fotos eines Luxus-Geländewagens mit drei Achsen). ~5,9 m lang, 2,1 m breit (mit Verbreiterungen 2,4 m), 2,25 m hoch.
+// Kastenform aus glatten Flächen: senkrechter Grill mit Querstreben, runde Scheinwerfer, Blinker auf den Kotflügeln,
+// Dachblende mit Lichtleiste, kurze Kabine mit 4 Türen, lange Ladefläche mit Chrom-Überrollbügel, riesige Räder unter
+// eckigen schwarzen Radlauf-Verbreiterungen, Chrom-Trittbretter, Chrom-Rohr hinten.
 function goldModel() {
-  const m = [], W = 7.8, X = W / 2, add = (...b) => m.push(b);
-  const ZF = 9.8, ZR = -9.4, FA = 5.6, RA = -5.6, AXY = 1.4, AR = 1.7, BOT = 0.6, TH = 0.3;
-  const lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
-  const along = (pts, z) => {
-    if (z >= pts[0][0]) return pts[0][1];
-    for (let k = 1; k < pts.length; k++) if (z >= pts[k][0]) { const [za, ya] = pts[k - 1], [zb, yb] = pts[k]; return lerp(yb, ya, (z - zb) / (za - zb)); }
-    return pts[pts.length - 1][1];
-  };
-  const plate = (x, w, za, ya, zb, yb, key, th = TH) => {
-    const len = Math.hypot(za - zb, ya - yb), ang = Math.atan2(yb - ya, za - zb);
-    add(x, (ya + yb) / 2 - th, (za + zb) / 2, w, th, len + 0.12, key, ang);
-  };
-  const plates = (pts, x, w, key, th) => { for (let k = 0; k < pts.length - 1; k++) plate(x, w, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], key, th); };
-  // Keil: ganz flache Nase → gerade Haube → Kanzel → lange, gerade abfallende Heckfläche
-  const NOSE = [[ZF, 1.35], [3.2, 2.8]];
-  const CANOPY = [[3.2, 2.8], [0.2, 4.35], [-2.0, 4.4], [-5.2, 3.3]];
-  const TAIL = [[-5.2, 3.3], [-9.1, 2.85]];
-  const CENTER = [...NOSE, ...CANOPY.slice(1), ...TAIL.slice(1), [ZR, 2.5]];
-  const cap = z => along(CENTER, z) - TH;
-  const wid = z => W - Math.max(0, z - 7.5) * 0.9 - Math.max(0, -8.6 - z) * 1.2;
-  const D = 0.45, dz = D * 1.5;
-  const z0 = ZR + D / 2, FZ = z0 + Math.ceil((ZF - z0) / D - 1) * D + dz / 2, RZ = z0 - dz / 2;
-  for (let z = z0; z < ZF; z += D) {
-    const c = cap(z), w = wid(z), body = Math.min(c, 2.75);
-    let arch = 0;
-    for (const a of [FA, RA]) { const d = Math.abs(z - a); if (d < AR) arch = Math.max(arch, AXY + Math.sqrt(AR * AR - d * d)); }
-    if (arch) {
-      add(0, BOT, z, 4.4, body - BOT, dz, 'gold');
-      const a = Math.min(arch, body - 0.1);
-      for (const s of [-1, 1]) add(s * (w / 2 - 0.85), a, z, 1.7, body - a, dz, 'gold');
-      const pod = AXY + 1.35 + 0.33 * (1 - Math.abs(z - (z > 0 ? FA : RA)) / (AR + 0.2)) - TH;      // Kotflügel unter der glatten Wölbungs-Platte
-      if (pod > body) for (const s of [-1, 1]) add(s * (w / 2 - 0.9), body - 0.05, z, 1.8, pod - body + 0.05, dz, 'gold');
-    } else {
-      add(0, BOT, z, w - 0.8, 0.4, dz, 'carbon');
-      add(0, BOT + 0.4, z, w, Math.max(0.1, body - BOT - 0.4), dz, 'gold');
-    }
-    if (c > body + 0.02 && z < 3.2 && z > -5.2) add(0, body, z, lerp(5.6, 4.2, (c - 2.8) / 1.6), c - body, dz, 'pane');   // Kanzel
-  }
-  plates(NOSE, 0, W - 0.8, 'gold'); plates(TAIL, 0, W - 1.0, 'gold');
-  for (const c of [FA, RA]) for (const s of [-1, 1])                                                   // glatte Kotflügel-Wölbung
-    plates([[c + AR + 0.2, AXY + 1.35], [c, AXY + 1.68], [c - AR - 0.2, AXY + 1.35]], s * (wid(c) / 2 - 0.9), 1.95, 'gold');
-  for (let k = 0; k < CANOPY.length - 1; k++) {
-    const [za, ya] = CANOPY[k], [zb, yb] = CANOPY[k + 1];
-    plate(0, lerp(5.6, 4.2, ((ya + yb) / 2 - 2.8) / 1.6), za, ya, zb, yb, 'pane');
-  }
+  const m = [], add = (...b) => m.push(b);
+  const W = 8.0, X = W / 2, ZF = 11.7, ZR = -11.7, FA = 6.3, MA = -5.3, RA = -9.5, WR = 2.0;
+  const BOT = 3.4, BELT = 6.3, ROOF = 8.9, CAB_F = 3.6, CAB_R = -3.7;
+  // ---- Fahrgestell und Karosserie (Kasten)
+  add(0, 2.2, -1.5, 5.4, 1.2, 20, 'chassis');                                                      // Leiterrahmen, Achsen sichtbar
+  add(0, BOT, (ZF + CAB_R) / 2 + 0.0, W, BELT - BOT, ZF - CAB_R, 'skin');                           // Vorderwagen + Kabine bis zur Gürtellinie
+  add(0, BELT, (4.0 + ZF - 0.3) / 2, W - 0.3, 0.25, ZF - 0.3 - 4.0, 'skin');                       // flache Haube
+  add(0, BELT + 0.2, 8.0, 3.2, 0.35, 5.0, 'skin');                                                // Haubenwölbung
+  for (const s of [-1, 1]) add(s * 1.0, BELT + 0.3, 9.6, 0.9, 0.12, 1.2, 'clad');                  // Lufteinlässe auf der Haube
+  // Kabine
+  add(0, BELT, (CAB_F + CAB_R) / 2 - 0.2, W - 0.4, ROOF - BELT, CAB_F - CAB_R - 0.4, 'skin');
+  add(0, ROOF, (CAB_F + CAB_R) / 2 - 0.2, W - 0.2, 0.3, CAB_F - CAB_R, 'skin');                    // Dach
+  add(0, ROOF - 0.15, CAB_F + 0.4, W - 0.2, 0.55, 1.2, 'clad');                                    // Dachblende über der Frontscheibe
+  add(0, ROOF + 0.05, CAB_F + 1.02, 2.4, 0.18, 0.05, 'drl');                                       // Lichtleiste
+  add(0, BELT + 0.15, CAB_F + 0.05, W - 1.4, ROOF - BELT - 0.5, 0.3, 'pane', 0.08);               // fast senkrechte Frontscheibe
+  for (const s of [-1, 1]) add(s * (X - 0.45), BELT, CAB_F + 0.1, 0.5, ROOF - BELT, 0.4, 'skin');  // A-Säulen
+  // Seitenfenster (vorn, hinten, kleines drittes), Säulen in Wagenfarbe
   for (const s of [-1, 1]) {
-    plates([[ZF - 0.2, 1.55], [3.2, 2.95], [-5.2, 3.0], [-9.1, 2.95]], s * (X - 0.15), 0.12, 'neon', 0.1);   // Leuchtlinie oben (Cyan)
-    add(s * (X + 0.02), 1.3, 0, 0.06, 0.12, 13.5, 'neon2');                                                  // Leuchtlinie unten (Pink)
-    add(s * 2.4, 2.75, -8.2, 0.25, 1.6, 1.6, 'gold');                                                       // Heckfinnen
-    add(s * 2.4, 4.3, -8.4, 0.27, 0.08, 1.4, 'neon2');
+    for (const [z0, z1] of [[3.2, 0.4], [0.0, -2.4], [-2.8, -3.5]]) add(s * (X - 0.18), BELT + 0.35, (z0 + z1) / 2, 0.06, ROOF - BELT - 0.75, z0 - z1, 'pane');
+    add(s * (X + 0.02), 5.05, 3.0, 0.06, 0.32, 15.2, 'clad');                                       // schwarze Zierleiste
+    for (const z of [3.6, 0.2, -2.6]) add(s * (X + 0.02), BOT + 0.3, z, 0.04, ROOF - BOT - 0.6, 0.07, 'shut');   // Türfugen
+    for (const z of [1.2, -1.6]) add(s * (X + 0.04), 5.6, z, 0.05, 0.15, 0.7, 'chrome');             // Türgriffe
+    add(s * (X + 0.5), BELT + 0.6, 3.3, 0.6, 0.6, 0.9, 'clad');                                     // Spiegel
+    add(s * (X + 0.7), 3.0, (FA - 2.6 + MA + 2.6) / 2, 1.0, 0.18, FA - MA - 5.6, 'chrome');         // Trittbrett
+    add(s * (X - 0.4), BELT + 0.02, 10.6, 0.5, 0.25, 0.6, 'blink');                                 // Blinker oben auf dem Kotflügel
   }
-  add(0, 1.05, FZ + 0.05, W - 1.2, 0.12, 0.08, 'neon');                                                      // Lichtband vorn
-  add(0, 0.7, FZ - 0.1, W - 1.0, 0.25, 0.4, 'carbon');                                                       // Splitter
-  add(0, 2.2, RZ - 0.05, W - 1.6, 0.16, 0.08, 'neon2');                                                      // Lichtband hinten
-  add(0, 0.7, RZ + 0.1, W - 1.4, 0.8, 0.4, 'carbon');
-  for (let k = -3; k <= 3; k++) add(k * 0.55, 0.7, RZ - 0.12, 0.07, 0.75, 0.3, 'carbon');
-  add(0, 4.45, -1.0, 0.5, 0.1, 2.0, 'neon2');                                                                  // Leuchtstreifen auf dem Dach
+  // ---- Ladefläche mit Bordwänden und Chrom-Überrollbügel
+  const BZ0 = CAB_R - 0.1, BZ1 = ZR + 0.2;
+  add(0, BOT, (BZ0 + BZ1) / 2, W, 1.5, BZ0 - BZ1, 'skin');                                         // Boden/Unterbau
+  for (const s of [-1, 1]) add(s * (X - 0.2), BOT + 1.5, (BZ0 + BZ1) / 2, 0.4, BELT - BOT - 1.5, BZ0 - BZ1, 'skin');   // Bordwände
+  add(0, BOT + 1.5, BZ1 + 0.2, W, BELT - BOT - 1.5, 0.4, 'skin');                                  // Heckklappe
+  add(0, BOT + 1.5, (BZ0 + BZ1) / 2, W - 0.8, 0.1, BZ0 - BZ1 - 0.4, 'bed');                         // Ladeboden
+  for (const s of [-1, 1]) {
+    add(s * (X - 0.5), BELT, -4.2, 0.3, ROOF - BELT + 0.1, 0.3, 'chrome');                            // senkrechte Bügelstütze an der Kabine
+    const len = Math.hypot(5.6, ROOF - BELT), ang = Math.atan2(ROOF - BELT, 5.6);
+    add(s * (X - 0.5), (ROOF + BELT) / 2 - 0.15, -4.2 - 2.8, 0.3, 0.3, len, 'chrome', -ang);          // schräg nach hinten unten
+  }
+  add(0, ROOF - 0.2, -4.2, W - 1.0, 0.3, 0.3, 'chrome');                                            // Querrohr oben
+  // ---- Radlauf-Verbreiterungen (eckig, schwarz): oben gerade, vorn/hinten schräg
+  for (const [c, len] of [[FA, 5.4], [(MA + RA) / 2, MA - RA + 5.4]]) for (const s of [-1, 1]) {       // vorn eine, hinten eine lange über beide Räder
+    const x = s * (X + 0.45), top = WR * 2 + 0.55;
+    add(x, top, c, 1.0, 0.35, Math.abs(len) - 2.4, 'clad');
+    for (const d of [-1, 1]) add(x, top - 1.05, c + d * (Math.abs(len) / 2 - 0.75), 1.0, 0.35, 2.4, 'clad', d * 0.75);
+  }
+  // ---- Front: Grill mit Querstreben, runde Scheinwerfer, Stoßfänger mit Chrombügeln, Unterfahrschutz
+  add(0, 4.3, ZF + 0.05, 3.9, 1.9, 0.12, 'chrome');
+  add(0, 4.45, ZF + 0.1, 3.6, 1.6, 0.1, 'grille');
+  for (let k = 0; k < 5; k++) add(0, 4.6 + k * 0.32, ZF + 0.16, 3.6, 0.07, 0.05, 'chrome');
+  add(0, 5.1, ZF + 0.2, 0.7, 0.7, 0.05, 'badge');                                                    // Emblem (schlicht)
+  for (const s of [-1, 1]) {
+    add(s * 2.95, 4.65, ZF + 0.05, 1.2, 1.2, 0.12, 'chrome'); add(s * 2.95, 4.5, ZF + 0.05, 0.9, 1.5, 0.12, 'chrome');   // runder Scheinwerfer: Ring
+    add(s * 2.95, 4.75, ZF + 0.1, 0.95, 1.0, 0.08, 'light'); add(s * 2.95, 4.62, ZF + 0.1, 0.72, 1.26, 0.08, 'light');
+    add(s * 2.95, 4.2, ZF + 0.12, 1.0, 0.12, 0.05, 'drl');                                         // Tagfahrlicht darunter
+    add(s * 1.6, 2.7, ZF + 0.45, 0.3, 1.5, 0.3, 'chrome');                                         // Chrombügel
+  }
+  add(0, 2.85, ZF + 0.25, W + 0.4, 1.2, 0.6, 'clad');                                                // Stoßfänger
+  add(0, 2.3, ZF + 0.1, W - 1.6, 0.45, 0.9, 'chrome', -0.3);                                         // Unterfahrschutz
+  // ---- Heck: eckige rote Leuchten oben an der Klappe, Emblem, Nummernschild, Chrom-Rohr als Stoßstange
+  // ---- Details: Front
+  for (let i = 0; i < 9; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) add(-1.6 + i * 0.4, 4.55 + j * 0.38, ZF + 0.14, 0.2, 0.18, 0.03, 'mesh');   // Gitter hinter den Streben
+  for (const s of [-1, 1]) {
+    add(s * 2.95, 4.95, ZF + 0.15, 0.4, 0.4, 0.05, 'lens');                                            // Linse im Scheinwerfer
+    add(s * 2.7, 2.95, ZF + 0.58, 0.6, 0.4, 0.05, 'fog');                                              // Nebelscheinwerfer
+    add(s * 3.5, 2.5, ZF + 0.5, 0.3, 0.3, 0.4, 'spring');                                              // Abschlepphaken (rot)
+    for (let k = 0; k < 3; k++) add(s * (1.2 + k * 0.5), 2.95, ZF + 0.57, 0.3, 0.5, 0.04, 'mesh');      // Einlässe im Stoßfänger
+  }
+  for (const s of [-1, 1]) { const len = 1.8; add(s * 1.1, BELT + 0.35, CAB_F + 0.35, len, 0.08, 0.08, 'clad'); }   // Scheibenwischer
+  add(2.6, BELT + 0.25, CAB_F + 0.6, 0.06, 2.2, 0.06, 'clad');                                         // Antenne
+  // ---- Details: Seite
+  for (const s of [-1, 1]) {
+    for (const z of [3.5, 0.1]) for (const y of [4.1, 7.6]) add(s * (X + 0.06), y, z, 0.12, 0.45, 0.35, 'clad');   // außenliegende Türscharniere
+    for (const [z0, z1] of [[3.2, 0.4], [0.0, -2.4], [-2.8, -3.5]]) {                                // Gummirahmen der Fenster
+      add(s * (X - 0.14), BELT + 0.3, (z0 + z1) / 2, 0.06, 0.08, z0 - z1 + 0.1, 'clad');
+      add(s * (X - 0.14), ROOF - 0.42, (z0 + z1) / 2, 0.06, 0.08, z0 - z1 + 0.1, 'clad');
+    }
+    add(s * (X + 0.03), 5.9, 5.0, 0.04, 0.18, 0.9, 'chrome');                                          // Emblem am Kotflügel
+    add(s * (X + 0.03), 4.3, 4.6, 0.04, 0.4, 0.9, 'clad');                                              // Lüftungsschlitz
+    add(s * (X + 0.55), 2.5, MA + 2.6, 0.4, 0.4, 1.2, 'chrome');                                       // Seitenauspuff vor dem Mittelrad
+    add(s * (X + 0.55), 2.55, MA + 3.25, 0.3, 0.3, 0.05, 'clad');
+    add(s * (X + 0.7), 3.2, (FA - 2.6 + MA + 2.6) / 2, 1.05, 0.06, FA - MA - 5.8, 'clad');            // Trittfläche (Riffelstreifen)
+  }
+  // ---- Details: Fahrwerk (Achsen, Differenziale, rote Federbeine)
+  for (const z of [FA, MA, RA]) {
+    add(0, 1.85, z, 7.2, 0.4, 0.4, 'chassis');
+    add(0, 1.55, z, 1.2, 0.9, 1.0, 'chassis');
+    for (const s of [-1, 1]) add(s * 2.9, 2.2, z + 0.9, 0.35, 1.7, 0.35, 'spring');
+  }
+  // ---- Details: Ladefläche und Heck
+  for (const s of [-1, 1]) add(s * (X - 0.2), BELT - 0.05, (BZ0 + BZ1) / 2, 0.5, 0.12, BZ0 - BZ1, 'clad');   // Kantenschutz der Bordwände
+  add(0, ROOF - 1.4, -4.2, W - 1.0, 0.25, 0.25, 'chrome');                                           // zweites Querrohr am Bügel
+  add(0, BELT - 0.45, ZR + 0.08, 1.1, 0.2, 0.05, 'clad');                                            // Griff der Heckklappe
+  for (const s of [-1, 1]) add(s * 3.3, 3.55, ZR + 0.08, 0.7, 0.18, 0.05, 'spring');                 // Reflektoren
+  add(0, 2.65, ZR - 0.5, 0.5, 0.4, 0.6, 'chassis');                                                  // Anhängerkupplung
+  for (const s of [-1, 1]) { add(s * 3.2, 5.3, ZR + 0.12, 1.0, 0.55, 0.1, 'rear'); add(s * 3.2, 5.4, ZR + 0.08, 0.6, 0.3, 0.05, 'chrome'); }
+  add(0, 5.0, ZR + 0.12, 1.6, 0.25, 0.05, 'chrome');
+  add(0, 4.1, ZR + 0.12, 2.0, 0.55, 0.05, 'plate');
+  add(0, 3.0, ZR - 0.35, W + 0.2, 0.5, 0.5, 'chrome');                                                // Rohr-Stoßstange
+  add(0, 3.3, ZR + 0.1, W - 0.4, 0.4, 0.3, 'clad');
   return m;
 }
 
@@ -1497,13 +1541,15 @@ export const GARAGE_CARS = {
   },
 
   goldstunde: {
-    name: 'Goldene Stunde', tier: 'mythic', desc: 'Belohnung für eine Stunde Blockjagd: Hypercar in Gold-Chrom mit Leuchtlinien – das schnellste Auto im Spiel, zieht Münzen an und bringt +25 % Münzen.',
-    vMax: 32, accel: 30, turnRate: 3.8, grip: 6.8, drag: 0.08, mass: 1.1, hp: 140, magnet: 4, coinMul: 1.25, ...two(0.95, 1.15),
-    palette: { ...BASE_PAL, body: 0xe8b23a, gold: 0xe8b23a, carbon: 0x16171b, pane: 0x1a1030, glass: 0x1a1030, neon: 0x3ef0ff, neon2: 0xff3dbb,
-      rim: 0xe8b23a, tire: 0x141416 },
-    underglow: { size: [11, 20], color: 0xff3dbb },
+    name: 'Goldene Stunde', tier: 'mythic', desc: 'Belohnung für eine Stunde Blockjagd: silberner Sechsrad-Geländewagen – riesige Räder, unaufhaltsam im Gelände, rammt alles weg, zieht Münzen an und bringt +25 % Münzen.',
+    vMax: 29, accel: 24, turnRate: 3.4, grip: 7.0, drag: 0.08, mass: 2.8, hp: 320, ramPower: 1.9, offroad: true, magnet: 4, coinMul: 1.25,   // 3-Achs-Lenkung: wendiger
+    circles: [[0, 2.3], [0, 0.8], [0, -0.8], [0, -2.3]], circleRadius: 1.2,
+    palette: { ...BASE_PAL, body: 0xc9cdd3, skin: 0xc9cdd3, chassis: 0x1c1d20, clad: 0x1a1b1e, pane: 0x1c2530, glass: 0x1c2530,
+      grille: 0x15171a, chrome: 0xe4e8ee, badge: 0xf2f4f6, shut: 0x8d9198, bed: 0x2a2b2e, blink: 0xffa02a, drl: 0xf4f8ff,
+      light: 0xf4f8ff, rim: 0x3a3a3f, tire: 0x18181b, spring: 0xc0262e, mesh: 0x3a3e44, lens: 0xaab4c0, fog: 0xfff3c8 },
     model: goldModel(),
-    wheels: { ...wheels4(3.15, 5.6, -5.6, [1.5, 2.8, 2.8]), spokes: 5, slick: true },
+    // Lenkung an allen drei Achsen: vorn voll, Mitte und hinten gegenläufig (kleinerer Wendekreis)
+    wheels: { size: [1.8, 4.0, 4.0], spokes: 6, positions: [[-4.1, 6.3, 1, 1], [4.1, 6.3, 1, 1], [-4.1, -5.3, 1, -0.45], [4.1, -5.3, 1, -0.45], [-4.1, -9.5, 1, -0.8], [4.1, -9.5, 1, -0.8]] },
   },
 
   avanti: {

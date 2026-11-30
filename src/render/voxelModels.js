@@ -183,7 +183,8 @@ export function buildVehicleMesh(type, { xrayOutline = true } = {}) {
   const wh = type.wheels.size[1];
   const wheelGeo = geos.wheel;
   const J = type.articulated?.joint;
-  const wheels = type.wheels.positions.map(([x, z, scale = 1]) => {
+  // 4. Wert je Rad (optional): Lenkanteil (1 = lenkt voll, negativ = lenkt gegen, z. B. hintere Achsen beim Sechsrad)
+  const wheels = type.wheels.positions.map(([x, z, scale = 1, steerK]) => {
     const pivot = new THREE.Group();                 // lenkt (Drehung um y)
     const onTrailer = trailer && z < J;
     pivot.position.set(x * UNIT, (wh / 2) * scale * UNIT, (onTrailer ? z - J : z) * UNIT);
@@ -193,7 +194,7 @@ export function buildVehicleMesh(type, { xrayOutline = true } = {}) {
     wheel.renderOrder = 2;
     pivot.add(wheel);
     (onTrailer ? trailer : group).add(pivot);
-    return { pivot, wheel, front: z > (type.wheels.steerFrom ?? 0) };
+    return { pivot, wheel, steerK: steerK ?? (z > (type.wheels.steerFrom ?? 0) ? 1 : 0) };
   });
 
   // Weicher Kontaktschatten unter dem Auto (macht es "schwerer" und verbindet es mit dem Boden)
@@ -257,7 +258,7 @@ export function syncVehicleMesh(mesh, v, alpha) {
     mesh.trailer.rotation.y += (want - mesh.trailer.rotation.y) * 0.12;
   }
   for (const w of mesh.wheels) {
-    if (w.front) w.pivot.rotation.y = -v.steer * 0.45;
+    if (w.steerK) w.pivot.rotation.y = -v.steer * 0.45 * w.steerK;
     w.wheel.rotation.x = v.wheelSpin;
   }
 
