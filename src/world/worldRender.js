@@ -130,6 +130,21 @@ function buildGround(c) {
       }
       const x0 = ox + i * TILE, z0 = oz + j * TILE;
       q.quad(x0, z0, x0 + TILE, z0 + TILE, 0, color);
+      if (c.gravel?.[k]) {                         // Kiesweg: helles Grau-Beige mit Körnung
+        const col = parity ? 0xd9cfbc : 0xd3c8b3;
+        q.quad(x0, z0, x0 + TILE, z0 + TILE, 0.005, col);
+        for (let n = 0; n < 5; n++) { const gx2 = x0 + ((i * 7 + n * 13) % 9) * 0.42 + 0.2, gz2 = z0 + ((j * 5 + n * 11) % 9) * 0.42 + 0.2; q.quad(gx2, gz2, gx2 + 0.22, gz2 + 0.22, 0.01, n % 2 ? 0xbfb39c : 0xece4d4); }
+        continue;
+      }
+      if (c.pool?.[k]) {                           // Lagunen-Pool: Steinrand nur dort, wo kein Pool angrenzt
+        const nb = (di, dj) => { const a2 = i + di, b2 = j + dj; return a2 >= 0 && b2 >= 0 && a2 < CHUNK && b2 < CHUNK && c.pool[b2 * CHUNK + a2]; };
+        q.quad(x0, z0, x0 + TILE, z0 + TILE, 0.005, 0xefe6d2);
+        const l = nb(-1, 0) ? 0 : 0.6, r = nb(1, 0) ? 0 : 0.6, s0 = nb(0, -1) ? 0 : 0.6, n0 = nb(0, 1) ? 0 : 0.6;
+        q.quad(x0 + l, z0 + s0, x0 + TILE - r, z0 + TILE - n0, 0.012, 0x8ee9ea);                       // flacher Rand (hell)
+        q.quad(x0 + l + 0.5 * !!l, z0 + s0 + 0.5 * !!s0, x0 + TILE - r - 0.5 * !!r, z0 + TILE - n0 - 0.5 * !!n0, 0.016, 0x3fcfdc);   // tieferes Wasser
+        if ((i + j) % 2) q.quad(x0 + 1.0, z0 + 1.8, x0 + 2.6, z0 + 2.0, 0.02, 0xd8fbfa);               // Glanz
+        continue;
+      }
       if (type === T.WATER) {
         // dezenter Wellen-Glanz (kein heller Uferrand)
         if ((i * 7 + j * 3) % 4 === 0) q.quad(x0 + 0.8, z0 + 1.6, x0 + 2.6, z0 + 1.85, 0.02, shade(color, 1.35));
@@ -839,19 +854,64 @@ function hotel(q, b) {
 }
 
 // Villa am Hang: zwei versetzte weiße Kuben mit großen Glasfronten, Terrasse mit Infinity-Pool
-function hillvilla(q, b) {
-  // Glasfronten und Pool zeigen nach Süden, zum Meer (und zur Kamera)
-  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
-  const w = b.w - 1.6, d = b.d - 1.6;
-  q.box(cx, 0, cz, w, 0.6, d, 0xd8cfbd);                                                 // Terrasse
-  q.box(cx - w * 0.12, 0.6, cz - d * 0.1, w * 0.7, 3.0, d * 0.55, b.color);              // unterer Kubus
-  q.box(cx - w * 0.12, 0.9, cz - d * 0.1 - d * 0.275 - 0.03, w * 0.6, 2.2, 0.06, 0x2f4a5c);   // Glasfront
-  q.box(cx + w * 0.1, 3.6, cz + d * 0.08, w * 0.62, 2.8, d * 0.5, b.color);              // oberer Kubus, versetzt
-  q.box(cx + w * 0.1, 3.9, cz + d * 0.08 - d * 0.25 - 0.03, w * 0.52, 2.0, 0.06, 0x2f4a5c);
-  q.box(cx + w * 0.1, 6.4, cz + d * 0.08, w * 0.7, 0.25, d * 0.6, shade(b.color, 0.94));  // Dachüberstand
-  q.box(cx + w * 0.22, 0.6, cz - d * 0.38, w * 0.5, 0.1, d * 0.18, 0x3ec6dc);            // Pool vor dem Haus
-  q.box(cx + w * 0.22, 0.6, cz - d * 0.48, w * 0.52, 0.35, 0.12, 0xf2eee4);              // Poolkante
-  for (const sx of [-1, 1]) q.box(cx + sx * w * 0.45, 0.6, cz - d * 0.42, 0.5, 2.6, 0.5, 0x2c5a34);   // Zypressen am Pool
+// Mediterrane Villa: warme Kalkwände, Terrakotta-Walmdächer, Arkadengang mit Rundbögen zum Pool, Eckturm,
+// Holzläden und eine Pergola mit Wein. Vorderseite = Süden (zum Pool und Meer).
+function medvilla(q, b) {
+  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2, w = b.w - 1.0, d = b.d - 1.0, H = 3.6;
+  const fz = cz - d / 2, wood = 0x7a4a2a, tile = [0xc0583a, 0xb44f33, 0xca6342];
+  q.box(cx, 0, cz, w + 0.3, 0.4, d + 0.3, 0xcbb894);                                    // Natursteinsockel
+  q.box(cx, 0.4, cz + 1.0, w, H, d - 2.0, b.color);                                       // Erdgeschoss (hinter dem Arkadengang)
+  // Arkadengang: Säulen, Bögen (gestuft), schattige Laube dahinter
+  q.box(cx, 0.4, fz + 1.0, w - 0.4, H - 0.2, 0.1, 0x6a5a48);
+  const n = 5;
+  for (let k = 0; k <= n; k++) q.box(cx - w / 2 + 0.3 + k * (w - 0.6) / n, 0.4, fz + 0.25, 0.45, H - 0.6, 0.45, b.color);
+  for (let k = 0; k < n; k++) {
+    const ax = cx - w / 2 + 0.3 + (k + 0.5) * (w - 0.6) / n, aw = (w - 0.6) / n - 0.45;
+    q.box(ax, H - 0.55, fz + 0.25, aw, 0.25, 0.45, b.color); q.box(ax, H - 0.75, fz + 0.25, aw * 0.6, 0.2, 0.45, b.color);   // Bogen
+  }
+  q.box(cx, H - 0.2, fz + 0.9, w + 0.1, 0.5, 1.8, b.color);                               // Decke über dem Gang
+  // Obergeschoss, etwas schmaler, mit Fenstern und Holzläden
+  q.box(cx - w * 0.08, H + 0.3, cz + 0.6, w * 0.72, 3.0, d - 1.2, b.color);
+  for (let k = -1; k <= 1; k++) {
+    const wx = cx - w * 0.08 + k * w * 0.22, wz = cz + 0.6 - (d - 1.2) / 2 - 0.03;
+    q.box(wx, H + 1.1, wz, 0.9, 1.3, 0.06, 0x2f3d4a);
+    for (const sx of [-1, 1]) q.box(wx + sx * 0.62, H + 1.1, wz - 0.02, 0.3, 1.3, 0.06, wood);
+  }
+  // Terrakotta-Walmdächer
+  for (let k = 0; k < 3; k++) q.box(cx - w * 0.08, H + 3.3 + k * 0.45, cz + 0.6, w * 0.72 + 0.8 - k * w * 0.24, 0.45, d - 0.4 - k * (d - 1.2) / 3, tile[k]);
+  // Eckturm mit eigenem Dach
+  const tx = cx + w / 2 - 1.3, tz = cz + d / 2 - 1.3;
+  q.box(tx, 0.4, tz, 2.4, H + 4.2, 2.4, shade(b.color, 0.97));
+  q.box(tx, H + 2.6, tz - 1.23, 0.7, 1.0, 0.06, 0x2f3d4a);
+  for (let k = 0; k < 3; k++) q.box(tx, H + 4.6 + k * 0.4, tz, 3.0 - k * 0.9, 0.4, 3.0 - k * 0.9, tile[k]);
+  // Pergola mit Wein an der Seite
+  const px = cx - w / 2 - 0.2;
+  for (const dz of [-1.6, 1.0]) q.box(px, 0.4, cz + dz, 0.2, 2.6, 0.2, wood);
+  q.box(px + 0.6, 2.9, cz - 0.3, 1.6, 0.15, 3.2, wood); q.box(px + 0.6, 3.05, cz - 0.3, 1.5, 0.3, 3.0, 0x5a9a3c);
+  q.box(cx + w * 0.3, H + 3.4, cz + d * 0.35, 0.6, 1.4, 0.6, b.color);                    // Schornstein
+}
+
+// Moderne Villa: weiße Kuben, große Glasfront zum Pool, auskragendes Obergeschoss mit Holzverkleidung,
+// Flachdächer mit dünner Kante, Glasbrüstung auf der Dachterrasse
+function modvilla(q, b) {
+  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2, w = b.w - 1.0, d = b.d - 1.0;
+  const fz = cz - d / 2, dir = b.side ? -1 : 1, glass = 0x2c4558, wood = 0x9a6a40;
+  q.box(cx, 0, cz, w + 0.3, 0.3, d + 0.3, 0xe2dccf);                                     // heller Sockel
+  q.box(cx, 0.3, cz + 0.4, w, 3.2, d - 0.8, b.color);                                     // Erdgeschoss
+  q.box(cx - dir * w * 0.1, 0.5, fz + 0.38, w * 0.72, 2.8, 0.06, glass);                  // Glasfront
+  for (let k = 0; k < 5; k++) q.box(cx - dir * w * 0.1 - w * 0.36 + k * w * 0.18, 0.5, fz + 0.36, 0.08, 2.8, 0.08, 0xd8dde4);   // Rahmen
+  // Obergeschoss: kragt zum Pool hin aus, Holzband, Glas
+  const ux = cx + dir * w * 0.12;
+  q.box(ux, 3.5, cz - 0.3, w * 0.7, 2.9, d + 0.2, b.color);
+  q.box(ux, 3.5, cz - 0.3 - (d + 0.2) / 2 - 0.03, w * 0.7, 0.5, 0.06, wood);
+  q.box(ux, 4.1, cz - 0.3 - (d + 0.2) / 2 - 0.03, w * 0.6, 2.0, 0.06, glass);
+  q.box(ux + dir * w * 0.36, 3.5, cz - 0.3, 0.06, 2.9, d * 0.8, wood);                   // Holzverkleidung an der Seite
+  q.box(ux, 6.4, cz - 0.3, w * 0.74, 0.25, d + 0.5, shade(b.color, 0.96));                 // Flachdach mit Kante
+  // Dachterrasse über dem Erdgeschoss mit Glasbrüstung
+  const tx = cx - dir * w * 0.36;
+  q.box(tx, 3.5, fz + 0.6, w * 0.26, 0.6, 0.06, 0x9fd6e8);
+  q.box(tx, 3.5, cz, 0.06, 0.6, d - 1.2, 0x9fd6e8);
+  q.box(cx, 3.5, cz + 0.4, w + 0.2, 0.15, d - 0.6, shade(b.color, 0.95));
 }
 
 // Berg im Norden: Kalkstein, gestuft nach oben, grüne Flecken, helle Felsbänder
@@ -868,7 +928,7 @@ function sierra(q, b) {
   }
 }
 
-const BUILD = { casa, hotel, hillvilla, sierra, butte, rockarch, cabin, gasstation, altbau, villa, modern, factory, tower, station, gardenhut, farmhouse, windmill, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge };
+const BUILD = { casa, hotel, medvilla, modvilla, sierra, butte, rockarch, cabin, gasstation, altbau, villa, modern, factory, tower, station, gardenhut, farmhouse, windmill, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge };
 
 // ---------------------------------------------------------------- Einzel-Hindernisse
 function obstacle(q, t) {
@@ -1060,6 +1120,11 @@ function obstacle(q, t) {
       q.box(x, 3.4, z, 0.4, 1.4, 0.4, 0xd8f0ff);
       q.box(x, 0.86, z, 3.0, 0.05, 3.0, 0xa8dcf5);
       break;
+    case 'gatepost': {
+      // Torpfeiler an der Einfahrt: heller Stein, Deckplatte, Lampe
+      q.box(x, 0, z, 0.8, 2.2, 0.8, 0xe6dcc6); q.box(x, 2.2, z, 1.0, 0.2, 1.0, 0xcbb894); q.box(x, 2.4, z, 0.35, 0.4, 0.35, 0xfff2c0);
+      break;
+    }
     case 'cypress': {
       // schlanke, dunkle Zypresse (Säule aus nach oben schmaler werdenden Stücken)
       q.box(x, 0, z, 0.35 * s, 0.8 * s, 0.35 * s, 0x6b4a2e);
