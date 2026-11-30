@@ -13,7 +13,8 @@ const DEFAULTS = () => ({
   upgrades: {},          // { autoId: { engine, handling, armor } }
   boosters: {},          // { shield, magnet, double }: Anzahl gekaufter Booster
   paints: [0],           // gekaufte Lackfarben (0 = Original)
-  carPaint: {},          // { autoId: Farbe }
+  carPaint: {},          // { autoId: Farbe oder 'scheme:<id>' }
+  rushBuys: {},          // Münzrausch-Käufe heute { day, n }
   map: 'world',          // gewählte Karte
   giftLegend: false,     // (alt) erste Gratis-Kiste abgeholt
   gifts: [],             // abgeholte Geschenke (ids)

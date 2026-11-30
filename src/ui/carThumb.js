@@ -57,10 +57,11 @@ export function crateThumb(kind, n = 1) {
 }
 
 // type: Fahrzeugtyp, paint: optionale Lackfarbe (überschreibt "body")
-export function carThumb(type, paint = null, key = type.name + ':' + (paint ?? '')) {
+export function carThumb(type, paint = null, key = type.name + ':' + (paint ?? ''), colors = null) {
   if (cache.has(key)) return cache.get(key);
   if (!r) setup();
-  const t = paint ? Object.assign(Object.create(type), { palette: { ...type.palette, body: paint } }) : type;
+  const t = colors ? Object.assign(Object.create(type), { palette: { ...type.palette, ...colors } })
+    : paint ? Object.assign(Object.create(type), { palette: { ...type.palette, body: paint } }) : type;
   const mesh = buildVehicleMesh(t, { xrayOutline: false });
   // Größe nur aus Karosserie und Rädern (der weiche Bodenschatten ist größer als das Auto)
   mesh.group.updateMatrixWorld(true);

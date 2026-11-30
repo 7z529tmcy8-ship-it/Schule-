@@ -32,7 +32,7 @@ import { LANDMARKS, STREET_NAMES, streetAt } from './world/hannover.js';
 import { loadSave, writeSave } from './meta/save.js';
 import { GARAGE_ORDER, TIERS, ensureGarage, buyCar, openBox, priceOf, statBars, BOX_PRICE, BOX_REFUND,
   UPGRADES, UPGRADE_MAX, levelsOf, upgradeCost, buyUpgrade, tunedType,
-  GOLD_BOX_PRICE, GOLD_ODDS, BOX_ODDS, BOOSTERS, BOOSTER_MAX, buyBooster, PAINTS, buyPaint, dailyDeal, buyDeal, giftAvailable, openGifts, weeklyBundles, buyBundle, openPaidBox, msToNextWeek, dailyGiftReady, claimDailyGift, claimCoinGift, cyberDeals, buyCyber, msToMidnight } from './meta/garage.js';
+  GOLD_BOX_PRICE, GOLD_ODDS, BOX_ODDS, BOOSTERS, BOOSTER_MAX, buyBooster, PAINTS, buyPaint, dailyDeal, buyDeal, giftAvailable, openGifts, weeklyBundles, buyBundle, openPaidBox, msToNextWeek, dailyGiftReady, claimDailyGift, claimCoinGift, cyberDeals, buyCyber, msToMidnight, rushLeft, RUSH_PER_DAY, SCHEMES, setScheme } from './meta/garage.js';
 import { carThumb, crateThumb } from './ui/carThumb.js';
 
 hydrateIcons();
@@ -879,8 +879,9 @@ function renderShop(animateCoins = false) {
     parts.push(section('cyber', 'Cyber Monday', `nur heute · noch <b>${h} Std ${mi} Min</b>`, cyber.map(d => {
       const off = Math.round((1 - d.price / d.full) * 100);
       if (d.rush) {
-        const have = save.boosters.rush ?? 0;
-        return tile({ id: 'cyber-rush', theme: 'cyber', tag: 'Eine Runde', title: d.title, sub: `Überall Münzen, jede zählt ×5${have ? ` · Vorrat ${have}` : ''} · <s>${fmt(d.full)}</s>`, off, save: d.full - d.price,
+        const have = save.boosters.rush ?? 0, left = rushLeft(save);
+        return tile({ id: 'cyber-rush', theme: 'cyber', tag: `Eine Runde · noch ${left}/${RUSH_PER_DAY} heute`, title: d.title, done: left <= 0, doneText: 'Morgen wieder',
+          sub: `Überall Münzen, jede zählt ×5${have ? ` · Vorrat ${have}` : ''} · <s>${fmt(d.full)}</s>`, off, save: d.full - d.price,
           art: `<div class="tile-icons n3">${icon('coin')}${icon('coin2')}${icon('coin')}</div><span class="rush-x5">×5</span>`, buy: priceBtn('cyber', d.price, `data-key="${d.key}"`) });
       }
       if (d.car) {
@@ -931,6 +932,18 @@ function renderShop(animateCoins = false) {
     return tile({ id: `boost-${b.key}`, theme: 'boost', title: b.name, sub: `${b.desc} · Vorrat ${have}/${BOOSTER_MAX}`, art: iconArt(b.icon),
       buy: priceBtn('boost', b.price, `data-key="${b.key}"`, have >= BOOSTER_MAX) });
   }).join('')));
+  // Exklusive Gratis-Lackierungen für Autos, die man besitzt (z. B. Maibax XXL)
+  for (const [carId, schemes] of Object.entries(SCHEMES)) {
+    if (!save.owned.includes(carId)) continue;
+    const cur = save.carPaint[carId] ?? null;
+    parts.push(section(`scheme-${carId}`, `${VEHICLES[carId].name}: Lackierungen`, 'gratis · nur für Besitzer', schemes.map(sc => {
+      const c = sc.colors ?? { body: VEHICLES[carId].palette.body, lower: VEHICLES[carId].palette.lower };
+      const on = sc.colors ? cur === `scheme:${sc.id}` : !cur;
+      return tile({ id: `scheme-${sc.id}`, theme: 'scheme', tag: on ? 'Aktiv' : 'Gratis', title: sc.name,
+        art: `<img class="tile-car" alt="" src="${carThumb(VEHICLES[carId], null, `${carId}:s:${sc.id}`, sc.colors)}">`,
+        buy: on ? '<div class="tile-done">Ausgewählt</div>' : `<button class="tile-buy free" data-buy="scheme" data-car="${carId}" data-scheme="${sc.id}">Lackieren</button>` });
+    }).join('')));
+  }
   // Lack
   const id = save.selected, cur = save.carPaint[id] ?? 0;
   parts.push(section('paint', 'Lack', `für ${VEHICLES[id].name}`, `<div class="paint-grid">${PAINTS.map(pt => {
@@ -986,6 +999,12 @@ $('shopBody').addEventListener('click', e => {
     save.selected = id; writeSave(save);
     sfx.unlock(); sfx.fanfare(2);
     previewCar(id);
+  }
+  if (act === 'scheme') {
+    if (!setScheme(save, b.dataset.car, b.dataset.scheme)) return;
+    writeSave(save); sfx.unlock(); sfx.fanfare(0);
+    if (save.selected === b.dataset.car) previewCar(save.selected);
+    renderShop(); purchaseFx(tileId, null); return;
   }
   if (act === 'cyber') {
     const got = buyCyber(save, b.dataset.key);

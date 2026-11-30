@@ -637,6 +637,7 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 .rush-badge { display: inline-flex; align-items: center; gap: 2px; font-weight: 900; font-size: 14px; color: #fff;
   background: #ff2eaa; border: 2px solid var(--ink); border-radius: 8px; padding: 0 6px; }
 .rush-badge .ic { width: 16px; height: 16px; }
+.t-scheme { --c1: #e9edf2; --c2: #4a5568; }
 .t-coingift { --c1: #ffe27a; --c2: #e09a10; border-color: #ffb627; }
 .t-coingift .tile-art { overflow: hidden; }
 .t-coingift .tile-art::before {

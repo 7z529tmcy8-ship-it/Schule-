@@ -254,13 +254,20 @@ export function cyberDeals(save, now = Date.now()) {
   }
   return deals;
 }
+export const RUSH_PER_DAY = 2;
+export const rushLeft = (save, now = Date.now()) => RUSH_PER_DAY - (save.rushBuys?.day === Math.floor(localMs(now) / DAY) ? save.rushBuys.n : 0);
 export function buyCyber(save, key) {
   const d = cyberDeals(save).find(x => x.key === key);
   if (!d || save.coins < d.price) return null;
+  if (d.rush && rushLeft(save) <= 0) return null;
   if (d.car && save.owned.includes(d.car)) return null;
   save.coins -= d.price;
   if (d.car) save.owned.push(d.car);
-  if (d.rush) save.boosters.rush = (save.boosters.rush ?? 0) + d.rush;
+  if (d.rush) {
+    save.boosters.rush = (save.boosters.rush ?? 0) + d.rush;
+    const day = Math.floor(localMs(Date.now()) / DAY);
+    save.rushBuys = { day, n: (save.rushBuys?.day === day ? save.rushBuys.n : 0) + 1 };
+  }
   return d;
 }
 
@@ -270,6 +277,26 @@ export function openPaidBox(save, kind) {
   return openBox(save, Math.random, kind);
 }
 
+// Exklusive Zweifarb-Lackierungen (gratis für Besitzer des Autos). Gespeichert als carPaint[id] = 'scheme:<id>'
+export const SCHEMES = {
+  maibax: [
+    { id: 'silber', name: 'Weiß / Schwarz (Original)', colors: null },
+    { id: 'gruen', name: 'Weiß / Tannengrün', colors: { body: 0x26332f, roof: 0x222d29, lower: 0xf4f5f7, bumper: 0xf4f5f7 } },
+    { id: 'burgund', name: 'Silber / Burgund', colors: { body: 0x5a1422, roof: 0x4a101b, lower: 0xc9ced6, bumper: 0xc9ced6 } },
+    { id: 'blau', name: 'Silber / Mitternachtsblau', colors: { body: 0x16244a, roof: 0x111c3a, lower: 0xc9ced6, bumper: 0xc9ced6 } },
+    { id: 'rose', name: 'Rosé / Weiß', colors: { body: 0xf2f0ee, roof: 0xe8e4e0, lower: 0xd8a8a0, bumper: 0xd8a8a0 } },
+    { id: 'gold', name: 'Schwarz / Gold', colors: { body: 0xb8912e, roof: 0x9a7a24, lower: 0x15171b, bumper: 0x15171b } },
+    { id: 'nacht', name: 'Ganz Schwarz', colors: { body: 0x111316, roof: 0x0e1013, lower: 0x1c1f24, bumper: 0x1c1f24 } },
+  ],
+};
+export function setScheme(save, id, schemeId) {
+  if (!save.owned.includes(id) || !SCHEMES[id]) return false;
+  const sc = SCHEMES[id].find(x => x.id === schemeId);
+  if (!sc) return false;
+  if (!sc.colors) delete save.carPaint[id]; else save.carPaint[id] = `scheme:${sc.id}`;
+  return true;
+}
+
 // Lackierte Modelle (einmal je Auto + Farbe erzeugt und wiederverwendet)
 const paintCache = new Map();
 function paintedModel(id, hex) {
@@ -277,7 +304,8 @@ function paintedModel(id, hex) {
   if (!paintCache.has(key)) {
     const base = VEHICLES[id];
     const t = Object.create(base);
-    t.palette = { ...base.palette, body: hex };
+    const scheme = typeof hex === 'string' && SCHEMES[id]?.find(sc => `scheme:${sc.id}` === hex);
+    t.palette = scheme ? { ...base.palette, ...scheme.colors } : { ...base.palette, body: hex };
     paintCache.set(key, t);
   }
   return paintCache.get(key);
