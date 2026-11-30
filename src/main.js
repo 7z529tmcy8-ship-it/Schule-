@@ -401,6 +401,23 @@ function update(dt) {
     else { v.hp -= dmg; if (v.hp <= 0) destroyVehicle(v); }
   });
 
+  // Turbo-Streifen und Hängebrücken (Spieler und Polizei)
+  for (const v of all) {
+    if (v.dead) continue;
+    v.onBridge = world.onBridge(v.x, v.z);
+    if ((v.boostT ?? 0) < 0.6 && world.boostAt(v.x, v.z)) {
+      v.boostT = 1.2;
+      const kick = 7, fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);   // sofortiger Schub in Fahrtrichtung
+      v.vx += fx * kick; v.vz += fz * kick;
+      particles.flame(v.x - fx * 2, v.z - fz * 2);
+      if (v === player && state === 'play') { sfx.boost(); cam.addShake(0.3); }
+    }
+  }
+  if (player.onBridge && Math.abs(player.speed) > 3 && state === 'play') {
+    plankT -= dt * Math.abs(player.speed) / 4;                     // Bohlen klappern im Takt der Geschwindigkeit
+    if (plankT <= 0) { sfx.plank(); plankT = 1; }
+  }
+
   // Kleinteile umfahren (Spieler und Polizei)
   for (const v of all) {
     if (v.dead) continue;
@@ -626,6 +643,7 @@ $('btnBuy').addEventListener('click', () => {
   if (buyCar(save, GARAGE_ORDER[gIdx])) { selectIfOwned(); writeSave(save); previewCar(GARAGE_ORDER[gIdx]); renderGarage(); cam.addShake(0.3); sfx.unlock(); sfx.fanfare(0); }
 });
 
+let plankT = 0;                         // Takt für das Bohlen-Klappern auf Hängebrücken
 let boxOrigin = 'garage';
 let crateQueue = 0;                     // weitere, schon bezahlte Kisten (Mega-Paket): werden direkt danach geöffnet
 function openCrate(kind, giftId = null) {

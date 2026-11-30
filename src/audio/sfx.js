@@ -77,5 +77,9 @@ export const sfx = {
   },
   // tiefer Aufschlag, wenn das Auto auf dem Podest landet
   land() { tone(110, 0.3, { vol: 0.5, slide: 50 }); noise(0.2, { vol: 0.3, freq: 500, type: 'lowpass' }); tone(880, 0.15, { type: 'triangle', vol: 0.08, delay: 0.03 }); },
+  // Turbo-Streifen: kräftiges Aufheulen
+  boost() { tone(220, 0.5, { type: 'sawtooth', vol: 0.1, slide: 880 }); noise(0.45, { vol: 0.25, freq: 1500, q: 0.5 }); tone(440, 0.3, { type: 'triangle', vol: 0.1, slide: 1320, delay: 0.05 }); },
+  // Holzbohle der Hängebrücke unter den Reifen
+  plank() { noise(0.05, { vol: 0.18, freq: 500, q: 1.2 }); tone(150, 0.06, { type: 'triangle', vol: 0.08, slide: 110 }); },
   coin() { tone(1320, 0.07, { type: 'square', vol: 0.07 }); tone(1760, 0.12, { type: 'square', vol: 0.07, delay: 0.06 }); },
 };

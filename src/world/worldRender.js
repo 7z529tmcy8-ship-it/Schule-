@@ -17,6 +17,74 @@ const blendHex = (a, b, t) => tmp.setHex(a).lerp(tmp2.setHex(b), t).getHex();
 const shade = (hex, f) => tmp.setHex(hex).multiplyScalar(f).getHex();
 
 // ---------------------------------------------------------------- Boden
+// ---------------------------------------------------------------- Schlucht und Hängebrücke (Wüste)
+const CANYON_FLOOR = -7;
+const STRATA = [0xb85a30, 0xd27a45, 0xa04a28, 0xe39a5e, 0xc4663a];   // rote Gesteinsschichten
+function canyonTile(q, c, i, j, k, parity) {
+  const x0 = c.cx * CHUNK_M + i * TILE, z0 = c.cz * CHUNK_M + j * TILE, gx = c.cx * CHUNK + i, gz = c.cz * CHUNK + j;
+  q.quad(x0, z0, x0 + TILE, z0 + TILE, CANYON_FLOOR, parity ? 0x6a2f1a : 0x5e2a17);              // Grund der Schlucht
+  if ((gx * 7 + gz * 13) % 5 === 0) q.box(x0 + 1.4, CANYON_FLOOR, z0 + 2.2, 1.3, 0.9, 1.1, 0x7a3a20);   // Felsbrocken unten
+  const m = c.canyonWalls[k], H = -CANYON_FLOOR / STRATA.length;
+  const wall = (cx, cz, w, d) => {                                                                   // Felswand in Schichten
+    for (let s = 0; s < STRATA.length; s++) q.box(cx, CANYON_FLOOR + s * H, cz, w, H, d, STRATA[(s + ((gx + gz) & 1)) % STRATA.length]);
+    q.box(cx, -0.05, cz, w + 0.1, 0.12, d + 0.1, 0xe8b880);                                           // helle Abbruchkante
+  };
+  if (m & 1) wall(x0 + TILE - 0.2, z0 + TILE / 2, 0.4, TILE);
+  if (m & 2) wall(x0 + 0.2, z0 + TILE / 2, 0.4, TILE);
+  if (m & 4) wall(x0 + TILE / 2, z0 + TILE - 0.2, TILE, 0.4);
+  if (m & 8) wall(x0 + TILE / 2, z0 + 0.2, TILE, 0.4);
+  if (!c.bridge?.[k]) return;
+  // Hängebrücke: Holzbohlen quer zur Fahrtrichtung, Tragbalken, Seilgeländer, hohe Pfosten an den Enden
+  const isB = (a, b2) => a >= 0 && b2 >= 0 && a < CHUNK && b2 < CHUNK && c.bridge[b2 * CHUNK + a];
+  const road = (a, b2) => a >= 0 && b2 >= 0 && a < CHUNK && b2 < CHUNK && (c.bridge[b2 * CHUNK + a] || c.tiles[b2 * CHUNK + a] === T.ROAD);
+  const alongZ = road(i, j - 1) || road(i, j + 1);
+  const plank = p => (p % 2 ? 0x9a6a3a : 0x8a5c30);
+  for (let p = 0; p < 8; p++) {
+    if (alongZ) q.box(x0 + TILE / 2, -0.3, z0 + 0.25 + p * 0.5, TILE, 0.3, 0.42, plank(p + i));
+    else q.box(x0 + 0.25 + p * 0.5, -0.3, z0 + TILE / 2, 0.42, 0.3, TILE, plank(p + j));
+  }
+  // Seiten: wo daneben keine Brücke ist, kommt ein Seilgeländer
+  const sides = alongZ ? [[1, 0], [-1, 0]] : [[0, 1], [0, -1]];
+  for (const [di, dj] of sides) {
+    const ni = i + di, nj = j + dj;
+    if (ni < 0 || nj < 0 || ni >= CHUNK || nj >= CHUNK || isB(ni, nj)) continue;
+    const ex = alongZ ? x0 + (di > 0 ? TILE - 0.15 : 0.15) : x0 + TILE / 2, ez = alongZ ? z0 + TILE / 2 : z0 + (dj > 0 ? TILE - 0.15 : 0.15);
+    const [w, d] = alongZ ? [0.07, TILE] : [TILE, 0.07];
+    q.box(ex, -0.7, ez, alongZ ? 0.25 : TILE, 0.4, alongZ ? TILE : 0.25, 0x5a3a20);                // Tragbalken
+    q.box(ex, 1.05, ez, w, 0.07, d, 0xd8c08a); q.box(ex, 0.55, ez, w, 0.06, d, 0xd8c08a);          // Seile
+    for (const t of [0.2, TILE / 2, TILE - 0.2]) {
+      const px = alongZ ? ex : x0 + t, pz = alongZ ? z0 + t : ez;
+      q.box(px, 0, pz, 0.14, 1.12, 0.14, 0x6b4a2a);                                                // Pfosten
+      q.box(px, 0.1, pz, 0.04, 0.95, 0.04, 0xd8c08a);                                              // Hänger
+    }
+    // Enden der Brücke (Ufer): hohe Pfosten mit Kappe
+    for (const [ai, aj, t] of alongZ ? [[0, -1, 0.15], [0, 1, TILE - 0.15]] : [[-1, 0, 0.15], [1, 0, TILE - 0.15]]) {
+      const bi = i + ai, bj = j + aj;
+      if (bi < 0 || bj < 0 || bi >= CHUNK || bj >= CHUNK || isB(bi, bj)) continue;
+      const px = alongZ ? ex : x0 + t, pz = alongZ ? z0 + t : ez;
+      q.box(px, 0, pz, 0.38, 2.4, 0.38, 0x5a3a20); q.box(px, 2.4, pz, 0.5, 0.2, 0.5, 0x3a2614);
+    }
+  }
+}
+
+// Turbo-Streifen: dunkles Feld mit gelben Pfeilen (je Fahrspur eine Richtung) und orangem Rand
+function boostPad(q, bp) {
+  const along = bp.yaw === 0;                       // Pfeile zeigen entlang z (sonst entlang x)
+  const L = 3.4, W = 7.2, y = 0.016;
+  const rect = (a0, a1, b0, b1, yy, col) => along ? q.quad(bp.x + a0, bp.z + b0, bp.x + a1, bp.z + b1, yy, col) : q.quad(bp.x + b0, bp.z + a0, bp.x + b1, bp.z + a1, yy, col);
+  rect(-W / 2 - 0.25, W / 2 + 0.25, -L / 2 - 0.25, L / 2 + 0.25, y, 0xff8a1a);
+  rect(-W / 2, W / 2, -L / 2, L / 2, y + 0.002, 0x23272f);
+  const sq = 0.46;
+  for (const lane of [-1, 1]) {                     // je Fahrspur zwei große Pfeile (rechte Spur nach vorne, linke zurück)
+    for (const n of [-0.65, 0.65]) {
+      for (const [da, db] of [[0, 0.46], [-0.42, 0.04], [0.42, 0.04], [-0.84, -0.38], [0.84, -0.38]]) {
+        const a = lane * 1.8 + da, b = n + db * lane;
+        rect(a - sq / 2, a + sq / 2, b - sq / 2, b + sq / 2, y + 0.004, n * lane > 0 ? 0xfff27a : 0xffc21f);
+      }
+    }
+  }
+}
+
 function buildGround(c) {
   const q = createBoxBuilder();
   const ox = c.cx * CHUNK_M, oz = c.cz * CHUNK_M;
@@ -24,6 +92,7 @@ function buildGround(c) {
     for (let i = 0; i < CHUNK; i++) {
       const k = j * CHUNK + i, type = c.tiles[k], b = c.tileBiome[k];
       const parity = (i + j + c.cx + c.cz) & 1;
+      if (type === T.CANYON || c.bridge?.[k]) { canyonTile(q, c, i, j, k, parity); continue; }
       let color = GROUND_COLOR[b][type][parity];
       // Weicher Übergang: Bodenfarbe zur Nachbarwelt hin überblenden
       const mix = c.tileMix[k];
@@ -41,6 +110,7 @@ function buildGround(c) {
       if (type === T.ICE && ((i * 5 + j) % 3 === 0)) q.quad(x0 + 0.6, z0 + 0.6, x0 + 3.0, z0 + 0.85, 0.02, 0xffffff);
     }
   }
+  for (const bp of c.boosts ?? []) boostPad(q, bp);
   // Erdpisten: Reifenspuren und heller Mittelstreifen folgen den Kurven (pro Kachelreihe ein Stück)
   const isRoad = (i, j) => i >= 0 && j >= 0 && i < CHUNK && j < CHUNK && c.tiles[j * CHUNK + i] === T.ROAD;
   for (const [, cs] of c.vLines) {

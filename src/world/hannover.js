@@ -435,5 +435,20 @@ export function generateHannoverChunk(seed, cx, cz) {
     }
   }
 
-  return { cx, cz, biome: tileBiome[at(8, 8)], tiles, tileBiome, tileBiome2, tileMix, solidAt, solids, buildings, trees, props, decor, coins, vLines: [], hLines: [] };
+  // Turbo-Streifen: ab und zu auf einem geraden Straßenstück
+  const boosts = [];
+  const brand = mulberry32(hash(seed ^ 0xb005, cx, cz));
+  if (brand() < 0.2) {
+    for (let tries = 0; tries < 12 && !boosts.length; tries++) {
+      const i = 2 + Math.floor(brand() * 12), j = 2 + Math.floor(brand() * 12), k = at(i, j);
+      if (tiles[k] !== T.ROAD || solidAt[k] >= 0) continue;
+      const x = (ox + i + 0.5) * TILE, z = (oz + j + 0.5) * TILE;
+      if (Math.hypot(x - start.x, z - start.z) < 40) continue;
+      const rz = tiles[at(i, j - 1)] === T.ROAD && tiles[at(i, j + 1)] === T.ROAD, rx = tiles[at(i - 1, j)] === T.ROAD && tiles[at(i + 1, j)] === T.ROAD;
+      if (rz === rx) continue;                       // nur auf geraden Stücken, nicht in Kreuzungen
+      boosts.push({ x, z, yaw: rz ? 0 : Math.PI / 2 });
+    }
+  }
+
+  return { cx, cz, biome: tileBiome[at(8, 8)], boosts, tiles, tileBiome, tileBiome2, tileMix, solidAt, solids, buildings, trees, props, decor, coins, vLines: [], hLines: [] };
 }

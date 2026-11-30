@@ -34,7 +34,9 @@ export function stepVehicle(v, dt, ground = CFG.ground) {
   const speed = v.vx * fx + v.vz * fz;
   // Platter Reifen (Nagelband): weniger Grip und Tempo für ein paar Sekunden
   const flat = v.flatT > 0 ? (v.flatT -= dt, true) : false;
-  const vMax = t.vMax * ground.speedMul * (flat ? 0.75 : 1);
+  // Turbo-Streifen: für kurze Zeit deutlich mehr Höchsttempo und Beschleunigung
+  const turbo = v.boostT > 0 ? (v.boostT -= dt, true) : false;
+  const vMax = t.vMax * ground.speedMul * (flat ? 0.75 : 1) * (turbo ? 1.45 : 1);
   let target = speed;
   if (v.parked) {
     // geparkt (Straßensperre): stehen bleiben, nicht rückwärts fahren
@@ -44,7 +46,7 @@ export function stepVehicle(v, dt, ground = CFG.ground) {
     target = Math.max(-D.reverseMax, speed - D.brake * dt);
   } else if (speed < vMax) {
     // Gas gibt das Auto selbst; aus dem Rückwärtsgang schneller herausziehen
-    target = Math.min(vMax, speed + t.accel * dt * (speed < 0 ? 2 : 1));
+    target = Math.min(vMax, speed + t.accel * dt * (speed < 0 ? 2 : 1) * (turbo ? 2.2 : 1));
   }
   const dSpeed = target - speed;
 

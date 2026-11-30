@@ -79,6 +79,36 @@ const CFG = [
     styles: ['farmhouse', 'windmill', 'windmill'], colors: [0xb5442f, 0xf2efe6, 0xa8412c] },
 ];
 
+// Schlucht in der Wüste: gewundenes Band aus Rauschen, nicht in Übergangszonen und nicht am Start
+function canyonRaw(seed, gx, gz, map) {
+  const info = map?.kind === 'single' ? { b: map.biome, w: 0 } : biomeInfo(seed, gx, gz);
+  if (info.b !== BIOME.DESERT || info.w > 0.3) return false;
+  const st = startTile(seed);
+  if (Math.abs(gx - st.x) < 12 && Math.abs(gz - st.z) < 12) return false;
+  if (fbm(seed ^ 0x77ab, gx / 110, gz / 110, 2) < 0.5) return false;        // nur in manchen Gegenden
+  return Math.abs(fbm(seed ^ 0x5ca1, gx / 75, gz / 75, 2) - 0.5) < 0.03;
+}
+// Liegt die Kachel auf einer Piste? 'v' = Nord-Süd, 'h' = Ost-West
+function roadDir(seed, gx, gz) {
+  const fx = Math.floor(gx / CHUNK), fz = Math.floor(gz / CHUNK);
+  for (let f = fx - 1; f <= fx + 1; f++) if (Math.abs(gx + 0.5 - vCenter(seed, f, gz + 0.5)) < 1.05) return 'v';
+  for (let f = fz - 1; f <= fz + 1; f++) if (Math.abs(gz + 0.5 - hCenter(seed, f, gx + 0.5)) < 1.05) return 'h';
+  return null;
+}
+// Schlucht – außer wo eine Piste lange in ihr entlangliefe: dort bleibt ein Felsdamm stehen
+// (Brücken gibt es so nur, wo eine Piste die Schlucht quert)
+export function canyonAt(seed, gx, gz, map = null) {
+  if (!canyonRaw(seed, gx, gz, map)) return false;
+  const dir = roadDir(seed, gx, gz);
+  if (!dir) return true;
+  let run = 1;
+  for (const s of [-1, 1]) for (let n = 1; n <= 6; n++) {
+    if (!canyonRaw(seed, dir === 'h' ? gx + s * n : gx, dir === 'v' ? gz + s * n : gz, map)) break;
+    run++;
+  }
+  return run <= 9;
+}
+
 function pickWeighted(list, r) {
   for (const [k, p] of list) { if ((r -= p) < 0) return k; }
   return list[0][0];
@@ -129,7 +159,43 @@ export function generateChunk(seed, cx, cz, map = null) {
   const st = startTile(seed);
   const isStart = (i, j) => Math.abs(ox + i - st.x) < 8 && Math.abs(oz + j - st.z) < 8;
 
+  // 1b. Schluchten (Wüste): Felskante ist fest; wo eine Piste kreuzt, führt eine Hängebrücke hinüber
+  const bridge = new Uint8Array(N);
+  const canyonWalls = new Uint8Array(N);          // Bits: 1 = +x, 2 = −x, 4 = +z, 8 = −z (dort Felswand zeichnen)
+  for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
+    const gx = ox + i, gz = oz + j;
+    if (!canyonAt(seed, gx, gz, map)) continue;
+    const k = at(i, j);
+    if (tiles[k] === T.ROAD) bridge[k] = 1;
+    else {
+      tiles[k] = T.CANYON;
+      solidAt[k] = solids.length;
+      solids.push({ minX: gx * TILE, maxX: (gx + 1) * TILE, minZ: gz * TILE, maxZ: (gz + 1) * TILE, kind: 'canyon' });
+    }
+    let m = 0;
+    if (!canyonAt(seed, gx + 1, gz, map)) m |= 1;
+    if (!canyonAt(seed, gx - 1, gz, map)) m |= 2;
+    if (!canyonAt(seed, gx, gz + 1, map)) m |= 4;
+    if (!canyonAt(seed, gx, gz - 1, map)) m |= 8;
+    canyonWalls[k] = m;
+  }
+
+  // 1c. Turbo-Streifen auf der Piste (eigener Zufall, damit der Rest der Welt gleich bleibt)
+  const boosts = [];
+  const brand = mulberry32(hash(seed ^ 0xb005, cx, cz));
+  for (const vertical of [true, false]) {
+    if (brand() > 0.16) continue;
+    const n = 3 + Math.floor(brand() * 10);
+    const c = (vertical ? vLines : hLines)[1][1][n];
+    const local = Math.floor(c - (vertical ? ox : oz));
+    if (local < 0 || local >= CHUNK) continue;
+    const [i, j] = vertical ? [local, n] : [n, local];
+    if (tiles[at(i, j)] !== T.ROAD || bridge[at(i, j)] || isStart(i, j)) continue;
+    boosts.push(vertical ? { x: c * TILE, z: (oz + n + 0.5) * TILE, yaw: 0 } : { x: (ox + n + 0.5) * TILE, z: c * TILE, yaw: Math.PI / 2 });
+  }
+
   // 2. Wasser: Flüsse im Dschungel, Oasen in der Wüste, zugefrorene Seen (mit Eislöchern) in der Eiswelt
+  const bigIce = new Uint8Array(N);
   for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
     const k = at(i, j);
     if (!isGround(k) || isStart(i, j)) continue;
@@ -148,6 +214,8 @@ export function generateChunk(seed, cx, cz, map = null) {
     } else if (b === BIOME.DESERT) {
       if (fbm(seed ^ 0x7777, gx / 9, gz / 9, 2) > 0.76) tiles[k] = T.WATER;    // Oase
     } else if (b === BIOME.ICE) {
+      // große zugefrorene Seen: spiegelglatt, ohne Eislöcher – ideal zum Driften
+      if (fbm(seed ^ 0x1ce1, gx / 24, gz / 24, 3) > 0.6) { tiles[k] = T.ICE; bigIce[k] = 1; continue; }
       const n = fbm(seed ^ 0x7777, gx / 9, gz / 9, 2);
       if (n > 0.78) tiles[k] = T.WATER;                                         // Eisloch – Vorsicht!
       else if (n > 0.62) tiles[k] = T.ICE;
@@ -275,6 +343,10 @@ export function generateChunk(seed, cx, cz, map = null) {
       if (vertical) addCoin(c * TILE, (oz + k + 0.5) * TILE); else addCoin((ox + k + 0.5) * TILE, c * TILE);
     }
   }
+  let onIce = 0;                                     // c) Münzen auf großen Eisseen (zum Einsammeln beim Driften)
+  for (let j = 1; j < CHUNK - 1 && onIce < 6; j += 2) for (let i = 1; i < CHUNK - 1 && onIce < 6; i += 2) {
+    if (bigIce[at(i, j)] && rand() < 0.12) { addCoin((ox + i + 0.5) * TILE, (oz + j + 0.5) * TILE); onIce++; }
+  }
   let risky = 0;                                     // b) riskante Stellen: Gassen und Ufer
   for (let j = 0; j < CHUNK && risky < 4; j++) for (let i = 0; i < CHUNK && risky < 4; i++) {
     const k = at(i, j);
@@ -284,5 +356,6 @@ export function generateChunk(seed, cx, cz, map = null) {
     if ((alley || shore) && rand() < 0.6) { addCoin((ox + i + 0.5) * TILE, (oz + j + 0.5) * TILE); risky++; }
   }
 
-  return { cx, cz, biome: centerBiome, tiles, tileBiome, tileBiome2, tileMix, solidAt, solids, buildings, trees, props, decor, coins, vLines, hLines };
+  return { cx, cz, biome: centerBiome, tiles, tileBiome, tileBiome2, tileMix, solidAt, solids, buildings, trees, props, decor, coins, vLines, hLines,
+    bridge, canyonWalls, boosts };
 }

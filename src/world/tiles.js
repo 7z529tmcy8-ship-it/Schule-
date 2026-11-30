@@ -14,6 +14,7 @@ export const T = {
   ICE: 7,        // zugefrorener See: sehr rutschig
   WATER: 8,      // flaches Wasser: befahrbar, bremst stark
   RAIL: 9,       // Gleisbett (Schotter mit Schienen)
+  CANYON: 10,    // Schlucht (Wüste): tief, nicht befahrbar – nur über Hängebrücken
 };
 
 // Themenwelten (als Zahl pro Kachel gespeichert)
@@ -34,6 +35,7 @@ export const GROUND = {
   [T.ICE]: { grip: 0.25, drag: 0.5, speedMul: 1 },
   [T.WATER]: { grip: 0.6, drag: 4, speedMul: 0.6, water: true },
   [T.RAIL]: { grip: 0.8, drag: 4, speedMul: 0.8 },
+  [T.CANYON]: { grip: 1, drag: 1, speedMul: 1 },
 };
 // Sonderfälle je Welt
 export const ICE_ROAD = { grip: 0.75, drag: 1, speedMul: 1 };              // Straßen in der Eiswelt sind glatt
