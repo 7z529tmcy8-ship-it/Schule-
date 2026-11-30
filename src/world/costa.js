@@ -1,0 +1,193 @@
+import { hash, mulberry32 } from '../core/rng.js';
+import { fbm } from '../core/noise.js';
+import { T, TILE, CHUNK, BIOME } from './tiles.js';
+import { placeStation, stationAllowed } from './stations.js';
+
+// "Costa Bonita": sonnige Mittelmeerküste (eigener Grundriss, angelehnt an die Stimmung einer südspanischen
+// Küstenstadt). Endlos in Ost-West-Richtung, +z = Norden. Von Süd nach Nord (Abstand s zur Küstenlinie, Kacheln):
+//   Meer (Grenze) → flaches Wasser mit Schaum → Sandstrand mit Schirmen → Promenade mit Palmen → Küstenboulevard
+//   → weiße Stadt mit Kreisverkehren und Golfplätzen → Hügel mit Villen, Serpentinen und Weinhängen → Berge (Grenze).
+// Alles rechnerisch aus dem Seed, pro Chunk gleich (deterministisch).
+
+const SEA_DEEP = -3, BEACH = 0, PROM = 4, BLVD = 6, TOWN = 9, HILLS = 64, MOUNT = 112;
+const ROW_A = 24, ROW_B = 44;                                   // Querstraßen in der Stadt (Abstand zur Küste)
+
+export const shoreZ = (seed, gx) => -30 + (fbm(seed ^ 0xc057, gx / 90, 0.5, 3) - 0.5) * 24;
+// Nord-Süd-Straßen: unregelmäßig verteilt (nicht symmetrisch)
+const streetX = (seed, k) => k * 20 + Math.floor((mulberry32(hash(seed ^ 0x5717, k, 3))() - 0.5) * 8);
+const hillRow = (seed, gx) => 86 + Math.sin(gx / 23 + seed) * 5;
+// Golfplätze und Weinhänge als Zonen
+export const golfAt = (seed, gx, s) => s > 14 && s < 60 && fbm(seed ^ 0x601f, gx / 70, s / 70, 2) > 0.58 && Math.abs(gx) > 14;
+const vineAt = (seed, gx, s) => s > 68 && s < 106 && fbm(seed ^ 0x71e3, gx / 46, s / 46, 2) > 0.52;
+
+export function costaStart(seed) {
+  const gx = 4, gz = shoreZ(seed, gx) + BLVD + 0.5;
+  return { x: gx * TILE, z: gz * TILE, yaw: Math.PI / 2 };       // auf dem Boulevard, Blick nach Osten
+}
+
+// Was liegt auf einer Kachel? (ohne Gebäude)  → { type, biome, road?, foam?, palm?, round? }
+function classify(seed, gx, gz) {
+  const s = gz + 0.5 - shoreZ(seed, gx + 0.5);
+  if (s < SEA_DEEP) return { type: T.SEA, biome: BIOME.COSTA };
+  if (s < BEACH) return { type: T.WATER, biome: BIOME.COSTA, foam: s > -1.2 };
+  if (s < PROM) return { type: T.SAND, biome: BIOME.COSTA, beach: true };
+  if (s < BLVD) return { type: T.PLAZA, biome: BIOME.COSTA, prom: true };
+  if (s < BLVD + 2) return { type: T.ROAD, biome: BIOME.COSTA, road: 'blvd' };
+  if (s < TOWN) return { type: T.WALK, biome: BIOME.COSTA };
+  if (s >= MOUNT + Math.sin(gx / 13) * 3) return { type: T.LOT, biome: BIOME.COSTA, mountain: true };
+  const golf = golfAt(seed, gx, s), vine = vineAt(seed, gx, s);
+  // Straßen (im Golfplatz unterbrochen: dort ist die Abkürzung)
+  let d = 9;
+  const k0 = Math.round(gx / 20);
+  for (let k = k0 - 1; k <= k0 + 1; k++) {
+    const x = streetX(seed, k);
+    if (s < HILLS) d = Math.min(d, Math.abs(gx + 0.5 - x));
+    else if (k % 2 === 0 && s < MOUNT - 4) d = Math.min(d, Math.abs(gx + 0.5 - (x + Math.sin(s / 7 + k) * 5)));   // Serpentine
+  }
+  for (const r of [ROW_A, ROW_B]) d = Math.min(d, Math.abs(s - r));
+  if (s > HILLS - 6) d = Math.min(d, Math.abs(s - hillRow(seed, gx)));
+  // Kreisverkehre an den Kreuzungen der ersten Querstraße
+  for (let k = k0 - 1; k <= k0 + 1; k++) {
+    const rr = Math.hypot(gx + 0.5 - streetX(seed, k), s - ROW_A);
+    if (rr < 1.5) return { type: T.GRASS, biome: BIOME.COSTA, round: rr < 0.8 };
+    if (rr < 3.6 && !golf) return { type: T.ROAD, biome: BIOME.COSTA, road: 'round' };
+  }
+  if (!golf && d < 1.05) return { type: T.ROAD, biome: vine ? BIOME.VINE : BIOME.COSTA, road: 'street' };
+  if (!golf && d < 2.05) return { type: T.WALK, biome: vine ? BIOME.VINE : BIOME.COSTA };
+  if (golf) {
+    if (fbm(seed ^ 0x9d01, gx / 14, gz / 14, 2) > 0.7) return { type: T.WATER, biome: BIOME.GOLF, pond: true };
+    if (fbm(seed ^ 0xb0b0, gx / 6, gz / 6, 2) > 0.66) return { type: T.SAND, biome: BIOME.GOLF, bunker: true };
+    return { type: T.GRASS, biome: BIOME.GOLF, golf: true, rough: fbm(seed ^ 0xfa17, gx / 16, gz / 16, 2) < 0.42 };
+  }
+  if (vine) return { type: T.GRASS, biome: BIOME.VINE, vine: true };
+  return { type: T.GRASS, biome: BIOME.COSTA, zone: s < HILLS ? 'town' : 'hill', s };
+}
+
+export function generateCostaChunk(seed, cx, cz) {
+  const N = CHUNK * CHUNK, ox = cx * CHUNK, oz = cz * CHUNK;
+  const rand = mulberry32(hash(seed ^ 0xc0a5, cx, cz));
+  const at = (i, j) => j * CHUNK + i;
+  const tiles = new Uint8Array(N), tileBiome = new Uint8Array(N), tileBiome2 = new Uint8Array(N), tileMix = new Float32Array(N);
+  const solidAt = new Int16Array(N).fill(-1);
+  const solids = [], buildings = [], trees = [], props = [], decor = [], coins = [];
+  const info = new Array(N);
+  for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
+    const k = at(i, j), c = classify(seed, ox + i, oz + j);
+    info[k] = c; tiles[k] = c.type; tileBiome[k] = tileBiome2[k] = c.biome;
+  }
+  const st = costaStart(seed);
+  const isStart = (i, j) => Math.hypot((ox + i + 0.5) * TILE - st.x, (oz + j + 0.5) * TILE - st.z) < 22;
+  const inC = (i, j) => i >= 0 && j >= 0 && i < CHUNK && j < CHUNK;
+  const free = (i, j) => inC(i, j) && tiles[at(i, j)] === T.GRASS && info[at(i, j)].zone && solidAt[at(i, j)] < 0 && !isStart(i, j);
+  const addSolid = (minX, maxX, minZ, maxZ, kind) => { solids.push({ minX, maxX, minZ, maxZ, kind }); return solids.length - 1; };
+  const tree = (i, j, kind, r, jit = 1.2) => {
+    const x = (ox + i + 0.5) * TILE + (rand() - 0.5) * jit, z = (oz + j + 0.5) * TILE + (rand() - 0.5) * jit;
+    solidAt[at(i, j)] = addSolid(x - r, x + r, z - r, z + r, kind);
+    trees.push({ x, z, kind, size: 0.85 + rand() * 0.35, rot: rand() });
+  };
+  const addProp = (kind, x, z, yaw = 0) => props.push({ kind, x, z, yaw, id: `${cx},${cz},p${props.length}` });
+
+  // Meer: Grenze der Karte (fest)
+  for (let k = 0; k < N; k++) if (tiles[k] === T.SEA) {
+    const i = k % CHUNK, j = (k / CHUNK) | 0;
+    solidAt[k] = addSolid((ox + i) * TILE, (ox + i + 1) * TILE, (oz + j) * TILE, (oz + j + 1) * TILE, 'sea');
+  }
+
+  // Berge im Norden: Kalkstein-Massive je 4×4-Block (fest), dazwischen keine Lücken
+  for (let bj = 0; bj < CHUNK; bj += 4) for (let bi = 0; bi < CHUNK; bi += 4) {
+    let n = 0;
+    for (let a = 0; a < 4; a++) for (let c = 0; c < 4; c++) if (info[at(bi + a, bj + c)].mountain) n++;
+    if (!n) continue;
+    const x0 = (ox + bi) * TILE, z0 = (oz + bj) * TILE;
+    let zMin = 4;
+    for (let c = 0; c < 4; c++) for (let a = 0; a < 4; a++) if (info[at(bi + a, bj + c)].mountain) zMin = Math.min(zMin, c);
+    const id = addSolid(x0, x0 + 4 * TILE, z0 + zMin * TILE, z0 + 4 * TILE, 'mountain');
+    for (let a = 0; a < 4; a++) for (let c = zMin; c < 4; c++) { tiles[at(bi + a, bj + c)] = T.LOT; solidAt[at(bi + a, bj + c)] = id; }
+    buildings.push({ x0, z0: z0 + zMin * TILE, w: 4 * TILE, d: (4 - zMin) * TILE, style: 'sierra', floors: 1, color: 0,
+      roof: fbm(seed ^ 0x51e, (ox + bi) / 9, (oz + bj) / 9, 2), side: 0, seed: rand() });
+  }
+
+  // Tankstelle (selten, nicht direkt neben einer anderen)
+  const stations = [];
+  const srand = mulberry32(hash(seed ^ 0x7a5c, cx, cz));
+  srand();
+  if (stationAllowed(seed, cx, cz, 0.22)) {
+    const s = placeStation({ ox, oz, rand: srand, solids, solidAt, buildings, id: `${cx},${cz}`,
+      ok: (i, j) => free(i, j) && info[at(i, j)].zone === 'town',
+      road: (i, j) => inC(i, j) && (tiles[at(i, j)] === T.ROAD || tiles[at(i, j)] === T.WALK),
+      mark: (i, j) => { tiles[at(i, j)] = T.PLAZA; } });
+    if (s) stations.push(s);
+  }
+
+  // Gebäude: Hotels an der Küste, weiße Häuser in der Stadt, große Villen am Hang
+  const fits = (i, j, w, d) => { for (let a = i; a < i + w; a++) for (let c = j; c < j + d; c++) if (!free(a, c)) return false; return true; };
+  const nearRoad = (i, j, w, d) => {
+    for (let a = i - 1; a <= i + w; a++) for (let c = j - 1; c <= j + d; c++) if (inC(a, c) && (tiles[at(a, c)] === T.WALK || tiles[at(a, c)] === T.ROAD)) return true;
+    return false;
+  };
+  const WALLS = [0xf6f4ee, 0xf2eee4, 0xfaf6ea, 0xf3e9d6, 0xf7efe4];
+  for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
+    const c = info[at(i, j)];
+    if (!free(i, j)) continue;
+    const hill = c.zone === 'hill', hotel = !hill && c.s < 22;
+    if (rand() > (hill ? 0.065 : hotel ? 0.4 : 0.32)) continue;
+    const style = hill ? 'hillvilla' : hotel ? 'hotel' : 'casa';
+    const w = style === 'casa' ? 1 + (rand() < 0.4 ? 1 : 0) : 2 + (rand() < 0.4 ? 1 : 0);
+    const d = style === 'casa' ? 1 + (rand() < 0.3 ? 1 : 0) : 2;
+    if (!fits(i, j, w, d) || (!hill && !nearRoad(i, j, w, d))) continue;
+    const bd = { x0: (ox + i) * TILE, z0: (oz + j) * TILE, w: w * TILE, d: d * TILE, style,
+      floors: style === 'hotel' ? 3 + Math.floor(rand() * 4) : 1 + (rand() < 0.4 ? 1 : 0),
+      color: WALLS[Math.floor(rand() * WALLS.length)], roof: rand(), side: Math.floor(rand() * 4), seed: rand() };
+    const id = addSolid(bd.x0 + 0.3, bd.x0 + bd.w - 0.3, bd.z0 + 0.3, bd.z0 + bd.d - 0.3, 'building');
+    buildings.push(bd);
+    for (let a = i; a < i + w; a++) for (let cc = j; cc < j + d; cc++) { tiles[at(a, cc)] = T.LOT; solidAt[at(a, cc)] = id; }
+  }
+
+  // Bepflanzung, Strand, Promenade, Golf, Weinberge
+  for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
+    const k = at(i, j), c = info[k], x = (ox + i + 0.5) * TILE, z = (oz + j + 0.5) * TILE;
+    const gx = ox + i;
+    if (c.foam) decor.push({ kind: 'foam', x, z, c: rand() });
+    if (c.beach && !isStart(i, j)) {
+      // Sonnenschirme mit Liegen in Reihen (zerbrechlich)
+      if (gx % 3 === 0 && rand() < 0.75) {
+        addProp('parasol', x, z, 0);
+        addProp('lounger', x + 1.2, z - 0.4, 0);
+      }
+      continue;
+    }
+    if (c.prom) {
+      if (gx % 3 === 0 && j % 1 === 0 && solidAt[k] < 0 && !isStart(i, j) && (oz + j + 0.5 - shoreZ(seed, gx + 0.5)) > PROM + 1) tree(i, j, 'palm', 0.5, 0.3);
+      else if (gx % 3 === 1 && rand() < 0.5) addProp(rand() < 0.5 ? 'bench' : 'lamp', x, z, 0);
+      continue;
+    }
+    if (c.round) { if (solidAt[k] < 0) { solidAt[k] = addSolid(x - 1.6, x + 1.6, z - 1.6, z + 1.6, 'fountain'); trees.push({ x, z, kind: 'fountain', size: 1.1, rot: 0 }); } continue; }
+    if (tiles[k] === T.GRASS && c.golf) {
+      if (c.rough && rand() < 0.08 && !isStart(i, j)) tree(i, j, 'stonepine', 0.6);
+      else if (!c.rough && rand() < 0.012) { decor.push({ kind: 'green', x, z, c: rand() }); addProp('flag', x + 0.6, z + 0.4, 0); }
+      else if (!c.rough && rand() < 0.015) addProp('golfcart', x, z, rand() * 6.28);
+      if (!c.rough && rand() < 0.05) coins.push({ x, z, id: `${cx},${cz},${coins.length}` });                                     // Münzen locken über die Abkürzung
+      continue;
+    }
+    if (c.vine) { if ((oz + j) % 2 === 0) decor.push({ kind: 'vines', x, z, c: rand() }); continue; }
+    if (free(i, j)) {
+      const hill = c.zone === 'hill';
+      const r = rand();
+      if (r < (hill ? 0.07 : 0.06)) tree(i, j, hill ? 'cypress' : (rand() < 0.6 ? 'palm' : 'cypress'), 0.5);
+      else if (r < 0.2) decor.push({ kind: 'flowers', x, z, c: rand() });
+    }
+  }
+  // Münzen auf den Straßen
+  for (let k = 0; k < N; k++) if (tiles[k] === T.ROAD && rand() < 0.035 && !isStart(k % CHUNK, (k / CHUNK) | 0))
+    coins.push({ x: (ox + (k % CHUNK) + 0.5) * TILE, z: (oz + ((k / CHUNK) | 0) + 0.5) * TILE, id: `${cx},${cz},${coins.length}` });
+  // Mittelmarkierung des Boulevards
+  for (let i = 0; i < CHUNK; i++) for (let j = 0; j < CHUNK; j++) {
+    const c = info[at(i, j)];
+    if (c.road !== 'blvd' || (ox + i) % 3) continue;
+    const zc = (shoreZ(seed, ox + i + 0.5) + BLVD + 1) * TILE;
+    if (Math.floor(zc / TILE) === oz + j) decor.push({ kind: 'dash', x: (ox + i + 0.5) * TILE, z: zc, c: 0 });
+  }
+
+  return { cx, cz, biome: tileBiome[at(8, 8)], boosts: [], stations, tiles, tileBiome, tileBiome2, tileMix, solidAt, solids,
+    buildings, trees, props, decor, coins, vLines: [], hLines: [] };
+}

@@ -59,6 +59,32 @@ const KINDS = {
       q.box(-0.5, 1.2, -0.1, 0.2, 0.15, 0.2, 0xff6fa0); q.box(0.3, 1.3, 0.15, 0.2, 0.15, 0.2, 0xffd21f); q.box(0.05, 1.15, -0.2, 0.2, 0.15, 0.2, 0xffffff);
     },
   },
+  // Strand und Golfplatz (Costa Bonita)
+  parasol: {
+    r: 0.5, colors: [0xf2f2ee, 0x2f8fc4],
+    draw: q => {
+      q.box(0, 0, 0, 0.12, 2.4, 0.12, 0xe8e2d0);
+      q.box(0, 2.3, 0, 2.6, 0.18, 2.6, 0xf2f2ee); q.box(0, 2.48, 0, 1.8, 0.16, 1.8, 0x2f8fc4); q.box(0, 2.64, 0, 0.8, 0.14, 0.8, 0xf2f2ee);
+    },
+  },
+  lounger: {
+    r: 0.6, colors: [0xffffff, 0x8a6a4a],
+    draw: q => { q.box(0, 0.25, 0, 0.7, 0.12, 1.8, 0xf6f6f2); q.box(0, 0.35, -0.75, 0.7, 0.5, 0.12, 0xf6f6f2); q.box(0, 0, 0, 0.6, 0.25, 1.6, 0x8a6a4a); },
+  },
+  golfcart: {
+    r: 1.0, colors: [0xf2f2ee, 0x2f6b3a],
+    draw: q => {
+      q.box(0, 0.35, 0, 1.2, 0.5, 2.2, 0xf2f2ee); q.box(0, 0.85, -0.2, 1.1, 0.35, 0.7, 0x2f6b3a);   // Sitz
+      for (const [x, z] of [[0.5, 0.8], [-0.5, 0.8]]) q.box(x, 0.85, z, 0.08, 1.2, 0.08, 0xcfd4dc);
+      q.box(0, 2.05, 0.1, 1.3, 0.1, 1.8, 0x2f6b3a);                                                  // Dach
+      for (const [x, z] of [[0.55, 0.7], [-0.55, 0.7], [0.55, -0.7], [-0.55, -0.7]]) q.box(x, 0, z, 0.2, 0.4, 0.4, 0x1e1e24);
+      q.box(0, 0.85, -1.0, 0.8, 0.7, 0.4, 0x6b4a2a);                                                 // Golftasche
+    },
+  },
+  flag: {
+    r: 0.3, colors: [0xffffff, 0xe53935],
+    draw: q => { q.box(0, 0, 0, 0.08, 2.6, 0.08, 0xf4f4ee); q.box(0.4, 2.0, 0, 0.75, 0.5, 0.05, 0xe53935); },
+  },
   lamp: {
     r: 0.45, colors: [0x3a3f4b, 0xfff2b0],
     draw: q => { q.box(0, 0, 0, 0.25, 4.4, 0.25, 0x2f4a3a); q.box(0, 4.2, 0.5, 0.2, 0.2, 1.1, 0x2f4a3a); q.box(0, 3.9, 1.0, 0.6, 0.35, 0.6, 0xfff2b0); },

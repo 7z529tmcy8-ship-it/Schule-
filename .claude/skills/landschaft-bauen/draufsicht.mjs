@@ -16,11 +16,11 @@ import json,sys
 from PIL import Image
 rows=json.load(open(sys.argv[1]))
 tile={1:(90,90,95),2:(160,160,150),4:(220,200,150),5:(240,220,160),6:(245,248,252),7:(185,225,245),8:(70,150,210),9:(120,120,120),10:(120,40,20),11:(30,95,160)}
-biome={0:(214,196,110),1:(70,150,60),2:(232,206,150),3:(240,246,250),4:(150,190,100),7:(196,105,61)}
+biome={0:(214,196,110),1:(70,150,60),2:(232,206,150),3:(240,246,250),4:(150,190,100),7:(196,105,61),8:(143,191,90),9:(92,191,72),10:(180,138,90)}
 im=Image.new('RGB',(len(rows[0]),len(rows)))
 for y,r in enumerate(rows):
   for x,(t,b,s) in enumerate(r):
-    c=tile[10] if t==10 else (40,40,40) if s else biome.get(b,(255,0,255)) if t in (0,5,6) else tile.get(t,(255,0,255))
+    c=(245,236,205) if t==5 and b>=8 else tile[10] if t==10 else (40,40,40) if s else biome.get(b,(255,0,255)) if t in (0,5,6) else tile.get(t,(255,0,255))
     im.putpixel((x,y),c)
 im.resize((im.width*3,im.height*3),Image.NEAREST).save(sys.argv[2])`, out + '.json', out]);
 fs.unlinkSync(out + '.json');

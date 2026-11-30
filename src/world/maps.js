@@ -11,6 +11,7 @@ export const MAPS = [
   { id: 'canyon', name: 'Canyonland', desc: 'Rote Tafelberge, Schluchten, Felsbögen', kind: 'single', biome: BIOME.CANYON, colors: ['#c4693d', '#e8a27a'] },
   { id: 'prairie', name: 'Prärie', desc: 'Weites Grasland mit Windrädern', kind: 'single', biome: BIOME.PRAIRIE, colors: ['#a9c46a', '#9c7a50'] },
   { id: 'insel', name: 'Inselwelt', desc: 'Große Insel: Schneeberge, Wiesen, Dschungel, Wüste, Seen und Flüsse', kind: 'island', start: 'Inselmitte', colors: ['#f2f6fa', '#4f9a3f', '#e8cf98', '#2f7fc0'] },
+  { id: 'costa', name: 'Costa Bonita', desc: 'Sonnenküste: Strand, Promenade, Golfplatz, Weinhänge und Villen am Berg', kind: 'costa', start: 'Strandpromenade', colors: ['#3cc4cc', '#f3e1b0', '#f6f4ee', '#5cbf48'] },
   { id: 'list', name: 'Hannover-List', desc: 'Gründerzeit-Viertel, Stadtwald und Kanal', kind: 'hannover', start: 'Hauptbahnhof', colors: ['#c9c5bb', '#4f7a3a', '#3d8fd6'] },
 ];
 

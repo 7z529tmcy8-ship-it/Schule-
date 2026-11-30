@@ -12,7 +12,7 @@ const GLASS = 0x35506e;
 const MARK = 0xf4f1e8;
 
 const tmp = new THREE.Color(), tmp2 = new THREE.Color();
-const BIOME_GROUND = [T.GRASS, T.GRASS, T.SAND, T.SNOW, T.GRASS, T.GRASS, T.GRASS, T.SAND];   // Grundboden je Welt (Savanne, Dschungel, Wüste, Eis, Prärie)
+const BIOME_GROUND = [T.GRASS, T.GRASS, T.SAND, T.SNOW, T.GRASS, T.GRASS, T.GRASS, T.SAND, T.GRASS, T.GRASS, T.GRASS];   // Grundboden je Welt (Savanne, Dschungel, Wüste, Eis, Prärie)
 const blendHex = (a, b, t) => tmp.setHex(a).lerp(tmp2.setHex(b), t).getHex();
 const shade = (hex, f) => tmp.setHex(hex).multiplyScalar(f).getHex();
 
@@ -184,6 +184,20 @@ function buildGround(c) {
       q.quad(x, z - 1.9, x + TILE, z - 1.6, 0.03, 0x6a6e78); q.quad(x, z - 0.4, x + TILE, z - 0.1, 0.03, 0x6a6e78);
       q.quad(x, z + 0.9, x + TILE, z + 1.2, 0.03, 0x6a6e78); q.quad(x, z + 2.4, x + TILE, z + 2.7, 0.03, 0x6a6e78);
       for (const o of [0.5, 1.5, 2.5, 3.5]) { q.quad(x + o - 0.15, z - 2.2, x + o + 0.15, z + 0.2, 0.02, 0x6b5340); q.quad(x + o - 0.15, z + 0.6, x + o + 0.15, z + 3.0, 0.02, 0x6b5340); }
+    } else if (d.kind === 'foam') {                 // heller Schaumsaum am Strand (ruhiges Meer)
+      const o = d.c * 1.2;
+      q.quad(x - 2, z + 0.6 + o * 0.3, x + 2, z + 1.0 + o * 0.3, 0.025, 0xeafaf8);
+      q.quad(x - 1.2 + o, z - 0.6, x + 0.6 + o, z - 0.4, 0.022, 0xbdeef0);
+    } else if (d.kind === 'vines') {                // Rebzeile: Pfähle mit Draht und grünem Laub, Trauben
+      for (let n = 0; n < 4; n++) {
+        const px = x - 1.5 + n;
+        q.box(px, 0, z, 0.12, 1.25, 0.12, 0x8a6a4a);
+        q.box(px, 0.45, z, 0.8, 0.75, 0.55, n % 2 ? 0x4f8a34 : 0x5a9a3c);
+        if ((n + Math.floor(d.c * 4)) % 3 === 0) q.box(px + 0.2, 0.4, z + 0.3, 0.22, 0.3, 0.18, 0x5a2a5a);
+      }
+    } else if (d.kind === 'green') {                // Grün am Golfloch: kurz gemähte, hellere Fläche mit Loch
+      q.quad(x - 3, z - 2.4, x + 3, z + 2.4, 0.015, 0x7ed65e); q.quad(x - 2.4, z - 3, x + 2.4, z + 3, 0.015, 0x7ed65e);
+      q.quad(x + 0.4, z + 0.2, x + 0.8, z + 0.6, 0.02, 0x1d2a18);
     } else if (d.kind === 'pebbles') {              // rote Kiesel auf dem Felsboden
       for (let n = 0; n < 4; n++) q.box(x + ((n * 37 + d.c * 100) % 7) * 0.3 - 1, 0, z + ((n * 53 + d.c * 70) % 7) * 0.3 - 1, 0.3, 0.18, 0.25, n % 2 ? 0x9a4a28 : 0xd28a5a);
     } else if (d.kind === 'wildflowers') {
@@ -783,7 +797,78 @@ function windmill(q, b) {
   q.box(cx + 1.4, 0, cz + 1.4, 1.6, 1.0, 1.6, 0x8a9aa8); // Wassertrog
 }
 
-const BUILD = { butte, rockarch, cabin, gasstation, altbau, villa, modern, factory, tower, station, gardenhut, farmhouse, windmill, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge };
+// ---------------------------------------------------------------- Costa Bonita (Küstenstadt)
+// Weißes Haus: glatte Kalkwände, Terrakotta-Walmdach, grüne Fensterläden, Dachterrasse oder Pool im Garten
+function casa(q, b) {
+  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
+  const w = b.w - 1.4, d = b.d - 1.4, h = b.floors * 3.1;
+  q.box(cx, 0, cz, w, h, d, b.color);
+  q.box(cx, 0, cz, w + 0.12, 0.5, d + 0.12, 0xd8cfbd);                                   // Sockel
+  for (let f = 0; f < b.floors; f++) for (const sx of [-1, 1]) for (const [fx, fz, ww, dd] of [[0, 1, 0.9, 0.06], [1, 0, 0.06, 0.9]]) {
+    const px = cx + (fx ? sx * (w / 2 + 0.03) : sx * w / 4), pz = cz + (fz ? sx * (d / 2 + 0.03) : 0);
+    q.box(px, f * 3.1 + 1.1, pz, ww, 1.1, dd, 0x2f3d4a);                                  // Fenster
+    if (fz) { q.box(px - 0.6, f * 3.1 + 1.1, pz, 0.28, 1.1, 0.08, 0x3f8a5a); q.box(px + 0.6, f * 3.1 + 1.1, pz, 0.28, 1.1, 0.08, 0x3f8a5a); }   // Läden
+  }
+  q.box(cx, 0, cz + d / 2 + 0.04, 0.95, 2.1, 0.06, 0x8a5a32);                            // Tür
+  if (b.roof < 0.65) {                                                                   // Terrakotta-Walmdach (gestuft)
+    const tile = [0xc0583a, 0xb44f33, 0xca6342];
+    for (let k = 0; k < 3; k++) q.box(cx, h + k * 0.45, cz, w + 0.6 - k * (w / 2.6), 0.45, d + 0.6 - k * (d / 2.6), tile[k]);
+  } else {                                                                               // Flachdach mit Terrasse und Pergola
+    q.box(cx, h, cz, w + 0.2, 0.4, d + 0.2, shade(b.color, 0.95));
+    for (const sx of [-1, 1]) q.box(cx + sx * (w / 2 - 0.2), h + 0.4, cz, 0.2, 0.7, d, shade(b.color, 0.92));
+    q.box(cx - w / 4, h + 0.4, cz, 0.12, 2.0, 0.12, 0x8a6a4a); q.box(cx - w / 4, h + 2.3, cz, w / 2, 0.12, d * 0.7, 0x8a6a4a);
+  }
+  if (b.seed > 0.55) q.box(cx + w / 2 - 0.4, 0.3, cz - d / 2 + 0.3, 0.9, 1.4, 0.9, 0xd94f8a);   // Bougainvillea an der Ecke
+}
+
+// Hotel an der Küste: mehrere Etagen, durchgehende Balkone mit Glasbrüstung, Flachdach mit Pool und Schirmen
+function hotel(q, b) {
+  const FLOOR = 3.1, cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
+  const w = b.w - 1.0, d = b.d - 1.6, h = b.floors * FLOOR;
+  q.box(cx, 0, cz, w - 0.4, h, d - 0.4, 0x324456);                                       // dunkle Fensterfront
+  for (const sx of [-1, 1]) q.box(cx + sx * (w / 2 - 0.4), 0, cz, 0.8, h, d, b.color);  // helle Seitenwände
+  for (let f = 1; f <= b.floors; f++) {
+    q.box(cx, f * FLOOR - 0.3, cz, w, 0.35, d + 1.4, b.color);                           // Geschossdecke mit Balkon
+    if (f < b.floors) for (const sz of [-1, 1]) q.box(cx, f * FLOOR + 0.05, cz + sz * (d / 2 + 0.68), w - 0.3, 0.8, 0.06, 0x9fd6e8);   // Glasbrüstung
+  }
+  q.box(cx, 0, cz + d / 2 + 0.05, 3.0, 2.6, 0.08, 0x8fc4d8);                             // Eingang
+  q.box(cx, 2.6, cz + d / 2 + 1.0, 4.0, 0.25, 2.0, 0xf2eee4);                            // Vordach
+  q.box(cx, h, cz, w, 0.5, d, b.color);
+  q.box(cx - w / 5, h + 0.5, cz, w / 2.4, 0.08, d * 0.55, 0x3ec6dc);                     // Dachpool
+  for (const sx of [0.18, 0.36]) { q.box(cx + w * sx, h + 0.5, cz, 0.12, 1.8, 0.12, 0xe8e2d0); q.box(cx + w * sx, h + 2.2, cz, 1.6, 0.15, 1.6, 0xf2f2f0); }
+}
+
+// Villa am Hang: zwei versetzte weiße Kuben mit großen Glasfronten, Terrasse mit Infinity-Pool
+function hillvilla(q, b) {
+  // Glasfronten und Pool zeigen nach Süden, zum Meer (und zur Kamera)
+  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
+  const w = b.w - 1.6, d = b.d - 1.6;
+  q.box(cx, 0, cz, w, 0.6, d, 0xd8cfbd);                                                 // Terrasse
+  q.box(cx - w * 0.12, 0.6, cz - d * 0.1, w * 0.7, 3.0, d * 0.55, b.color);              // unterer Kubus
+  q.box(cx - w * 0.12, 0.9, cz - d * 0.1 - d * 0.275 - 0.03, w * 0.6, 2.2, 0.06, 0x2f4a5c);   // Glasfront
+  q.box(cx + w * 0.1, 3.6, cz + d * 0.08, w * 0.62, 2.8, d * 0.5, b.color);              // oberer Kubus, versetzt
+  q.box(cx + w * 0.1, 3.9, cz + d * 0.08 - d * 0.25 - 0.03, w * 0.52, 2.0, 0.06, 0x2f4a5c);
+  q.box(cx + w * 0.1, 6.4, cz + d * 0.08, w * 0.7, 0.25, d * 0.6, shade(b.color, 0.94));  // Dachüberstand
+  q.box(cx + w * 0.22, 0.6, cz - d * 0.38, w * 0.5, 0.1, d * 0.18, 0x3ec6dc);            // Pool vor dem Haus
+  q.box(cx + w * 0.22, 0.6, cz - d * 0.48, w * 0.52, 0.35, 0.12, 0xf2eee4);              // Poolkante
+  for (const sx of [-1, 1]) q.box(cx + sx * w * 0.45, 0.6, cz - d * 0.42, 0.5, 2.6, 0.5, 0x2c5a34);   // Zypressen am Pool
+}
+
+// Berg im Norden: Kalkstein, gestuft nach oben, grüne Flecken, helle Felsbänder
+function sierra(q, b) {
+  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
+  const hMax = 16 + b.roof * 22, w = b.w + 0.2, d = b.d + 0.2;
+  const rock = [0xd6cfbf, 0xcac2b0, 0xe0dacb];
+  const steps = 5;
+  for (let k = 0; k < steps; k++) {
+    const t = k / steps, ww = w * (1 - t * 0.7), dd = d * (1 - t * 0.55);
+    const off = (b.seed - 0.5) * k * 0.8;
+    q.box(cx + off, k * hMax / steps, cz + t * d * 0.2, ww, hMax / steps + 0.1, dd, rock[k % 3]);
+    if (k < 4) q.box(cx + off - ww * 0.15, (k + 1) * hMax / steps - 0.2, cz + t * d * 0.2 - dd * 0.2, ww * 0.5, 0.5, dd * 0.4, k < 2 ? 0x6f8a4a : 0x7f9a56);   // Bewuchs
+  }
+}
+
+const BUILD = { casa, hotel, hillvilla, sierra, butte, rockarch, cabin, gasstation, altbau, villa, modern, factory, tower, station, gardenhut, farmhouse, windmill, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge };
 
 // ---------------------------------------------------------------- Einzel-Hindernisse
 function obstacle(q, t) {
@@ -975,6 +1060,19 @@ function obstacle(q, t) {
       q.box(x, 3.4, z, 0.4, 1.4, 0.4, 0xd8f0ff);
       q.box(x, 0.86, z, 3.0, 0.05, 3.0, 0xa8dcf5);
       break;
+    case 'cypress': {
+      // schlanke, dunkle Zypresse (Säule aus nach oben schmaler werdenden Stücken)
+      q.box(x, 0, z, 0.35 * s, 0.8 * s, 0.35 * s, 0x6b4a2e);
+      for (let k = 0; k < 5; k++) q.box(x, (0.6 + k * 1.15) * s, z, (1.4 - k * 0.2) * s, 1.25 * s, (1.4 - k * 0.2) * s, k % 2 ? 0x2c5a34 : 0x31633a);
+      break;
+    }
+    case 'stonepine': {
+      // Pinie: hoher, leicht schräger Stamm, flache breite Schirmkrone
+      q.box(x, 0, z, 0.5 * s, 4.6 * s, 0.5 * s, 0x7a5a3a);
+      q.box(x + 0.3 * s, 4.2 * s, z, 4.6 * s, 0.9 * s, 4.0 * s, 0x3f6f3a);
+      q.box(x + 0.1 * s, 5.0 * s, z - 0.2 * s, 3.4 * s, 0.6 * s, 3.0 * s, 0x4a7f42);
+      break;
+    }
     case 'oak':
       // einzelne, breite Eiche
       q.box(x, 0, z, 0.8 * s, 2.6 * s, 0.8 * s, 0x6b4a2e);

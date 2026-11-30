@@ -3,6 +3,7 @@ import { fbm, valueNoise } from '../core/noise.js';
 import { T, TILE, CHUNK, BIOME } from './tiles.js';
 import { generateHannoverChunk } from './hannover.js';
 import { placeStation, stationAllowed } from './stations.js';
+import { generateCostaChunk } from './costa.js';
 import { island, landness, climate, islandStart, lineDist as islLineDist } from './island.js';
 
 // Erzeugt die DATEN eines Chunks (Kacheln, Gebäude, Hindernisse, Kleinteile, Münzen) – noch ohne Grafik.
@@ -208,6 +209,7 @@ function pickWeighted(list, r) {
 
 export function generateChunk(seed, cx, cz, map = null) {
   if (map?.kind === 'hannover') return generateHannoverChunk(seed, cx, cz);
+  if (map?.kind === 'costa') return generateCostaChunk(seed, cx, cz);
   const N = CHUNK * CHUNK;
   const tiles = new Uint8Array(N);
   const tileBiome = new Uint8Array(N);

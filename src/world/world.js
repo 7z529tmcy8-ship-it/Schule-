@@ -2,7 +2,8 @@ import { generateChunk, startTile, mapStart } from './chunkGen.js';
 import { mapById } from './maps.js';
 import { hannoverStart } from './hannover.js';
 import { islandStart } from './island.js';
-import { T, TILE, CHUNK, CHUNK_M, GROUND, ICE_ROAD, JUNGLE_GROUND, PRAIRIE_GROUND, CANYON_GROUND, BIOME } from './tiles.js';
+import { costaStart } from './costa.js';
+import { T, TILE, CHUNK, CHUNK_M, GROUND, ICE_ROAD, JUNGLE_GROUND, PRAIRIE_GROUND, CANYON_GROUND, FAIRWAY, BUNKER, VINEYARD, BIOME } from './tiles.js';
 
 // Welt-Daten: erzeugt Chunks bei Bedarf und beantwortet Fragen wie
 // "Welche Kachel liegt hier?" oder "Welche Hindernisse sind in der Nähe?"
@@ -46,6 +47,9 @@ export function createWorld(seed, mapId = 'world') {
       if (t.type === T.GRASS && t.biome === BIOME.JUNGLE) return JUNGLE_GROUND;
       if (t.type === T.GRASS && t.biome === BIOME.PRAIRIE) return PRAIRIE_GROUND;
       if (t.type === T.SAND && t.biome === BIOME.CANYON) return CANYON_GROUND;
+      if (t.type === T.GRASS && t.biome === BIOME.GOLF) return FAIRWAY;
+      if (t.type === T.SAND && t.biome === BIOME.GOLF) return BUNKER;
+      if (t.type === T.GRASS && t.biome === BIOME.VINE) return VINEYARD;
       return GROUND[t.type];
     },
     biomeAt: (x, z) => tileInfo(x, z).biome,
@@ -104,6 +108,7 @@ export function createWorld(seed, mapId = 'world') {
     map,
     startPoint() {
       if (map.kind === 'hannover') return hannoverStart();
+      if (map.kind === 'costa') return costaStart(seed);
       if (map.kind === 'island') { const s = islandStart(seed); return { x: s.x * TILE, z: s.z * TILE, yaw: s.yaw }; }
       const s = mapStart(seed, map);
       return { x: (s.x - 0.5) * TILE, z: s.z * TILE, yaw: 0 };    // rechte Spur der Nord-Süd-Piste

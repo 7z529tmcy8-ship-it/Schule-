@@ -20,9 +20,10 @@ export const T = {
 
 // Themenwelten (als Zahl pro Kachel gespeichert)
 // CITY und FOREST gibt es nur auf der Stadtkarte (Hannover-List)
-export const BIOME = { SAVANNA: 0, JUNGLE: 1, DESERT: 2, ICE: 3, PRAIRIE: 4, CITY: 5, FOREST: 6, CANYON: 7 };
-export const BIOME_KEY = ['savanna', 'jungle', 'desert', 'ice', 'prairie', 'city', 'forest', 'canyon'];
-export const BIOME_NAME = ['Savanne', 'Dschungel', 'Wüste', 'Eiswelt', 'Prärie', 'Stadt', 'Stadtwald', 'Canyonland'];
+// COSTA, GOLF und VINE gibt es nur auf der Küstenkarte (Costa Bonita)
+export const BIOME = { SAVANNA: 0, JUNGLE: 1, DESERT: 2, ICE: 3, PRAIRIE: 4, CITY: 5, FOREST: 6, CANYON: 7, COSTA: 8, GOLF: 9, VINE: 10 };
+export const BIOME_KEY = ['savanna', 'jungle', 'desert', 'ice', 'prairie', 'city', 'forest', 'canyon', 'costa', 'golf', 'vine'];
+export const BIOME_NAME = ['Savanne', 'Dschungel', 'Wüste', 'Eiswelt', 'Prärie', 'Stadt', 'Stadtwald', 'Canyonland', 'Küste', 'Golfplatz', 'Weinberg'];
 
 // Untergrund-Werte: grip = Haftung, drag = Bremswirkung, speedMul = Anteil vom Höchsttempo
 export const GROUND = {
@@ -44,6 +45,9 @@ export const ICE_ROAD = { grip: 0.75, drag: 1, speedMul: 1 };              // St
 export const JUNGLE_GROUND = { grip: 0.75, drag: 6, speedMul: 0.78 };     // dichter, matschiger Boden
 export const PRAIRIE_GROUND = { grip: 0.85, drag: 2.5, speedMul: 0.92 };  // kurzes Gras: fast so schnell wie die Piste
 export const CANYON_GROUND = { grip: 0.85, drag: 2.8, speedMul: 0.9 };    // harter, roter Felsboden
+export const FAIRWAY = { grip: 0.95, drag: 1.4, speedMul: 0.98 };          // kurz gemähter Golfrasen: schnelle Abkürzung
+export const BUNKER = { grip: 0.55, drag: 9, speedMul: 0.5 };              // tiefer Sandbunker: bremst stark
+export const VINEYARD = { grip: 0.8, drag: 3.5, speedMul: 0.86 };          // lockere Erde zwischen den Rebzeilen
 
 // Bodenfarben je Welt [Ton A, Ton B] (leichtes Schachbrett)
 export const GROUND_COLOR = [
@@ -97,8 +101,20 @@ GROUND_COLOR[BIOME.CANYON] = {
   [T.PLAZA]: [0xd8a878, 0xd2a170], [T.GRASS]: [0xbf6a40, 0xb8633a], [T.WATER]: [0x3f8fa8, 0x3b89a1],
   [T.SAND]: [0xc4693d, 0xbd6237], [T.SNOW]: [0xf4f8fb, 0xe9f0f5], [T.ICE]: [0xbfe6f5, 0xb3def0], [T.RAIL]: [0x8a8580, 0x837e79],
 };
-// Tiefes Meer (nur Inselwelt), für alle Welten gleich
+// Costa Bonita: helle Küstenstadt (Asphalt, cremefarbene Promenade, Gärten, heller Strand, türkises Wasser)
+GROUND_COLOR[BIOME.COSTA] = {
+  [T.ROAD]: [0x63666c, 0x63666c], [T.WALK]: [0xe8dcc4, 0xe2d5bb], [T.LOT]: [0xd9cdb5, 0xd9cdb5],
+  [T.PLAZA]: [0xf0e2c2, 0xe6d6b4], [T.GRASS]: [0x8fbf5a, 0x88b754], [T.WATER]: [0x3cc4cc, 0x38bcc6],
+  [T.SAND]: [0xf3e1b0, 0xeedaa6], [T.SNOW]: [0xf4f8fb, 0xe9f0f5], [T.ICE]: [0xbfe6f5, 0xb3def0], [T.RAIL]: [0x8a8580, 0x837e79],
+};
+// Golfplatz: gemähte Bahnen (Schachbrett = Mähstreifen), weißer Bunkersand, Teiche
+GROUND_COLOR[BIOME.GOLF] = { ...GROUND_COLOR[BIOME.COSTA],
+  [T.GRASS]: [0x5cbf48, 0x52b440], [T.SAND]: [0xf7eed4, 0xf2e8cb], [T.WATER]: [0x3aa6c8, 0x369fc0] };
+// Weinberg: rotbraune Erde zwischen den Rebzeilen
+GROUND_COLOR[BIOME.VINE] = { ...GROUND_COLOR[BIOME.COSTA], [T.GRASS]: [0xb48a5a, 0xab8252] };
+// Tiefes Meer (Inselwelt, Küste), für alle Welten gleich; an der Costa türkisblau
 for (const g of GROUND_COLOR) g[T.SEA] = [0x1f63a4, 0x1d5e9c];
+GROUND_COLOR[BIOME.COSTA][T.SEA] = [0x2a93c6, 0x288cbe];
 
 // Himmel, Nebel und Licht je Welt (wird beim Fahren weich überblendet)
 export const ATMOSPHERE = [
@@ -110,4 +126,7 @@ export const ATMOSPHERE = [
   { sky: 0xa8cfe8, sun: 0xfff2dc, sunI: 1.9, hemiSky: 0xe8f2ff, hemiGround: 0x8a8478, hemiI: 1.15, fogNear: 130, fogFar: 260 },  // Stadt
   { sky: 0x9cc9b0, sun: 0xfff2d0, sunI: 1.6, hemiSky: 0xdff5e6, hemiGround: 0x3f5a2a, hemiI: 1.2, fogNear: 100, fogFar: 230 },   // Stadtwald
   { sky: 0xf2b98a, sun: 0xffd6a0, sunI: 2.2, hemiSky: 0xffe6cc, hemiGround: 0x9a4a28, hemiI: 1.1, fogNear: 120, fogFar: 250 },   // Canyonland
+  { sky: 0x8fd0f5, sun: 0xfff4dc, sunI: 2.15, hemiSky: 0xeaf7ff, hemiGround: 0x9a8a5a, hemiI: 1.2, fogNear: 150, fogFar: 300 },   // Küste
+  { sky: 0x8fd0f5, sun: 0xfff4dc, sunI: 2.15, hemiSky: 0xeaf7ff, hemiGround: 0x7a9a4a, hemiI: 1.2, fogNear: 150, fogFar: 300 },   // Golfplatz
+  { sky: 0x92cff0, sun: 0xfff0d4, sunI: 2.15, hemiSky: 0xeef6ff, hemiGround: 0x9a7a4a, hemiI: 1.2, fogNear: 150, fogFar: 300 },   // Weinberg
 ];
