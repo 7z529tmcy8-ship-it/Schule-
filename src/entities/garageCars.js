@@ -295,13 +295,14 @@ function toroModel() {
   const ease = t => t * t * (3 - 2 * t), lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
   // Höhe der Oberkante entlang des Autos (in Klötzchen über dem Boden)
   const top = z => {
-    if (z > 7.2) return lerp(1.7, 2.9, ease((ZF - z) / (ZF - 7.2)));             // Nase fällt nach vorne ab
-    if (z > 3.6) return 2.9;                                                         // Haube auf Höhe der Kotflügel (über den Rädern)
-    if (z > -0.9) return lerp(2.9, 4.45, ease((3.6 - z) / 4.5));                  // Frontscheibe → Dach
-    if (z > -2.4) return 4.45;                                                       // Dach
-    return lerp(4.4, 2.75, ease((-2.4 - z) / (-2.4 - ZR)));                         // lange Motorabdeckung
+    // kantig: gerade Flächen mit scharfen Knicken (keine weichen Übergänge)
+    if (z > 7.2) return lerp(1.7, 2.9, (ZF - z) / (ZF - 7.2));                     // Nase: gerader Keil
+    if (z > 3.6) return 2.9;                                                         // Haube auf Höhe der Kotflügel
+    if (z > 0.2) return lerp(2.9, 4.45, (3.6 - z) / 3.4);                          // Frontscheibe: eine gerade, steile Fläche
+    if (z > -2.2) return 4.45;                                                       // kurzes, flaches Dach
+    return lerp(4.4, 2.75, (-2.2 - z) / (-2.2 - ZR));                               // Motorabdeckung: gerade abfallend
   };
-  const shoulder = z => (z > 2 ? 2.9 : lerp(2.9, 3.15, ease((2.0 - z) / 8.5)));                      // Gürtellinie steigt nach hinten (kräftige Schulter überm Hinterrad)
+  const shoulder = z => (z > 2 ? 2.9 : lerp(2.9, 3.15, (2.0 - z) / 8.5));                      // Gürtellinie steigt nach hinten (kräftige Schulter überm Hinterrad)
   const wLow = z => W - Math.max(0, z - 6.9) * 1.05 - Math.max(0, -7.2 - z) * 0.45;    // spitze Nase (stark angeschrägte Ecken), eingezogenes Heck
   const cabin = z => z < 3.4 && z > -1.7;                                              // dahinter große C-Säule in Wagenfarbe
   const D = 0.45;
@@ -316,11 +317,16 @@ function toroModel() {
       add(0, 0.75, z, 4.6, sh - 0.75, D * 1.5, 'skin');                                        // Mitte zwischen den Rädern
       for (const s of [-1, 1]) add(s * (w / 2 - 0.6), Math.min(arch, sh - 0.05), z, 1.2, sh - Math.min(arch, sh - 0.05), D * 1.5, 'skin');
       for (const s of [-1, 1]) add(s * (w / 2 - 0.05), Math.min(arch, sh - 0.12) - 0.08, z, 0.1, 0.1, D * 1.5, 'carbon');   // Radlauf-Kante
-    } else add(0, 0.75, z, w, sh - 0.75, D * 1.5, 'skin');
+    } else {
+      // facettierter Querschnitt (Sechseck): unten eingezogen, Mitte volle Breite, oben abgeschrägt
+      add(0, 0.75, z, w - 0.7, 0.4, D * 1.5, 'skin');
+      add(0, 1.15, z, w, Math.max(0.1, sh - 1.75), D * 1.5, 'skin');
+      if (sh - 0.6 > 1.15) add(0, sh - 0.6, z, w - 0.9, 0.6, D * 1.5, 'skin');
+    }
     // gewölbte Kotflügel: decken die Räder oben komplett ab (ragen über die flache Haube hinaus, wie beim Vorbild)
     let fender = 0;
     for (const c of [FA, RA]) { const d = Math.abs(z - c); if (d < ARCH + 0.9) fender = Math.max(fender, Math.min(2.9, AXY + WR + 0.2 - 0.45 * Math.max(0, d - ARCH * 0.4) ** 2)); }
-    if (fender > sh) for (const s of [-1, 1]) add(s * (w / 2 - 0.7), sh, z, 1.4, fender - sh, D * 1.5, 'skin');
+    if (fender > sh) for (const s of [-1, 1]) add(s * (w / 2 - 0.85), sh, z, 1.3, fender - sh, D * 1.5, 'skin');
     if (t > sh + 0.02) {
       if (cabin(z)) {
         const wg = lerp(5.9, 4.9, (t - 2.5) / 2.0);
