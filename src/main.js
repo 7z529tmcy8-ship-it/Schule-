@@ -406,8 +406,13 @@ function update(dt) {
     if (v.dead) continue;
     for (const pr of props.hit(v)) {
       particles.debris(pr.x, pr.z, pr.colors);
-      v.vx *= 0.9; v.vz *= 0.9;
-      if (v === player && state === 'play') score += PROP_POINTS * (wanted.level + 1);
+      if (pr.heavy) particles.debris(pr.x, pr.z, pr.colors);        // parkendes Auto: doppelt so viele Trümmer
+      const keep = pr.heavy ? 0.72 : 0.9;                             // … und es bremst spürbar
+      v.vx *= keep; v.vz *= keep;
+      if (v === player && state === 'play') {
+        score += PROP_POINTS * (pr.heavy ? 5 : 1) * (wanted.level + 1);
+        if (pr.heavy) { cam.addShake(0.35); sfx.thud(); }
+      }
     }
   }
 

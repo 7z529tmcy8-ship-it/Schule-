@@ -220,7 +220,14 @@ function classifyGrid(x, z, g) {
   return { type: T.LOT, biome: BIOME.CITY, zone: zoneOf(x, z) };
 }
 
-const FACADES = [0xeadfc6, 0xd9b77a, 0xc97b5c, 0xf0ede6, 0xb8c2c8, 0xe0a088, 0xd4c4a0, 0xc9a98a];
+// Gründerzeit-Putzfassaden in hellen, warmen Tönen (Creme, Sand, Ocker, Lachs, Hellgrau, Altrosa)
+const FACADES = [0xefe3c4, 0xe2cfa4, 0xd9b06a, 0xe0a88a, 0xf2efe8, 0xc8d0d4, 0xf0dc9a, 0xe3b8a8];
+// Klinker / Backstein (in Oststadt und List typisch: Backsteinbauten mit hellen Fensterfaschen)
+const BRICKS = [0xa8503a, 0x9c4630, 0xb35a40, 0x8f3f2c];
+// Farben parkender Autos (wie auf deutschen Straßen: viel Silber, Schwarz, Weiß, Grau, dazu ein paar Farbtupfer)
+const PARKED = [0xc9ced6, 0x2a2d34, 0xf2f2ee, 0x6b717c, 0x1f3a6b, 0xb02a2a, 0x8a9096, 0x2f5d3a, 0xd8d2c0];
+// Stadtbahn-Zugänge (U) an den echten Stationen: Lister Platz und Lister Meile (Entwurfskoordinaten → Spiel: x gespiegelt)
+const U_SIGNS = [[8, -6], [-7, 6], [-46.5, -104.5], [-51.5, -109.5]];
 const VILLA = [0xf2efe6, 0xe8d9b8, 0xd6e2e6, 0xf0d8c8];
 
 export function hannoverStart() {
@@ -279,7 +286,9 @@ export function generateHannoverChunk(seed, cx, cz) {
     const x0 = (ox + i) * TILE, z0 = (oz + j) * TILE;
     if (nearStart(x0, z0)) continue;
     let style, maxW = 3, floors = 1;
-    if (zone === 'core') { style = 'altbau'; floors = 4 + (rand() < 0.45 ? 1 : 0); }
+    // Traufhöhe je Häuserblock gleich (geschlossene Blockrand-Bebauung), nur leicht schwankend
+    const blockFloors = 4 + (hash(seed ^ 0x51, Math.floor((ox + i) / 9), Math.floor((oz + j) / 9)) % 2);
+    if (zone === 'core') { style = 'altbau'; maxW = 4; floors = blockFloors; }
     else if (zone === 'villa') { if (rand() < 0.45) continue; style = 'villa'; maxW = 2; floors = 2; }
     else if (zone === 'factory') { style = 'factory'; maxW = 4; floors = 3; }
     else if (zone === 'modern') { style = 'modern'; floors = 5 + (rand() < 0.5 ? 1 : 0); }
@@ -289,7 +298,24 @@ export function generateHannoverChunk(seed, cx, cz) {
     let w = 1, d = 1;
     while (w < maxW && cand(i + w, j, zone)) w++;
     outer: while (d < maxW) { for (let a = 0; a < w; a++) if (!cand(i + a, j + d, zone)) break outer; d++; }
-    const bd = { x0, z0, w: w * TILE, d: d * TILE, floors, style, color: (style === 'villa' ? VILLA : FACADES)[Math.floor(rand() * (style === 'villa' ? VILLA.length : FACADES.length))], roof: rand(), side: Math.floor(rand() * 4), seed: rand() };
+    // Straßenseite: die Seite mit den meisten Gehweg-/Straßenkacheln davor (0 = +z, 1 = −z, 2 = +x, 3 = −x)
+    const outside = (a, c) => ext[(c + M) * E + (a + M)];
+    const sides = [[0, d, w, 1, 0], [0, -1, w, 1, 1], [w, 0, 1, d, 2], [-1, 0, 1, d, 3]];
+    let front = 0, best = -1, shop = false;
+    for (const [sa, sc, sw, sd, id] of sides) {
+      let n = 0, shopHere = false;
+      for (let a = 0; a < sw; a++) for (let c = 0; c < sd; c++) {
+        const o = outside(i + sa + a, j + sc + c);
+        if (!o) continue;
+        if (roadish(o)) n++;
+        if (o.road === 'ped' || o.main === 'ped' || o.main === 'avenue' || o.road === 'plaza') shopHere = true;
+      }
+      if (n > best) { best = n; front = id; shop = shopHere; }
+    }
+    const brick = style === 'altbau' && rand() < 0.34;
+    const palette = style === 'villa' ? VILLA : brick ? BRICKS : FACADES;
+    const bd = { x0, z0, w: w * TILE, d: d * TILE, floors, style, color: palette[Math.floor(rand() * palette.length)], roof: rand(), side: front,
+      front, shop: style === 'altbau' && shop, brick, seed: rand() };
     const id = addSolid(x0 + 0.2, x0 + bd.w - 0.2, z0 + 0.2, z0 + bd.d - 0.2, 'building');
     buildings.push(bd);
     for (let a = i; a < i + w; a++) for (let c = j; c < j + d; c++) { tiles[at(a, c)] = T.LOT; solidAt[at(a, c)] = id; }
@@ -309,6 +335,26 @@ export function generateHannoverChunk(seed, cx, cz) {
   placeSpecial(STATION.x0, STATION.z0, STATION.w, STATION.d, 'station', 0xd8c9a8);
 
   // ---------------------------------------------------------------- Bäume, Kleinteile, Deko, Münzen
+  const walkSide = (i, j) => {                       // Richtung zum Gehweg (Bordstein) neben einer Fahrbahn-Kachel
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const c = ext[(j + M + dj) * E + (i + M + di)];
+      if (c && c.type === T.WALK) return [di, dj];
+    }
+    return null;
+  };
+  for (const [ux, uz] of U_SIGNS) {
+    // gespiegelt; auf die nächste freie Pflaster-/Gehweg-Kachel setzen (nicht in ein Haus)
+    const gx0 = Math.floor(-ux), gz0 = Math.floor(uz);
+    if (gx0 < ox || gx0 >= ox + CHUNK || gz0 < oz || gz0 >= oz + CHUNK) continue;
+    let spot = null;
+    for (let r = 0; r <= 3 && !spot; r++) for (let a = -r; a <= r && !spot; a++) for (let c = -r; c <= r && !spot; c++) {
+      const i = gx0 - ox + a, j = gz0 - oz + c;
+      if (i < 0 || j < 0 || i >= CHUNK || j >= CHUNK) continue;
+      const t = tiles[at(i, j)];
+      if ((t === T.PLAZA || t === T.WALK) && solidAt[at(i, j)] < 0) spot = [ox + i + 0.5, oz + j + 0.5];
+    }
+    if (spot) props.push({ kind: 'usign', x: spot[0] * TILE, z: spot[1] * TILE, yaw: 0.8, id: `${cx},${cz},u${props.length}` });
+  }
   const roadSide = (i, j) => {
     for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const c = ext[(j + M + dj) * E + (i + M + di)];
@@ -340,6 +386,20 @@ export function generateHannoverChunk(seed, cx, cz) {
     if (t === T.WALK && (c.main === 'avenue' || c.main === 'ped') && ((ox + i) + (oz + j)) % 4 === 0) { tree('linden', 0.9); continue; }
     if (t === T.PLAZA && c.road === 'ped' && ((ox + i) * 3 + (oz + j)) % 11 === 0) { tree('linden', 0.9); continue; }
     // Laternen, Bänke, Mülleimer
+    // Wohnstraßen (Kerngebiet): Straßenbäume auf dem Gehweg, parkende Autos am Fahrbahnrand
+    if (t === T.WALK && c.road === 'walk' && !c.main && gridAt(x, z) && ((ox + i) * 7 + (oz + j) * 3) % 5 === 0) { if (tree('linden', 0.75)) continue; }
+    if (t === T.ROAD && c.road === 'side') {
+      const curb = walkSide(i, j);
+      if (curb && rand() < 0.42) {
+        const along = curb[0] ? [0, 1] : [1, 0];                       // Straße verläuft quer zur Bordsteinrichtung
+        const ahead = ext[(j + M + along[1]) * E + (i + M + along[0])], back = ext[(j + M - along[1]) * E + (i + M - along[0])];
+        if (ahead?.type === T.ROAD && back?.type === T.ROAD) {        // nur auf geraden Stücken, nicht in Kreuzungen
+          props.push({ kind: 'parked', x: x + curb[0] * 1.0, z: z + curb[1] * 1.0, yaw: Math.atan2(along[0], along[1]) + (rand() < 0.5 ? Math.PI : 0),
+            tint: PARKED[Math.floor(rand() * PARKED.length)], id: `${cx},${cz},p${props.length}` });
+          continue;
+        }
+      }
+    }
     if (t === T.WALK) {
       const side = roadSide(i, j);
       const r = rand();

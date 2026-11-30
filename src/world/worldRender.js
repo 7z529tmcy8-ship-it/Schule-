@@ -229,32 +229,111 @@ function lodge(q, b) {
 }
 
 // ---------------------------------------------------------------- Hannover-List
-// Gründerzeit-Altbau: Sockel, Geschossbänder, Pilaster zwischen den Fenstern, Gesims, Mansarddach mit Gauben
+// Gründerzeit-Altbau (Hannover-List / Oststadt): geschlossene Häuserzeile mit Putz- oder Klinkerfassade,
+// einzelnen Fenstern mit hellen Faschen, Geschossbändern, Erker zur Straße, Balkonen, Steildach mit Gauben.
+// An Fußgängerzone und Allee: Läden mit Schaufenstern und Markise im Erdgeschoss.
+// Fassaden nur vorne (Straße) und hinten (Hof) – die Seiten sind Brandwände zum Nachbarhaus.
+const ROOF_TILE = [0xa8432f, 0x9a3c2a, 0x8a4a35];
+const ROOF_SLATE = [0x4a4f5a, 0x565c67];
+const AWNINGS = [0xb83a2e, 0x2f6b4a, 0x2f4f8a, 0xd88a2a, 0x7a3a6a];
 function altbau(q, b) {
-  const FLOOR = 3.1;
+  const FLOOR = 3.2;
   const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
-  const w = b.w - 0.4, d = b.d - 0.4;
-  const h = b.floors * FLOOR;
-  const wall = b.color, trim = shade(b.color, 0.86), light = shade(b.color, 1.08);
-  q.box(cx, 0, cz, w - 0.35, h, d - 0.35, 0x3a4658);                       // Fensterebene (zurückgesetzt)
-  q.box(cx, 0, cz, w, 1.3, d, trim);                                        // Sockel
-  for (let f = 1; f <= b.floors; f++) q.box(cx, f * FLOOR - 1.0, cz, w, 1.0, d, f === 1 ? trim : wall);   // Brüstungsbänder
-  // Pilaster entlang aller vier Seiten (Fensterachsen ~1,8 m)
-  const nx = Math.max(2, Math.round(w / 1.8)), nz = Math.max(2, Math.round(d / 1.8));
-  for (let k = 0; k <= nx; k++) {
-    const px = cx - w / 2 + 0.2 + k * (w - 0.4) / nx;
-    q.box(px, 0, cz - d / 2 + 0.2, 0.5, h, 0.4, wall); q.box(px, 0, cz + d / 2 - 0.2, 0.5, h, 0.4, wall);
+  const w = b.w - 0.15, d = b.d - 0.15;
+  const h = b.floors * FLOOR + 0.6;
+  const wall = b.color;
+  const band = b.brick ? 0xe6dbc2 : shade(wall, 0.88);
+  const frame = b.brick ? 0xefe6d0 : shade(wall, 1.12);
+  const glass = 0x2c3848, base = b.brick ? 0x6e5a4a : shade(wall, 0.7);
+  const front = b.front ?? 0;
+  const alongX = front <= 1;                                 // Straßenfassade verläuft entlang x
+  const len = alongX ? w : d, depth = alongX ? d : w;
+  const fs = front === 0 || front === 2 ? 1 : -1;            // Richtung der Straßenseite
+  // Fassaden-Koordinaten → Welt: a = entlang der Fassade, c = Abstand der Box-Mitte vor der Wand
+  const put = (sign, a, y, c, wa, hh, th, col) => alongX
+    ? q.box(cx + a, y, cz + sign * (depth / 2 + c), wa, hh, th, col)
+    : q.box(cx + sign * (depth / 2 + c), y, cz + a, th, hh, wa, col);
+  // flache Teile (Fenster, Rahmen, Türen): nur die nach außen zeigende Fläche
+  const flat = (sign, a, y, c, wa, hh, col) => alongX
+    ? q.face(cx + a, y, cz + sign * (depth / 2 + c), wa, hh, 0, col, sign > 0 ? 3 : 4)
+    : q.face(cx + sign * (depth / 2 + c), y, cz + a, 0, hh, wa, col, sign > 0 ? 0 : 1);
+  const rnd = k => ((b.seed * 9301 + k * 49297) % 1 + 1) % 1;   // kleine, feste Zufallswerte je Haus
+
+  q.box(cx, 0, cz, w, h, d, wall);                                         // Baukörper
+  q.box(cx, 0, cz, w + 0.1, 0.9, d + 0.1, base);                           // Sockel
+  q.box(cx, h - 0.5, cz, w + 0.45, 0.5, d + 0.45, band);                   // Traufgesims
+
+  const axes = Math.max(2, Math.round(len / 2.5)), step = len / axes;
+  const ax = k => -len / 2 + step * (k + 0.5);
+  const erker = len >= 9 && !b.shop ? Math.floor(axes / 2) : -1;
+  const balcony = !b.brick && rnd(1) > 0.4;
+  for (const sign of [fs, -fs]) {
+    const isFront = sign === fs;
+    for (let f = 1; f < b.floors; f++) put(sign, 0, f * FLOOR + 0.05, 0.05, len, 0.2, 0.14, band);   // Geschossbänder
+    for (let k = 0; k < axes; k++) {
+      const a = ax(k);
+      // Erdgeschoss
+      if (isFront && b.shop) {
+        flat(sign, a, 0.6, 0.03, step - 0.45, 2.1, 0x3a4a5e);                                   // Schaufenster
+        flat(sign, a, 0.6, 0.08, 0.12, 2.1, frame);
+      } else if (isFront && k === (erker >= 0 ? erker : 0)) {
+        flat(sign, a, 0.5, 0.03, 1.2, 2.4, 0x5a3a28);                                          // Haustür
+        flat(sign, a, 2.9, 0.03, 1.3, 0.3, frame);
+      } else {
+        if (isFront) flat(sign, a, 1.15, 0.02, 1.2, 1.7, frame);
+        flat(sign, a, 1.3, 0.07, 0.9, 1.4, glass);
+      }
+      // Obergeschosse
+      for (let f = 1; f < b.floors; f++) {
+        const y = f * FLOOR + 0.75;
+        if (isFront && k === erker) continue;                                                       // Erker wird extra gebaut
+        if (isFront) flat(sign, a, y - 0.15, 0.02, 1.25, 1.85, frame);
+        flat(sign, a, y, 0.07, 0.92, 1.55, glass);
+        if (isFront && balcony && (k === 0 || k === axes - 1) && f < b.floors) {
+          put(sign, a, f * FLOOR + 0.25, 0.5, step - 0.5, 0.14, 1.0, band);                         // Balkonplatte
+          put(sign, a, f * FLOOR + 0.39, 0.96, step - 0.5, 0.85, 0.07, 0x3a3f4b);                   // Geländer
+        }
+      }
+    }
+    if (isFront && b.shop) {                                                                          // Markise
+      const aw = AWNINGS[Math.floor(rnd(2) * AWNINGS.length)];
+      put(sign, 0, 2.75, 0.65, len - 0.5, 0.16, 1.3, aw);
+      put(sign, 0, 2.5, 1.28, len - 0.5, 0.4, 0.06, shade(aw, 1.25));
+    }
+    if (isFront && erker >= 0) {                                                                      // Erker über mehrere Geschosse
+      const a = ax(erker), eh = (b.floors - 1) * FLOOR;
+      put(sign, a, FLOOR, 0.4, 2.7, eh, 0.8, wall);
+      for (let f = 1; f < b.floors; f++) {
+        flat(sign, a, f * FLOOR + 0.6, 0.81, 1.5, 1.8, frame);
+        flat(sign, a, f * FLOOR + 0.75, 0.86, 1.15, 1.55, glass);
+        put(sign, a, f * FLOOR + 0.05, 0.42, 2.8, 0.2, 0.9, band);
+      }
+      put(sign, a, FLOOR + eh, 0.4, 2.9, 0.4, 0.95, band);                                         // Erker-Haube
+      put(sign, a, FLOOR + eh + 0.4, 0.4, 2.1, 0.5, 0.7, b.roof < 0.55 ? ROOF_TILE[0] : ROOF_SLATE[0]);
+    }
   }
-  for (let k = 1; k < nz; k++) {
-    const pz = cz - d / 2 + 0.2 + k * (d - 0.4) / nz;
-    q.box(cx - w / 2 + 0.2, 0, pz, 0.4, h, 0.5, wall); q.box(cx + w / 2 - 0.2, 0, pz, 0.4, h, 0.5, wall);
+  // Steildach, First parallel zur Straße (so bilden Nachbarhäuser eine durchgehende Dachlandschaft)
+  const roofs = b.roof < 0.55 ? ROOF_TILE : ROOF_SLATE;
+  const rc = roofs[Math.floor(rnd(3) * roofs.length)];
+  const L = 5, rh = 0.62;
+  for (let k = 0; k < L; k++) {
+    const rd = (depth + 0.5) * (1 - k / L);
+    const col = k % 2 ? shade(rc, 0.92) : rc;
+    if (alongX) q.box(cx, h + k * rh, cz, w + 0.3, rh, rd, col); else q.box(cx, h + k * rh, cz, rd, rh, d + 0.3, col);
   }
-  q.box(cx, h, cz, w + 0.4, 0.45, d + 0.4, light);                          // Gesims
-  // Mansarddach (Schiefer) + Gauben
-  q.box(cx, h + 0.45, cz, w - 0.4, 1.5, d - 0.4, 0x4a4f5a);
-  q.box(cx, h + 1.95, cz, w - 2.0, 0.6, d - 2.0, 0x3f444e);
-  if (w > 6) for (const sx of [-1, 1]) q.box(cx + sx * w / 4, h + 0.9, cz + d / 2 - 0.5, 1.1, 1.1, 0.9, 0x5a606b);
-  if (b.roof > 0.6) q.box(cx + w / 4, h + 2.2, cz - d / 4, 0.7, 1.4, 0.7, 0x8b5a3b);   // Schornstein
+  // Gauben auf der Straßenseite
+  for (let k = 0; k < axes; k += 2) {
+    if (k === erker) continue;
+    const a = ax(k), off = fs * depth * 0.22;
+    const gx = alongX ? cx + a : cx + off, gz = alongX ? cz + off : cz + a;
+    q.box(gx, h + 0.4, gz, alongX ? 1.3 : 1.3, 1.5, 1.3, rc);
+    q.box(gx + (alongX ? 0 : fs * 0.66), h + 0.7, gz + (alongX ? fs * 0.66 : 0), alongX ? 0.75 : 0.06, 0.85, alongX ? 0.06 : 0.75, glass);
+    q.box(gx, h + 1.9, gz, 1.5, 0.3, 1.5, shade(rc, 0.85));
+  }
+  // Schornsteine am First
+  const ch = rnd(4) > 0.5 ? 1 : -1;
+  if (alongX) q.box(cx + ch * len * 0.3, h + 2.4, cz, 0.6, 1.4, 0.6, 0x8b4a3a);
+  else q.box(cx, h + 2.4, cz + ch * len * 0.3, 0.6, 1.4, 0.6, 0x8b4a3a);
 }
 
 // Einfamilienhaus / Villa mit Walmdach
@@ -305,13 +384,23 @@ function factory(q, b) {
   if (b.roof > 0.55) { q.box(cx + w / 3, 0, cz - d / 3, 1.6, 16, 1.6, dark); q.box(cx + w / 3, 16, cz - d / 3, 1.9, 0.6, 1.9, 0x5a2a1e); }
 }
 
-// Historischer Turm am Waldrand (Backstein, spitzes Dach) mit Biergarten
+// Lister Turm am Rand der Eilenriede: Turm und Fachwerkhaus mit Biergarten
 function tower(q, b) {
   const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
   const w = b.w - 1, d = b.d - 1;
-  q.box(cx - 1.5, 0, cz, w - 3, 6, d, 0xb5583e);
-  q.box(cx - 1.5, 6, cz, w - 2.6, 0.5, d + 0.4, 0x7a3a28);
-  for (let k = 0; k < 3; k++) q.box(cx - 1.5, 6.5 + k * 0.6, cz, w - 3 - k * 2, 0.6, d - k * 2.5, 0x6b3022);
+  // Fachwerkhaus: helle Gefache, dunkle Balken (Ständer, Riegel, Streben), steiles Ziegeldach
+  const hw = w - 3, hx = cx - 1.5, beam = 0x4a2f22;
+  q.box(hx, 0, cz, hw, 1.0, d, 0x8a7d6a);                              // Sockel aus Bruchstein
+  q.box(hx, 1.0, cz, hw, 5.0, d, 0xf2ead8);
+  for (const sz of [-1, 1]) {
+    for (let k = 0; k <= Math.round(hw / 1.4); k++) q.box(hx - hw / 2 + k * hw / Math.round(hw / 1.4), 1.0, cz + sz * (d / 2 + 0.03), 0.22, 5.0, 0.08, beam);
+    for (const y of [1.0, 3.4, 5.8]) q.box(hx, y, cz + sz * (d / 2 + 0.04), hw + 0.1, 0.22, 0.08, beam);
+    for (let k = 0; k < Math.round(hw / 1.4); k += 2) {
+      q.box(hx - hw / 2 + (k + 0.5) * hw / Math.round(hw / 1.4), 3.6, cz + sz * (d / 2 + 0.05), 0.18, 2.1, 0.06, beam);
+    }
+  }
+  for (const sx of [-1, 1]) for (const y of [1.0, 3.4, 5.8]) q.box(hx + sx * (hw / 2 + 0.04), y, cz, 0.08, 0.22, d + 0.1, beam);
+  for (let k = 0; k < 5; k++) q.box(hx, 6 + k * 0.7, cz, hw + 0.6, 0.7, (d + 0.8) * (1 - k / 5), k % 2 ? 0x9a3c2a : 0xa8432f);
   const tx = cx + w / 2 - 2;
   q.box(tx, 0, cz, 3.2, 14, 3.2, 0xb5583e);
   for (const y of [4, 8, 11.5]) q.box(tx, y, cz, 3.4, 0.4, 3.4, 0xd9c4a0);

@@ -75,6 +75,18 @@ export function createBoxBuilder() {
         idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
       }
     },
+    // nur eine Seite eines Quaders (fi = Index in FACES: 0 +x, 1 −x, 2 oben, 3 +z, 4 −z) –
+    // für flache Teile an Wänden (Fenster, Rahmen, Türen), deren übrige Seiten man nicht sieht
+    face(cx, y0, cz, w, h, d, color, fi) {
+      if (typeof color === 'number') { if (color !== lastHex) { c.setHex(color); lastHex = color; } } else { c.copy(color); lastHex = -1; }
+      const x0 = cx - w / 2, z0 = cz - d / 2, [n, corners] = FACES[fi], base = pos.length / 3;
+      for (const [fx, fy, fz] of corners) {
+        pos.push(x0 + fx * w, y0 + fy * h, z0 + fz * d);
+        nrm.push(n[0], n[1], n[2]);
+        col.push(c.r, c.g, c.b);
+      }
+      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    },
     // flaches Rechteck am Boden (nur Oberseite)
     quad(x0, z0, x1, z1, y, color) {
       if (typeof color === 'number') { if (color !== lastHex) { c.setHex(color); lastHex = color; } } else { c.copy(color); lastHex = -1; }

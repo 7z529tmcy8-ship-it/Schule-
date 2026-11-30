@@ -2,11 +2,37 @@ import * as THREE from 'three';
 import { createBoxBuilder } from '../render/geo.js';
 import { CHUNK_M } from './tiles.js';
 
-// Zerstörbare Kleinteile (hohes Gras, Pfähle, Farne, Kisten, Fässer, Kakteen, Schneemänner, Eisblöcke).
+// Zerstörbare Kleinteile (hohes Gras, Pfähle, Farne, Kisten, Fässer, Kakteen, Schneemänner, Eisblöcke,
+// in der Stadt auch Laternen, Bänke, U-Bahn-Schilder und parkende Autos).
 // Sie halten Fahrzeuge kaum auf: Beim Treffen zerbrechen sie in Trümmer.
 // Grafik: pro Art ein InstancedMesh (ein Zeichenbefehl je Art).
 
 const KINDS = {
+  // Parkendes Auto: Lack-Teile weiß gezeichnet, die echte Farbe kommt pro Exemplar (tint) dazu
+  parked: {
+    r: 1.3, heavy: true, colors: [0xc9ced6, 0x2a2f38],
+    draw: q => {
+      q.box(0, 0.3, 0, 1.75, 0.75, 4.1, 0xffffff);                  // Karosserie
+      q.box(0, 1.05, -0.25, 1.55, 0.6, 2.2, 0xffffff);              // Dachkabine
+      q.box(0, 1.1, 0.88, 1.4, 0.5, 0.06, 0x2a3442);                 // Frontscheibe
+      q.box(0, 1.1, -1.38, 1.4, 0.45, 0.06, 0x2a3442);               // Heckscheibe
+      q.box(0.79, 1.12, -0.25, 0.04, 0.42, 1.9, 0x2a3442); q.box(-0.79, 1.12, -0.25, 0.04, 0.42, 1.9, 0x2a3442);
+      for (const [x, z] of [[0.82, 1.3], [-0.82, 1.3], [0.82, -1.3], [-0.82, -1.3]]) q.box(x, 0, z, 0.25, 0.62, 0.62, 0x1e1e24);
+      q.box(-0.55, 0.6, 2.06, 0.35, 0.16, 0.04, 0xfff2c0); q.box(0.55, 0.6, 2.06, 0.35, 0.16, 0.04, 0xfff2c0);
+      q.box(-0.55, 0.6, -2.06, 0.35, 0.16, 0.04, 0xb02020); q.box(0.55, 0.6, -2.06, 0.35, 0.16, 0.04, 0xb02020);
+    },
+  },
+  // Stadtbahn-Zugang: Treppenabgang mit Geländer und blauem Schild mit weißem U
+  usign: {
+    r: 0.6, colors: [0x1f4fa8, 0xffffff],
+    draw: q => {
+      q.box(0, 0, 0, 0.18, 3.4, 0.18, 0x5a606b);
+      q.box(0, 3.2, 0, 0.95, 0.95, 0.14, 0x1f4fa8);
+      q.box(-0.22, 3.38, 0.08, 0.13, 0.6, 0.04, 0xffffff); q.box(0.22, 3.38, 0.08, 0.13, 0.6, 0.04, 0xffffff); q.box(0, 3.33, 0.08, 0.5, 0.13, 0.04, 0xffffff);
+      q.box(1.6, 0, -0.2, 2.0, 0.05, 3.2, 0x3a3f4b);                 // Treppenöffnung
+      q.box(0.62, 0, -0.2, 0.08, 1.0, 3.2, 0xc0c6cf); q.box(2.58, 0, -0.2, 0.08, 1.0, 3.2, 0xc0c6cf); q.box(1.6, 0, -1.78, 2.0, 1.0, 0.08, 0xc0c6cf);
+    },
+  },
   lamp: {
     r: 0.45, colors: [0x3a3f4b, 0xfff2b0],
     draw: q => { q.box(0, 0, 0, 0.25, 4.4, 0.25, 0x2f4a3a); q.box(0, 4.2, 0.5, 0.2, 0.2, 1.1, 0x2f4a3a); q.box(0, 3.9, 1.0, 0.6, 0.35, 0.6, 0xfff2b0); },
@@ -90,6 +116,7 @@ export function createProps(scene, getWorld, { max = 600, radius = 2 } = {}) {
     m.receiveShadow = true;
     m.frustumCulled = false;
     m.count = 0;
+    m.setColorAt(0, new THREE.Color(0xffffff));            // Farbe je Exemplar (parkende Autos), sonst weiß
     scene.add(m);
     meshes[kind] = m;
   }
@@ -97,7 +124,7 @@ export function createProps(scene, getWorld, { max = 600, radius = 2 } = {}) {
   const broken = new Set();
   let version = 0, drawnKey = '';
   const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
-  const up = new THREE.Vector3(0, 1, 0);
+  const up = new THREE.Vector3(0, 1, 0), white = new THREE.Color(0xffffff), tint = new THREE.Color();
 
   function* nearby(x, z, r) {
     const cx = Math.floor(x / CHUNK_M), cz = Math.floor(z / CHUNK_M);
@@ -118,7 +145,7 @@ export function createProps(scene, getWorld, { max = 600, radius = 2 } = {}) {
         if (Math.hypot(pr.x - v.x, pr.z - v.z) > reach) continue;
         broken.add(pr.id);
         version++;
-        got.push({ ...pr, colors: k.colors });
+        got.push({ ...pr, colors: pr.tint != null ? [pr.tint, ...k.colors.slice(1)] : k.colors, heavy: !!k.heavy });
       }
       return got;
     },
@@ -134,9 +161,14 @@ export function createProps(scene, getWorld, { max = 600, radius = 2 } = {}) {
         if (n[pr.kind] >= max) continue;
         q.setFromAxisAngle(up, pr.yaw || 0);
         mtx.compose(p.set(pr.x, 0, pr.z), q, one);
+        m.setColorAt(n[pr.kind], pr.tint != null ? tint.setHex(pr.tint) : white);
         m.setMatrixAt(n[pr.kind]++, mtx);
       }
-      for (const kind in meshes) { meshes[kind].count = n[kind]; meshes[kind].instanceMatrix.needsUpdate = true; }
+      for (const kind in meshes) {
+        const m = meshes[kind];
+        m.count = n[kind]; m.instanceMatrix.needsUpdate = true;
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      }
     },
 
     reset() { broken.clear(); version++; drawnKey = ''; },
