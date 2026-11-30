@@ -209,6 +209,82 @@ function tramModel() {
   return m;
 }
 
+// Kullinator: großer Luxus-SUV, eigenes Modell. ~5,3 m lang, 2 m breit, 1,85 m hoch; +z = vorne.
+// Zweifarbig (oben glänzend schwarz, unten weiß), hoher senkrechter Chromgrill mit stehender Kühlerfigur,
+// schmale LED-Scheinwerfer, gegenläufig öffnende Fondtüren, breite D-Säule, senkrechte Rückleuchten.
+function kullinatorModel() {
+  const m = [], W = 8.0, X = W / 2, add = (...b) => m.push(b);
+  const FA = 6.6, RA = -6.4, ZF = 10.5, ZR = -10.3;
+  // ---- Unterbau, Seitenwände mit Radläufen (Weiß)
+  add(0, 1.0, 0, 6.6, 2.2, ZF - ZR - 0.6, 'under');
+  const side = (z0, z1, y0) => { for (const s of [-1, 1]) add(s * (X - 0.4), y0, (z0 + z1) / 2, 0.8, 4.3 - y0, z1 - z0, 'lower'); };
+  side(FA + 2.1, ZF - 0.3, 1.3); side(RA + 2.1, FA - 2.1, 1.3); side(ZR + 0.3, RA - 2.1, 1.3);
+  for (const c of [FA, RA]) { side(c - 2.1, c - 1.5, 2.6); side(c + 1.5, c + 2.1, 2.6); side(c - 1.5, c + 1.5, 3.5); }
+  add(0, 2.6, 0, 6.4, 1.7, ZF - ZR - 0.6, 'lower');
+  add(0, 1.3, ZF - 0.15, W - 0.4, 3.0, 0.3, 'lower'); add(0, 1.3, ZR + 0.15, W - 0.4, 3.0, 0.3, 'lower');
+  for (const s of [-1, 1]) for (const c of [FA, RA]) add(s * (X + 0.02), 3.45, c, 0.08, 0.1, 3.0, 'skirt');   // Radlauf-Kante
+  // ---- dunkle Oberseite: Schulter, lange flache Haube mit Sicken, Heckklappe oben
+  add(0, 4.3, -0.1, W, 0.55, ZF - ZR - 0.4, 'body');
+  add(0, 4.85, 7.0, W - 0.3, 0.2, 7.0, 'body');
+  for (const s of [-1, 1]) add(s * 1.9, 5.04, 7.0, 0.1, 0.06, 6.8, 'hoodline');                 // Haubensicken
+  for (const s of [-1, 1]) add(s * (X + 0.02), 4.28, -0.1, 0.06, 0.09, ZF - ZR - 1.0, 'chrome');   // Chromlinie an der Farbgrenze
+  // ---- Fahrgastraum: kräftig geneigte Frontscheibe, fast senkrechtes Heck, Säulen A/B/C/D
+  const N = 7;
+  for (let k = 0; k < N; k++) {
+    const t = k / (N - 1), y = 4.85 + k * 0.3;
+    const zf = 3.8 - t * 1.7, zr = -9.7 + t * 0.4, w = 7.5 - t * 0.35;
+    add(0, y, (zf + zr) / 2, w, 0.3, zf - zr, 'glass');
+    for (const s of [-1, 1]) {
+      add(s * (w / 2 + 0.01), y, zf - 0.3, 0.06, 0.3, 0.6, 'body');                 // A-Säule
+      add(s * (w / 2 + 0.02), y, -1.2, 0.06, 0.3, 0.5, 'roof');                      // B-Säule
+      add(s * (w / 2 + 0.02), y, -5.5, 0.06, 0.3, 0.45, 'roof');                     // C-Säule
+      add(s * (w / 2 + 0.01), y, zr + 0.85, 0.06, 0.3, 1.7, 'body');                 // breite D-Säule
+    }
+  }
+  add(0, 6.95, -3.0, 7.2, 0.3, 12.3, 'roof');                                         // flaches Dach
+  add(0, 7.25, -9.0, 6.4, 0.2, 0.8, 'roof');                                          // Dachspoiler
+  for (const s of [-1, 1]) {
+    add(s * 3.77, 4.86, -2.9, 0.07, 0.1, 12.6, 'chrome');                           // Chrom unter den Fenstern
+    add(s * 3.62, 6.92, -3.0, 0.07, 0.1, 12.2, 'chrome');                           // Chrom am Dachrand
+    add(s * 4.45, 5.05, 3.0, 0.65, 0.55, 0.9, 'body');                              // Außenspiegel
+    add(s * 4.78, 5.1, 3.15, 0.04, 0.3, 0.45, 'blink');
+    for (const z of [3.5, -1.2, -5.5]) add(s * (X + 0.01), 1.4, z, 0.04, 2.85, 0.07, 'shut');   // Türfugen (Fondtür öffnet nach hinten)
+    for (const z of [1.2, -4.9]) add(s * (X + 0.03), 3.85, z, 0.05, 0.18, 0.9, 'chrome');      // Türgriffe (vorn hinten, hinten vorn)
+    add(s * (X + 0.03), 1.45, -0.1, 0.05, 0.16, 12.4, 'chrome');                    // Chromleiste unten
+    add(s * (X + 0.12), 1.15, -0.1, 0.25, 0.2, 9.0, 'skirt');                       // Schweller
+  }
+  // ---- Front: hoher senkrechter Chromgrill (bündig mit der Haube), Kühlerfigur, LED-Scheinwerfer, Schürze
+  add(0, 2.3, ZF + 0.06, 3.9, 2.75, 0.28, 'chrome');
+  add(0, 2.45, ZF + 0.18, 3.4, 2.45, 0.1, 'grille');
+  for (let i = -6; i <= 6; i++) add(i * 0.26, 2.5, ZF + 0.24, 0.09, 2.35, 0.06, 'chrome');
+  add(0, 5.05, ZF - 0.25, 4.0, 0.12, 0.5, 'chrome');                                  // Abschluss über dem Grill
+  add(0, 5.1, ZF - 0.3, 0.1, 0.32, 0.1, 'chrome'); add(0, 5.42, ZF - 0.36, 0.42, 0.42, 0.06, 'chrome');   // Kühlerfigur
+  for (const s of [-1, 1]) {
+    add(s * 3.0, 4.35, ZF - 0.02, 1.9, 0.45, 0.2, 'grille');                          // Scheinwerfer-Gehäuse
+    add(s * 3.0, 4.45, ZF + 0.07, 1.6, 0.22, 0.06, 'light');
+    add(s * 3.0, 4.72, ZF + 0.06, 1.75, 0.07, 0.05, 'drl');                           // Tagfahrlicht oben
+    add(s * (X + 0.02), 4.4, ZF - 0.6, 0.06, 0.35, 1.0, 'light');                     // um die Ecke
+    add(s * 2.95, 1.6, ZF + 0.06, 1.1, 1.1, 0.15, 'chrome');                          // seitliche Lufteinlässe
+    add(s * 2.95, 1.7, ZF + 0.12, 0.85, 0.9, 0.06, 'grille');
+  }
+  add(0, 1.2, ZF + 0.1, 3.6, 0.9, 0.12, 'grille');                                   // unterer Einlass
+  add(0, 1.2, ZF + 0.16, 3.6, 0.1, 0.06, 'chrome');
+  add(0, 0.95, ZF + 0.06, 5.0, 0.3, 0.3, 'chrome');                                  // Unterfahrschutz
+  add(0, 2.0, ZF + 0.24, 2.2, 0.5, 0.05, 'plate');
+  // ---- Heck: senkrechte Rückleuchten, Chromspange, Heckscheibe, Unterfahrschutz, integrierte Endrohre
+  for (const s of [-1, 1]) {
+    add(s * 3.35, 3.0, ZR - 0.05, 0.9, 2.3, 0.18, 'rear');
+    add(s * (X + 0.02), 3.0, ZR + 0.45, 0.06, 2.3, 0.8, 'rear');
+    add(s * 2.6, 0.95, ZR - 0.08, 1.2, 0.35, 0.14, 'chrome');
+  }
+  add(0, 3.9, ZR - 0.07, 5.0, 0.12, 0.1, 'chrome');
+  add(0, 1.3, ZR - 0.06, W - 0.5, 0.25, 0.1, 'skirt');
+  add(0, 0.95, ZR - 0.04, 4.6, 0.3, 0.3, 'chrome');
+  add(0, 2.4, ZR - 0.08, 2.2, 0.5, 0.05, 'plate');
+  add(0, 4.4, ZR - 0.04, 0.6, 0.15, 0.05, 'chrome');                                 // Schriftzug-Leiste
+  return m;
+}
+
 const wheels4 = (x, zf, zr = -zf, size = [1.4, 2.6, 2.6]) => ({ size, positions: [[-x, zf], [x, zf], [-x, zr], [x, zr]] });
 const two = (r = 0.9, d = 0.9) => ({ circles: [[0, d], [0, -d]], circleRadius: r });
 
@@ -715,6 +791,16 @@ export const GARAGE_CARS = {
       frame: 0x15191d, insul: 0xa8512f, tire: 0x1a1a1e, rim: 0xc9ced6 },
     model: tramModel(),
     wheels: { size: [1.7, 3.4, 3.4], steerFrom: 8, positions: [[-4.45, 13.4], [4.45, 13.4], [-4.45, 4.6], [4.45, 4.6], [-4.45, -4.6], [4.45, -4.6], [-4.45, -13.4], [4.45, -13.4]] },
+  },
+
+  kullinator: {
+    name: 'Kullinator', tier: 'legendary', desc: 'Riesiger Luxus-SUV: geländegängig, sehr robust und schiebt Verfolger beiseite.',
+    vMax: 26, accel: 19, turnRate: 2.9, grip: 6.4, drag: 0.08, mass: 2.4, hp: 250, ramPower: 1.5, offroad: true,
+    circles: [[0, 1.7], [0, 0], [0, -1.7]], circleRadius: 1.08,
+    palette: { ...BASE_PAL, body: 0x111316, roof: 0x0e1013, lower: 0xf3f4f6, hoodline: 0x2a2e34, chrome: 0xe4e8ee, grille: 0x16181c,
+      glass: 0x24323e, shut: 0xa9aeb5, drl: 0xffffff, blink: 0xffa02a, skirt: 0x1c1f23, bumper: 0xf3f4f6, rim: 0xe9edf2, tire: 0x18181c },
+    model: kullinatorModel(),
+    wheels: { ...wheels4(3.95, 6.6, -6.4, [1.7, 3.5, 3.5]), spokes: 9 },
   },
 
   maibax: {
