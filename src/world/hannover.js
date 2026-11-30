@@ -119,6 +119,10 @@ const RAIL2 = [[-300, 10], [-235.6, -65.8], [-197.9, -127.7], [-154.8, -189.1], 
   [28.2, -303.8], [110.7, -318.6], [225.7, -319.7], [420, -322]];
 const STATION = { x0: -122, z0: -261, w: 52, d: 18 };       // Hauptbahnhof (Kacheln)
 const RASCHPLATZ = { x0: -124, x1: -70, z0: -243, z1: -229 };   // Platz hinter dem Bahnhof, dort beginnt die Lister Meile
+const ERNST_AUGUST_PLATZ = { x0: -126, x1: -66, z0: -284, z1: -261 };  // Bahnhofsvorplatz vor der Hauptfassade
+const REITER = [-96, -272];                                        // Ernst-August-Denkmal ("unterm Schwanz")
+// Lister Platz: Falke-Standuhr an der Ecke Bödeker-/Podbielskistraße, Bushaltestelle an der Podbielskistraße
+const FALKE_UHR = [6.5, -3], BUS_STOP = [4, 5.5];
 const TOWER = { gx: 124, gz: 76 };                           // Lister Turm (am Waldrand an der Allee)
 const LP_PLAZA = 5;
 const canalZ = gx => 472 - gx * 0.06 - Math.sin(gx / 70) * 5;      // (schon gespiegelt)
@@ -133,6 +137,8 @@ const canalZ = gx => 472 - gx * 0.06 - Math.sin(gx / 70) * 5;      // (schon ges
   for (const l of LANDMARKS) l.x = -l.x;
   STATION.x0 = -(STATION.x0 + STATION.w);
   [RASCHPLATZ.x0, RASCHPLATZ.x1] = [-RASCHPLATZ.x1, -RASCHPLATZ.x0];
+  [ERNST_AUGUST_PLATZ.x0, ERNST_AUGUST_PLATZ.x1] = [-ERNST_AUGUST_PLATZ.x1, -ERNST_AUGUST_PLATZ.x0];
+  for (const pt of [REITER, FALKE_UHR, BUS_STOP]) pt[0] = -pt[0];
   TOWER.gx = -(TOWER.gx + 3);
 }
 
@@ -203,7 +209,8 @@ function classify(gx, gz) {
     if (d < r.w + r.walk) return { type: T.WALK, biome: BIOME.CITY, road: 'walk', main: r.kind };
     if (d < minD) minD = d;
   }
-  // 2a. Raschplatz hinter dem Hauptbahnhof
+  // 2a. Ernst-August-Platz vor dem Hauptbahnhof und Raschplatz dahinter
+  if (x >= ERNST_AUGUST_PLATZ.x0 && x < ERNST_AUGUST_PLATZ.x1 && z >= ERNST_AUGUST_PLATZ.z0 && z < ERNST_AUGUST_PLATZ.z1) return { type: T.PLAZA, biome: BIOME.CITY, road: 'plaza' };
   if (x >= RASCHPLATZ.x0 && x < RASCHPLATZ.x1 && z >= RASCHPLATZ.z0 && z < RASCHPLATZ.z1) return { type: T.PLAZA, biome: BIOME.CITY, road: 'plaza' };
   // 2. Lister Platz (kleiner gepflasterter Platz an der Kreuzung)
   const lp = Math.hypot(x, z);
@@ -270,9 +277,9 @@ const U_SIGNS = [[8, -6], [-7, 6], [-46.5, -104.5], [-51.5, -109.5]];
 const VILLA = [0xf2efe6, 0xe8d9b8, 0xd6e2e6, 0xf0d8c8];
 
 export function hannoverStart() {
-  // am Hauptbahnhof: auf dem Raschplatz direkt vor dem Bahnhofsgebäude, Blick zur Lister Meile
-  const x = STATION.x0 + STATION.w * 0.4, z = RASCHPLATZ.z0 + 2.5, [mx, mz] = ROADS[0].pts[0];
-  return { x: x * TILE, z: z * TILE, yaw: Math.atan2(mx - x, mz - z) };
+  // am Hauptbahnhof: auf dem Ernst-August-Platz vor der Hauptfassade, Blick am Reiterstandbild vorbei die Fassade entlang
+  const x = REITER[0] + 9, z = STATION.z0 - 6.5;          // gut 25 m vor der Fassade (Platz für die Menü-Kamera)
+  return { x: x * TILE, z: z * TILE, yaw: Math.atan2(REITER[0] - x, 0.0001) };
 }
 
 export function generateHannoverChunk(seed, cx, cz) {
@@ -373,7 +380,9 @@ export function generateHannoverChunk(seed, cx, cz) {
     const x0 = i0 * TILE, z0 = j0 * TILE;
     const id = addSolid(x0 + 0.2, i1 * TILE - 0.2, z0 + 0.2, j1 * TILE - 0.2, 'building');
     buildings.push({ x0, z0, w: (i1 - i0) * TILE, d: (j1 - j0) * TILE, floors: 2, style, color, roof: 0.5, side: 0, seed: 0.5,
-      part: { left: i0 === gx0, right: i1 === gx0 + w, front: j0 === gz0, back: j1 === gz0 + d, mid: (gx0 + w / 2) * TILE } });
+      part: { left: i0 === gx0, right: i1 === gx0 + w, front: j0 === gz0, back: j1 === gz0 + d, mid: (gx0 + w / 2) * TILE,
+        full: { x0: gx0 * TILE, z0: gz0 * TILE, w: w * TILE, d: d * TILE } } });
+    if (style === 'station' && j0 === gz0) solids[id].minZ -= 3.5;    // Mittelbau und Eckpavillons springen vor
     for (let a = i0; a < i1; a++) for (let c = j0; c < j1; c++) { tiles[at(a - ox, c - oz)] = T.LOT; solidAt[at(a - ox, c - oz)] = id; }
   };
   placeSpecial(TOWER.gx, TOWER.gz, 3, 3, 'tower', 0xb5583e);
@@ -387,6 +396,30 @@ export function generateHannoverChunk(seed, cx, cz) {
     }
     return null;
   };
+  const freeSpot = (px, pz) => {
+    const gx0 = Math.floor(px), gz0 = Math.floor(pz);
+    if (gx0 < ox || gx0 >= ox + CHUNK || gz0 < oz || gz0 >= oz + CHUNK) return null;
+    for (let r = 0; r <= 3; r++) for (let a = -r; a <= r; a++) for (let c = -r; c <= r; c++) {
+      const i = gx0 - ox + a, j = gz0 - oz + c;
+      if (i < 0 || j < 0 || i >= CHUNK || j >= CHUNK) continue;
+      const t = tiles[at(i, j)];
+      if ((t === T.PLAZA || t === T.WALK) && solidAt[at(i, j)] < 0) return [i, j];
+    }
+    return null;
+  };
+  // Ernst-August-Denkmal: Reiterstandbild auf Granitsockel (fest)
+  { const sp = freeSpot(REITER[0], REITER[1]);
+    if (sp) { const x = (ox + sp[0] + 0.5) * TILE, z = (oz + sp[1] + 0.5) * TILE;
+      solidAt[at(sp[0], sp[1])] = addSolid(x - 1.9, x + 1.9, z - 2.0, z + 2.0, 'monument');
+      trees.push({ x, z, kind: 'reiter', size: 1, rot: 0 }); } }
+  // Falke-Standuhr am Lister Platz (fest, schmal)
+  { const sp = freeSpot(FALKE_UHR[0], FALKE_UHR[1]);
+    if (sp) { const x = (ox + sp[0] + 0.5) * TILE, z = (oz + sp[1] + 0.5) * TILE;
+      solidAt[at(sp[0], sp[1])] = addSolid(x - 0.45, x + 0.45, z - 0.45, z + 0.45, 'clock');
+      trees.push({ x, z, kind: 'falkeuhr', size: 1, rot: 0 }); } }
+  // Bushaltestelle mit Wartehäuschen an der Podbielskistraße
+  { const sp = freeSpot(BUS_STOP[0], BUS_STOP[1]);
+    if (sp) props.push({ kind: 'busstop', x: (ox + sp[0] + 0.5) * TILE, z: (oz + sp[1] + 0.5) * TILE, yaw: 0.6, id: `${cx},${cz},b${props.length}` }); }
   for (const [ux, uz] of U_SIGNS) {
     // gespiegelt; auf die nächste freie Pflaster-/Gehweg-Kachel setzen (nicht in ein Haus)
     const gx0 = Math.floor(-ux), gz0 = Math.floor(uz);

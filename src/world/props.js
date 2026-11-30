@@ -33,6 +33,18 @@ const KINDS = {
       q.box(0.62, 0, -0.2, 0.08, 1.0, 3.2, 0xc0c6cf); q.box(2.58, 0, -0.2, 0.08, 1.0, 3.2, 0xc0c6cf); q.box(1.6, 0, -1.78, 2.0, 1.0, 0.08, 0xc0c6cf);
     },
   },
+  // Bushaltestelle: Wartehäuschen aus Glas mit Dach, Bank und Haltestellenschild (H)
+  busstop: {
+    r: 1.2, colors: [0xcfe3ee, 0x3a3f4b],
+    draw: q => {
+      q.box(0, 0, -0.75, 3.2, 2.5, 0.06, 0xcfe3ee); q.box(-1.58, 0, 0, 0.06, 2.5, 1.5, 0xcfe3ee); q.box(1.58, 0, 0, 0.06, 2.5, 1.5, 0xcfe3ee);
+      for (const x of [-1.58, 1.58]) for (const zz of [-0.75, 0.75]) q.box(x, 0, zz, 0.1, 2.6, 0.1, 0x3a3f4b);
+      q.box(0, 2.55, 0, 3.4, 0.14, 1.7, 0x3a3f4b);
+      q.box(0, 0.45, -0.55, 2.6, 0.1, 0.4, 0x8b5a2b);
+      q.box(2.2, 0, 0.7, 0.1, 2.9, 0.1, 0x8a9096);
+      q.box(2.2, 2.6, 0.7, 0.6, 0.6, 0.06, 0x2f9d4a); q.box(2.2, 2.66, 0.74, 0.36, 0.44, 0.04, 0xffd21f);   // H-Schild
+    },
+  },
   // Poller an der Einfahrt zur Fußgängerzone (grau mit rot-weißem Reflektor)
   bollard: {
     r: 0.3, colors: [0x8a9096, 0xd23a2a],

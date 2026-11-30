@@ -501,34 +501,95 @@ function tower(q, b) {
   for (let k = -1; k <= 1; k++) q.box(cx - 2 + k * 2.2, 0, cz + d / 2 + 2.2, 1.6, 0.8, 0.9, 0x8b6a3a);   // Biertische
 }
 
-// Hauptbahnhof: lange Sandstein-Fassade mit Rundbogenfenstern, gewölbtes Hallendach, Uhrturm in der Mitte
+// Hannover Hauptbahnhof (Neorenaissance, 1879): Empfangsgebäude aus gelbem Backstein mit roten Bändern,
+// Sandstein-Gesimsen und Fensterfaschen. Vorspringender, höherer Mittelbau mit drei monumentalen Rundbogenfenstern
+// über drei Portalen, Seitenflügel mit zwei Reihen Rundbogenfenstern, vorspringende Eckpavillons.
+// Dahinter Bahnsteige mit Bahnsteigdächern, im Norden (Raschplatz) ein flacher moderner Bau mit Glaseingang.
+// Das Gebäude ist auf mehrere Chunks verteilt: jedes Stück zeichnet nur seinen Ausschnitt (an den Kanten gekappt).
+const HBF = { brick: 0xe0c27e, brick2: 0xd6b670, band: 0xb0503a, stone: 0xece2c8, plinth: 0xcbbd9c, roof: 0x4b5560,
+  roof2: 0x56606b, glass: 0x34465a, door: 0x4a3a2e, canopy: 0x8c949e, platform: 0xb9b4aa, bed: 0x6f6a64, rail: 0x5a5e66 };
 function station(q, b) {
-  const p = b.part ?? {};
-  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
-  const w = b.w, d = b.d - 1, h = 15;
-  const stone = 0xe6d6b0, dark = 0xc4b08a, glass = 0x3a4658;
-  q.box(cx, 0, cz, w, h, d, stone);
-  q.box(cx, 0, cz, w + 0.05, 1.4, d + 0.05, dark);                                   // Sockel
-  for (let x = b.x0 + 2; x < b.x0 + w - 1; x += 4) {                                  // hohe Bogenfenster
-    q.box(x, 2.2, cz - d / 2 - 0.02, 2.2, 6.0, 0.08, glass);
-    q.box(x, 8.0, cz - d / 2 - 0.02, 1.4, 0.9, 0.08, glass);
-    q.box(x, 2.2, cz + d / 2 + 0.02, 2.2, 6.0, 0.08, glass);
+  const P = b.part ?? {}, F = P.full;
+  if (!F) return;
+  // Ausschnitt dieses Stücks (an den Außenkanten offen, damit Vorsprünge mitgezeichnet werden)
+  const lx = P.left ? -1e9 : b.x0, hx = P.right ? 1e9 : b.x0 + b.w, lz = P.front ? -1e9 : b.z0, hz = P.back ? 1e9 : b.z0 + b.d;
+  const B = (cx, y, cz, w, h, d, col) => {
+    const x0 = Math.max(cx - w / 2, lx), x1 = Math.min(cx + w / 2, hx), z0 = Math.max(cz - d / 2, lz), z1 = Math.min(cz + d / 2, hz);
+    if (x1 - x0 > 0.01 && z1 - z0 > 0.01) q.box((x0 + x1) / 2, y, (z0 + z1) / 2, x1 - x0, h, z1 - z0, col);
+  };
+  const inside = (x, z) => x >= lx && x < hx && z >= lz && z < hz;
+  const FZ = F.z0;                                       // Hauptfassade (Süden, zum Ernst-August-Platz)
+  const face = (x, y, z, w, h, col) => { if (inside(x, z + 0.5)) q.face(x, y, z, w, h, 0, col, 4); };   // flach, zeigt nach −z
+  // Rundbogenfenster: Rechteck + abgestufter Bogen, mit Sandstein-Fasche
+  const arch = (x, y, z, w, h) => {
+    face(x, y - 0.25, z - 0.03, w + 0.7, h + w * 0.5 + 0.5, HBF.stone);
+    face(x, y, z - 0.07, w, h, HBF.glass);
+    for (let k = 1; k <= 3; k++) face(x, y + h + (k - 1) * w * 0.15, z - 0.07, w * (1 - k * 0.22), w * 0.15, HBF.glass);
+  };
+  const X0 = F.x0, X1 = F.x0 + F.w, XM = F.x0 + F.w / 2;
+  const D = 22;                                          // Tiefe des Empfangsgebäudes
+  const PAV = 20, MID = 36;                              // Breite Eckpavillon / Mittelbau
+  const wingH = 15, pavH = 19, midH = 24;
+
+  // ---------- Seitenflügel
+  for (const [a0, a1] of [[X0 + PAV, XM - MID / 2], [XM + MID / 2, X1 - PAV]]) {
+    const cx = (a0 + a1) / 2, w = a1 - a0;
+    B(cx, 0, FZ + D / 2, w, wingH, D, HBF.brick);
+    B(cx, 0, FZ + D / 2, w + 0.1, 1.4, D + 0.1, HBF.plinth);                                  // Sockel
+    for (const y of [1.4, 7.4, wingH - 1.6]) B(cx, y, FZ + D / 2, w + 0.06, 0.45, D + 0.06, HBF.band);   // rote Bänder
+    B(cx, wingH, FZ + D / 2, w + 0.6, 0.6, D + 0.6, HBF.stone);                               // Gesims
+    for (let k = 0; k < 4; k++) B(cx, wingH + 0.6 + k * 0.75, FZ + D / 2, w, 0.75, D - 2 - k * 4.2, k % 2 ? HBF.roof2 : HBF.roof);   // Walmdach
+    for (let x = a0 + 3; x < a1 - 1.5; x += 6) {                                              // zwei Reihen Rundbogenfenster
+      arch(x, 2.4, FZ, 2.2, 3.4);
+      arch(x, 8.6, FZ, 2.2, 3.6);
+      B(x + 3, 1.4, FZ - 0.15, 0.5, wingH - 1.4, 0.3, HBF.brick2);                              // Lisenen zwischen den Achsen
+    }
   }
-  q.box(cx, h, cz, w, 0.6, d + 0.4, dark);                                            // Gesims
-  // gewölbtes Glas-Hallendach (hell, damit man den Bahnhof von oben sofort erkennt) mit weißen Rippen
-  for (let k = 0; k < 6; k++) q.box(cx, h + 0.6 + k * 0.9, cz, w, 0.9, d - 1 - k * (d / 7), k % 2 ? 0xc8dcea : 0xa9c4d6);
-  for (let x = b.x0 + 3; x < b.x0 + w; x += 6) q.box(x, h + 0.6, cz, 0.5, 5.6, d - 1, 0xf4f6f8);
-  if (p.left) q.box(b.x0 + 1.5, 0, cz, 3, h + 3, d + 1, stone);                        // Eckbauten
-  if (p.right) q.box(b.x0 + w - 1.5, 0, cz, 3, h + 3, d + 1, stone);
-  if (p.mid > b.x0 && p.mid < b.x0 + w) {                                              // Mittelbau mit Uhrturm
-    const mx = p.mid;
-    q.box(mx, 0, cz, 14, h + 4, d + 2, stone);
-    q.box(mx, 2.2, cz + d / 2 + 1.02, 8, 7, 0.08, glass);
-    q.box(mx, 0, cz, 5, h + 12, 5, stone);
-    q.box(mx, h + 8, cz + 2.52, 2.4, 2.4, 0.08, 0xf4f1e8);                             // Uhr
-    q.box(mx, h + 9.1, cz + 2.56, 0.15, 1.0, 0.04, 0x1d2433);
-    for (let k = 0; k < 3; k++) q.box(mx, h + 12 + k * 0.9, cz, 5.4 - k * 1.6, 0.9, 5.4 - k * 1.6, 0x4f6a5a);
+  // ---------- Eckpavillons (springen 2,5 m vor)
+  for (const cx of [X0 + PAV / 2, X1 - PAV / 2]) {
+    B(cx, 0, FZ + D / 2 - 1.25, PAV, pavH, D + 2.5, HBF.brick);
+    B(cx, 0, FZ + D / 2 - 1.25, PAV + 0.1, 1.6, D + 2.6, HBF.plinth);
+    for (const y of [1.6, 7.8, pavH - 2]) B(cx, y, FZ + D / 2 - 1.25, PAV + 0.06, 0.5, D + 2.56, HBF.band);
+    for (const sx of [-1, 1]) B(cx + sx * (PAV / 2 - 0.6), 0, FZ - 2.6, 1.4, pavH, 0.4, HBF.stone);   // Eckquader
+    B(cx, pavH, FZ + D / 2 - 1.25, PAV + 0.8, 0.7, D + 3.3, HBF.stone);
+    for (let k = 0; k < 5; k++) B(cx, pavH + 0.7 + k * 0.8, FZ + D / 2 - 1.25, PAV - k * 3.6, 0.8, D + 2 - k * 4.4, k % 2 ? HBF.roof2 : HBF.roof);   // Zeltdach
+    for (const x of [cx - 5, cx, cx + 5]) { arch(x, 2.6, FZ - 2.5, 2.4, 3.6); arch(x, 9.2, FZ - 2.5, 2.4, 4.0); }
   }
+  // ---------- Mittelbau (springt 4 m vor, höher): drei monumentale Rundbogenfenster über drei Portalen
+  B(XM, 0, FZ + D / 2 - 2, MID, midH, D + 4, HBF.brick);
+  B(XM, 0, FZ + D / 2 - 2, MID + 0.1, 1.8, D + 4.1, HBF.plinth);
+  for (const y of [1.8, midH - 2.2]) B(XM, y, FZ + D / 2 - 2, MID + 0.06, 0.55, D + 4.06, HBF.band);
+  for (const sx of [-1, 1]) for (const o of [0, 1]) B(XM + sx * (MID / 2 - 1 - o * 11.4), 1.8, FZ - 4.2, 1.6, midH - 3, 0.5, HBF.stone);   // Pilaster
+  for (let k = -1; k <= 1; k++) {
+    const x = XM + k * 11.4;
+    face(x, 0.6, FZ - 4.07, 4.4, 5.2, HBF.door);                                             // Portal
+    face(x, 0.4, FZ - 4.03, 5.4, 5.8, HBF.stone);
+    arch(x, 7.0, FZ - 4, 7.0, 10.0);                                                           // monumentales Rundbogenfenster
+    for (const dx of [-1.2, 1.2]) face(x + dx, 7.0, FZ - 4.11, 0.25, 10, HBF.stone);            // Sprossen
+  }
+  B(XM, midH, FZ + D / 2 - 2, MID + 1, 0.8, D + 5, HBF.stone);                                // Hauptgesims
+  B(XM, midH + 0.8, FZ - 3.6, MID - 4, 2.6, 1.2, HBF.brick);                                   // Attika mit Schriftfeld
+  face(XM, midH + 1.2, FZ - 4.25, MID - 10, 1.6, HBF.stone);
+  for (let k = 0; k < 5; k++) B(XM, midH + 0.8 + k * 0.9, FZ + D / 2 - 1, MID - 2 - k * 5.2, 0.9, D + 1 - k * 4, k % 2 ? HBF.roof2 : HBF.roof);   // hohes Walmdach
+
+  // ---------- Bahnsteige mit Bahnsteigdächern (hinter dem Empfangsgebäude)
+  const zA = FZ + D, zB = F.z0 + F.d - 8;
+  B((X0 + X1) / 2, 0, (zA + zB) / 2, F.w, 0.05, zB - zA, HBF.bed);                              // Gleisbett
+  const n = 5, step = (zB - zA) / n;
+  for (let k = 0; k < n; k++) {
+    const pz = zA + step * (k + 0.5);
+    B((X0 + X1) / 2, 0, pz, F.w - 8, 0.8, 4.2, HBF.platform);                                    // Bahnsteig
+    for (const e of [-2.05, 2.05]) B((X0 + X1) / 2, 0.8, pz + e, F.w - 8, 0.04, 0.12, 0xf4f4ee);  // weiße Kante
+    for (let x = X0 + 8; x < X1 - 6; x += 12) B(x, 0.8, pz, 0.35, 5.2, 0.35, HBF.canopy);        // Stützen
+    B((X0 + X1) / 2, 6.0, pz, F.w - 6, 0.35, 7.0, HBF.canopy);                                  // Bahnsteigdach
+    B((X0 + X1) / 2, 6.35, pz, F.w - 6, 0.25, 2.0, 0xc9d6e0);                                   // Oberlicht
+    for (const e of [-step / 2 + 0.9, -step / 2 + 2.4]) B((X0 + X1) / 2, 0.05, pz + e, F.w, 0.12, 0.12, HBF.rail);   // Gleise
+  }
+  // ---------- Nordseite (Raschplatz): flacher moderner Bau mit Glaseingang in der Mitte
+  B((X0 + X1) / 2, 0, F.z0 + F.d - 4, F.w, 8, 8, 0xc9cdd2);
+  B((X0 + X1) / 2, 2.4, F.z0 + F.d + 0.02, F.w, 2.2, 0.1, HBF.glass);
+  B(XM, 0, F.z0 + F.d + 0.4, 16, 6.5, 0.8, 0x9fb8c8);
+  B((X0 + X1) / 2, 8, F.z0 + F.d - 4, F.w + 0.4, 0.5, 8.4, 0xb4b9bf);
 }
 
 function gardenhut(q, b) {
@@ -685,6 +746,40 @@ function obstacle(q, t) {
       q.box(x - 0.8 * s, 0, z + 0.9 * s, 1.3 * s, 0.9 * s, 1.2 * s, 0x8c8275);
       q.box(x + 0.3 * s, 2.5 * s, z - 0.1 * s, 0.9 * s, 0.6 * s, 0.8 * s, 0xb5ab9c);
       break;
+    case 'reiter': {
+      // Ernst-August-Denkmal: Granitsockel, Bronzepferd (Patina), König in Husarenuniform mit Pelzmütze;
+      // das Pferd blickt vom Bahnhof weg zur Stadt (−z), der Schweif hängt zum Bahnhof hin
+      const g = 0x9a8f88, gl = 0xb0a69e, br = 0x4f6a5c, bd = 0x3d5349;
+      q.box(x, 0, z, 3.8, 0.6, 5.0, gl);
+      q.box(x, 0.6, z, 2.9, 3.4, 4.0, g);
+      q.box(x, 4.0, z, 3.3, 0.4, 4.4, gl);
+      q.box(x, 1.6, z - 2.03, 1.8, 0.9, 0.06, 0xb08a4a);                                    // Inschrifttafel
+      const y0 = 4.4;
+      for (const [dx, dz] of [[-0.42, -1.05], [0.42, -0.85], [-0.42, 0.95], [0.42, 1.1]]) q.box(x + dx, y0, z + dz, 0.3, 1.55, 0.32, bd);   // Beine
+      q.box(x, y0 + 1.45, z, 1.2, 1.25, 2.9, br);                                           // Rumpf
+      q.box(x, y0 + 2.2, z - 1.45, 0.62, 1.25, 0.8, br);                                    // Hals
+      q.box(x, y0 + 2.95, z - 1.95, 0.52, 0.55, 0.95, br);                                  // Kopf
+      q.box(x, y0 + 3.45, z - 1.7, 0.4, 0.25, 0.25, bd);                                    // Ohren/Mähne
+      q.box(x, y0 + 1.1, z + 1.55, 0.3, 1.6, 0.35, bd);                                     // Schweif ("unterm Schwanz")
+      q.box(x, y0 + 2.7, z + 0.05, 0.72, 1.25, 0.62, br);                                   // Reiter: Oberkörper
+      for (const sx of [-1, 1]) q.box(x + sx * 0.66, y0 + 1.6, z - 0.05, 0.22, 1.2, 0.45, bd);   // Beine des Reiters
+      q.box(x, y0 + 3.95, z + 0.05, 0.42, 0.42, 0.42, br);                                  // Kopf
+      q.box(x, y0 + 4.35, z + 0.05, 0.5, 0.6, 0.5, bd);                                     // Pelzmütze (Kalpak)
+      q.box(x + 0.5, y0 + 3.0, z - 0.25, 0.18, 0.8, 0.18, br);                              // Arm
+      break;
+    }
+    case 'falkeuhr': {
+      // Falke-Standuhr (denkmalgeschützt): schlanke Säule, Uhrenkopf mit vier Zifferblättern
+      q.box(x, 0, z, 0.7, 0.4, 0.7, 0x3a4048);
+      q.box(x, 0.4, z, 0.26, 3.4, 0.26, 0x2f3a44);
+      q.box(x, 3.8, z, 1.1, 1.1, 1.1, 0x2f3a44);
+      for (const [fx, fz, w, d] of [[0, 0.56, 0.86, 0.04], [0, -0.56, 0.86, 0.04], [0.56, 0, 0.04, 0.86], [-0.56, 0, 0.04, 0.86]]) {
+        q.box(x + fx, 3.92, z + fz, w, 0.86, d, 0xf4f1e6);
+        q.box(x + fx * 1.04, 4.32, z + fz * 1.04, fx ? 0.03 : 0.08, 0.34, fx ? 0.08 : 0.03, 0x1d2433);   // Zeiger
+      }
+      q.box(x, 4.9, z, 0.5, 0.25, 0.5, 0x2f3a44);
+      break;
+    }
     case 'linden':
       // Straßen- und Hofbaum: runde Krone
       q.box(x, 0, z, 0.5 * s, 2.4 * s, 0.5 * s, 0x6b4a2e);
