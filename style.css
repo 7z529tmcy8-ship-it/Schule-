@@ -620,6 +620,18 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 }
 .t-gift .tile-art > * { position: relative; }
 @keyframes rays-spin { to { transform: rotate(360deg); } }
+.cyber-sec { position: relative; padding: 4px 14px 16px; margin-top: 12px; border-radius: 20px;
+  background: linear-gradient(120deg, rgba(255, 46, 170, .28), rgba(0, 220, 255, .22)); border: 3px solid rgba(0, 230, 255, .7);
+  box-shadow: 0 0 22px rgba(255, 46, 170, .45), inset 0 0 18px rgba(0, 230, 255, .25); animation: cyber-pulse 2.4s ease-in-out infinite; }
+.cyber-sec h3 { color: #fff; text-shadow: 0 0 10px #ff2eaa, 0 3px 0 var(--ink); letter-spacing: 1px; text-transform: uppercase; }
+.cyber-sec h3 span b { color: #00e6ff; }
+@keyframes cyber-pulse { 50% { box-shadow: 0 0 34px rgba(0, 230, 255, .6), inset 0 0 18px rgba(255, 46, 170, .3); } }
+.tiles.cyber { display: grid; }
+.t-cyber { --c1: #ff2eaa; --c2: #3a0a8a; border-color: #00e6ff; }
+.t-cyber .tile-art { overflow: hidden; background: linear-gradient(135deg, #ff2eaa, #6a1bd8 55%, #00c8ff); }
+.t-cyber .tile-art::before { content: ''; position: absolute; inset: -60%; background: repeating-conic-gradient(rgba(255, 255, 255, .25) 0 8deg, transparent 8deg 20deg); animation: rays-spin 8s linear infinite; }
+.t-cyber .tile-art > * { position: relative; }
+.t-cyber .tile-tag { background: #ff2eaa; }
 .t-coingift { --c1: #ffe27a; --c2: #e09a10; border-color: #ffb627; }
 .t-coingift .tile-art { overflow: hidden; }
 .t-coingift .tile-art::before {

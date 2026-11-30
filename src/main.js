@@ -32,7 +32,7 @@ import { LANDMARKS, STREET_NAMES, streetAt } from './world/hannover.js';
 import { loadSave, writeSave } from './meta/save.js';
 import { GARAGE_ORDER, TIERS, ensureGarage, buyCar, openBox, priceOf, statBars, BOX_PRICE, BOX_REFUND,
   UPGRADES, UPGRADE_MAX, levelsOf, upgradeCost, buyUpgrade, tunedType,
-  GOLD_BOX_PRICE, GOLD_ODDS, BOX_ODDS, BOOSTERS, BOOSTER_MAX, buyBooster, PAINTS, buyPaint, dailyDeal, buyDeal, giftAvailable, openGifts, weeklyBundles, buyBundle, openPaidBox, msToNextWeek, dailyGiftReady, claimDailyGift, claimCoinGift } from './meta/garage.js';
+  GOLD_BOX_PRICE, GOLD_ODDS, BOX_ODDS, BOOSTERS, BOOSTER_MAX, buyBooster, PAINTS, buyPaint, dailyDeal, buyDeal, giftAvailable, openGifts, weeklyBundles, buyBundle, openPaidBox, msToNextWeek, dailyGiftReady, claimDailyGift, claimCoinGift, cyberDeals, buyCyber, msToMidnight } from './meta/garage.js';
 import { carThumb, crateThumb } from './ui/carThumb.js';
 
 hydrateIcons();
@@ -773,7 +773,7 @@ function countdown() {
   return d > 0 ? `${d} T ${h} Std` : `${h} Std ${m} Min`;
 }
 const section = (id, title, extra, body, cls = '') =>
-  `<section class="shop-sec" data-sec="${id}"><h3>${title}${extra ? `<span>${extra}</span>` : ''}</h3><div class="tiles ${cls}">${body}</div></section>`;
+  `<section class="shop-sec${cls === 'cyber' ? ' cyber-sec' : ''}" data-sec="${id}"><h3>${title}${extra ? `<span>${extra}</span>` : ''}</h3><div class="tiles ${cls}">${body}</div></section>`;
 
 // Kauf-Feedback: Münzen fliegen vom Konto zum Knopf, der Zähler läuft herunter, die Kachel springt
 let shopShownCoins = null;
@@ -840,12 +840,27 @@ function renderShop(animateCoins = false) {
     art: g.coins ? `${crateArt('gold')}<span class="coin-burst">${icon('coin')}${icon('coin')}${icon('coin')}</span>` : crateArt('legend'),
     buy: `<button class="tile-buy free" data-buy="${g.coins ? 'coingift' : 'gift'}" data-gift="${g.id}">Gratis</button>`,
   })).join('')));
+  // Cyber Monday: große Angebote nur heute (Countdown bis Mitternacht)
+  const cyber = cyberDeals(save);
+  if (cyber.length) {
+    const left = msToMidnight(), h = Math.floor(left / 3600000), mi = Math.floor(left / 60000) % 60;
+    parts.push(section('cyber', 'Cyber Monday', `nur heute · noch <b>${h} Std ${mi} Min</b>`, cyber.map(d => {
+      const off = Math.round((1 - d.price / d.full) * 100);
+      if (d.car) {
+        const t = VEHICLES[d.car];
+        return tile({ id: 'cyber-car', theme: 'cyber', tag: 'Legendär', title: `${d.title}: ${t.name}`, sub: `<s>${fmt(d.full)}</s>`, off, save: d.full - d.price,
+          ribbon: 'Mega-Deal', art: carArt(d.car), buy: priceBtn('cyber', d.price, `data-key="${d.key}"`) });
+      }
+      return tile({ id: `cyber-${d.key}`, theme: 'cyber', tag: 'ohne Limit', title: d.title, sub: `${d.crates}× Goldkiste · <s>${fmt(d.full)}</s>`, off, save: d.full - d.price,
+        ribbon: d.crates >= 10 ? 'Bester Deal' : null, art: crateArt('gold', 3), buy: priceBtn('cyber', d.price, `data-key="${d.key}"`) });
+    }).join(''), 'cyber'));
+  }
   // Wochen-Pakete
   const w = weeklyBundles(save);
   writeSave(save);
   const bestKey = w.list.filter(b => !w.bought.includes(b.key)).sort((a, b) => (b.full - b.price) / b.full - (a.full - a.price) / a.full)[0]?.key;
   parts.push(section('bundles', 'Wochen-Pakete', `Neu in <b id="shopCountdown">${countdown()}</b>`, w.list.map(b => {
-    const done = w.bought.includes(b.key);
+    const done = !b.crate && w.bought.includes(b.key);            // Kisten-Angebote: ohne Limit
     const off = Math.round((1 - b.price / b.full) * 100);
     const old = `<s>${fmt(b.full)}</s>`;
     const common = { done, off, save: b.full - b.price, ribbon: b.key === bestKey ? 'Bester Deal' : null };
@@ -934,6 +949,14 @@ $('shopBody').addEventListener('click', e => {
     save.selected = id; writeSave(save);
     sfx.unlock(); sfx.fanfare(2);
     previewCar(id);
+  }
+  if (act === 'cyber') {
+    const got = buyCyber(save, b.dataset.key);
+    if (!got) return;
+    if (got.car) { save.selected = got.car; writeSave(save); sfx.unlock(); sfx.fanfare(3); renderShop(true); purchaseFx(tileId, rect); return; }
+    writeSave(save);
+    sfx.unlock(); sfx.fanfare(2);
+    crateQueue = got.crates - 1; openCrate('paid-gold'); return;
   }
   if (act === 'bundle') {
     const got = buyBundle(save, b.dataset.key);

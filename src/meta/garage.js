@@ -219,14 +219,47 @@ export function weeklyBundles(save, now = Date.now()) {
 export function buyBundle(save, key) {
   const w = weeklyBundles(save);
   const b = w.list.find(x => x.key === key);
-  if (!b || w.bought.includes(key) || save.coins < b.price) return null;
+  // Kisten-Angebote ohne Limit, Auto- und Booster-Paket einmal pro Woche
+  if (!b || (!b.crate && w.bought.includes(key)) || save.coins < b.price) return null;
   if (b.car && save.owned.includes(b.car)) return null;          // inzwischen anders freigeschaltet
   save.coins -= b.price;
-  w.bought.push(key);
+  if (!b.crate) w.bought.push(key);
   if (b.car) save.owned.push(b.car);
   if (b.paint && !save.paints.includes(b.paint)) save.paints.push(b.paint);
   for (const [k, n] of b.items) save.boosters[k] = Math.min(BOOSTER_MAX, (save.boosters[k] ?? 0) + n);
   return b;
+}
+
+// ---------------------------------------------------------------- Cyber Monday
+// Montag nach dem 4. Donnerstag im November (Thanksgiving + 4 Tage), Ortszeit
+export function isCyberMonday(now = Date.now()) {
+  const d = new Date(now);
+  const first = new Date(d.getFullYear(), 10, 1).getDay();                 // Wochentag des 1. November
+  const cm = new Date(d.getFullYear(), 10, 1 + ((4 - first + 7) % 7) + 21 + 4);   // kann auch der 1. Dezember sein
+  return d.getFullYear() === cm.getFullYear() && d.getMonth() === cm.getMonth() && d.getDate() === cm.getDate();
+}
+export const msToMidnight = (now = Date.now()) => { const d = new Date(now); d.setHours(24, 0, 0, 0); return d - now; };
+export function cyberDeals(save, now = Date.now()) {
+  if (!isCyberMonday(now)) return [];
+  const deals = [
+    { key: 'cyber10', title: 'Kistenberg', crate: 'gold', crates: 10, full: GOLD_BOX_PRICE * 10, price: GOLD_BOX_PRICE * 5 },
+    { key: 'cyber5', title: 'Kisten-Fünfer', crate: 'gold', crates: 5, full: GOLD_BOX_PRICE * 5, price: Math.round(GOLD_BOX_PRICE * 5 * 0.6) },
+  ];
+  const missing = GARAGE_ORDER.filter(id => VEHICLES[id].tier === 'legendary' && !save.owned.includes(id));
+  if (missing.length) {
+    const day = Math.floor((now - new Date(now).getTimezoneOffset() * 60000) / DAY);
+    const car = missing[day % missing.length];
+    deals.push({ key: 'cyberCar', title: 'Legendär-Deal', car, full: priceOf(car), price: Math.round(priceOf(car) * 0.5) });
+  }
+  return deals;
+}
+export function buyCyber(save, key) {
+  const d = cyberDeals(save).find(x => x.key === key);
+  if (!d || save.coins < d.price) return null;
+  if (d.car && save.owned.includes(d.car)) return null;
+  save.coins -= d.price;
+  if (d.car) save.owned.push(d.car);
+  return d;
 }
 
 // Kiste aus einem Paket: schon bezahlt, daher kostenlos öffnen
