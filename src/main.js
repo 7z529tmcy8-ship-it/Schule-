@@ -49,7 +49,7 @@ const ui = {
   records: $('records'), result: $('result'), mainMenu: $('mainMenu'), garage: $('garage'), settings: $('settings'), shop: $('shop'), maps: $('maps'),
   boosts: $('boosts'),
   busted: $('busted'), sirens: $('sirens'), heatfill: $('heatfill'), banner: $('banner'), hpbar: $('hpbar'), hpfill: $('hpfill'), hptext: $('hptext'), hitFlash: $('hitFlash'),
-  sideL: $('sideL'), sideR: $('sideR'), stick: $('stick'), stickKnob: $('stickKnob'),
+  sideL: $('sideL'), sideR: $('sideR'), minimap: $('minimap'), stick: $('stick'), stickKnob: $('stickKnob'),
   pause: $('pause'), wrecked: $('wrecked'),
 };
 const params = new URLSearchParams(location.search);
@@ -480,7 +480,10 @@ function render(alpha, dt) {
   view.atmosphere(ATMOSPHERE[biome], Math.min(dt, 0.1));
   if (!loop.paused) weather.update(Math.min(dt, 0.05), pos.x, pos.z, biome);
   adaptResolution(dt);
-  if (state === 'play' && !loop.paused) minimap.update(dt, world, player, police.list.map(c => c.v), world.map.kind === 'hannover' ? LANDMARKS : null);
+  // Minikarte nur auf der Stadtkarte (dort hilft sie bei der Orientierung; in den Naturwelten stört sie nur)
+  const cityMap = world.map.kind === 'hannover';
+  ui.minimap.hidden = !cityMap;
+  if (cityMap && state === 'play' && !loop.paused) minimap.update(dt, world, player, police.list.map(c => c.v), LANDMARKS);
   coins.render(pos.x, pos.z, clock);
   props.render(pos.x, pos.z);
   view.render();
