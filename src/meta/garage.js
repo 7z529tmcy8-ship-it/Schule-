@@ -33,6 +33,7 @@ export function ensureGarage(save) {
   save.coins += refund;
   save.refunded = (save.refunded ?? 0) + refund;
   if (!save.owned.includes('knubbel')) save.owned.unshift('knubbel');
+  if (Array.isArray(save.devPrev)) save.owned = [...GARAGE_ORDER];     // Entwickler-Account: auch neu hinzugekommene Autos
   if (!VEHICLES[save.selected] || !save.owned.includes(save.selected)) save.selected = 'knubbel';
 }
 

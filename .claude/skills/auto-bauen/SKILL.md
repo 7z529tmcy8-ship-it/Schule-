@@ -40,7 +40,18 @@ Lokalen Server starten (`npx http-server -p 8080 -c-1 -s .` im Projektordner, im
 - `node .claude/skills/auto-bauen/render-fahrzeug.mjs <id> <ordner>` → drei Ansichten ansehen und mit Foto vergleichen.
   Auffälliges sofort beheben (verdeckte Teile, Lücken, herausstehende Räder, falsche Proportionen) und neu rendern.
 - `node .claude/skills/auto-bauen/fahrtest.mjs <id>` → Zustand `play`, richtige Leben, keine Fehler.
+- `node .claude/skills/auto-bauen/entwickler-test.mjs <id> <ordner> [karte]` → Test wie beim Nutzer: Login im
+  Hauptmenü mit dem Entwickler-Code, Auto in der Garage aufrufen (Bild `<id>-garage.png` in iPad-Größe: Name,
+  Seltenheit, Werte, Modell im Garagenlicht), aus der Garage losfahren (Bild `<id>-fahrt.png`). Erwartet:
+  `dev: true`, `freigeschaltet: true`, Zustand `play`, keine Fehler.
 - `node .claude/skills/landschaft-bauen/kartentest.mjs` → alle Karten ohne Fehler.
+
+## Entwickler-Account (zum Ausprobieren)
+- Im Hauptmenü „Anmelden“ → Code `musti` → alle Autos frei, auch neu hinzugefügte (`ensureGarage` gleicht beim
+  Laden ab). Abmelden stellt die Autos von vorher wieder her. Code und Logik: `src/meta/garage.js`
+  (`accountLogin`, `accountLogout`, `isDev`), Speicherfeld `devPrev` in `src/meta/save.js`.
+- Dem Nutzer nach einem neuen Auto sagen: Mit dem Entwickler-Account ist es sofort in der Garage.
+- Den Code nirgends sichtbar im Spiel oder im README nennen (Wunsch des Nutzers).
 
 ## 4. Abschluss
 - README-Zeile ergänzen (Anzahl Fahrzeuge erhöhen), committen (Commit-Text auf Deutsch, Attributionszeilen aus der
