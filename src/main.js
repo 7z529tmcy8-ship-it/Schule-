@@ -29,6 +29,7 @@ import { ATMOSPHERE } from './world/tiles.js';
 import { MAPS, mapById } from './world/maps.js';
 import { createMinimap } from './ui/minimap.js';
 import { LANDMARKS, STREET_NAMES, streetAt } from './world/hannover.js';
+import { island } from './world/island.js';
 import { loadSave, writeSave } from './meta/save.js';
 import { GARAGE_ORDER, TIERS, ensureGarage, buyCar, openBox, priceOf, statBars, BOX_PRICE, BOX_REFUND,
   UPGRADES, UPGRADE_MAX, levelsOf, upgradeCost, buyUpgrade, tunedType,
@@ -532,10 +533,13 @@ function render(alpha, dt) {
   view.atmosphere(ATMOSPHERE[biome], Math.min(dt, 0.1));
   if (!loop.paused) weather.update(Math.min(dt, 0.05), pos.x, pos.z, biome);
   adaptResolution(dt);
-  // Minikarte nur auf der Stadtkarte (dort hilft sie bei der Orientierung; in den Naturwelten stört sie nur)
-  const cityMap = world.map.kind === 'hannover';
-  ui.minimap.hidden = !cityMap;
-  if (cityMap && state === 'play' && !loop.paused) minimap.update(dt, world, player, police.list.map(c => c.v), LANDMARKS, STREET_NAMES, ui.street.classList.contains('on') ? ui.street.textContent : null);
+  // Minikarte nur auf der Stadtkarte und der Inselwelt (dort hilft sie bei der Orientierung)
+  const cityMap = world.map.kind === 'hannover', islandMap = world.map.kind === 'island';
+  ui.minimap.hidden = !(cityMap || islandMap);
+  if ((cityMap || islandMap) && state === 'play' && !loop.paused) {
+    if (cityMap) minimap.update(dt, world, player, police.list.map(c => c.v), LANDMARKS, STREET_NAMES, ui.street.classList.contains('on') ? ui.street.textContent : null);
+    else minimap.update(dt, world, player, police.list.map(c => c.v), island(world.seed).towns);
+  }
   // Navi-Anzeige: auf welcher Straße fährt man gerade?
   streetTimer -= dt;
   if (streetTimer <= 0) {

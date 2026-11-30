@@ -67,6 +67,16 @@ function canyonTile(q, c, i, j, k, parity) {
   }
 }
 
+// Inselwelt: Steinbrücke, wo die Straße über Fluss oder See führt – Brüstung zur Wasserseite, Pfeiler darunter
+function stoneBridge(q, c, i, j, x0, z0) {
+  const wet = (a, b) => a >= 0 && b >= 0 && a < CHUNK && b < CHUNK && !c.bridgeW[b * CHUNK + a] && (c.tiles[b * CHUNK + a] === T.WATER || c.tiles[b * CHUNK + a] === T.ICE);
+  const stone = 0xbdb3a1, cap = 0xd8d0c0;
+  if (wet(i + 1, j)) { q.box(x0 + TILE - 0.2, 0, z0 + TILE / 2, 0.4, 0.8, TILE, stone); q.box(x0 + TILE - 0.2, 0.8, z0 + TILE / 2, 0.5, 0.12, TILE, cap); }
+  if (wet(i - 1, j)) { q.box(x0 + 0.2, 0, z0 + TILE / 2, 0.4, 0.8, TILE, stone); q.box(x0 + 0.2, 0.8, z0 + TILE / 2, 0.5, 0.12, TILE, cap); }
+  if (wet(i, j + 1)) { q.box(x0 + TILE / 2, 0, z0 + TILE - 0.2, TILE, 0.8, 0.4, stone); q.box(x0 + TILE / 2, 0.8, z0 + TILE - 0.2, TILE, 0.12, 0.5, cap); }
+  if (wet(i, j - 1)) { q.box(x0 + TILE / 2, 0, z0 + 0.2, TILE, 0.8, 0.4, stone); q.box(x0 + TILE / 2, 0.8, z0 + 0.2, TILE, 0.12, 0.5, cap); }
+}
+
 // Fußgängerzone (Lister Meile): rotes Betonsteinpflaster im Fischgrät-Wechsel, dunklere Fugen
 const PAVERS = [0xb85a43, 0xc0644b, 0xad5340, 0xb5604a];
 function pedTile(q, x0, z0, gx, gz) {
@@ -125,6 +135,8 @@ function buildGround(c) {
         if ((i * 7 + j * 3) % 4 === 0) q.quad(x0 + 0.8, z0 + 1.6, x0 + 2.6, z0 + 1.85, 0.02, shade(color, 1.35));
       }
       if (type === T.ICE && ((i * 5 + j) % 3 === 0)) q.quad(x0 + 0.6, z0 + 0.6, x0 + 3.0, z0 + 0.85, 0.02, 0xffffff);
+      if (type === T.SEA && ((i * 3 + j * 7) % 5 === 0)) q.quad(x0 + 0.5, z0 + 1.8, x0 + 3.1, z0 + 2.05, 0.02, 0x3f82c0);   // Wellen
+      if (c.bridgeW?.[k]) stoneBridge(q, c, i, j, x0, z0);
     }
   }
   for (const bp of c.boosts ?? []) boostPad(q, bp);

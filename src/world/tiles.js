@@ -15,6 +15,7 @@ export const T = {
   WATER: 8,      // flaches Wasser: befahrbar, bremst stark
   RAIL: 9,       // Gleisbett (Schotter mit Schienen)
   CANYON: 10,    // Schlucht (Wüste): tief, nicht befahrbar – nur über Hängebrücken
+  SEA: 11,       // tiefes Meer um die Insel: Grenze der Karte, nicht befahrbar
 };
 
 // Themenwelten (als Zahl pro Kachel gespeichert)
@@ -36,6 +37,7 @@ export const GROUND = {
   [T.WATER]: { grip: 0.6, drag: 4, speedMul: 0.6, water: true },
   [T.RAIL]: { grip: 0.8, drag: 4, speedMul: 0.8 },
   [T.CANYON]: { grip: 1, drag: 1, speedMul: 1 },
+  [T.SEA]: { grip: 0.6, drag: 4, speedMul: 0.6, water: true },
 };
 // Sonderfälle je Welt
 export const ICE_ROAD = { grip: 0.75, drag: 1, speedMul: 1 };              // Straßen in der Eiswelt sind glatt
@@ -87,6 +89,9 @@ export const GROUND_COLOR = [
     [T.SAND]: [0xd8c48a, 0xd2bd82], [T.SNOW]: [0xf4f8fb, 0xe9f0f5], [T.ICE]: [0xbfe6f5, 0xb3def0], [T.RAIL]: [0x8a8580, 0x837e79],
   },
 ];
+
+// Tiefes Meer (nur Inselwelt), für alle Welten gleich
+for (const g of GROUND_COLOR) g[T.SEA] = [0x1f63a4, 0x1d5e9c];
 
 // Himmel, Nebel und Licht je Welt (wird beim Fahren weich überblendet)
 export const ATMOSPHERE = [

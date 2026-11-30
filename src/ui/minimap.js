@@ -12,7 +12,7 @@ const STEP = 2;         // nur jede 2. Kachel abtasten
 
 const COLORS = {
   [T.ROAD]: '#5b6170', [T.WALK]: '#9aa0a8', [T.PLAZA]: '#d6c9ad', [T.LOT]: '#3a4252', [T.WATER]: '#4f8fd0',
-  [T.RAIL]: '#7a7570', [T.SAND]: '#e8d29a', [T.SNOW]: '#eef4f8', [T.ICE]: '#b8e2f4',
+  [T.RAIL]: '#7a7570', [T.SEA]: '#1f63a4', [T.CANYON]: '#6a2f1a', [T.SAND]: '#e8d29a', [T.SNOW]: '#eef4f8', [T.ICE]: '#b8e2f4',
 };
 const GROUND = { [BIOME.SAVANNA]: '#d2bb64', [BIOME.JUNGLE]: '#3f8f3a', [BIOME.DESERT]: '#ecd096', [BIOME.ICE]: '#eef4f8',
   [BIOME.PRAIRIE]: '#a6c26a', [BIOME.CITY]: '#7fbf5c', [BIOME.FOREST]: '#2f6a2c' };
@@ -39,7 +39,7 @@ export function createMinimap(canvas) {
           const wx = tx * TILE, wz = tz * TILE;
           const t = world.tileAt(wx, wz);
           ctx.fillStyle = t === T.GRASS ? GROUND[world.biomeAt(wx, wz)] : (COLORS[t] ?? '#777');
-          if (t !== T.LOT && t !== T.WATER && world.blockedAt(wx, wz)) ctx.fillStyle = '#2b5a28';   // Bäume
+          if (t !== T.LOT && t !== T.WATER && t !== T.SEA && world.blockedAt(wx, wz)) ctx.fillStyle = '#2b5a28';   // Bäume
           ctx.fillRect(a * px, b * px, px + 0.5, px + 0.5);
         }
       }

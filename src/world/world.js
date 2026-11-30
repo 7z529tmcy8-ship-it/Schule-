@@ -1,6 +1,7 @@
 import { generateChunk, startTile } from './chunkGen.js';
 import { mapById } from './maps.js';
 import { hannoverStart } from './hannover.js';
+import { islandStart } from './island.js';
 import { T, TILE, CHUNK, CHUNK_M, GROUND, ICE_ROAD, JUNGLE_GROUND, PRAIRIE_GROUND, BIOME } from './tiles.js';
 
 // Welt-Daten: erzeugt Chunks bei Bedarf und beantwortet Fragen wie
@@ -96,6 +97,7 @@ export function createWorld(seed, mapId = 'world') {
     map,
     startPoint() {
       if (map.kind === 'hannover') return hannoverStart();
+      if (map.kind === 'island') { const s = islandStart(seed); return { x: s.x * TILE, z: s.z * TILE, yaw: s.yaw }; }
       const s = startTile(seed);
       return { x: (s.x - 0.5) * TILE, z: s.z * TILE, yaw: 0 };    // rechte Spur der Nord-Süd-Piste
     },

@@ -2,6 +2,7 @@ import { hash, mulberry32 } from '../core/rng.js';
 import { fbm, valueNoise } from '../core/noise.js';
 import { T, TILE, CHUNK, BIOME } from './tiles.js';
 import { generateHannoverChunk } from './hannover.js';
+import { island, landness, climate, islandStart, lineDist as islLineDist } from './island.js';
 
 // Erzeugt die DATEN eines Chunks (Kacheln, Gebäude, Hindernisse, Kleinteile, Münzen) – noch ohne Grafik.
 // Gleicher Seed + gleiche Chunk-Koordinaten → immer derselbe Chunk.
@@ -43,6 +44,10 @@ const smooth = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 export function biomeInfo(seed, ti, tj) {
   const temp = fbm(seed ^ 0x9876, ti / (WORLD_SCALE * 1.3), tj / (WORLD_SCALE * 1.3), 2);
   const wet = fbm(seed ^ 0x1234, ti / WORLD_SCALE, tj / WORLD_SCALE, 2);
+  return climateBiome(temp, wet);
+}
+// Temperatur und Feuchte → Welt + weicher Übergang (gemeinsam für Weltreise und Inselwelt)
+export function climateBiome(temp, wet) {
   // gemäßigt: feucht → Dschungel; trocken → Prärie (kühler) oder Savanne (heißer)
   const dry = temp < 0.5 ? BIOME.PRAIRIE : BIOME.SAVANNA;
   const mild = wet > 0.5 ? BIOME.JUNGLE : dry;
@@ -81,6 +86,7 @@ const CFG = [
 
 // Schlucht in der Wüste: gewundenes Band aus Rauschen, nicht in Übergangszonen und nicht am Start
 function canyonRaw(seed, gx, gz, map) {
+  if (map?.kind === 'island') return false;
   const info = map?.kind === 'single' ? { b: map.biome, w: 0 } : biomeInfo(seed, gx, gz);
   if (info.b !== BIOME.DESERT || info.w > 0.3) return false;
   const st = startTile(seed);
@@ -132,11 +138,23 @@ export function generateChunk(seed, cx, cz, map = null) {
   const ox = cx * CHUNK, oz = cz * CHUNK;   // erste Kachel des Chunks (global)
 
   // 0. Welt und Grundboden je Kachel
+  const isl = map?.kind === 'island';
+  const land = isl ? new Float32Array(N) : null;      // Inselwelt: Landanteil je Kachel (> 0 = Land)
   for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
-    const info = map?.kind === 'single' ? { b: map.biome, b2: map.biome, w: 0 } : biomeInfo(seed, ox + i, oz + j);
+    const gx = ox + i, gz = oz + j;
+    let info;
+    if (map?.kind === 'single') info = { b: map.biome, b2: map.biome, w: 0 };
+    else if (isl) { const c = climate(seed, gx, gz); info = climateBiome(c.temp, c.wet); }
+    else info = biomeInfo(seed, gx, gz);
     const k = at(i, j);
     tileBiome[k] = info.b; tileBiome2[k] = info.b2; tileMix[k] = info.w;
     tiles[k] = CFG[info.b].ground;
+    if (isl) {
+      const l = land[k] = landness(seed, gx, gz);
+      if (l <= -0.06) tiles[k] = T.SEA;                                   // tiefes Meer
+      else if (l <= 0) tiles[k] = T.WATER;                                // flache Brandung
+      else if (l < 0.035 && info.b !== BIOME.ICE) tiles[k] = T.SAND;      // Strand
+    }
   }
   // In der Übergangszone mischen sich Pflanzen und Kleinteile beider Welten (zufällig nach Anteil)
   const mixBiome = k => (tileMix[k] > 0 && rand() < tileMix[k] ? tileBiome2[k] : tileBiome[k]);
@@ -146,18 +164,58 @@ export function generateChunk(seed, cx, cz, map = null) {
   // 1. Geschwungene Pisten (2 Kacheln breit) mit Randstreifen. Auch Pisten der Nachbar-Chunks
   //    können hereinschwingen, deshalb werden die Familien cx−1 … cx+1 bzw. cz−1 … cz+1 geprüft.
   const vLines = [], hLines = [];        // Mittellinien für Grafik und Münzen: [Familie, Werte je Zeile/Spalte]
-  for (let f = cx - 1; f <= cx + 1; f++) vLines.push([f, Array.from({ length: CHUNK }, (_, j) => vCenter(seed, f, oz + j + 0.5))]);
-  for (let f = cz - 1; f <= cz + 1; f++) hLines.push([f, Array.from({ length: CHUNK }, (_, i) => hCenter(seed, f, ox + i + 0.5))]);
-  for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
-    let d = 99;
-    for (const [, cs] of vLines) d = Math.min(d, Math.abs(ox + i + 0.5 - cs[j]));
-    for (const [, cs] of hLines) d = Math.min(d, Math.abs(oz + j + 0.5 - cs[i]));
-    if (d < 1.05) tiles[at(i, j)] = T.ROAD;
-    else if (d < 2.05) tiles[at(i, j)] = T.WALK;
+  const bridgeW = new Uint8Array(N);                 // Inselwelt: Straße über Fluss/See (Steinbrücke)
+  const bigIce = new Uint8Array(N);
+  if (isl) {
+    // Straßennetz der Insel: Ring, Speichen, Küstenabzweige (nur Straßen in der Nähe prüfen)
+    const I = island(seed), x0 = ox, x1 = ox + CHUNK, z0 = oz, z1 = oz + CHUNK;
+    const near = I.roads.filter(r => r.box[0] < x1 && r.box[1] > x0 && r.box[2] < z1 && r.box[3] > z0);
+    for (let j = 0; j < CHUNK && near.length; j++) for (let i = 0; i < CHUNK; i++) {
+      const k = at(i, j);
+      if (tiles[k] === T.SEA) continue;
+      let d = 99;
+      for (const r of near) d = Math.min(d, islLineDist(r.pts, ox + i + 0.5, oz + j + 0.5) / r.w);
+      if (d < 1.05) tiles[k] = T.ROAD;
+      else if (d < 2.05 && land[k] > 0) tiles[k] = T.WALK;
+    }
+  } else {
+    for (let f = cx - 1; f <= cx + 1; f++) vLines.push([f, Array.from({ length: CHUNK }, (_, j) => vCenter(seed, f, oz + j + 0.5))]);
+    for (let f = cz - 1; f <= cz + 1; f++) hLines.push([f, Array.from({ length: CHUNK }, (_, i) => hCenter(seed, f, ox + i + 0.5))]);
+    for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
+      let d = 99;
+      for (const [, cs] of vLines) d = Math.min(d, Math.abs(ox + i + 0.5 - cs[j]));
+      for (const [, cs] of hLines) d = Math.min(d, Math.abs(oz + j + 0.5 - cs[i]));
+      if (d < 1.05) tiles[at(i, j)] = T.ROAD;
+      else if (d < 2.05) tiles[at(i, j)] = T.WALK;
+    }
   }
   // Freier Platz rund um den Start (auch über Chunk-Grenzen hinweg) – dort kreist die Garagen-Kamera
-  const st = startTile(seed);
+  const st = isl ? islandStart(seed) : startTile(seed);
   const isStart = (i, j) => Math.abs(ox + i - st.x) < 8 && Math.abs(oz + j - st.z) < 8;
+
+  // 1a. Inselwelt: Seen und Flüsse (mit Sandufer); im Schnee frieren sie zu. Straßen darüber = Brücken.
+  //     Tiefes Meer ist fest (Kartenrand).
+  if (isl) {
+    const I = island(seed);
+    const rivers = I.rivers.filter(r => r.box[0] < ox + CHUNK && r.box[1] > ox && r.box[2] < oz + CHUNK && r.box[3] > oz);
+    for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
+      const k = at(i, j), gx = ox + i + 0.5, gz = oz + j + 0.5;
+      if (tiles[k] === T.SEA) { solidAt[k] = solids.length; solids.push({ minX: (ox + i) * TILE, maxX: (ox + i + 1) * TILE, minZ: (oz + j) * TILE, maxZ: (oz + j + 1) * TILE, kind: 'sea' }); continue; }
+      if (land[k] <= 0) continue;
+      let wet = 99, bank = false;
+      for (const L of I.lakes) {
+        const d = Math.hypot(gx - L.x, gz - L.z) - L.r - (fbm(seed ^ 0x1a4e, gx / 9, gz / 9, 2) - 0.5) * 8;
+        wet = Math.min(wet, d);
+      }
+      for (const r of rivers) wet = Math.min(wet, islLineDist(r.pts, gx, gz) - r.w);
+      if (wet < 0) {
+        const frozen = tileBiome[k] === BIOME.ICE;
+        if (tiles[k] === T.ROAD) { bridgeW[k] = 1; continue; }
+        tiles[k] = frozen ? T.ICE : T.WATER;
+        if (frozen) bigIce[k] = 1;
+      } else if (wet < 1.3 && tiles[k] !== T.ROAD && tiles[k] !== T.WALK && tileBiome[k] !== BIOME.ICE) tiles[k] = T.SAND;
+    }
+  }
 
   // 1b. Schluchten (Wüste): Felskante ist fest; wo eine Piste kreuzt, führt eine Hängebrücke hinüber
   const bridge = new Uint8Array(N);
@@ -183,7 +241,16 @@ export function generateChunk(seed, cx, cz, map = null) {
   // 1c. Turbo-Streifen auf der Piste (eigener Zufall, damit der Rest der Welt gleich bleibt)
   const boosts = [];
   const brand = mulberry32(hash(seed ^ 0xb005, cx, cz));
-  for (const vertical of [true, false]) {
+  if (isl && brand() < 0.25) {
+    for (let tries = 0; tries < 10 && !boosts.length; tries++) {
+      const i = 2 + Math.floor(brand() * 12), j = 2 + Math.floor(brand() * 12);
+      if (tiles[at(i, j)] !== T.ROAD || bridgeW[at(i, j)] || isStart(i, j)) continue;
+      const rz = tiles[at(i, j - 1)] === T.ROAD && tiles[at(i, j + 1)] === T.ROAD, rx = tiles[at(i - 1, j)] === T.ROAD && tiles[at(i + 1, j)] === T.ROAD;
+      if (rz === rx) continue;
+      boosts.push({ x: (ox + i + 0.5) * TILE, z: (oz + j + 0.5) * TILE, yaw: rz ? 0 : Math.PI / 2 });
+    }
+  }
+  for (const vertical of isl ? [] : [true, false]) {
     if (brand() > 0.16) continue;
     const n = 3 + Math.floor(brand() * 10);
     const c = (vertical ? vLines : hLines)[1][1][n];
@@ -195,11 +262,18 @@ export function generateChunk(seed, cx, cz, map = null) {
   }
 
   // 2. Wasser: Flüsse im Dschungel, Oasen in der Wüste, zugefrorene Seen (mit Eislöchern) in der Eiswelt
-  const bigIce = new Uint8Array(N);
   for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
     const k = at(i, j);
     if (!isGround(k) || isStart(i, j)) continue;
     const b = tileBiome[k], gx = ox + i, gz = oz + j;
+    if (isl) {
+      // Inselwelt: Seen und Flüsse sind schon da – hier nur noch kleine Teiche, Oasen und Eisflächen
+      const n = fbm(seed ^ 0x7777, gx / 9, gz / 9, 2);
+      if (b === BIOME.ICE) { if (fbm(seed ^ 0x1ce1, gx / 24, gz / 24, 3) > 0.68) { tiles[k] = T.ICE; bigIce[k] = 1; } else if (n > 0.8) tiles[k] = T.ICE; }
+      else if (b === BIOME.JUNGLE) { if (n > 0.76) tiles[k] = T.WATER; else if (n > 0.72) tiles[k] = T.SAND; }
+      else if (n > 0.82) tiles[k] = T.WATER;
+      continue;
+    }
     if (b === BIOME.PRAIRIE) {
       // Teiche und schmale Bäche
       if (fbm(seed ^ 0x7777, gx / 9, gz / 9, 2) > 0.77 || Math.abs(fbm(seed ^ 0x4848, gx / 30, gz / 30, 3) - 0.5) < 0.018) tiles[k] = T.WATER;
@@ -234,7 +308,12 @@ export function generateChunk(seed, cx, cz, map = null) {
     const k = at(i, j);
     if (!isGround(k) || isStart(i, j)) continue;
     const b = tileBiome[k], cfg = CFG[b];
-    if (rand() > cfg.build) continue;
+    let chance = cfg.build;
+    if (isl) {
+      chance *= 0.5;
+      for (const t of island(seed).towns) if (Math.hypot(ox + i - t.x, oz + j - t.z) < t.r) { chance = 0.32; break; }
+    }
+    if (rand() > chance) continue;
     const style = cfg.styles[Math.floor(rand() * cfg.styles.length)];
     const big = style === 'temple' || style === 'mesa' || style === 'farmhouse';
     const w = big ? 2 + Math.floor(rand() * 2) : 1 + Math.floor(rand() * 2);
@@ -312,7 +391,7 @@ export function generateChunk(seed, cx, cz, map = null) {
     } else if (b === BIOME.JUNGLE) {
       if (side && rand() < 0.12) addProp('crate', x - side[0] * 1.0, z - side[1] * 1.0, rand() * 3);
       else if (t === T.GRASS && free && rand() < 0.16) addProp('fern', x + jx(), z + jx(), rand() * 6);
-      if (t === T.WATER && rand() < 0.35) decor.push({ kind: 'lily', x: x + jx(), z: z + jx(), c: rand() });
+      if (t === T.WATER && !(isl && land[k] <= 0) && rand() < 0.35) decor.push({ kind: 'lily', x: x + jx(), z: z + jx(), c: rand() });
       if (t === T.GRASS && rand() < 0.3) decor.push({ kind: 'flowers', x: x + jx(), z: z + jx(), c: rand() });
     } else if (b === BIOME.DESERT) {
       if (side && rand() < 0.1) addProp('barrel', x - side[0] * 1.1, z - side[1] * 1.1);
@@ -331,7 +410,8 @@ export function generateChunk(seed, cx, cz, map = null) {
   const coins = [];
   const addCoin = (x, z) => coins.push({ x, z, id: `${cx},${cz},${coins.length}` });
   // a) Reihen auf der Mitte der eigenen Pisten (folgen den Kurven)
-  for (const vertical of [true, false]) {
+  if (isl) for (let k = 0; k < N; k++) if (tiles[k] === T.ROAD && !bridgeW[k] && rand() < 0.03 && !isStart(k % CHUNK, (k / CHUNK) | 0)) addCoin((ox + (k % CHUNK) + 0.5) * TILE, (oz + ((k / CHUNK) | 0) + 0.5) * TILE);
+  for (const vertical of isl ? [] : [true, false]) {
     if (rand() > (vertical ? 0.7 : 0.5)) continue;
     const k0 = Math.floor(rand() * (CHUNK - 5));
     const cs = (vertical ? vLines : hLines)[1][1];
@@ -357,5 +437,5 @@ export function generateChunk(seed, cx, cz, map = null) {
   }
 
   return { cx, cz, biome: centerBiome, tiles, tileBiome, tileBiome2, tileMix, solidAt, solids, buildings, trees, props, decor, coins, vLines, hLines,
-    bridge, canyonWalls, boosts };
+    bridge, canyonWalls, boosts, bridgeW };
 }
