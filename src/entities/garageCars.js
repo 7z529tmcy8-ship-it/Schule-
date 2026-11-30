@@ -655,6 +655,98 @@ function barberModel() {
   return m;
 }
 
+// Bonnie Blue: flache Elektro-Sportlimousine in Knallpink (nach Fotos einer deutschen E-Sportlimousine). ~5 m lang,
+// 2 m breit, 1,4 m hoch. Kotflügel vorne höher als die Haube, tropfenförmige Scheinwerfer mit vier Leuchtpunkten,
+// senkrechte Lufteinlässe, langes Fließheck mit Glasdach, durchgehendes Leuchtband hinten, keine Endrohre.
+function bonnieModel() {
+  const m = [], W = 7.8, X = W / 2, add = (...b) => m.push(b);
+  const ZF = 9.9, ZR = -9.9, FA = 5.9, RA = -5.7, AXY = 1.45, AR = 1.75, BOT = 0.7;
+  const lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
+  const top = z => {
+    if (z > 8.9) return lerp(2.9, 2.3, (z - 8.9) / (ZF - 8.9));                 // tiefe Nase
+    if (z > 3.0) return lerp(3.35, 2.9, (z - 3.0) / 5.9);                       // flache Haube
+    if (z > 0.0) return lerp(3.35, 5.4, (3.0 - z) / 3.0);                       // Frontscheibe
+    if (z > -3.0) return lerp(5.4, 5.3, -z / 3.0);                              // Dach
+    if (z > -7.2) return lerp(5.3, 3.7, (-3.0 - z) / 4.2);                      // Fließheck
+    if (z > -9.3) return lerp(3.7, 3.85, (-7.2 - z) / 2.1);                     // Kofferraum mit Abrisskante
+    return lerp(3.85, 3.0, (-9.3 - z) / 0.6);
+  };
+  const shoulder = z => lerp(3.2, 3.45, (3.0 - z) / 12);
+  const wid = z => W - Math.max(0, z - 8.9) * 1.6 - Math.max(0, -9.0 - z) * 1.8;
+  const D = 0.45, dz = D * 1.5;
+  const z0 = ZR + D / 2, FZ = z0 + Math.ceil((ZF - z0) / D - 1) * D + dz / 2, RZ = z0 - dz / 2;
+  const surfF = x => Math.min(FZ, 8.9 + (W - 2 * Math.abs(x)) / 1.6 + dz / 2) + 0.06;
+  const surfR = x => Math.max(RZ, -9.0 - (W - 2 * Math.abs(x)) / 1.8 - dz / 2) - 0.06;
+  for (let z = z0; z < ZF; z += D) {
+    const t = top(z), sh = Math.min(t, shoulder(z)), w = wid(z);
+    let arch = 0;
+    for (const c of [FA, RA]) { const d = Math.abs(z - c); if (d < AR) arch = Math.max(arch, AXY + Math.sqrt(AR * AR - d * d)); }
+    if (arch) {
+      add(0, BOT, z, 4.4, sh - BOT, dz, 'skin');
+      const a = Math.min(arch, sh - 0.1);
+      for (const s of [-1, 1]) add(s * (w / 2 - 0.8), a, z, 1.6, sh - a, dz, 'skin');
+    } else {
+      add(0, BOT, z, w - 0.7, 0.4, dz, 'skin');
+      add(0, BOT + 0.4, z, w, Math.max(0.1, sh - BOT - 0.85), dz, 'skin');
+      add(0, sh - 0.45, z, w - 0.5, 0.45, dz, 'skin');
+    }
+    // vordere Kotflügel: höher als die Haube, wölben sich über das Vorderrad
+    const df = Math.abs(z - (FA + 0.6));
+    if (df < 3.0 && t < 3.9) { const fh = 3.55 - 0.05 * df * df; if (fh > t) for (const s of [-1, 1]) add(s * (w / 2 - 0.85), t - 0.05, z, 1.6, fh - t + 0.05, dz, 'skin'); }
+    if (t > sh + 0.02) {
+      if (z < 3.0 && z > -7.4) {                                                                        // Kabine
+        const wg = lerp(6.6, 5.6, (t - 3.3) / 2.1);
+        add(0, sh, z, wg, t - sh, dz, z < -5.6 ? 'skin' : 'pane');
+        if (z <= -5.6) add(0, t - 0.55, z, 4.4, 0.57, dz, 'pane');                                       // Heckscheibe
+        if (z < 0.4 && z > -5.6) add(0, t - 0.16, z, wg + 0.04, 0.18, dz, 'roof');                       // dunkles Glasdach
+        for (const s of [-1, 1]) {
+          if (z > -5.8) add(s * (wg / 2 + 0.02), sh, z, 0.08, 0.13, dz, 'chrome');                     // Fensterleiste
+          if (z < 0.4 && z > -5.6) add(s * (wg / 2 + 0.02), t - 0.34, z, 0.08, 0.12, dz, 'chrome');
+        }
+      } else {
+        add(0, sh, z, w - 0.6, t - sh, dz, 'skin');
+      }
+    }
+  }
+  add(0, top(8.6) + 0.02, 8.6, 0.42, 0.06, 0.42, 'badge');                                                // Wappen
+  // ---- Front: tropfenförmige Scheinwerfer mit vier Leuchtpunkten, senkrechte Einlässe, breiter unterer Einlass
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 3; k++) {                                                                        // Tropfen: außen hoch, innen tiefer
+      const x = s * (2.05 + k * 0.55), y = 2.4 + k * 0.2;
+      add(x, y, surfF(x + s * 0.27), 0.6, 0.72 - k * 0.08, 0.1, 'clad');
+    }
+    for (const [dx, dy] of [[2.45, 2.85], [2.95, 2.95], [2.45, 2.6], [2.95, 2.7]]) add(s * dx, dy, surfF(s * 3.25) + 0.05, 0.3, 0.15, 0.06, 'drl');
+    add(s * 2.95, 1.2, surfF(s * 3.25) + 0.02, 0.32, 1.25, 0.1, 'clad');                                 // senkrechter Lufteinlass
+    add(s * (X - 0.02), 2.2, 8.1, 0.06, 0.12, 1.0, 'clad');                                              // Schlitz hinterm Vorderrad
+  }
+  add(0, 0.85, FZ + 0.04, 5.0, 0.6, 0.12, 'clad');                                                        // unterer Einlass
+  for (let k = 0; k < 3; k++) add(0, 0.92 + k * 0.17, FZ + 0.1, 4.8, 0.05, 0.05, 'shut');
+  add(0, 0.6, FZ - 0.15, W - 1.6, 0.14, 0.6, 'clad');                                                     // Lippe
+  add(0, 1.55, FZ + 0.05, 1.9, 0.42, 0.05, 'plate');
+  // ---- Seite: Kiemen hinterm Vorderrad, schwarzer Schweller, versenkte Griffe, Spiegel
+  for (const s of [-1, 1]) {
+    add(s * (X + 0.02), 2.2, 3.6, 0.05, 0.9, 0.12, 'clad');
+    add(s * (X - 0.02), 0.75, -0.1, 0.32, 0.4, FA - RA - 3.6, 'clad');
+    for (const z of [3.0, -1.5, -5.0]) add(s * (X + 0.01), 1.2, z, 0.04, shoulder(z) - 1.5, 0.07, 'shut');
+    for (const z of [0.5, -3.2]) add(s * (X + 0.02), 2.85, z, 0.04, 0.12, 0.7, 'shut');
+    add(s * 3.3, shoulder(2.4) + 0.3, 2.4, 0.6, 0.1, 0.1, 'clad');
+    add(s * 3.75, shoulder(2.4) + 0.2, 2.4, 0.55, 0.4, 0.75, 'skin');
+  }
+  add(0, 0.35, 0, 6.4, 0.4, ZF - ZR - 1.4, 'clad');                                                       // Unterboden
+  // ---- Heck: durchgehendes Leuchtband, Diffusor, senkrechte Luftauslässe an den Ecken
+  add(0, 2.7, RZ - 0.05, W - 1.4, 0.22, 0.08, 'rear');
+  for (const s of [-1, 1]) {
+    add(s * (wid(-9.2) / 2 + 0.03), 2.7, -9.0, 0.06, 0.22, 0.9, 'rear');
+    add(s * 3.0, 1.35, surfR(s * 3.3) - 0.02, 0.35, 0.9, 0.08, 'clad');
+    for (let k = 0; k < 3; k++) add(s * 3.0, 1.45 + k * 0.28, surfR(s * 3.3) - 0.06, 0.3, 0.06, 0.04, 'shut');
+  }
+  add(0, 0.6, RZ + 0.1, W - 1.4, 0.65, 0.4, 'clad');                                                      // Diffusor (ohne Endrohre)
+  for (let k = -3; k <= 3; k++) add(k * 0.6, 0.6, RZ - 0.12, 0.07, 0.6, 0.3, 'clad');
+  add(0, 1.7, RZ - 0.06, 1.9, 0.5, 0.05, 'plate');
+  add(0, 2.45, RZ - 0.04, 0.9, 0.08, 0.04, 'chrome');                                                     // Schriftzug
+  return m;
+}
+
 const wheels4 = (x, zf, zr = -zf, size = [1.4, 2.6, 2.6]) => ({ size, positions: [[-x, zf], [x, zf], [-x, zr], [x, zr]] });
 const two = (r = 0.9, d = 0.9) => ({ circles: [[0, d], [0, -d]], circleRadius: r });
 
@@ -1192,6 +1284,15 @@ export const GARAGE_CARS = {
       light: 0xf2f6ff, rim: 0x9aa0a8, tire: 0x17171a },
     model: barberModel(),
     wheels: { ...wheels4(3.25, 6.0, -6.0, [1.6, 3.4, 3.4]), spokes: 5, slick: true },
+  },
+
+  bonnie: {
+    name: 'Bonnie Blue', tier: 'legendary', desc: 'Knallpinke Elektro-Sportlimousine: lautlos schnell, enorme Beschleunigung und zieht Münzen von weit her an.',
+    vMax: 29, accel: 27, turnRate: 3.4, grip: 6.3, drag: 0.08, mass: 1.4, hp: 120, magnet: 4.5, ...two(0.95, 1.2),
+    palette: { ...BASE_PAL, body: 0xff3fa4, skin: 0xff3fa4, roof: 0x1b1f26, pane: 0x161c25, glass: 0x161c25, clad: 0x18191c,
+      shut: 0x2a2d31, chrome: 0xd2d7de, badge: 0xd4a72c, drl: 0xf4fbff, light: 0xf4fbff, rim: 0x5a5e66, tire: 0x17171a },
+    model: bonnieModel(),
+    wheels: { ...wheels4(3.1, 5.9, -5.7, [1.5, 2.9, 2.9]), spokes: 5, slick: true },
   },
 
   toro: {

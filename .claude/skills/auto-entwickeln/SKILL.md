@@ -44,6 +44,7 @@ Commit, Push). Erfahrungen:
   siehe `FZ`/`RZ` in `barberModel()`), nicht an `ZF`/`ZR` – sonst verschwinden Grill und Lichter in der Karosserie.
 - Zweifarbig mit Scheiben: unten `tone`, oben `skin` (beide ohne Verlauf), Trennhöhe als Konstante (`SPLIT`).
 - Runde Teile (Scheinwerfer) als Kreuz aus zwei Quadern (`round()` in `barberModel()`).
+- Heck-Leuchtbänder unterhalb der Oberkante am Heckende setzen (`top(ZR)` prüfen), sonst schweben sie über dem Auto.
 - Bremssättel gehen nicht (Räder drehen als Ganzes) – ehrlich sagen.
 
 ## Abschluss
