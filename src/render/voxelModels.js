@@ -211,6 +211,11 @@ export function syncVehicleMesh(mesh, v, alpha) {
   mesh.body.rotation.z = -v.steer * speedFrac * 0.07;
   mesh.body.rotation.x = v.brake && v.speed > 2 ? 0.04 : 0;
   if (v.type.hover) mesh.body.position.y = 0.5 + Math.sin(performance.now() / 300) * 0.15;   // Ufo schwebt
+  if (v.type.hydraulic) {                                   // Lowrider: Hydraulik lässt ihn hüpfen und wippen
+    const t = performance.now() / 1000, k = 0.35 + 0.65 * speedFrac;
+    mesh.body.position.y = Math.abs(Math.sin(t * 5)) * 0.28 * k;
+    mesh.body.rotation.x += Math.sin(t * 5 + 1.2) * 0.07 * k;
+  }
 
   for (const w of mesh.wheels) {
     if (w.front) w.pivot.rotation.y = -v.steer * 0.45;

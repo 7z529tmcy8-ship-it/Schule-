@@ -4,9 +4,9 @@ import { VEHICLES } from '../entities/vehicleTypes.js';
 export const GARAGE_ORDER = [
   'knubbel',
   'buggy', 'pickup', 'taxi', 'quad', 'tuktuk',
-  'rallye', 'sportwagen', 'neon', 'safari', 'rettungswagen', 'schulbus', 'camper', 'hotrod',
+  'rallye', 'sportwagen', 'neon', 'cabrio', 'abschlepp', 'safari', 'rettungswagen', 'schulbus', 'camper', 'hotrod',
   'muscle', 'trophy', 'monstertruck', 'feuerwehr', 'schneepflug', 'polizeiklau', 'expedition', 'hovercraft', 'formel',
-  'minipanzer', 'ufo', 'hyper', 'rakete',
+  'minipanzer', 'ufo', 'hyper', 'lowrider', 'maibax', 'rakete',
 ];
 
 // Aus dem Spiel genommene Fahrzeuge: Wer sie besaß, bekommt den Kaufpreis zurück

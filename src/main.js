@@ -148,7 +148,7 @@ function useBoosters() {
     if ((save.boosters[b.key] ?? 0) > 0) { save.boosters[b.key]--; boost[b.key] = true; }
   }
   writeSave(save);
-  coins.setMagnet(boost.magnet ? 4 : CFG.coins.magnet);
+  coins.setMagnet(Math.max(boost.magnet ? 4 : 0, type.magnet ?? 0, CFG.coins.magnet));   // Lowrider: eingebauter Magnet
   player.hp = runMaxHp();
   lastHp = -1; updateHp();
   ui.boosts.innerHTML = BOOSTERS.filter(b => boost[b.key]).map(b => icon(b.icon)).join('');

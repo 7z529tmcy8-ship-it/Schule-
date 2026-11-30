@@ -496,6 +496,87 @@ export const GARAGE_CARS = {
     ],
     wheels: wheels4(4.0, 5.2, -5.0, [1.8, 2.6, 2.6]),
   },
+
+  cabrio: {
+    name: 'Cabrio', tier: 'rare', desc: 'Offener Zweisitzer: schnell und wendig, hält aber nicht viel aus.',
+    vMax: 27, accel: 23, turnRate: 3.6, grip: 5.4, drag: 0.08, mass: 0.9, hp: 70, ...two(0.9, 1.05),
+    palette: { ...BASE_PAL, body: 0x2fb8c0, seat: 0xf2e6d0, interior: 0x2a2f38, stripe: 0xf4f4ee },
+    model: [
+      [0, 0.6, 0, 6.6, 0.6, 12.6, 'under'],
+      [0, 1.0, 0, 7.2, 2.2, 14, 'body'],
+      [0, 0.7, 7.1, 7.6, 1.1, 0.6, 'bumper'], [0, 0.7, -7.1, 7.6, 1.1, 0.6, 'bumper'],
+      [0, 3.2, -1.0, 6.0, 0.08, 6.4, 'interior'],                               // offener Innenraum
+      [-1.5, 3.2, -1.4, 2.3, 0.9, 2.3, 'seat'], [1.5, 3.2, -1.4, 2.3, 0.9, 2.3, 'seat'],
+      [-1.5, 4.1, -2.5, 2.3, 1.7, 0.5, 'seat'], [1.5, 4.1, -2.5, 2.3, 1.7, 0.5, 'seat'],
+      [-1.5, 3.9, 0.7, 1.2, 1.2, 0.2, 'trim'],                                  // Lenkrad
+      [0, 3.2, 2.3, 6.6, 1.8, 0.2, 'glass'], [0, 5.0, 2.3, 6.8, 0.25, 0.3, 'chrome'],   // Windschutzscheibe mit Rahmen
+      [0, 3.2, -4.4, 6.2, 0.7, 2.4, 'body'],                                    // Verdeckkasten
+      [-0.8, 3.2, 4.6, 0.8, 0.12, 4.2, 'stripe'], [0.8, 3.2, 4.6, 0.8, 0.12, 4.2, 'stripe'],   // Rennstreifen
+      [-2.4, 2.2, 7.05, 1.6, 0.7, 0.2, 'light'], [2.4, 2.2, 7.05, 1.6, 0.7, 0.2, 'light'],
+      [-2.4, 2.2, -7.05, 1.4, 0.6, 0.2, 'rear'], [2.4, 2.2, -7.05, 1.4, 0.6, 0.2, 'rear'],
+      [3.65, 2.6, 2.0, 0.1, 0.2, 0.8, 'chrome'], [-3.65, 2.6, 2.0, 0.1, 0.2, 0.8, 'chrome'],
+      [2.0, 0.65, -7.45, 0.5, 0.5, 0.6, 'chrome'],
+    ],
+    wheels: wheels4(3.7, 4.4, -4.4, [1.5, 2.5, 2.5]),
+  },
+
+  abschlepp: {
+    name: 'Abschleppwagen', tier: 'rare', desc: 'Schwerer Kranwagen mit Warnlicht: rammt Verfolger kräftig zur Seite.',
+    vMax: 21, accel: 15, turnRate: 2.6, grip: 6.5, drag: 0.08, mass: 2.4, hp: 170, ramPower: 1.8,
+    circles: [[0, 1.4], [0, 0], [0, -1.4]], circleRadius: 1.05,
+    palette: { ...BASE_PAL, body: 0xf2a81d, deck: 0x3a3f4b, boom: 0x2b2f38, stripe: 0x1d1d1d, glow: 0xff9a1a },
+    model: [
+      [0, 1.0, 0, 6.8, 0.8, 18, 'under'],
+      [0, 1.4, 5.0, 7.6, 5.6, 6.4, 'body'],                                     // Fahrerhaus vorne
+      [0, 1.0, 8.4, 8.0, 1.2, 0.6, 'bumper'],
+      [0, 4.2, 8.25, 6.6, 2.2, 0.15, 'glass'],
+      [3.85, 4.3, 5.4, 0.15, 1.9, 3.6, 'glass'], [-3.85, 4.3, 5.4, 0.15, 1.9, 3.6, 'glass'],
+      [-2.6, 2.4, 8.25, 1.4, 0.8, 0.2, 'light'], [2.6, 2.4, 8.25, 1.4, 0.8, 0.2, 'light'],
+      [0, 7.0, 5.0, 5.2, 0.6, 1.0, 'glow'],                                     // Warnlichtbalken
+      [0, 1.8, -3.6, 7.6, 1.2, 11, 'deck'],                                     // Ladefläche
+      [3.85, 1.8, -3.6, 0.12, 1.2, 11, 'stripe'], [-3.85, 1.8, -3.6, 0.12, 1.2, 11, 'stripe'],
+      [-2.2, 3.0, -6.6, 0.8, 5.2, 0.8, 'boom'], [2.2, 3.0, -6.6, 0.8, 5.2, 0.8, 'boom'],   // Kran-Gestell
+      [0, 8.0, -6.6, 5.2, 0.8, 0.8, 'boom'],
+      [0, 7.5, -8.8, 1.0, 1.0, 4.4, 'boom'],                                    // Ausleger nach hinten
+      [0, 4.8, -10.8, 0.2, 2.8, 0.2, 'trim'], [0, 4.3, -10.8, 1.0, 0.5, 0.5, 'chrome'],   // Seil und Haken
+      [-2.8, 2.0, -9.15, 1.2, 0.7, 0.2, 'rear'], [2.8, 2.0, -9.15, 1.2, 0.7, 0.2, 'rear'],
+      [0, 1.0, -9.3, 8.0, 0.8, 0.5, 'stripe'],
+    ],
+    wheels: wheels4(4.0, 5.4, -5.4, [1.6, 3, 3]),
+  },
+
+  lowrider: {
+    name: 'Goldener Lowrider', tier: 'legendary', desc: 'Goldener Straßenkreuzer mit Hydraulik: hüpft beim Fahren und zieht Münzen von weit her an.',
+    vMax: 26, accel: 22, turnRate: 3.2, grip: 4.5, drag: 0.08, mass: 1.3, hp: 140, magnet: 4.5, hydraulic: true, ...two(1.0, 1.3),
+    palette: { ...BASE_PAL, body: 0xe0b23a, roof: 0xf1e6c4, bumper: 0xd8dde6, stripe: 0x8a2a1a, rim: 0xffd86a },
+    model: [
+      ...car({ w: 8, l: 19, y: 0.8, h: 1.9, cabW: 7, cabL: 6.5, cabH: 2.0, cabZ: -2.0 }),
+      [4.04, 1.9, 0, 0.1, 0.15, 17, 'stripe'], [-4.04, 1.9, 0, 0.1, 0.15, 17, 'stripe'],   // Zierlinien
+      [4.05, 1.5, 0, 0.12, 0.2, 18, 'chrome'], [-4.05, 1.5, 0, 0.12, 0.2, 18, 'chrome'],
+      [0, 2.71, 5.5, 2.4, 0.08, 6, 'stripe'],
+      [0, 1.2, 9.7, 4.0, 1.0, 0.2, 'chrome'],                                   // Chromgrill
+    ],
+    wheels: wheels4(4.0, 6.0, -5.8, [1.5, 2.4, 2.4]),
+  },
+
+  maibax: {
+    name: 'Maibax XXL', tier: 'legendary', desc: 'Redos Luxuslimousine: extralang, zweifarbig, sehr robust – und +25 % Münzen am Ende jeder Runde.',
+    vMax: 27, accel: 21, turnRate: 2.9, grip: 6.2, drag: 0.08, mass: 2.0, hp: 220, coinMul: 1.25,
+    circles: [[0, 1.6], [0, 0], [0, -1.6]], circleRadius: 1.0,
+    palette: { ...BASE_PAL, body: 0x16181d, roof: 0x101216, lower: 0xb9bec6, glass: 0x141821, rim: 0xe6eaf0, chrome: 0xe0e4ea },
+    model: [
+      ...car({ w: 7.8, l: 21, y: 1.2, h: 2.6, cabW: 7.0, cabL: 10, cabH: 2.6, cabZ: -1.6 }),
+      [0, 1.2, 0, 7.9, 1.25, 21.05, 'lower'],                                   // zweifarbig: unten Silber
+      [0, 2.45, 0, 7.95, 0.18, 21.1, 'chrome'],                                 // Chromleiste dazwischen
+      [0, 3.8, -1.6, 7.25, 0.15, 10.25, 'chrome'],                              // Chromrahmen um die Fenster
+      [0, 1.4, 10.55, 3.2, 2.2, 0.2, 'chrome'],                                 // großer Kühlergrill
+      [-1.2, 1.6, 10.68, 0.12, 1.8, 0.06, 'trim'], [-0.6, 1.6, 10.68, 0.12, 1.8, 0.06, 'trim'], [0, 1.6, 10.68, 0.12, 1.8, 0.06, 'trim'],
+      [0.6, 1.6, 10.68, 0.12, 1.8, 0.06, 'trim'], [1.2, 1.6, 10.68, 0.12, 1.8, 0.06, 'trim'],
+      [0, 3.8, 9.6, 0.3, 0.6, 0.1, 'chrome'],                                   // Kühlerfigur
+      [-1.8, 1.0, -10.9, 0.6, 0.6, 0.6, 'chrome'], [1.8, 1.0, -10.9, 0.6, 0.6, 0.6, 'chrome'],   // Doppel-Endrohre
+    ],
+    wheels: wheels4(3.9, 6.8, -6.4, [1.5, 2.9, 2.9]),
+  },
 };
 
 // Das "geklaute Polizeiauto" nutzt das Modell des Streifenwagens, aber eigene Farben und Spieler-Werte
