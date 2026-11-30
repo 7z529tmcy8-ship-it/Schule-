@@ -141,8 +141,10 @@ function maibaxModel() {
   }
   add(0, 3.15, ZR - 0.07, 2.6, 0.1, 0.1, 'chrome');                                  // Chromspange zwischen den Leuchten
   add(0, 1.55, ZR - 0.08, 2.3, 0.55, 0.06, 'plate');
-  return m;
+  // Langversion: alles in Fahrtrichtung um 18 % strecken (Räder werden in den Fahrzeugdaten mitverschoben)
+  return m.map(([x, y, z, w, h, d, c]) => [x, y, z * MAIBAX_LONG, w, h, d * MAIBAX_LONG, c]);
 }
+const MAIBAX_LONG = 1.18;
 
 // Straßenbahn im Stil der grünen Hannoveraner Stadtbahn (zwei Wagen mit Gelenk, Führerstand an beiden Enden).
 // Ohne Schienen: fährt wie ein Auto, auf großen Rädern. +z = vorne, Gelenk bei z = 0.
@@ -717,13 +719,14 @@ export const GARAGE_CARS = {
 
   maibax: {
     name: 'Maibax XXL', tier: 'legendary', desc: 'Redos Luxuslimousine: extralang, zweifarbig, sehr robust – und +25 % Münzen am Ende jeder Runde.',
-    vMax: 27, accel: 21, turnRate: 2.9, grip: 6.2, drag: 0.08, mass: 2.0, hp: 220, coinMul: 1.25,
-    circles: [[0, 1.6], [0, 0], [0, -1.6]], circleRadius: 1.0,
+    vMax: 27, accel: 21, turnRate: 2.8, grip: 6.2, drag: 0.08, mass: 2.3, hp: 230, coinMul: 1.25,
+    circles: [[0, 2.3], [0, 0.8], [0, -0.8], [0, -2.3]], circleRadius: 1.12,
+    meshScale: 1.12,                                                              // insgesamt etwas größer
     // Zweifarbig wie das Vorbild: oben (Haube, Schulter, Dach) sehr dunkles Grün-Grau, Seiten und Front Weiß-Silber
     palette: { ...BASE_PAL, body: 0x15171b, roof: 0x121418, hoodline: 0x2c3036, lower: 0xf4f5f7, rim: 0xe9edf2, chrome: 0xe4e8ee,
       bumper: 0xf4f5f7, grille: 0x15181c, shut: 0xa9aeb5, drl: 0xffffff, blink: 0xffa02a, glass: 0x2e3b47 },
     model: maibaxModel(),
-    wheels: { ...wheels4(3.85, 6.9, -6.7, [1.5, 2.9, 2.9]), spokes: 9, slick: true },   // viele feine Speichen, glatte Straßenreifen
+    wheels: { ...wheels4(3.85, 6.9 * 1.18, -6.7 * 1.18, [1.5, 2.9, 2.9]), spokes: 9, slick: true },   // viele feine Speichen, glatte Straßenreifen
   },
 };
 

@@ -150,6 +150,7 @@ export function buildVehicleMesh(type, { xrayOutline = true } = {}) {
 
   const group = new THREE.Group();
   group.add(body);
+  if (type.meshScale) group.scale.setScalar(type.meshScale);   // z. B. Maibax: insgesamt etwas größer
 
   // hinterer Wagen am Gelenk (Kind der Karosserie, damit er mitneigt)
   let trailer = null, trailerMesh = null;
