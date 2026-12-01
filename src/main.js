@@ -134,7 +134,7 @@ function newRun(seed = newSeed()) {
   worldView = createWorldRenderer(view.scene, world, CFG.world.viewRadius);
   const s = world.startPoint();
   player = createVehicle(type, s.x, s.z, s.yaw);
-  runTime = 0; distance = 0; copsDestroyed = 0; updateBusted();
+  runTime = 0; distance = 0; copsDestroyed = 0; lastRepair = -999; updateBusted();
   score = 0; runCoins = 0; combo = 0; lastKill = -99; bestCombo = 0;
   coins.reset(); coins.setRush(false); boost.rush = false; props.reset(); tumbleweeds.clear(); updateScoreHud(true);
   cam.snap(player);
@@ -281,8 +281,8 @@ function breakIce(v) {
 }
 function showIceWarn(on) { ui.iceWarn?.classList.toggle('on', on); }
 
-const REPAIR_TIME = 3;
-let stationT = 0, stationUsed = null;
+const REPAIR_TIME = 3, REPAIR_COOLDOWN = 25;   // nach jeder Reparatur eine Weile keine neue (gegen Tankstellen-Camping)
+let stationT = 0, stationUsed = null, lastRepair = -999;
 function updateStation(dt) {
   const st = player.dead ? null : world.stationAt(player.x, player.z);
   if (!st) { stationT = 0; stationUsed = null; ui.repair.classList.remove('on', 'done'); return; }
@@ -293,12 +293,14 @@ function updateStation(dt) {
   const hurt = player.hp < runMaxHp() - 0.5;
   ui.repair.classList.add('on');
   if (!hurt) { ui.repairText.textContent = 'Auto ist heil'; ui.repairFill.style.width = '100%'; stationT = 0; return; }
+  const cd = REPAIR_COOLDOWN - (runTime - lastRepair);
+  if (cd > 0) { ui.repairText.textContent = `Pumpe lädt … ${Math.ceil(cd)}s`; ui.repairFill.style.width = `${(1 - cd / REPAIR_COOLDOWN) * 100}%`; stationT = 0; return; }
   if (!still) { stationT = Math.max(0, stationT - dt * 2); ui.repairText.textContent = 'Bremsen zum Anhalten'; }
   else { stationT += dt; ui.repairText.textContent = `Reparatur … ${Math.ceil(REPAIR_TIME - stationT)}`; }
   ui.repairFill.style.width = `${Math.min(100, stationT / REPAIR_TIME * 100)}%`;
   if (stationT >= REPAIR_TIME) {
     player.hp = runMaxHp(); updateHp();
-    stationUsed = st; stationT = 0;
+    stationUsed = st; stationT = 0; lastRepair = runTime;
     ui.repairText.textContent = 'Repariert!';
     ui.repair.classList.add('done');
     sfx.fanfare(1); cam.addShake(0.2);

@@ -184,4 +184,35 @@ VEHICLES.panzer = {
   wheels: { size: [1, 1, 1], positions: [] },
 };
 
+// Yeti (ab hoher Fahndungsstufe): riesiges weißes Monster-SUV mit leuchtend blauen Augen – langsam, aber sehr robust und rammt brutal
+VEHICLES.yeti = {
+  name: 'Yeti',
+  vMax: 20, accel: 15, turnRate: 2.4, grip: 7.5, drag: 0.08,
+  mass: 4.5, hp: 240, ramPower: 3.2, offroad: true, big: true, isYeti: true, meshScale: 1.18,
+  circles: [[0, 1.2], [0, -1.2]], circleRadius: 1.35,
+  palette: { body: 0xf2f7fb, fur: 0xe2ecf4, fur2: 0xcdddea, dark: 0x1c2730, glass: 0x16202a, tire: 0x1a1a1e, rim: 0x8a9aa6, light: 0x7fe4ff, rear: 0xff3b3b, claw: 0xeaf2f8, horn: 0xbfe6f5 },
+  model: [
+    [0, 3.0, -0.5, 9, 3.2, 14, 'body'],
+    [0, 6.0, -2.0, 8.4, 3.2, 8.5, 'body'],                    // dicker Kopf/Körper
+    // zotteliges Fell: versetzte Klötze oben und an den Schultern
+    [0, 8.0, -2.0, 8.8, 1.0, 9, 'fur'],
+    [-2.6, 8.8, -1.0, 2.2, 1.0, 2.2, 'fur2'], [2.6, 8.8, -3.4, 2.2, 1.0, 2.2, 'fur2'], [0, 9.0, -4.5, 2.4, 0.9, 2.0, 'fur'],
+    [-4.4, 4.6, -0.5, 1.0, 3.0, 12, 'fur'], [4.4, 4.6, -0.5, 1.0, 3.0, 12, 'fur'],
+    [-3.4, 7.2, 4.2, 1.6, 1.6, 1.4, 'fur2'], [3.4, 7.2, 4.2, 1.6, 1.6, 1.4, 'fur2'],   // Wangenfell
+    // große, wütende blaue Augen (nach innen geneigt) + Brauen
+    [-2.3, 6.4, 5.6, 1.9, 1.3, 0.4, 'light'], [2.3, 6.4, 5.6, 1.9, 1.3, 0.4, 'light'],
+    [-2.3, 7.4, 5.7, 2.1, 0.5, 0.45, 'fur2', 0.4], [2.3, 7.4, 5.7, 2.1, 0.5, 0.45, 'fur2', -0.4],
+    // Maul mit Fangzähnen
+    [0, 3.4, 6.1, 6.6, 1.8, 0.5, 'dark'],
+    [-2.0, 3.1, 6.35, 0.7, 1.3, 0.3, 'claw'], [-0.7, 3.1, 6.4, 0.7, 1.5, 0.3, 'claw'], [0.7, 3.1, 6.4, 0.7, 1.5, 0.3, 'claw'], [2.0, 3.1, 6.35, 0.7, 1.3, 0.3, 'claw'],
+    // Eishörner
+    [-3.0, 8.4, 2.2, 0.8, 2.6, 0.8, 'horn', 0.5], [3.0, 8.4, 2.2, 0.8, 2.6, 0.8, 'horn', -0.5],
+    // Rammbügel mit Krallen vorn
+    [0, 1.9, 7.6, 9.2, 1.8, 0.9, 'dark'],
+    [-3.3, 1.2, 8.3, 0.7, 2.0, 0.8, 'claw'], [0, 1.2, 8.5, 0.7, 2.0, 0.8, 'claw'], [3.3, 1.2, 8.3, 0.7, 2.0, 0.8, 'claw'],
+    [-3.0, 3.4, -7.8, 1.2, 0.9, 0.2, 'rear'], [3.0, 3.4, -7.8, 1.2, 0.9, 0.2, 'rear'],
+  ],
+  wheels: { size: [2.5, 4.8, 4.8], positions: [[-4.3, 4.6], [4.3, 4.6], [-4.3, -5.0], [4.3, -5.0]] },
+};
+
 addGarageCars(VEHICLES);

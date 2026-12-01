@@ -11,7 +11,7 @@ export function createPolice(scene, hooks) {
   const cops = [];
   let spawnTimer = P.firstSpawn;
   let roadblockTimer = nextRoadblock();
-  let tankTimer = 2;
+  let tankTimer = 2, yetiTimer = 8;
 
   function nextRoadblock() { return W.roadblockEvery[0] + Math.random() * (W.roadblockEvery[1] - W.roadblockEvery[0]); }
 
@@ -110,6 +110,11 @@ export function createPolice(scene, hooks) {
           tankTimer -= dt;
           if (tankTimer <= 0) { tankTimer = 6; trySpawn(player, world, { panzer: 1 }); }
         }
+        const yetis = cops.filter(c => !c.v.dead && c.v.type.isYeti).length;
+        if ((level.yeti ?? 0) > yetis) {
+          yetiTimer -= dt;
+          if (yetiTimer <= 0) { yetiTimer = 12; trySpawn(player, world, { yeti: 1 }); }
+        }
         if (level.roadblocks) {
           roadblockTimer -= dt;
           if (roadblockTimer <= 0) {
@@ -158,6 +163,7 @@ export function createPolice(scene, hooks) {
     onLevelUp(level) {
       if (level.roadblocks) roadblockTimer = Math.min(roadblockTimer, 4);
       if (level.tanks) tankTimer = Math.min(tankTimer, 3);
+      if (level.yeti) yetiTimer = Math.min(yetiTimer, 4);
     },
 
     // Ein Verfolger wurde zerstört (egal wodurch)
@@ -186,7 +192,7 @@ export function createPolice(scene, hooks) {
       for (const c of [...cops]) remove(c);
       spawnTimer = P.firstSpawn;
       roadblockTimer = nextRoadblock();
-      tankTimer = 2;
+      tankTimer = 2; yetiTimer = 8;
     },
   };
 }

@@ -60,8 +60,8 @@ export const CFG = {
       { heat: 30, maxCops: 6, spawnEvery: 2.0, mix: { streife: 0.6, abfang: 0.4 } },
       { heat: 80, maxCops: 9, spawnEvery: 1.5, mix: { streife: 0.4, abfang: 0.25, transporter: 0.35 }, roadblocks: true },
       { heat: 150, maxCops: 12, spawnEvery: 1.1, mix: { streife: 0.3, abfang: 0.2, transporter: 0.2, jeep: 0.3 }, roadblocks: true },
-      { heat: 250, maxCops: 14, spawnEvery: 1.0, mix: { streife: 0.3, abfang: 0.2, transporter: 0.2, jeep: 0.3 }, roadblocks: true, heli: 1 },
-      { heat: 400, maxCops: 16, spawnEvery: 0.9, mix: { streife: 0.25, abfang: 0.25, transporter: 0.2, jeep: 0.3 }, roadblocks: true, heli: 1, tanks: 2 },
+      { heat: 250, maxCops: 14, spawnEvery: 1.0, mix: { streife: 0.3, abfang: 0.2, transporter: 0.2, jeep: 0.3 }, roadblocks: true, heli: 1, yeti: 1 },
+      { heat: 400, maxCops: 16, spawnEvery: 0.9, mix: { streife: 0.25, abfang: 0.25, transporter: 0.2, jeep: 0.3 }, roadblocks: true, heli: 1, tanks: 2, yeti: 1 },
     ],
     perBig: 25,            // Hubschrauber / Panzer zerstört
     roadblockEvery: [12, 18],   // Sekunden (zufällig dazwischen)
