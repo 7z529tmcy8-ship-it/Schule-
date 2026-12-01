@@ -9,7 +9,7 @@ const maps = await p.evaluate(async () => (await import('./src/world/maps.js')).
 for (const m of maps) {
   await p.goto('http://localhost:8080/?seed=1'); await p.waitForTimeout(600);
   await p.evaluate(m => { __bj.save.map = m; __bj.newRun(); }, m);
-  await p.click('#btnPlay', { force: true }); await p.waitForTimeout(2000);
+  await p.evaluate(() => __bj.start()); await p.waitForTimeout(2000);
   console.log(m, JSON.stringify(await p.evaluate(() => [__bj.state, Math.round(__bj.player.hp)])));
 }
 console.log(errs.length ? 'FEHLER: ' + errs.join(' | ') : 'keine Fehler');
