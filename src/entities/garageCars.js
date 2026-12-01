@@ -1443,6 +1443,120 @@ function taktikModel() {
   return m;
 }
 
+// Aurelis GT: eigenständiges Luxus-Sportcoupé (nach Foto, angelehnt an Maybach-Eleganz, Porsche-Proportionen und
+// kräftiges Tuning – kein Nachbau). ~5,2 m lang, 2,0 m breit, 1,32 m hoch. Lange flache Haube, fließende Dachlinie
+// als Coupé-Fastback, breite muskulöse Hinterhand. Front: hoher Chrom-Senkrechtgrill zwischen sehr schmalen LED-
+// Scheinwerfern. Heck: durchgehendes rotes Leuchtband, breiter Carbon-Diffusor mit vier Endrohren. Große Flächen als
+// durchgehende Platten (keine Pixel-Dellen), Glanzsilber mit glanzschwarzen Carbon-Details, dunkle Vielspeichenfelgen.
+function aurelisModel() {
+  const m = [], W = 7.6, X = W / 2, add = (...b) => m.push(b);
+  const ZF = 9.6, ZR = -9.5, FA = 5.7, RA = -5.6, AXY = 1.3, AR = 1.7, BOT = 0.55, TH = 0.3;
+  const lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
+  const along = (pts, z) => {
+    if (z >= pts[0][0]) return pts[0][1];
+    for (let k = 1; k < pts.length; k++) if (z >= pts[k][0]) { const [za, ya] = pts[k - 1], [zb, yb] = pts[k]; return lerp(yb, ya, (z - zb) / (za - zb)); }
+    return pts[pts.length - 1][1];
+  };
+  const plate = (x, w, za, ya, zb, yb, key, th = TH) => { const len = Math.hypot(za - zb, ya - yb), ang = Math.atan2(yb - ya, za - zb); add(x, (ya + yb) / 2 - th, (za + zb) / 2, w, th, len + 0.12, key, ang); };
+  const plates = (pts, x, w, key, th) => { for (let k = 0; k < pts.length - 1; k++) plate(x, w, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], key, th); };
+  // Mittellinie: Nase → lange Haube → Frontscheibe → kurzer Dachbogen → Fastback → Entenbürzel-Deck
+  const HOOD = [[ZF, 1.95], [8.6, 2.42], [4.4, 2.78]];
+  const WIND = [[4.4, 2.78], [-0.2, 4.85]];
+  const ROOF = [[-0.2, 4.85], [-2.4, 4.78]];
+  const BACK = [[-2.4, 4.78], [-5.6, 4.05], [-7.8, 3.45]];
+  const DECK = [[-7.8, 3.45], [-9.0, 3.6]];
+  const CENTER = [...HOOD, ...WIND.slice(1), ...ROOF.slice(1), ...BACK.slice(1), ...DECK.slice(1), [ZR, 3.1]];
+  const FEND = [[9.4, 2.75], [7.0, 3.02], [4.6, 3.02], [2.6, 2.9]];
+  const cap = z => along(CENTER, z) - TH;
+  const shoulder = z => lerp(2.85, 3.1, (4.4 - z) / 12) + 0.3 * Math.max(0, 1 - Math.abs(z - RA) / 3.0);
+  const wid = z => W + 0.34 * Math.max(0, 1 - Math.abs(z - RA) / 2.8) - Math.max(0, z - 8.4) * 1.6 - Math.max(0, -8.8 - z) * 1.9;
+  const D = 0.45, dz = D * 1.5;
+  const z0 = ZR + D / 2, FZ = z0 + Math.ceil((ZF - z0) / D - 1) * D + dz / 2, RZ = z0 - dz / 2;
+  const surfR = x => Math.max(RZ, -8.8 - (W - 2 * Math.abs(x)) / 1.9 - dz / 2) - 0.06;
+  const FX = 2.7, FW = 1.7;
+  for (let z = z0; z < ZF; z += D) {
+    const c = cap(z), sh = shoulder(z), w = wid(z), body = Math.min(sh, c);
+    let arch = 0;
+    for (const a of [FA, RA]) { const d = Math.abs(z - a); if (d < AR) arch = Math.max(arch, AXY + Math.sqrt(AR * AR - d * d)); }
+    if (arch) {
+      add(0, BOT, z, 4.2, body - BOT, dz, 'skin');
+      const a = Math.min(arch, body - 0.1);
+      for (const s of [-1, 1]) add(s * (w / 2 - 0.85), a, z, 1.7, body - a, dz, 'skin');
+    } else {
+      add(0, BOT, z, w - 1.0, 0.4, dz, 'carbon');                                                        // tiefe Carbon-Schwelle
+      add(0, BOT + 0.4, z, w, Math.max(0.1, body - BOT - 0.85), dz, 'skin');
+      add(0, body - 0.45, z, w - 0.4, 0.45, dz, 'skin');
+    }
+    if (z < 9.4 && z > 2.6) { const f = along(FEND, z) - TH; if (f > body) for (const s of [-1, 1]) add(s * FX, body - 0.05, z, FW, f - body + 0.05, dz, 'skin'); }
+    if (z < 4.4 && z > -7.8 && c > body) {                                                               // Kabine (Coupé-Seitenfenster, flach)
+      const wg = lerp(5.9, 5.0, (c - 2.8) / 2.1), winTop = c - 0.2;
+      if (z > -6.8 && winTop > body + 0.12) {
+        const pillar = Math.abs(z + 2.0) < 0.26;                                                         // B-Säule
+        add(0, body, z, wg, winTop - body, dz, pillar ? 'clad' : 'pane');
+        add(0, winTop, z, wg - 0.2, c - winTop + 0.02, dz, 'skin');
+      } else add(0, body, z, wg, c - body + 0.02, dz, 'skin');                                           // C-Säule (fließend)
+    }
+  }
+  plates(HOOD, 0, 4.2, 'skin');
+  for (const s of [-1, 1]) plates(FEND, s * FX, FW + 0.1, 'skin');
+  plates(ROOF, 0, 5.1, 'skin');
+  plates(ROOF, 0, 3.0, 'roof', TH + 0.04);
+  plates(BACK, 0, 5.0, 'skin');
+  plates(BACK, 0, 3.8, 'pane', TH + 0.04);
+  plates(DECK, 0, 6.2, 'skin');
+  add(0, along(DECK, -8.7) + 0.08, -8.9, 5.6, 0.14, 0.5, 'skin');                                        // Entenbürzel-Abrisskante
+  // Frontscheibe wird nach oben schmaler, schlanke A-Säulen
+  const wsAt = z => lerp(5.9, 5.0, (along(WIND, z) - 2.9) / 2.1);
+  for (let k = 0; k < 3; k++) {
+    const za = 4.4 - k * 1.5, zb = za - 1.5, ya = along(WIND, za), yb = along(WIND, zb), wm = wsAt((za + zb) / 2);
+    plate(0, wm - 0.3, za, ya, zb, yb, 'pane');
+    for (const s of [-1, 1]) plate(s * (wm / 2 - 0.1), 0.3, za, ya + 0.03, zb, yb + 0.03, 'skin');
+  }
+  // Chromrahmen der Seitenfenster
+  const wgAt = z => lerp(5.9, 5.0, (cap(z) - 2.8) / 2.1);
+  const BELT = [4.0, 0.5, -3.0, -6.2].map(z => [z, shoulder(z) + 0.08]);
+  const WTOP = [-0.1, -2.4, -5.0, -6.2].map(z => [z, cap(z) - 0.1]);
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < BELT.length - 1; k++) { const zm = (BELT[k][0] + BELT[k + 1][0]) / 2; plate(s * (wgAt(zm) / 2 + 0.03), 0.1, BELT[k][0], BELT[k][1], BELT[k + 1][0], BELT[k + 1][1], 'chrome', 0.12); }
+    for (let k = 0; k < WTOP.length - 1; k++) { const zm = (WTOP[k][0] + WTOP[k + 1][0]) / 2; plate(s * (wgAt(zm) / 2 + 0.02), 0.1, WTOP[k][0], WTOP[k][1], WTOP[k + 1][0], WTOP[k + 1][1], 'chrome', 0.1); }
+  }
+  for (const s of [-1, 1]) plate(s * 1.3, 0.1, 8.4, along(HOOD, 8.4) + 0.03, 4.8, along(HOOD, 4.8) + 0.03, 'crease', 0.08);
+  // ---- Front: hoher Chrom-Senkrechtgrill, sehr schmale LED-Scheinwerfer, breiter unterer Carbon-Einlass + Splitter
+  add(0, 0.7, FZ + 0.02, 3.0, 2.0, 0.14, 'clad');                                                        // Grill-Rahmen
+  add(0, 0.8, FZ + 0.08, 2.6, 1.8, 0.08, 'grille');
+  for (let k = -6; k <= 6; k++) add(k * 0.2, 0.85, FZ + 0.13, 0.07, 1.7, 0.05, 'chrome');                // senkrechte Chromstreben
+  add(0, 2.05, FZ + 0.16, 0.7, 0.5, 0.05, 'badge');                                                      // Emblem oben im Grill
+  for (const s of [-1, 1]) {
+    add(s * 3.0, 2.45, FZ + 0.02, 2.2, 0.3, 0.1, 'clad');                                                // schmale Scheinwerfer-Fassung
+    add(s * 3.0, 2.52, FZ + 0.08, 2.0, 0.16, 0.06, 'drl');                                               // LED-Strich
+    add(s * 3.95, 2.45, FZ + 0.06, 0.4, 0.26, 0.06, 'light');                                            // äußere Spitze
+    add(s * 2.9, 1.05, FZ + 0.05, 1.7, 0.7, 0.1, 'carbon');                                              // seitlicher Carbon-Einlass
+  }
+  add(0, 0.35, FZ + 0.06, W - 1.2, 0.5, 0.12, 'carbon');                                                 // unterer Einlass
+  add(0, 0.2, FZ + 0.12, W - 1.8, 0.14, 0.5, 'carbon');                                                  // Frontsplitter
+  add(0, 1.3, FZ + 0.1, 1.7, 0.36, 0.05, 'plate');
+  // ---- Seite: Carbon-Seitenschweller, Kiemen-Lüftung hinter dem Vorderrad, bündiger Türgriff
+  for (const s of [-1, 1]) {
+    add(s * (X + 0.02), 0.5, -0.2, 0.18, 0.5, FA - RA - 3.4, 'carbon');                                  // Schweller
+    add(s * (X + 0.05), 2.5, 3.5, 0.06, 0.5, 0.9, 'clad'); for (let g = 0; g < 3; g++) add(s * (X + 0.09), 2.4 + g * 0.18, 3.5, 0.05, 0.08, 0.8, 'chrome');   // Kieme
+    add(s * (X + 0.04), 2.75, -1.6, 0.06, 0.12, 0.8, 'chrome');                                          // bündiger Türgriff
+    for (const z of [1.6, -4.0]) add(s * (X + 0.01), 1.1, z, 0.04, shoulder(z) - 1.4, 0.07, 'shut');     // Türfuge
+  }
+  add(0, 0.3, 0, 6.0, 0.4, ZF - ZR - 1.4, 'carbon');                                                     // Unterboden
+  // ---- Heck: durchgehendes rotes Leuchtband, Carbon-Diffusor mit Finnen, vier Endrohre
+  add(0, 3.3, RZ - 0.02, W - 0.7, 0.42, 0.12, 'clad');                                                   // Blende um das Band
+  add(0, 3.34, RZ + 0.03, W - 0.9, 0.3, 0.06, 'rear');                                                   // durchgehendes Leuchtband
+  add(0, 3.34, RZ + 0.07, W - 1.6, 0.14, 0.05, 'lens');                                                  // helle Mitte im Band
+  for (const s of [-1, 1]) add(s * (wid(-9.2) / 2 + 0.02), 3.32, -9.0, 0.06, 0.34, 1.0, 'rear');         // um die Ecken
+  add(0, 2.86, RZ - 0.02, 2.4, 0.22, 0.05, 'badge');                                                     // AURELIS-Schriftzug (Andeutung)
+  add(0, 1.95, RZ - 0.04, 1.9, 0.42, 0.05, 'plate');
+  add(0, 0.5, RZ + 0.08, W - 1.0, 0.7, 0.45, 'carbon');                                                  // Diffusor
+  for (let k = -3; k <= 3; k++) add(k * 0.7, 0.5, RZ - 0.14, 0.08, 0.65, 0.3, 'carbon');                 // Finnen
+  for (const s of [-1, 1]) for (const o of [-0.5, 0.5]) { add(s * 2.3 + o * 0.0, 1.05, RZ - 0.2, 0.3, 0.3, 0.3, 'chrome'); }   // vier Endrohre (zwei Paare)
+  for (const s of [-1, 1]) { add(s * 2.1, 1.05, RZ - 0.24, 0.26, 0.26, 0.12, 'clad'); add(s * 2.6, 1.05, RZ - 0.24, 0.26, 0.26, 0.12, 'clad'); }
+  return m;
+}
+
 const wheels4 = (x, zf, zr = -zf, size = [1.4, 2.6, 2.6]) => ({ size, positions: [[-x, zf], [x, zf], [-x, zr], [x, zr]] });
 const two = (r = 0.9, d = 0.9) => ({ circles: [[0, d], [0, -d]], circleRadius: r });
 
@@ -2004,6 +2118,16 @@ export const GARAGE_CARS = {
     model: taktikModel(),
     // Laufrollen der vier Ketten (drei je Laufwerk); vordere Laufwerke lenken
     wheels: { size: [1.1, 1.5, 1.5], spokes: 4, positions: [[7.9, 1], [-7.3, -0.25]].flatMap(([z, st]) => [-2.1, 0, 2.1].flatMap(o => [[-3.55, z + o, 1, st], [3.55, z + o, 1, st]])) },
+  },
+
+  aurelis: {
+    name: 'Aurelis GT', tier: 'legendary', desc: 'Handgefertigtes Luxus-Sportcoupé in Titansilber: extrem schnell, elegant und zieht Münzen aus großer Entfernung an.',
+    vMax: 30, accel: 26, turnRate: 3.3, grip: 6.4, drag: 0.08, mass: 1.35, hp: 120, magnet: 4.5, ...two(0.95, 1.25),
+    palette: { ...BASE_PAL, body: 0xc6cace, skin: 0xc6cace, crease: 0xacb0b4, carbon: 0x17191d, roof: 0x1b2026, pane: 0x141820, glass: 0x141820,
+      clad: 0x1b1d21, grille: 0x0f1114, chrome: 0xdadfe6, badge: 0xe2e6ea, shut: 0x24262a, lens: 0xaab4c0, drl: 0xeaf4ff, light: 0xf4fbff,
+      rear: 0xff2630, plate: 0xf0f0ea, rim: 0x3a3d42, tire: 0x17171a },
+    model: aurelisModel(),
+    wheels: { ...wheels4(3.2, 5.6, -5.5, [1.5, 3.0, 3.0]), spokes: 10, slick: true },
   },
 
   goldstunde: {
