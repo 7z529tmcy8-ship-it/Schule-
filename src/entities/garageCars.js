@@ -1629,6 +1629,102 @@ function expeditiongtModel() {
   return m;
 }
 
+// Aurelis V8: futuristischer Hypercar (nach Foto, eigenständig). Extrem flach und breit, kantige, facettierte Flächen,
+// dunkles Metallic-Schwarz, blaue LED-Linien. Besonderheit: große, teils geschlossene Aero-Radabdeckungen mit
+// leuchtend blauen Segmenten rundum (keine normalen Felgen). Große Flächen als durchgehende Platten.
+function aurelisv8Model() {
+  const m = [], W = 8.4, X = W / 2, add = (...b) => m.push(b);
+  const ZF = 10.4, ZR = -10.2, FA = 5.9, RA = -5.8, AXY = 1.3, AR = 1.8, BOT = 0.45, TH = 0.3;
+  const lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
+  const along = (pts, z) => { if (z >= pts[0][0]) return pts[0][1]; for (let k = 1; k < pts.length; k++) if (z >= pts[k][0]) { const [za, ya] = pts[k - 1], [zb, yb] = pts[k]; return lerp(yb, ya, (z - zb) / (za - zb)); } return pts[pts.length - 1][1]; };
+  const plate = (x, w, za, ya, zb, yb, key, th = TH) => { const len = Math.hypot(za - zb, ya - yb), ang = Math.atan2(yb - ya, za - zb); add(x, (ya + yb) / 2 - th, (za + zb) / 2, w, th, len + 0.12, key, ang); };
+  const plates = (pts, x, w, key, th) => { for (let k = 0; k < pts.length - 1; k++) plate(x, w, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], key, th); };
+  const round = (x, y, z, r, key, d = 0.3) => { add(x, y - r, z, r * 1.1, r * 2, d, key); add(x, y - r * 0.55, z, r * 2, r * 1.1, d, key); add(x, y - r * 0.82, z, r * 1.7, r * 1.64, d, key); };
+  const HOOD = [[ZF, 1.45], [8.5, 1.9], [4.6, 2.2]];
+  const WIND = [[4.6, 2.2], [1.2, 3.95]];
+  const ROOF = [[1.2, 3.95], [-1.4, 4.05], [-3.6, 3.85]];
+  const BACK = [[-3.6, 3.85], [-6.0, 3.35], [-7.8, 2.95]];
+  const DECK = [[-7.8, 2.95], [-9.2, 3.1]];
+  const CENTER = [...HOOD, ...WIND.slice(1), ...ROOF.slice(1), ...BACK.slice(1), ...DECK.slice(1), [ZR, 2.6]];
+  const FEND = [[10.0, 2.0], [7.4, 2.5], [4.8, 2.5], [2.8, 2.35]];
+  const cap = z => along(CENTER, z) - TH;
+  const shoulder = z => lerp(2.2, 2.45, (4.6 - z) / 12) + 0.45 * Math.max(0, 1 - Math.abs(z - RA) / 3.0) + 0.3 * Math.max(0, 1 - Math.abs(z - FA) / 2.6);
+  const wid = z => W + 0.5 * Math.max(0, 1 - Math.abs(z - RA) / 2.7) + 0.3 * Math.max(0, 1 - Math.abs(z - FA) / 2.4) - Math.max(0, z - 8.6) * 1.7 - Math.max(0, -8.8 - z) * 1.9;
+  const D = 0.45, dz = D * 1.5;
+  const z0 = ZR + D / 2, FZ = z0 + Math.ceil((ZF - z0) / D - 1) * D + dz / 2, RZ = z0 - dz / 2;
+  const surfR = x => Math.max(RZ, -8.8 - (W - 2 * Math.abs(x)) / 1.9 - dz / 2) - 0.06;
+  const FX = 2.75, FW = 1.7;
+  for (let z = z0; z < ZF; z += D) {
+    const c = cap(z), sh = shoulder(z), w = wid(z), body = Math.min(sh, c);
+    let arch = 0;
+    for (const a of [FA, RA]) { const d = Math.abs(z - a); if (d < AR) arch = Math.max(arch, AXY + Math.sqrt(AR * AR - d * d)); }
+    if (arch) {
+      add(0, BOT, z, 4.2, body - BOT, dz, 'skin');
+      const a = Math.min(arch, body - 0.1);
+      for (const s of [-1, 1]) add(s * (w / 2 - 0.9), a, z, 1.8, body - a, dz, 'skin');
+    } else {
+      add(0, BOT, z, w - 1.1, 0.35, dz, 'carbon');
+      add(0, BOT + 0.35, z, w, Math.max(0.1, body - BOT - 0.75), dz, 'skin');
+      add(0, body - 0.4, z, w - 0.4, 0.4, dz, 'skin');
+    }
+    if (z < 10 && z > 2.8) { const f = along(FEND, z) - TH; if (f > body) for (const s of [-1, 1]) add(s * FX, body - 0.05, z, FW, f - body + 0.05, dz, 'skin'); }
+    if (z < 4.6 && z > -7.0 && c > body) {                                                                // niedriges Glas-Cockpit
+      const wg = lerp(5.3, 4.2, (c - 2.2) / 2.0), winTop = c - 0.18;
+      if (winTop > body + 0.1) { add(0, body, z, wg, winTop - body, dz, 'pane'); add(0, winTop, z, wg - 0.2, c - winTop + 0.02, dz, 'skin'); }
+      else add(0, body, z, wg, c - body + 0.02, dz, 'skin');
+    }
+  }
+  plates(HOOD, 0, 4.2, 'skin'); for (const s of [-1, 1]) plates(FEND, s * FX, FW + 0.1, 'skin');
+  plates(ROOF, 0, 4.4, 'skin'); plates(ROOF, 0, 2.6, 'roof', TH + 0.04);
+  plates(BACK, 0, 4.3, 'skin'); plates(BACK, 0, 3.4, 'pane', TH + 0.04);
+  plates(DECK, 0, 5.6, 'skin');
+  // scharfe Haubenkanten (facettiert) + Mittelgrat
+  for (const s of [-1, 1]) plate(s * 1.4, 0.12, 9.4, along(HOOD, 9.4) + 0.04, 4.8, along(HOOD, 4.8) + 0.04, 'crease', 0.1);
+  plate(0, 0.5, 9.6, along(HOOD, 9.6) + 0.06, 5.0, along(HOOD, 5.0) + 0.1, 'carbon', 0.1);
+  // Frontscheibe schmaler nach oben
+  const wsAt = z => lerp(5.3, 4.2, (along(WIND, z) - 2.2) / 2.0);
+  for (let k = 0; k < 2; k++) { const za = 4.6 - k * 1.7, zb = za - 1.7, ya = along(WIND, za), yb = along(WIND, zb), wm = wsAt((za + zb) / 2); plate(0, wm - 0.3, za, ya, zb, yb, 'pane'); for (const s of [-1, 1]) plate(s * (wm / 2 - 0.1), 0.3, za, ya + 0.03, zb, yb + 0.03, 'skin'); }
+  // ---- Front: blaue LED-Signatur (breiter Bogen), scharfe Canards, dunkler Splitter
+  add(0, 2.05, FZ + 0.02, 3.4, 0.18, 0.12, 'drl');                                                        // zentrale blaue Linie
+  for (const s of [-1, 1]) {
+    plate(s * 2.9, 0.22, FZ + 0.05, 2.1, FZ + 0.05, 1.0, 'drl', 0.12);                                   // blauer Haken nach unten außen
+    add(s * 3.7, 1.5, FZ + 0.0, 1.0, 1.6, 0.14, 'carbon');                                                // seitlicher Lufteinlass
+    for (let k = 0; k < 3; k++) add(s * 3.7, 1.1 + k * 0.4, FZ + 0.06, 0.8, 0.12, 0.05, 'drl');           // blaue Lamellen
+    add(s * (wid(9.6) / 2 + 0.05), 1.6, 9.2, 0.5, 0.18, 1.2, 'carbon', 0.2);                              // Canard
+  }
+  add(0, 0.9, FZ + 0.05, W - 1.6, 0.6, 0.14, 'carbon');                                                   // unterer Grill
+  for (let k = -5; k <= 5; k++) add(k * 0.32, 0.95, FZ + 0.1, 0.1, 0.5, 0.05, 'mesh');
+  add(0, 0.25, FZ + 0.12, W - 2.0, 0.14, 0.55, 'carbon');                                                 // Splitter
+  add(0, 1.9, FZ + 0.16, 0.8, 0.55, 0.06, 'badge');                                                       // Logo
+  // ---- Seite: blaue Akzentlinie, großer Seiteneinlass vor dem Hinterrad
+  for (const s of [-1, 1]) {
+    add(s * (X + 0.02), BOT + 0.2, -0.3, 0.1, 0.12, FA - RA - 3.6, 'drl');                                // blaue Schwellerlinie
+    add(s * (X + 0.04), shoulder(-2.6) - 0.5, -2.6, 0.1, 0.9, 1.9, 'carbon');                             // Lufteinlass
+    for (let k = 0; k < 3; k++) add(s * (X + 0.09), shoulder(-2.6) - 0.85 + k * 0.3, -2.6, 0.06, 0.08, 1.6, 'drl');
+    plate(s * (X - 0.05), 0.1, 3.4, shoulder(3.4) - 0.2, -3.6, shoulder(-3.6) - 0.1, 'crease', 0.08);     // Charakterlinie
+  }
+  add(0, 0.25, 0, 5.6, 0.35, ZF - ZR - 1.6, 'carbon');
+  // ---- Heck: breites blaues Leuchtband, aggressiver Diffusor, kleiner Abrisskanten-Flügel
+  add(0, along(DECK, -8.7) + 0.08, -8.9, 5.4, 0.14, 0.55, 'skin');
+  add(0, 2.7, RZ - 0.02, W - 1.2, 0.26, 0.1, 'drl');                                                      // durchgehendes blaues Band
+  for (const s of [-1, 1]) { add(s * (wid(-9.2) / 2 + 0.02), 2.3, -9.0, 0.06, 1.1, 0.9, 'drl'); add(s * 2.9, 1.3, surfR(s * 3.0) - 0.02, 0.3, 1.0, 0.08, 'drl'); }
+  add(0, 2.35, RZ - 0.04, 2.6, 0.2, 0.05, 'badge');                                                       // AURELIS
+  add(0, 0.45, RZ + 0.08, W - 1.0, 0.7, 0.45, 'carbon');                                                  // Diffusor
+  for (let k = -3; k <= 3; k++) add(k * 0.75, 0.45, RZ - 0.14, 0.08, 0.65, 0.3, 'carbon');
+  add(0, 1.95, RZ + 0.1, W - 1.8, 0.18, 0.5, 'carbon');                                                   // kleiner Heckflügel/Abrisskante
+  // ---- Aero-Radabdeckungen mit leuchtend blauen Segmenten (statt normaler Felgen)
+  const disc = (cx, cy, z, r, key, dx) => { add(cx, cy - r, z, dx, r * 2, r * 1.1, key); add(cx, cy - r * 0.55, z, dx, r * 1.1, r * 2, key); add(cx, cy - r * 0.82, z, dx, r * 1.64, r * 1.7, key); };   // Scheibe quer (zur Seite gewandt)
+  for (const z of [FA, RA]) for (const s of [-1, 1]) {
+    const cx = s * (X + 0.1), cy = 2.05, R = 1.95;
+    disc(cx, cy, z, R, 'clad', 0.3);                                                                      // Aero-Abdeckung (Kontur)
+    disc(cx + s * 0.16, cy, z, R - 0.22, 'carbon', 0.12);                                                 // vertiefte Fläche
+    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; add(cx + s * 0.26, cy + Math.sin(a) * (R - 0.5), z + Math.cos(a) * (R - 0.5), 0.1, 0.32, 0.32, 'drl'); }   // blauer Segmentring
+    disc(cx + s * 0.22, cy, z, R * 0.42, 'clad', 0.1);                                                    // Nabe
+    add(cx + s * 0.32, cy, z, 0.1, 0.5, 0.5, 'badge'); add(cx + s * 0.38, cy, z, 0.08, 0.2, 0.2, 'drl');   // Logo
+  }
+  return m;
+}
+
 const wheels4 = (x, zf, zr = -zf, size = [1.4, 2.6, 2.6]) => ({ size, positions: [[-x, zf], [x, zf], [-x, zr], [x, zr]] });
 const two = (r = 0.9, d = 0.9) => ({ circles: [[0, d], [0, -d]], circleRadius: r });
 
@@ -2211,6 +2307,15 @@ export const GARAGE_CARS = {
       plate: 0xf0f0ea, rim: 0x2e3136, tire: 0x17171a },
     model: expeditiongtModel(),
     wheels: { size: [2.6, 5.2, 5.2], spokes: 6, positions: [[-4.3, 9.5], [4.3, 9.5], [-4.3, -9.0], [4.3, -9.0], [-4.3, -13.4], [4.3, -13.4]] },
+  },
+
+  aurelisv8: {
+    name: 'Aurelis V8', tier: 'legendary', desc: 'Futuristischer Hypercar in Schwarz mit blauen LED-Linien und leuchtenden Aero-Rädern: extrem schnell, enorme Beschleunigung, zieht Münzen an.',
+    vMax: 31, accel: 28, turnRate: 3.5, grip: 6.3, drag: 0.08, mass: 1.1, hp: 100, magnet: 4.5, ...two(0.95, 1.2),
+    palette: { ...BASE_PAL, body: 0x1b1e26, skin: 0x1b1e26, crease: 0x101218, carbon: 0x0b0c0f, roof: 0x0e1016, pane: 0x0c1016, glass: 0x0c1016,
+      clad: 0x1a1d24, mesh: 0x2a2d34, chrome: 0xaab4c0, badge: 0x9fc8ff, drl: 0x3aa0ff, light: 0x3aa0ff, rear: 0x3aa0ff, rim: 0x16181e, tire: 0x121318 },
+    model: aurelisv8Model(),
+    wheels: { ...wheels4(3.0, 5.9, -5.8, [1.3, 3.0, 3.0]), spokes: 12, slick: true },
   },
 
   goldstunde: {
