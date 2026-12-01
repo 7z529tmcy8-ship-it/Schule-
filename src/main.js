@@ -283,7 +283,7 @@ function breakIce(v) {
 function showIceWarn(on) { ui.iceWarn?.classList.toggle('on', on); }
 
 // Flugmodus (Drohne): abheben über die Bäume, schweben, wieder landen. Energie begrenzt die Flugzeit.
-const FLY_CRUISE = 11, FLY_DRAIN = 0.16, FLY_CHARGE = 0.11, FLY_MIN = 0.12;   // Höhe (m), Verbrauch/s, Laden/s, Mindestenergie
+const FLY_CRUISE = 11, FLY_DRAIN = 0.07, FLY_CHARGE = 0.13, FLY_MIN = 0.1;   // Höhe (m), Verbrauch/s, Laden/s, Mindestenergie
 const FLY_GROUND = { grip: 1, drag: 0.5, speedMul: 1.12 };                    // in der Luft: wenig Widerstand, etwas schneller
 let flying = false, flyT = 0, flyH = 0, flyEnergy = 1;
 function canFlyNow() { return state === 'play' && !player.dead && !!player.type.canFly; }

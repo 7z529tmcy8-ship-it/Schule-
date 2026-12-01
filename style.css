@@ -980,3 +980,4 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 .fly-btn.empty { filter: grayscale(.7); opacity: .6; }
 .fly-btn .fly-bar { position: absolute; left: 6px; right: 6px; bottom: -11px; height: 7px; border: 2px solid var(--ink); border-radius: 5px; background: #0d1422; overflow: hidden; }
 .fly-btn .fly-bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #2f7bff, #7fdcff); transition: width .1s linear; }
+.fly-btn[hidden] { display: none; }
