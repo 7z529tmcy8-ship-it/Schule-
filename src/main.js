@@ -1184,7 +1184,7 @@ function renderAccount() {
   $('accName').value = ''; $('accCode').value = '';
 }
 $('btnAccount').addEventListener('click', () => { sfx.unlock(); sfx.click(); showScreen('account'); });
-$('btnAccountClose').addEventListener('click', () => { sfx.click(); $('accName').blur(); $('accCode').blur(); showScreen('main'); });
+$('btnAccountClose').addEventListener('click', () => { sfx.click(); $('accName').blur(); $('accCode').blur(); enterMenu(); });
 // Vela.ID ist nur Optik: jede Eingabe wird angenommen, keine echte Anmeldung, nichts wird verschickt oder gespeichert.
 // Nur der versteckte Entwickler-Code (in einem der Felder) schaltet den Entwickler-Account frei.
 $('accForm').addEventListener('submit', e => {
@@ -1203,10 +1203,11 @@ $('accForm').addEventListener('submit', e => {
     } else {                                                      // normaler Gast: einfach ins Menü (optisch verbunden)
       sfx.click();
       renderAccount();
-      showScreen('main');
+      enterMenu();
     }
   }, 700);
 });
+$('btnContinue').addEventListener('click', () => { sfx.click(); enterMenu(); });
 $('btnLogout').addEventListener('click', () => {
   sfx.click();
   accountLogout(save);
@@ -1221,8 +1222,13 @@ $('btnGarage').addEventListener('click', () => { sfx.unlock(); sfx.click(); gIdx
 $('btnSettings').addEventListener('click', () => { sfx.unlock(); sfx.click(); showScreen('settings'); });
 $('btnBack').addEventListener('click', () => { sfx.click(); showScreen('main'); });
 
-showScreen('main');
-setTimeout(maybeHourReward, 900);                  // wer schon über 1 Stunde hat, bekommt die Belohnung beim Start
+// Beim Start kommt immer der Vela.ID-Anmeldebildschirm; die 1-Stunden-Belohnung erst beim Betreten des Menüs
+let launched = false;
+function enterMenu() {
+  showScreen('main');
+  if (!launched) { launched = true; setTimeout(maybeHourReward, 700); }
+}
+showScreen('account');
 
 function startDriving() {
   if (state === 'play') return;

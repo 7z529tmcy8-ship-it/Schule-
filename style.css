@@ -954,7 +954,7 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 }
 .vela-who { margin: 0 0 4px; font-size: 17px; font-weight: 300; color: #333; }
 .vela-who b { font-weight: 500; }
-.vela-note { margin: 0 0 28px; font-size: 13px; font-weight: 300; color: #8e8e93; }
+.vela-note { margin: 0 0 22px; font-size: 13px; font-weight: 300; color: #8e8e93; }
 .vela-signout {
   border: 0; background: transparent; color: #007aff; cursor: pointer;
   font: 300 16px/1 "Helvetica Neue", Helvetica, Arial, sans-serif;
@@ -965,3 +965,4 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
   margin: 0; text-align: center; font-size: 12px; font-weight: 300; color: #c7c7cc;
 }
 .vela-form[hidden], .vela-in[hidden] { display: none; }
+.vela-in .vela-btn { margin-bottom: 14px; }
