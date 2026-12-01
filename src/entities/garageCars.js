@@ -1119,6 +1119,103 @@ function anikModel() {
   return m;
 }
 
+// Polarwolf: silbernes Elektro-Coupé-SUV (Heck/Seite nach Foto, Front eigener Entwurf). ~4,9 m lang, 2 m breit, 1,6 m hoch.
+// Komplett schwarzer Glasaufbau, coupéhaft abfallendes Dach, kurzes Heck mit Abrisskante und durchgehendem
+// Leuchtband direkt darunter, schwarze Radlauf- und Schwellerverkleidung, Front ohne Grill mit durchgehendem Lichtband.
+function polarModel() {
+  const m = [], W = 7.9, X = W / 2, add = (...b) => m.push(b);
+  const ZF = 9.8, ZR = -9.8, FA = 6.0, RA = -6.0, AXY = 1.8, AR = 2.05, BOT = 1.45, TH = 0.3;
+  const lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
+  const along = (pts, z) => {
+    if (z >= pts[0][0]) return pts[0][1];
+    for (let k = 1; k < pts.length; k++) if (z >= pts[k][0]) { const [za, ya] = pts[k - 1], [zb, yb] = pts[k]; return lerp(yb, ya, (z - zb) / (za - zb)); }
+    return pts[pts.length - 1][1];
+  };
+  const plate = (x, w, za, ya, zb, yb, key, th = TH) => {
+    const len = Math.hypot(za - zb, ya - yb), ang = Math.atan2(yb - ya, za - zb);
+    add(x, (ya + yb) / 2 - th, (za + zb) / 2, w, th, len + 0.12, key, ang);
+  };
+  const plates = (pts, x, w, key, th) => { for (let k = 0; k < pts.length - 1; k++) plate(x, w, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], key, th); };
+  // Mittellinie: kurze Nase → Haube → Frontscheibe → coupéhaftes Dach → langes Fließheck → Abrisskante → Heckfläche
+  const HOOD = [[ZF, 4.1], [9.0, 4.6], [3.4, 5.05]];
+  const WIND = [[3.4, 5.05], [0.4, 6.9]];
+  const ROOF = [[0.4, 6.9], [-2.6, 6.95], [-6.3, 6.2]];
+  const BACK = [[-6.3, 6.2], [-8.9, 5.15]];
+  const DUCK = [[-8.9, 5.15], [-9.65, 5.25]];                                                         // Abrisskante (Entenbürzel)
+  const CENTER = [...HOOD, ...WIND.slice(1), ...ROOF.slice(1), ...BACK.slice(1), ...DUCK.slice(1), [ZR, 5.0]];
+  const cap = z => along(CENTER, z) - TH;
+  const shoulder = z => lerp(4.85, 5.15, (3.4 - z) / 12) + 0.18 * Math.max(0, 1 - Math.abs(z - RA) / 3.2);   // Hüfte hinten
+  const wid = z => W + 0.2 * Math.max(0, 1 - Math.abs(z - RA) / 3.0) - Math.max(0, z - 8.9) * 1.5 - Math.max(0, -9.0 - z) * 1.6;
+  const wgAt = c => lerp(7.1, 5.9, (c - 5.0) / 1.8);
+  const D = 0.45, dz = D * 1.5;
+  const z0 = ZR + D / 2, FZ = z0 + Math.ceil((ZF - z0) / D - 1) * D + dz / 2, RZ = z0 - dz / 2;
+  for (let z = z0; z < ZF; z += D) {
+    const c = cap(z), w = wid(z), body = Math.min(shoulder(z), c);
+    let arch = 0;
+    for (const a of [FA, RA]) { const d = Math.abs(z - a); if (d < AR) arch = Math.max(arch, AXY + Math.sqrt(AR * AR - d * d)); }
+    if (arch) {
+      add(0, BOT, z, 4.4, body - BOT, dz, 'skin');
+      const a = Math.min(arch, body - 0.1);
+      for (const s of [-1, 1]) add(s * (w / 2 - 0.8), a, z, 1.6, body - a, dz, 'skin');
+    } else {
+      add(0, BOT, z, w - 0.6, 0.45, dz, 'clad');                                                    // schwarzer Schweller unten
+      add(0, BOT + 0.45, z, w, Math.max(0.1, body - BOT - 0.9), dz, 'skin');
+      add(0, body - 0.45, z, w - 0.45, 0.45, dz, 'skin');
+    }
+    if (z < 3.4 && z > -8.9 && c > body) add(0, body, z, z < -6.3 ? Math.min(wgAt(c), 5.8) : wgAt(c), c - body + 0.02, dz, 'pane');   // schwarzer Glasaufbau (hinten unter der Platte)
+  }
+  // ---- Flächen oben
+  plates(HOOD, 0, W - 0.5, 'skin');
+  for (let k = 0; k < 3; k++) {
+    const za = 3.4 - k * 1.0, zb = za - 1.0, ya = along(WIND, za), yb = along(WIND, zb), wm = wgAt((ya + yb) / 2);
+    plate(0, wm - 0.1, za, ya, zb, yb, 'pane');
+  }
+  plates(ROOF, 0, 6.2, 'pane'); plates(BACK, 0, 6.0, 'pane');
+  plates(DUCK, 0, W - 1.2, 'skin', 0.35);                                                         // Abrisskante in Silber
+  for (const s of [-1, 1]) for (let k = 0; k < 2; k++) {                                            // Haubenkanten
+    const za = 8.6 - k * 2.5, zb = za - 2.5; plate(s * 1.5, 0.1, za, along(HOOD, za) + 0.03, zb, along(HOOD, zb) + 0.03, 'crease', 0.08);
+  }
+  // ---- glatte schwarze Radlauf-Verkleidungen
+  for (const c of [FA, RA]) for (const s of [-1, 1]) {
+    const pts = [];
+    for (let n = 0; n <= 8; n++) { const a = n / 8 * Math.PI; pts.push([c + Math.cos(a) * (AR + 0.3), AXY + Math.sin(a) * (AR + 0.3)]); }
+    plates(pts, s * (wid(c) / 2 + 0.02), 0.3, 'clad', 0.6);
+  }
+  // ---- Seite: Schweller, Türfugen, versenkte Griffe, Spiegel, Kamera-Blinker
+  for (const s of [-1, 1]) {
+    add(s * (X + 0.02), BOT + 0.05, -0.1, 0.25, 0.6, FA - RA - 3.9, 'clad');
+    for (const z of [3.2, -1.0, -4.8]) add(s * (wid(z) / 2 + 0.01), BOT + 0.6, z, 0.04, shoulder(z) - BOT - 0.7, 0.07, 'shut');
+    for (const z of [1.0, -3.0]) add(s * (wid(z) / 2 + 0.02), 4.4, z, 0.04, 0.1, 0.8, 'shut');
+    add(s * 3.55, shoulder(2.8) + 0.2, 2.8, 0.6, 0.4, 0.8, 'clad');
+    add(s * (wid(4.4) / 2 + 0.02), 4.2, 4.4, 0.05, 0.12, 0.5, 'drl');
+  }
+  add(0, 0.65, 0, 6.6, 0.5, ZF - ZR - 2, 'clad');                                                  // Unterboden
+  // ---- Front (eigener Entwurf): keine Grillöffnung, durchgehendes weißes Lichtband, schmale Scheinwerfer, schwarzes Feld
+  add(0, 3.6, FZ + 0.04, W - 1.4, 0.36, 0.1, 'clad');                                              // Lichtband-Gehäuse
+  add(0, 3.7, FZ + 0.1, W - 1.6, 0.1, 0.05, 'drl');                                                // durchgehendes Lichtband
+  for (const s of [-1, 1]) {
+    add(s * 2.85, 3.1, FZ + 0.02, 1.4, 0.45, 0.1, 'clad'); add(s * 2.85, 3.16, FZ + 0.07, 1.2, 0.3, 0.05, 'lens');   // schmale Scheinwerfer
+    add(s * (wid(9.2) / 2 + 0.02), 3.65, 9.0, 0.05, 0.12, 0.9, 'drl');                              // Lichtband ums Eck
+  }
+  add(0, 1.6, FZ + 0.04, W - 2.4, 1.1, 0.1, 'clad');                                               // schwarzes Feld (Sensoren)
+  add(0, 2.1, FZ + 0.1, 0.5, 0.25, 0.04, 'badge');                                                  // Sensorfenster
+  add(0, 1.25, FZ - 0.1, W - 1.4, 0.25, 0.5, 'skin');                                                 // silberne Lippe
+  // ---- Heck: durchgehendes rotes Leuchtband direkt unter der Abrisskante, ums Eck gezogen
+  const LY = 4.55;                                                                                     // liegt unter der Oberkante am Heckende (cap(ZR) ≈ 4,7)
+  add(0, LY - 0.05, RZ - 0.05, W - 1.2, 0.34, 0.1, 'clad');                                         // Gehäuse
+  add(0, LY + 0.02, RZ - 0.1, W - 1.4, 0.18, 0.05, 'rear');                                          // Leuchtband
+  for (const s of [-1, 1]) {
+    add(s * (wid(-9.2) / 2 + 0.02), LY, -9.15, 0.06, 0.2, 1.2, 'rear');                              // ums Eck
+    add(s * (wid(-8.2) / 2 + 0.02), LY + 0.05, -8.3, 0.05, 0.14, 0.9, 'rear');                       // läuft in die Seite aus
+  }
+  add(0, LY - 0.35, RZ - 0.06, 0.9, 0.12, 0.04, 'badge');                                             // Schriftzug
+  add(0, 2.65, RZ - 0.06, 1.9, 0.5, 0.05, 'plate');
+  add(0, 1.1, RZ + 0.1, W - 1.2, 0.95, 0.4, 'clad');                                                 // schwarzer Diffusor
+  for (let k = -3; k <= 3; k++) add(k * 0.55, 1.15, RZ - 0.12, 0.07, 0.85, 0.3, 'clad');
+  for (const s of [-1, 1]) add(s * 3.1, 1.6, RZ - 0.12, 0.7, 0.12, 0.05, 'rear');                  // Reflektoren
+  return m;
+}
+
 const wheels4 = (x, zf, zr = -zf, size = [1.4, 2.6, 2.6]) => ({ size, positions: [[-x, zf], [x, zf], [-x, zr], [x, zr]] });
 const two = (r = 0.9, d = 0.9) => ({ circles: [[0, d], [0, -d]], circleRadius: r });
 
@@ -1668,6 +1765,16 @@ export const GARAGE_CARS = {
     model: goldModel(),
     // Lenkung an allen drei Achsen: vorn voll, Mitte und hinten gegenläufig (kleinerer Wendekreis)
     wheels: { size: [1.8, 4.0, 4.0], spokes: 6, positions: [[-4.1, 6.3, 1, 1], [4.1, 6.3, 1, 1], [-4.1, -5.3, 1, -0.45], [4.1, -5.3, 1, -0.45], [-4.1, -9.5, 1, -0.8], [4.1, -9.5, 1, -0.8]] },
+  },
+
+  polar: {
+    name: 'Polarwolf', tier: 'rare', desc: 'Silbernes Elektro-Coupé-SUV mit Leuchtband vorn und hinten: leise, geländegängig und solide.',
+    vMax: 24, accel: 21, turnRate: 3.1, grip: 5.8, drag: 0.08, mass: 1.7, hp: 135, offroad: true,
+    circles: [[0, 1.6], [0, 0], [0, -1.6]], circleRadius: 1.05,
+    palette: { ...BASE_PAL, body: 0xb9bdc3, skin: 0xb9bdc3, crease: 0xa4a8ae, pane: 0x14171b, glass: 0x14171b, clad: 0x17181b,
+      shut: 0x8e9298, lens: 0xaab4c0, drl: 0xf4f8ff, light: 0xf4f8ff, badge: 0x6e7278, rim: 0x9ea3aa, tire: 0x17171a },
+    model: polarModel(),
+    wheels: { ...wheels4(3.25, 6.0, -6.0, [1.7, 3.7, 3.7]), spokes: 5, slick: true },
   },
 
   anik: {
