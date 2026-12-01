@@ -1725,6 +1725,75 @@ function aurelisv8Model() {
   return m;
 }
 
+// Aurelis Varenne 6.4: klassisches Luxus-Grand-Touring-Coupé im Stil der 70er/80er (nach Foto, eigenständig).
+// Lang, breit, kantig: lange flache Haube, breiter Chromgrill mit Querstreben, vier eckige Scheinwerfer, gerade
+// Linien, eckige Radläufe, Turbinen-Felgen, Chromstoßstangen und -zierleisten, volle rote Heck-Leuchte.
+// Zweifarbig: unten metallic-burgunderrot ('tone'), oben Champagner-Silber ('skin'), gerade Trennlinie an der Gürtellinie.
+function varenneModel() {
+  const m = [], add = (...b) => m.push(b);
+  const W = 8.0, X = W / 2, ZF = 12.0, ZR = -9.4, FA = 6.8, RA = -6.1;
+  const BOT = 0.55, BELT = 3.0, ROOF = 4.9, CF = 4.7, CR = -3.8;
+  // ---- unterer Wagenkörper (burgunderrot) + Schweller
+  add(0, BOT, 0, W, BELT - BOT, ZF - ZR - 1.0, 'tone');
+  add(0, BOT - 0.12, 0, W - 0.5, 0.35, ZF - ZR - 2.0, 'clad');                              // Schwellerschatten
+  add(0, BOT, (CF + 0.6 + ZF - 0.4) / 2, W - 0.3, BELT - BOT, ZF - 0.4 - (CF + 0.6), 'tone');  // Vorderwagen voll
+  // ---- Haube (Champagner, lang und flach) mit abfallender Nase
+  add(0, BELT, (CF + 0.2 + ZF - 0.6) / 2, W - 0.5, 0.45, ZF - 0.6 - (CF + 0.2), 'skin');
+  add(0, BELT - 0.35, ZF - 0.2, W - 0.8, 0.5, 0.5, 'skin');                                  // Nasenkante
+  for (const s of [-1, 1]) add(s * 1.5, BELT + 0.02, (CF + 1 + ZF - 1) / 2, 0.12, 0.1, ZF - 1 - (CF + 1), 'crease');   // Haubensicken
+  add(0, BELT + 0.07, ZF - 0.5, 0.42, 0.22, 0.42, 'badge');                                  // Emblem auf der Haube
+  // ---- Kabine: flaches, nach hinten eingezogenes Coupé-Greenhouse (kein Kasten)
+  const GH = ROOF - BELT;                                                                     // Fensterbandhöhe
+  add(0, BELT, (CF + CR) / 2, W - 0.9, GH - 0.3, CF - CR, 'skin');                            // Kabinenkörper, schmaler als Karosse
+  add(0, ROOF - 0.18, (CF - 0.7 + CR + 1.0) / 2, W - 1.6, 0.36, CF - CR - 1.7, 'skin');       // ein schmales, kurzes Dach (saubere Fase)
+  add(0, BELT + 0.35, CF + 0.05, W - 1.9, GH - 0.65, 0.3, 'pane', -0.32);                     // stark geneigte Frontscheibe
+  add(0, BELT + 0.35, CR - 0.05, W - 1.9, GH - 0.65, 0.3, 'pane', 0.32);                      // geneigte Heckscheibe
+  for (const s of [-1, 1]) {
+    for (const [z0, z1] of [[CF - 0.4, 0.5], [-0.1, CR + 0.4]]) add(s * (X - 0.45), BELT + 0.4, (z0 + z1) / 2, 0.08, GH - 0.75, z0 - z1, 'pane');  // zwei Seitenfenster, oben eingezogen
+    add(s * (X - 0.42), BELT + 0.35, 0.2, 0.1, GH - 0.6, 0.35, 'skin');                       // schlanke B-Säule
+    add(s * (X - 0.05), BELT - 0.05, 0.3, 0.06, 0.16, CF - CR + 0.1, 'chrome');               // Fensterchrom unten
+    add(s * (X - 0.28), ROOF - 0.3, 0.3, 0.06, 0.14, CF - CR - 1.6, 'chrome');                // Fensterchrom oben
+  }
+  // ---- Kofferraum (Champagner, kurz und flach)
+  add(0, BELT, (CR - 0.2 + ZR + 0.5) / 2, W - 0.6, 0.42, CR - 0.2 - (ZR + 0.5), 'skin');
+  add(0, BELT - 0.32, ZR + 0.3, W - 0.9, 0.5, 0.5, 'skin');                                   // abfallende Heckkante
+  // ---- eckige Radläufe (burgunderrot) mit schwarzer Kante über großen Rädern
+  for (const z of [FA, RA]) for (const s of [-1, 1]) {
+    const x = s * (X + 0.12);
+    add(x, 2.0, z, 0.6, 1.4, 4.6, 'tone');                                                   // ausgestellte Flanke
+    for (const d of [-1, 1]) add(x, 1.6, z + d * 1.9, 0.6, 1.8, 0.9, 'tone', d * 0.5);       // schräge Ecken
+    add(x + s * 0.05, 1.3, z, 0.6, 0.25, 4.9, 'clad');                                       // schwarze Radlaufkante
+    for (const d of [-1, 1]) add(x + s * 0.05, 1.0, z + d * 2.0, 0.6, 0.25, 1.0, 'clad', d * 0.5);
+  }
+  // ---- Front: breiter Chromgrill mit Querstreben, vier eckige Scheinwerfer, Chromstoßstange
+  add(0, 1.2, ZF + 0.02, 3.4, 1.9, 0.14, 'chrome');
+  add(0, 1.35, ZF + 0.08, 3.0, 1.6, 0.08, 'grille');
+  for (let k = 0; k < 6; k++) add(0, 1.45 + k * 0.26, ZF + 0.13, 2.9, 0.08, 0.05, 'chrome');  // Querstreben
+  for (const s of [-1, 1]) {
+    add(s * 3.0, 1.95, ZF + 0.04, 1.2, 0.55, 0.1, 'clad'); add(s * 3.0, 2.0, ZF + 0.1, 1.0, 0.4, 0.06, 'light');   // äußerer Scheinwerfer
+    add(s * 1.95, 1.95, ZF + 0.04, 0.7, 0.55, 0.1, 'clad'); add(s * 1.95, 2.0, ZF + 0.1, 0.52, 0.4, 0.06, 'light');  // innerer Scheinwerfer
+    add(s * 2.2, 0.55, ZF + 0.18, 0.5, 0.3, 0.1, 'clad');                                     // Nebel/Blinker im Stoßfänger
+  }
+  add(0, 0.75, ZF + 0.22, W + 0.3, 0.55, 0.5, 'chrome');                                      // Chromstoßstange
+  add(0, 0.3, ZF + 0.16, W - 1.0, 0.35, 0.4, 'clad');                                         // Spoilerlippe unten
+  add(0, 1.95, ZF + 0.16, 1.6, 0.4, 0.05, 'plate');
+  // ---- Seite: Chromzierleiste an der Trennlinie, Türgriffe, Türfugen
+  for (const s of [-1, 1]) {
+    add(s * (X + 0.02), BELT - 0.3, 0.2, 0.07, 0.2, ZF - ZR - 3.0, 'chrome');                 // Zierleiste
+    add(s * (X + 0.04), BELT - 0.55, 1.2, 0.07, 0.2, 0.7, 'chrome');                          // Türgriff
+    add(s * (X + 0.02), BOT + 0.1, 0.2, 0.07, 0.25, ZF - ZR - 3.2, 'chrome');                 // untere Zierleiste
+    add(s * (X + 0.01), 0.9, -0.3, 0.05, BELT - 1.0, 0.07, 'shut');                           // Türfuge
+  }
+  // ---- Heck: volle rote Leuchte mit Segmenten + AURELIS, Chromstoßstange
+  add(0, 2.5, ZR - 0.02, W - 0.8, 0.5, 0.1, 'clad');
+  add(0, 2.55, ZR - 0.07, W - 1.0, 0.36, 0.06, 'rear');
+  for (let k = -4; k <= 4; k++) add(k * 0.8, 2.55, ZR - 0.1, 0.08, 0.34, 0.04, 'clad');       // Segmentteiler
+  add(0, 2.55, ZR - 0.11, 1.4, 0.24, 0.04, 'badge');                                          // AURELIS-Logo in der Mitte
+  add(0, 0.75, ZR - 0.22, W + 0.3, 0.55, 0.5, 'chrome');                                      // Chromstoßstange
+  add(0, 1.8, ZR - 0.14, 1.9, 0.45, 0.05, 'plate');
+  return m;
+}
+
 const wheels4 = (x, zf, zr = -zf, size = [1.4, 2.6, 2.6]) => ({ size, positions: [[-x, zf], [x, zf], [-x, zr], [x, zr]] });
 const two = (r = 0.9, d = 0.9) => ({ circles: [[0, d], [0, -d]], circleRadius: r });
 
@@ -2316,6 +2385,16 @@ export const GARAGE_CARS = {
       clad: 0x1a1d24, mesh: 0x2a2d34, chrome: 0xaab4c0, badge: 0x9fc8ff, drl: 0x3aa0ff, light: 0x3aa0ff, rear: 0x3aa0ff, rim: 0x16181e, tire: 0x121318 },
     model: aurelisv8Model(),
     wheels: { ...wheels4(3.0, 5.9, -5.8, [1.3, 3.0, 3.0]), spokes: 12, slick: true },
+  },
+
+  varenne: {
+    name: 'Aurelis Varenne 6.4', tier: 'legendary', desc: 'Klassisches Luxus-Coupé in Burgunderrot und Champagner: lang, schwer, sehr elegant – und +25 % Münzen am Ende jeder Runde.',
+    vMax: 27, accel: 20, turnRate: 2.8, grip: 6.2, drag: 0.08, mass: 2.0, hp: 190, coinMul: 1.25, ...two(0.95, 1.25),
+    palette: { ...BASE_PAL, body: 0x5a1a22, tone: 0x5a1a22, skin: 0xe6d9ba, crease: 0xd4c6a4, pane: 0x0e0f13, glass: 0x0e0f13,
+      clad: 0x15161a, grille: 0x0c0d10, chrome: 0xccd2d8, badge: 0xdfe3e8, shut: 0x2a1418, light: 0xeaf4ff, rear: 0xff2630,
+      plate: 0xf0f0ea, rim: 0xc6ccd2, tire: 0x17171a },
+    model: varenneModel(),
+    wheels: { ...wheels4(3.1, 6.8, -6.1, [1.5, 3.1, 3.1]), spokes: 12, slick: false },
   },
 
   goldstunde: {
