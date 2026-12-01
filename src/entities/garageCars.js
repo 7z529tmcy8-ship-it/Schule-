@@ -1326,6 +1326,123 @@ function bulleModel() {
   return m;
 }
 
+// Taktik X1: gepanzertes Einsatzfahrzeug auf vier Kettenlaufwerken (nach Foto), mattes Graphitgrau. ~5,9 m lang, 2,2 m breit,
+// 2,8 m hoch. Kastige Van-Form: kurze, kantige Nase, kurz ansteigende Haube, lange schräge Frontscheibe, flaches Dach,
+// senkrechtes Heck. Große eckige Kotflügel über den dreieckigen Kettenlaufwerken (Laufrollen drehen sich mit),
+// schmale LED-Scheinwerfer, Grill, Stoßstange mit Abschleppösen, rotes Leuchtband hinten, Dachreling mit Lichtleiste, "01".
+function taktikModel() {
+  const m = [], add = (...b) => m.push(b);
+  const W = 8.8, X = W / 2, ZF = 11.8, ZR = -11.8, FA = 7.9, RA = -7.3;
+  const BELT = 7.0, ROOF = 10.5, WS0 = 7.9, WS1 = 4.9, BACK = -10.7, FZ = 11.45;
+  const plate = (x, w, za, ya, zb, yb, key, th = 0.3) => {                    // Platte, Oberkante von (za, ya) nach (zb, yb)
+    const len = Math.hypot(za - zb, ya - yb), ang = Math.atan2(yb - ya, za - zb);
+    add(x, (ya + yb) / 2 - th, (za + zb) / 2, w, th, len + 0.1, key, ang);
+  };
+  const bar = (x, w, za, ya, zb, yb, key, th = 0.12) => {                     // dünne Linie entlang (za, ya) → (zb, yb)
+    const len = Math.hypot(za - zb, ya - yb), ang = Math.atan2(yb - ya, za - zb);
+    add(x, (ya + yb) / 2 - th / 2, (za + zb) / 2, w, th, len, key, ang);
+  };
+  const round = (x, y, z, r, key, d = 0.08) => { add(x, y - r, z, r * 1.2, r * 2, d, key); add(x, y - r * 0.6, z, r * 2, r * 1.2, d, key); };
+  // ---- Unterbau: Rahmen, Wanne zwischen den Ketten, Vorder- und Hinterwagen über den Laufwerken
+  add(0, 1.6, -0.2, 5.0, 1.2, 21, 'frame');
+  add(0, 2.6, (FA - 3.6 + RA + 3.6) / 2, W, BELT - 2.6, (FA - 3.6) - (RA + 3.6), 'matt');              // Mitte bis Gürtellinie
+  add(0, 4.4, (FA - 3.6 + FZ) / 2, W, BELT - 4.4 - 0.2, FZ - (FA - 3.6), 'matt');                       // Vorderwagen über der Kette
+  add(0, 4.4, (RA + 3.6 + BACK) / 2, W, BELT - 4.4, (RA + 3.6) - BACK, 'matt');                         // Hinterwagen
+  add(0, 3.0, FZ - 0.6, W - 0.6, 1.6, 1.2, 'matt');                                                     // Nase reicht tiefer
+  // Nase und Haube: kurze, kantige Nase, Haube steigt bis zur Frontscheibe an
+  plate(0, W - 0.3, FZ, 5.75, WS0, BELT, 'matt', 0.45);
+  add(0, 4.6, FZ - 0.25, W - 0.5, 1.2, 0.5, 'matt');                                                    // senkrechte Front unter der Haubenkante
+  plate(0, 2.4, FZ - 0.5, 5.95, WS0 + 0.4, BELT + 0.1, 'shade', 0.12);                                  // Mittelfalz auf der Haube
+  // ---- Aufbau: lange schräge Frontscheibe, flaches Dach, senkrechtes Heck
+  for (let z = WS1; z < WS0; z += 0.45) {                                                                 // Füllung unter der Frontscheibe
+    const top = BELT + (WS0 - z) / (WS0 - WS1) * (ROOF - BELT) - 0.35;
+    add(0, BELT, z, W - 0.8, top - BELT, 0.7, 'matt');
+  }
+  add(0, BELT, (WS1 + BACK) / 2, W - 0.8, ROOF - BELT, WS1 - BACK, 'matt');
+  plate(0, W - 0.5, WS1 + 0.2, ROOF + 0.3, BACK, ROOF + 0.4, 'matt', 0.4);                              // Dach
+  plate(0, W - 1.6, WS0 + 0.05, BELT + 0.15, WS1 + 0.25, ROOF + 0.05, 'pane', 0.2);                     // Frontscheibe
+  for (const sd of [-1, 1]) plate(sd * (X - 0.62), 0.5, WS0, BELT + 0.15, WS1 + 0.2, ROOF + 0.15, 'matt', 0.32);   // A-Säulen
+  plate(0, W - 1.6, WS0 + 0.1, BELT + 0.2, WS0 - 0.4, BELT + 1.4, 'clad', 0.12);                        // Wischerabdeckung
+  // ---- Seiten: Fenster, Türfugen, Griff, Kanten, große eckige Kotflügel, Trittbrett, "01"
+  const DIG = { 0: ['111', '101', '101', '101', '111'], 1: ['010', '110', '010', '010', '111'] };
+  const digits = (txt, c = 0.28, put) => { let o = 0; for (const ch of txt) { DIG[ch].forEach((row, r) => [...row].forEach((v, k) => { if (v === '1') put(o + k * c, (4 - r) * c, c); })); o += c * 4; } };
+  for (const sd of [-1, 1]) {
+    const xs = sd * (X - 0.4), xo = sd * (X - 0.36);
+    add(xo, BELT + 0.5, 4.2, 0.06, ROOF - BELT - 1.3, 3.0, 'pane');                                      // vorderes Seitenfenster
+    bar(xo, 0.07, 5.8, BELT + 0.5, WS1 + 0.5, ROOF - 0.8, 'pane', 1.0);                                  // schräger Teil am A-Säulen-Rand
+    add(xo, BELT + 0.5, -1.4, 0.06, ROOF - BELT - 1.3, 4.0, 'pane');                                     // hinteres Fenster
+    add(xo, BELT + 0.4, 1.0, 0.07, ROOF - BELT - 1.1, 0.35, 'matt');                                     // B-Säule
+    add(sd * (X - 0.37), BELT + 0.25, -0.4, 0.05, 0.15, 11.6, 'clad');                                  // Fensterrahmen unten
+    add(sd * (X - 0.37), ROOF - 0.65, -0.4, 0.05, 0.15, 11.6, 'clad');                                  // oben
+    for (const z of [1.0, -3.8]) add(sd * (X + 0.02), 2.9, z, 0.05, BELT - 2.9, 0.08, 'shut');            // Türfugen (Schiebetür)
+    add(sd * (X + 0.02), 5.2, -1.4, 0.05, 0.08, 10.0, 'shut');                                          // Sicke
+    bar(sd * (X + 0.02), 0.05, 1.0, 2.9, -0.6, 5.2, 'shut', 0.08);                                       // schräge Panzerfuge
+    add(sd * (X + 0.05), 5.9, 2.2, 0.1, 0.22, 0.9, 'clad');                                              // Türgriff
+    add(sd * (X + 0.4), 2.6, -0.1, 0.8, 0.35, 6.8, 'clad');                                              // Trittbrett
+    add(sd * (X + 0.75), BELT + 0.5, 6.9, 0.55, 1.2, 0.9, 'clad'); add(sd * (X + 0.3), BELT + 0.8, 6.9, 0.6, 0.15, 0.15, 'clad');   // Spiegel
+    for (const c of [FA, RA]) {                                                                           // eckige Kotflügel über den Ketten
+      const x = sd * (X + 0.18);
+      for (let z = c - 3.9; z < c + 3.9; z += 0.4) {                                                    // feste, trapezförmige Platte
+        const top = 6.25 - Math.max(0, Math.abs(z + 0.2 - c) - 2.1) / 1.8 * 1.9;
+        add(x, 4.4, z + 0.2, 0.42, top - 4.4 - 0.15, 0.45, 'tone');                                    // ohne Verlauf (keine Streifen)
+      }
+      add(x, 6.0, c, 0.46, 0.25, 4.2, 'flare');
+      plate(x, 0.46, c + 2.1, 6.25, c + 3.9, 4.35, 'flare', 0.25); plate(x, 0.46, c - 3.9, 4.35, c - 2.1, 6.25, 'flare', 0.25);
+      add(x, 4.25, c, 0.48, 0.18, 7.8, 'clad');                                                         // Radlaufkante
+      for (const dz of [-1.6, 0, 1.6]) add(sd * (X + 0.42), 5.95, c + dz, 0.06, 0.12, 0.12, 'rivet');   // Nieten
+    }
+    digits('01', 0.28, (u, v, c) => add(sd * (X - 0.34), 8.0 + v, -6.5 + (sd > 0 ? -u : u) + (sd > 0 ? 1.0 : -1.0), 0.06, c, c, 'num'));   // Nummer an der Seite (von außen lesbar)
+  }
+  // ---- Front: Grill, schmale LED-Scheinwerfer, Nebelleuchten, Stoßstange mit Ösen, Unterfahrschutz
+  add(0, 3.3, FZ + 0.02, 5.2, 1.7, 0.08, 'grille');
+  for (let k = 0; k < 4; k++) add(0, 3.5 + k * 0.4, FZ + 0.08, 5.0, 0.1, 0.05, 'clad');
+  for (const sd of [-1, 1]) {
+    add(sd * 2.9, 5.2, FZ + 0.06, 2.4, 0.55, 0.1, 'clad');                                              // Scheinwerfer-Gehäuse
+    add(sd * 2.75, 5.38, FZ + 0.12, 2.0, 0.18, 0.06, 'drl');                                             // LED-Strich
+    add(sd * 3.75, 5.3, FZ + 0.12, 0.5, 0.36, 0.06, 'drl');                                              // abgeknickte Spitze außen
+    add(sd * 2.3, 5.25, FZ + 0.13, 0.8, 0.12, 0.05, 'lens');
+    add(sd * 3.5, 3.4, FZ + 0.05, 0.9, 1.0, 0.1, 'clad'); add(sd * 3.5, 3.55, FZ + 0.1, 0.6, 0.6, 0.06, 'fog');   // Nebelleuchte
+  }
+  add(0, 2.6, FZ + 0.35, W - 0.2, 0.9, 0.8, 'clad');                                                    // Stoßstange
+  for (const sd of [-1, 1]) { add(sd * 1.4, 2.75, FZ + 0.82, 0.2, 0.7, 0.4, 'steel'); add(sd * 1.4, 3.25, FZ + 0.85, 0.5, 0.18, 0.3, 'steel'); }   // Abschleppösen
+  add(0, 2.1, FZ - 0.2, W - 2.4, 0.4, 1.4, 'frame');                                                    // Unterfahrschutz
+  add(0, 4.35, FZ + 0.06, 0.6, 0.3, 0.05, 'badge');
+  // ---- Dach: Reling, Querträger, Lichtleiste vorne
+  for (const sd of [-1, 1]) add(sd * 3.4, ROOF + 0.4, -2.6, 0.25, 0.35, 15.2, 'clad');
+  for (const z of [-0.5, -4.5, -8.5]) add(0, ROOF + 0.55, z, 6.8, 0.15, 0.3, 'clad');
+  add(0, ROOF + 0.5, WS1 - 0.3, 5.0, 0.55, 0.7, 'clad');                                                // Lichtleiste
+  for (let k = 0; k < 6; k++) add(-2.0 + k * 0.8, ROOF + 0.6, WS1 + 0.07, 0.5, 0.3, 0.05, 'light');
+  // ---- Heck: kleines Fenster, durchgehendes Leuchtband, Lüftungsgitter, "01", Stoßstange, Leiter
+  add(0, 8.9, BACK - 0.03, 5.6, 1.2, 0.06, 'pane');
+  add(0, 7.15, BACK - 0.08, W - 0.6, 0.28, 0.12, 'rear');
+  add(0, 7.0, BACK - 0.05, W - 0.2, 0.58, 0.08, 'clad');
+  for (const sd of [-1, 1]) {
+    add(sd * 2.9, 3.2, BACK - 0.04, 1.8, 2.5, 0.08, 'clad');
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) add(sd * 2.9 - 0.55 + c * 0.55, 3.4 + r * 0.45, BACK - 0.08, 0.32, 0.25, 0.04, 'grille');
+  }
+  digits('01', 0.3, (u, v, c) => add(0.75 - u - c / 2, 4.6 + v, BACK - 0.06, c, c, 0.05, 'num'));   // von hinten lesbar
+  add(0, 2.5, BACK - 0.6, W - 0.2, 0.9, 1.2, 'clad');
+  for (const sd of [-1, 1]) add(sd * 1.6, 2.7, BACK - 1.22, 0.4, 0.5, 0.2, 'steel');
+  add(0, 2.2, BACK - 1.3, 0.6, 0.5, 0.5, 'frame');                                                      // Anhängerkupplung
+  for (const sd of [1]) { for (const xx of [3.0, 3.9]) add(sd * xx, 4.0, BACK - 0.25, 0.14, 6.6, 0.14, 'clad'); for (let r = 0; r < 7; r++) add(sd * 3.45, 4.4 + r * 0.9, BACK - 0.25, 0.9, 0.1, 0.12, 'clad'); }   // Leiter
+  // ---- Vier Kettenlaufwerke (Dreieck-Form): Kette, Rahmen, Antriebsrad mit Speichen. Die Laufrollen unten sind die Räder.
+  for (const c of [FA, RA]) for (const sd of [-1, 1]) {
+    const x = sd * 3.55, xo = sd * 4.42;
+    add(x, 0, c, 1.75, 0.45, 6.2, 'track');                                                              // unten
+    add(x, 3.45, c, 1.75, 0.45, 3.0, 'track');                                                           // oben
+    plate(x, 1.75, c + 1.4, 3.9, c + 3.3, 0.45, 'track', 0.45); plate(x, 1.75, c - 3.3, 0.45, c - 1.4, 3.9, 'track', 0.45);
+    for (let k = -5; k <= 5; k++) add(xo, 0.08, c + k * 0.56, 0.08, 0.3, 0.22, 'cleat');                  // Stollen
+    for (let k = -2; k <= 2; k++) add(xo, 3.55, c + k * 0.56, 0.08, 0.3, 0.22, 'cleat');
+    add(sd * 3.9, 1.7, c, 0.5, 1.4, 3.6, 'frame');                                                       // Schwinge
+    round(sd * 4.25, 2.6, c, 1.05, 'track', 0.2);                                                        // Antriebsrad
+    round(sd * 4.37, 2.6, c, 0.85, 'sprocket', 0.08);
+    for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; bar(sd * 4.43, 0.06, c + Math.cos(a) * 0.8, 2.6 + Math.sin(a) * 0.8, c - Math.cos(a) * 0.8, 2.6 - Math.sin(a) * 0.8, 'track', 0.16); }
+    round(sd * 4.47, 2.6, c, 0.28, 'badge', 0.06);
+    add(sd * 3.2, 3.9, c, 1.0, 0.6, 1.2, 'frame');                                                       // Aufhängung zur Karosserie
+  }
+  return m;
+}
+
 const wheels4 = (x, zf, zr = -zf, size = [1.4, 2.6, 2.6]) => ({ size, positions: [[-x, zf], [x, zf], [-x, zr], [x, zr]] });
 const two = (r = 0.9, d = 0.9) => ({ circles: [[0, d], [0, -d]], circleRadius: r });
 
@@ -1874,6 +1991,19 @@ export const GARAGE_CARS = {
       light: 0xfff3c8, blink: 0xffa02a, can: 0x55603d, can2: 0x47512f, plate: 0xe8e2cc, rim: 0xa89468, tire: 0x1b1b1c },
     model: bulleModel(),
     wheels: { ...wheels4(3.6, 6.4, -6.6, [1.5, 3.8, 3.8]), spokes: 8 },
+  },
+
+  taktik: {
+    name: 'Taktik X1', tier: 'legendary', desc: 'Gepanzertes Einsatzfahrzeug auf vier Kettenlaufwerken: kommt überall durch, hält enorm viel aus und bringt +25 % Münzen.',
+    vMax: 27, accel: 21, turnRate: 2.9, grip: 7.2, drag: 0.08, mass: 2.6, hp: 280, offroad: true, coinMul: 1.25,
+    circles: [[0, 2.3], [0, 0.8], [0, -0.8], [0, -2.3]], circleRadius: 1.15,
+    palette: { ...BASE_PAL, body: 0x7a7f85, matt: 0x7a7f85, shade: 0x6e7379, flare: 0x5c6066, tone: 0x5c6066, clad: 0x1f2124, frame: 0x26282b,
+      pane: 0x15181c, glass: 0x15181c, grille: 0x111214, shut: 0x50545a, rivet: 0xa4a8ae, num: 0x4a4e54, steel: 0x3a3c40,
+      track: 0x242527, cleat: 0x3a3b3e, sprocket: 0x34363a, badge: 0x9a9ea4, lens: 0xaab4c0, drl: 0xeaf6ff, light: 0xeaf6ff,
+      fog: 0xd8e4ee, rim: 0x4a4d52, tire: 0x1c1c1e },
+    model: taktikModel(),
+    // Laufrollen der vier Ketten (drei je Laufwerk); vordere Laufwerke lenken
+    wheels: { size: [1.1, 1.5, 1.5], spokes: 4, positions: [[7.9, 1], [-7.3, -0.25]].flatMap(([z, st]) => [-2.1, 0, 2.1].flatMap(o => [[-3.55, z + o, 1, st], [3.55, z + o, 1, st]])) },
   },
 
   goldstunde: {

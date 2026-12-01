@@ -889,3 +889,4 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 @keyframes c-pulse { to { transform: scale(1.12); } }
 @keyframes c-pop { 40% { transform: translateX(-50%) scale(1.15); } }
 @media (max-width: 700px) { .courier { top: calc(max(12px, env(safe-area-inset-top)) + 96px); } }
+.courier[hidden] { display: none; }
