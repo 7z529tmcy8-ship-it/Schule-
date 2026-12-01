@@ -110,6 +110,23 @@ const blobGeo = new THREE.PlaneGeometry(1, 1);
 const blobMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false });
 let blobReady = false;
 
+// Rotor-Leuchtscheibe (Drohnenmodus): additive blaue Ringfläche + feste Rotorblätter
+const rotorRingMat = new THREE.MeshBasicMaterial({ color: 0x3aa0ff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+let rotorBladeGeo = null, rotorRingGeo = null;
+function rotorGeos() {
+  if (!rotorBladeGeo) {
+    rotorBladeGeo = mergeGeometries([
+      plain(box(0, 0, 0, 0.6, 0.5, 0.6, 0x15171c, false)),
+      plain(box(0, 0.12, 0, 5.4, 0.12, 0.7, 0x20242e, false)),
+      plain(box(0, 0.12, 0, 0.7, 0.12, 5.4, 0x20242e, false)),
+      plain(box(2.4, 0.16, 0, 0.5, 0.1, 0.9, 0x3aa0ff, false)), plain(box(-2.4, 0.16, 0, 0.5, 0.1, 0.9, 0x3aa0ff, false)),
+      plain(box(0, 0.16, 2.4, 0.9, 0.1, 0.5, 0x3aa0ff, false)), plain(box(0, 0.16, -2.4, 0.9, 0.1, 0.5, 0x3aa0ff, false)),
+    ]);
+    rotorRingGeo = new THREE.RingGeometry(2.2 * UNIT, 3.0 * UNIT, 28);
+  }
+  return [rotorBladeGeo, rotorRingGeo];
+}
+
 export function buildVehicleMesh(type, { xrayOutline = true } = {}) {
   if (!blobReady) { blobMat.map = glowTexture(); blobMat.needsUpdate = true; blobReady = true; }
   type = type.__mesh ?? type.__base ?? type;   // lackiert → eigenes Modell, getunt → Modell des Originals
@@ -198,10 +215,11 @@ export function buildVehicleMesh(type, { xrayOutline = true } = {}) {
   });
 
   // Weicher Kontaktschatten unter dem Auto (macht es "schwerer" und verbindet es mit dem Boden)
+  let blobRef = null;
   if (!type.hover) {
     let ex = 0, ez = 0;
     for (const [x, , z, w, , d] of type.model) { ex = Math.max(ex, Math.abs(x) + w / 2); ez = Math.max(ez, Math.abs(z) + d / 2); }
-    const blob = new THREE.Mesh(blobGeo, blobMat);
+    const blob = new THREE.Mesh(blobGeo, blobMat); blobRef = blob;
     blob.scale.set(ex * 2.5 * UNIT, ez * 2.3 * UNIT, 1);
     blob.rotation.x = -Math.PI / 2;
     blob.position.y = 0.025;
@@ -221,7 +239,26 @@ export function buildVehicleMesh(type, { xrayOutline = true } = {}) {
     group.add(underglow);
   }
 
-  return { group, body, wheels, sirens, rear, underglow, mats, trailer, trailerMesh };
+  // Flug-/Drohnenmodus: vier Rotoren an Auslegern (anfangs unsichtbar), erscheinen beim Abheben
+  let rotors = null;
+  if (type.canFly) {
+    const [bladeGeo, ringGeo] = rotorGeos();
+    rotors = [];
+    const ax = type.rotorArms?.x ?? 4.0, az = type.rotorArms?.z ?? 5.3, ay = type.rotorArms?.y ?? 4.4;
+    for (const [rx, rz] of [[ax, az], [-ax, az], [ax, -az], [-ax, -az]]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(rx * UNIT, ay * UNIT, rz * UNIT);
+      const arm = new THREE.Mesh(plain(box(0, -0.6, 0, 0.6, 1.4, 0.6, p.carbon ?? 0x16181c, false)), material);
+      const blades = new THREE.Mesh(bladeGeo, material); blades.castShadow = false;
+      const ring = new THREE.Mesh(ringGeo, rotorRingMat); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.2 * UNIT;
+      pivot.add(arm, blades, ring);
+      pivot.visible = false; pivot.scale.setScalar(0.001);
+      group.add(pivot);
+      rotors.push({ pivot, blades });
+    }
+  }
+
+  return { group, body, wheels, sirens, rear, underglow, mats, trailer, trailerMesh, rotors, blob: blobRef };
 }
 
 // Darstellung an den Fahrzeug-Zustand anpassen
@@ -231,6 +268,16 @@ export function syncVehicleMesh(mesh, v, alpha) {
   const yaw = v.prevYaw + (v.yaw - v.prevYaw) * alpha;
   mesh.group.position.set(x, v.wade ? -0.35 : 0, z);   // im Wasser etwas eingetaucht
   mesh.group.rotation.y = yaw;
+
+  // Flugmodus (Drohne): abheben, schweben, Räder ausblenden, Rotoren zeigen und drehen
+  if (v.flyT != null && mesh.rotors) {
+    const f = v.flyT;
+    mesh.group.position.y = (v.flyH || 0) + (f > 0.02 ? Math.sin(performance.now() / 320) * 0.14 * f : 0);
+    if (mesh.blob) { mesh.blob.visible = f < 0.9; }
+    for (const w of mesh.wheels) { w.pivot.visible = f < 0.98; w.pivot.scale.setScalar(Math.max(0.001, 1 - f)); }
+    const spin = performance.now() / 1000 * 46;
+    for (const r of mesh.rotors) { r.pivot.visible = f > 0.02; r.pivot.scale.setScalar(Math.max(0.001, f)); r.blades.rotation.y = spin; }
+  }
 
   // Neigen: in Kurven nach außen, beim Bremsen nach vorne
   const speedFrac = Math.min(1, Math.abs(v.speed) / v.type.vMax);

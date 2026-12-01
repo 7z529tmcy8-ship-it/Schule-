@@ -32,6 +32,7 @@ export function createFollowCamera(camera) {
       if (dt > 0) {
         target.x = damp(target.x, tx, C.follow, dt);
         target.z = damp(target.z, tz, C.follow, dt);
+        target.y = damp(target.y, v.camY || 0, 2.5, dt);
         const speedFrac = Math.min(1, Math.hypot(v.vx, v.vz) / v.type.vMax);
         dist = damp(dist, C.distance * (1 + C.zoomBySpeed * speedFrac), 2, dt);
         shake = Math.max(0, shake - dt * 4);
@@ -40,8 +41,8 @@ export function createFollowCamera(camera) {
       }
       const sx = shake ? (Math.random() - 0.5) * shake : 0;
       const sz = shake ? (Math.random() - 0.5) * shake : 0;
-      camera.position.set(target.x + dir.x * dist + sx, dir.y * dist, target.z + dir.z * dist + sz);
-      camera.lookAt(target.x + sx, 0, target.z + sz);
+      camera.position.set(target.x + dir.x * dist + sx, target.y + dir.y * dist, target.z + dir.z * dist + sz);
+      camera.lookAt(target.x + sx, target.y, target.z + sz);
       return target;
     },
   };

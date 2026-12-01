@@ -67,6 +67,11 @@ const PATHS = {
   coin2: `<circle cx="9" cy="13" r="6.6" fill="#e0a420" ${S}/>
     <circle cx="14.6" cy="10.4" r="6.6" fill="#ffc93c" ${S}/>
     <path d="M12.6 7.6h3.2M14.2 7.6v5.8" stroke="#8a5a00" stroke-width="1.8" stroke-linecap="round"/>`,
+  drone: `<rect x="9" y="9.5" width="6" height="5" rx="1.4" fill="currentColor" ${S}/>
+    <path d="M9 11h-4M15 11h4M12 14.5v3" fill="none" ${S} stroke-width="1.8"/>
+    <circle cx="4.5" cy="7.5" r="2.6" fill="none" ${S} stroke-width="1.6"/><circle cx="19.5" cy="7.5" r="2.6" fill="none" ${S} stroke-width="1.6"/>
+    <path d="M2.4 7.5h4.2M17.4 7.5h4.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+    <circle cx="8" cy="19.5" r="2" fill="none" ${S} stroke-width="1.4"/><circle cx="16" cy="19.5" r="2" fill="none" ${S} stroke-width="1.4"/>`,
   parcel: `<path d="M3.6 7.6 12 3.8l8.4 3.8v8.8L12 20.2l-8.4-3.8z" fill="#d9a066" ${S}/>
     <path d="M3.6 7.6 12 11.4l8.4-3.8M12 11.4v8.8" fill="none" ${S}/>
     <path d="M7.8 5.7l8.4 3.8v3" fill="none" stroke="#ffc93c" stroke-width="2.2" stroke-linecap="round"/>`,

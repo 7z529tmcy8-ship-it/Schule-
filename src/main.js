@@ -55,6 +55,7 @@ const ui = {
   sideL: $('sideL'), sideR: $('sideR'), minimap: $('minimap'), street: $('streetName'), iceWarn: $('iceWarn'), repair: $('repair'), repairText: $('repairText'), repairFill: $('repairFill'), stick: $('stick'), stickKnob: $('stickKnob'),
   pause: $('pause'), wrecked: $('wrecked'),
   courier: $('courier'), cArrow: $('cArrow'), cTask: $('cTask'), cTime: $('cTime'), cDist: $('cDist'), cCargo: $('cCargo'),
+  btnFly: $('btnFly'), flyFill: $('flyFill'),
 };
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
@@ -134,7 +135,7 @@ function newRun(seed = newSeed()) {
   worldView = createWorldRenderer(view.scene, world, CFG.world.viewRadius);
   const s = world.startPoint();
   player = createVehicle(type, s.x, s.z, s.yaw);
-  runTime = 0; distance = 0; copsDestroyed = 0; lastRepair = -999; updateBusted();
+  runTime = 0; distance = 0; copsDestroyed = 0; lastRepair = -999; flying = false; flyT = 0; flyH = 0; flyEnergy = 1; updateBusted();
   score = 0; runCoins = 0; combo = 0; lastKill = -99; bestCombo = 0;
   coins.reset(); coins.setRush(false); boost.rush = false; props.reset(); tumbleweeds.clear(); updateScoreHud(true);
   cam.snap(player);
@@ -281,10 +282,33 @@ function breakIce(v) {
 }
 function showIceWarn(on) { ui.iceWarn?.classList.toggle('on', on); }
 
+// Flugmodus (Drohne): abheben über die Bäume, schweben, wieder landen. Energie begrenzt die Flugzeit.
+const FLY_CRUISE = 11, FLY_DRAIN = 0.16, FLY_CHARGE = 0.11, FLY_MIN = 0.12;   // Höhe (m), Verbrauch/s, Laden/s, Mindestenergie
+const FLY_GROUND = { grip: 1, drag: 0.5, speedMul: 1.12 };                    // in der Luft: wenig Widerstand, etwas schneller
+let flying = false, flyT = 0, flyH = 0, flyEnergy = 1;
+function canFlyNow() { return state === 'play' && !player.dead && !!player.type.canFly; }
+function toggleFly() {
+  if (!canFlyNow()) return;
+  if (flying) flying = false;
+  else if (flyEnergy > FLY_MIN) { flying = true; sfx.boost?.(); cam.addShake(0.2); }
+}
+function updateFlight(dt) {
+  if (!player.type.canFly) { player.flyT = null; return; }
+  flyT += ((flying ? 1 : 0) - flyT) * Math.min(1, dt * 3.2);
+  flyH += ((flying ? FLY_CRUISE : 0) - flyH) * Math.min(1, dt * 2.4);
+  if (flying) { flyEnergy = Math.max(0, flyEnergy - FLY_DRAIN * dt); if (flyEnergy <= 0) flying = false; }
+  else flyEnergy = Math.min(1, flyEnergy + FLY_CHARGE * dt);
+  player.flyT = flyT; player.flyH = flyH; player.camY = flyH;
+  player.airborne = flyT > 0.5;
+  ui.btnFly.classList.toggle('on', flying);
+  ui.btnFly.classList.toggle('empty', !flying && flyEnergy <= FLY_MIN);
+  ui.flyFill.style.width = `${flyEnergy * 100}%`;
+}
+
 const REPAIR_TIME = 3, REPAIR_COOLDOWN = 25;   // nach jeder Reparatur eine Weile keine neue (gegen Tankstellen-Camping)
 let stationT = 0, stationUsed = null, lastRepair = -999;
 function updateStation(dt) {
-  const st = player.dead ? null : world.stationAt(player.x, player.z);
+  const st = (player.dead || player.airborne) ? null : world.stationAt(player.x, player.z);
   if (!st) { stationT = 0; stationUsed = null; ui.repair.classList.remove('on', 'done'); return; }
   if (stationUsed === st) return;                                    // erst wieder nach dem Wegfahren
   // an der Tankstelle hält Bremsen das Auto fest (sonst würde es nach dem Anhalten rückwärts rollen)
@@ -416,11 +440,12 @@ function update(dt) {
   } else {
     player.steerInput = 0; player.brake = true;   // Wrack rollt aus
   }
+  if (state === 'play') updateFlight(dt);
   const px = player.x, pz = player.z;
-  stepVehicle(player, dt, world.groundAt(player.x, player.z));
+  stepVehicle(player, dt, player.airborne ? FLY_GROUND : world.groundAt(player.x, player.z));
   if (player.dead) { player.vx *= 0.96; player.vz *= 0.96; }
 
-  const impact = collideWithWorld(player, world);
+  const impact = player.airborne ? 0 : collideWithWorld(player, world);
   if (state === 'play') {
     if (impact > 0) hit(impactDamage(impact), impact);
     if (impact > 8) particles.sparks(player.x, player.z, 5);
@@ -446,6 +471,7 @@ function update(dt) {
     for (let j = i + 1; j < all.length; j++) {
       const a = all[i], b = all[j];
       if (a.sinkT != null || b.sinkT != null) continue;        // versinkt im Eisloch
+      if (player.airborne && (a === player || b === player)) continue;   // fliegt über die Polizei hinweg
       const imp = collideVehicles(a, b);
       if (imp <= 0) continue;
       if (imp > 7) particles.sparks((a.x + b.x) / 2, (a.z + b.z) / 2, 6);
@@ -550,7 +576,7 @@ function burnEffects(dt) {
 
 // Flüssige Bildrate: Wenn das Gerät länger als 2 s unter ~50 Bildern pro Sekunde bleibt,
 // wird die Auflösung schrittweise gesenkt (bis auf 1×). Mit ?hd abschaltbar.
-const camProbe = { x: 0, z: 0, vx: 0, vz: 0, type: null };
+const camProbe = { x: 0, z: 0, vx: 0, vz: 0, type: null, camY: 0 };
 let ftAvg = 1 / 60, slowTime = 0, warmup = 3;
 function adaptResolution(dt) {
   if (params.has('hd') || state !== 'play' || loop.paused || dt <= 0) return;
@@ -572,7 +598,7 @@ function render(alpha, dt) {
   if (!loop.paused) { particles.update(dt); burnEffects(dt); }
   const pos = playerMesh.group.position;
   if (state === 'menu') cam.orbit(player, clock);
-  else { camProbe.x = pos.x; camProbe.z = pos.z; camProbe.vx = player.vx; camProbe.vz = player.vz; camProbe.type = player.type; cam.update(camProbe, dt); }
+  else { camProbe.x = pos.x; camProbe.z = pos.z; camProbe.vx = player.vx; camProbe.vz = player.vz; camProbe.type = player.type; camProbe.camY = player.camY || 0; cam.update(camProbe, dt); }
   view.followSun(pos.x, pos.z);
   worldView.update(pos.x, pos.z, 1);
   // Themenwelt: Himmel, Licht und Wetter weich überblenden
@@ -583,6 +609,7 @@ function render(alpha, dt) {
   // Minikarte nur auf der Stadtkarte (dort hilft sie bei der Orientierung)
   const cityMap = world.map.kind === 'hannover';
   ui.minimap.hidden = !cityMap;
+  ui.btnFly.hidden = !(state === 'play' && !loop.paused && player.type.canFly);
   if (cityMap && state === 'play' && !loop.paused) minimap.update(dt, world, player, police.list.map(c => c.v), LANDMARKS, STREET_NAMES, ui.street.classList.contains('on') ? ui.street.textContent : null);
   // Navi-Anzeige: auf welcher Straße fährt man gerade?
   streetTimer -= dt;
@@ -1333,11 +1360,13 @@ $('btnGo').addEventListener('click', startDriving);
 $('btnAgain').addEventListener('click', startDriving);
 $('btnMenu').addEventListener('click', toMenu);
 $('btnPause').addEventListener('click', () => setPaused(true));
+$('btnFly').addEventListener('click', e => { e.preventDefault(); toggleFly(); });
 $('btnResume').addEventListener('click', () => setPaused(false));
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
 window.addEventListener('keydown', e => {
   if (e.target instanceof HTMLInputElement) return;                 // Tippen im Code-Feld
   if (e.code === 'KeyP' || e.code === 'Escape') setPaused(!loop.paused);
+  if (e.code === 'KeyF') toggleFly();
   if (e.code === 'Enter' && state !== 'play' && menuView !== 'settings') startDriving();
   if (state === 'menu' && menuView === 'garage' && e.code === 'ArrowLeft') browse(-1);
   if (state === 'menu' && menuView === 'garage' && e.code === 'ArrowRight') browse(1);

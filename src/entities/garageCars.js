@@ -1640,10 +1640,10 @@ function aurelisv8Model() {
   const plate = (x, w, za, ya, zb, yb, key, th = TH) => { const len = Math.hypot(za - zb, ya - yb), ang = Math.atan2(yb - ya, za - zb); add(x, (ya + yb) / 2 - th, (za + zb) / 2, w, th, len + 0.12, key, ang); };
   const plates = (pts, x, w, key, th) => { for (let k = 0; k < pts.length - 1; k++) plate(x, w, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], key, th); };
   const round = (x, y, z, r, key, d = 0.3) => { add(x, y - r, z, r * 1.1, r * 2, d, key); add(x, y - r * 0.55, z, r * 2, r * 1.1, d, key); add(x, y - r * 0.82, z, r * 1.7, r * 1.64, d, key); };
-  const HOOD = [[ZF, 1.45], [8.5, 1.9], [4.6, 2.2]];
-  const WIND = [[4.6, 2.2], [1.2, 3.95]];
-  const ROOF = [[1.2, 3.95], [-1.4, 4.05], [-3.6, 3.85]];
-  const BACK = [[-3.6, 3.85], [-6.0, 3.35], [-7.8, 2.95]];
+  const HOOD = [[ZF, 1.35], [8.6, 1.85], [4.8, 2.15]];
+  const WIND = [[4.8, 2.15], [0.9, 3.75]];
+  const ROOF = [[0.9, 3.75], [-1.6, 3.82], [-3.8, 3.6]];
+  const BACK = [[-3.8, 3.6], [-6.0, 3.2], [-7.8, 2.9]];
   const DECK = [[-7.8, 2.95], [-9.2, 3.1]];
   const CENTER = [...HOOD, ...WIND.slice(1), ...ROOF.slice(1), ...BACK.slice(1), ...DECK.slice(1), [ZR, 2.6]];
   const FEND = [[10.0, 2.0], [7.4, 2.5], [4.8, 2.5], [2.8, 2.35]];
@@ -1669,7 +1669,7 @@ function aurelisv8Model() {
     }
     if (z < 10 && z > 2.8) { const f = along(FEND, z) - TH; if (f > body) for (const s of [-1, 1]) add(s * FX, body - 0.05, z, FW, f - body + 0.05, dz, 'skin'); }
     if (z < 4.6 && z > -7.0 && c > body) {                                                                // niedriges Glas-Cockpit
-      const wg = lerp(5.3, 4.2, (c - 2.2) / 2.0), winTop = c - 0.18;
+      const wg = lerp(4.9, 3.9, (c - 2.15) / 1.8), winTop = c - 0.16;
       if (winTop > body + 0.1) { add(0, body, z, wg, winTop - body, dz, 'pane'); add(0, winTop, z, wg - 0.2, c - winTop + 0.02, dz, 'skin'); }
       else add(0, body, z, wg, c - body + 0.02, dz, 'skin');
     }
@@ -1682,7 +1682,7 @@ function aurelisv8Model() {
   for (const s of [-1, 1]) plate(s * 1.4, 0.12, 9.4, along(HOOD, 9.4) + 0.04, 4.8, along(HOOD, 4.8) + 0.04, 'crease', 0.1);
   plate(0, 0.5, 9.6, along(HOOD, 9.6) + 0.06, 5.0, along(HOOD, 5.0) + 0.1, 'carbon', 0.1);
   // Frontscheibe schmaler nach oben
-  const wsAt = z => lerp(5.3, 4.2, (along(WIND, z) - 2.2) / 2.0);
+  const wsAt = z => lerp(4.9, 3.9, (along(WIND, z) - 2.15) / 1.8);
   for (let k = 0; k < 2; k++) { const za = 4.6 - k * 1.7, zb = za - 1.7, ya = along(WIND, za), yb = along(WIND, zb), wm = wsAt((za + zb) / 2); plate(0, wm - 0.3, za, ya, zb, yb, 'pane'); for (const s of [-1, 1]) plate(s * (wm / 2 - 0.1), 0.3, za, ya + 0.03, zb, yb + 0.03, 'skin'); }
   // ---- Front: blaue LED-Signatur (breiter Bogen), scharfe Canards, dunkler Splitter
   add(0, 2.05, FZ + 0.02, 3.4, 0.18, 0.12, 'drl');                                                        // zentrale blaue Linie
@@ -2311,7 +2311,7 @@ export const GARAGE_CARS = {
 
   aurelisv8: {
     name: 'Aurelis V8', tier: 'legendary', desc: 'Futuristischer Hypercar in Schwarz mit blauen LED-Linien und leuchtenden Aero-Rädern: extrem schnell, enorme Beschleunigung, zieht Münzen an.',
-    vMax: 31, accel: 28, turnRate: 3.5, grip: 6.3, drag: 0.08, mass: 1.1, hp: 100, magnet: 4.5, ...two(0.95, 1.2),
+    vMax: 31, accel: 28, turnRate: 3.5, grip: 6.3, drag: 0.08, mass: 1.1, hp: 100, magnet: 4.5, canFly: true, rotorArms: { x: 3.6, z: 5.6, y: 4.2 }, ...two(0.95, 1.2),
     palette: { ...BASE_PAL, body: 0x1b1e26, skin: 0x1b1e26, crease: 0x101218, carbon: 0x0b0c0f, roof: 0x0e1016, pane: 0x0c1016, glass: 0x0c1016,
       clad: 0x1a1d24, mesh: 0x2a2d34, chrome: 0xaab4c0, badge: 0x9fc8ff, drl: 0x3aa0ff, light: 0x3aa0ff, rear: 0x3aa0ff, rim: 0x16181e, tire: 0x121318 },
     model: aurelisv8Model(),

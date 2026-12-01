@@ -966,3 +966,17 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 }
 .vela-form[hidden], .vela-in[hidden] { display: none; }
 .vela-in .vela-btn { margin-bottom: 14px; }
+
+/* Flug-Button (Drohnenmodus) */
+.fly-btn {
+  position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(150px, 22vh);
+  width: 72px; height: 72px; border-radius: 50%; border: 4px solid var(--ink);
+  background: #1b2740; color: #7fdcff; box-shadow: 0 5px 0 var(--ink); cursor: pointer;
+  display: grid; place-items: center; pointer-events: auto; padding: 0;
+}
+.fly-btn .ic { width: 38px; height: 38px; }
+.fly-btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
+.fly-btn.on { background: #2f7bff; color: #eaf6ff; box-shadow: 0 0 18px #3aa0ff, 0 5px 0 var(--ink); }
+.fly-btn.empty { filter: grayscale(.7); opacity: .6; }
+.fly-btn .fly-bar { position: absolute; left: 6px; right: 6px; bottom: -11px; height: 7px; border: 2px solid var(--ink); border-radius: 5px; background: #0d1422; overflow: hidden; }
+.fly-btn .fly-bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #2f7bff, #7fdcff); transition: width .1s linear; }
