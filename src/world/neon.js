@@ -161,7 +161,7 @@ export function generateNeonChunk(seed, cx, cz) {
     for (let a = 0; a < w; a++) for (let c = 0; c < d; c++) { const cc = cls(i + a, j + c); if (cc.dist2 < best) { best = cc.dist2; f = cc.face; } }
     const style = dist === 'downtown' ? 'hochhaus' : dist === 'neon' ? 'shophouse' : 'block';
     const floors = dist === 'downtown' ? 8 + Math.floor(rand() * 14) : dist === 'neon' ? 3 + Math.floor(rand() * 3) : 2 + Math.floor(rand() * 2);
-    const base = dist === 'suburb' ? [0x2a2e3a, 0x303442, 0x262a34] : [0x1f2330, 0x24283a, 0x2a2436, 0x1c2130];
+    const base = dist === 'suburb' ? [0x45495a, 0x4a4f62, 0x40455a] : [0x3a4052, 0x3f4560, 0x463c56, 0x384056];
     const bd = { x0: (ox + i) * TILE, z0: (oz + j) * TILE, w: w * TILE, d: d * TILE, style, floors,
       color: base[Math.floor(rand() * base.length)], front: f, roof: rand(), side: Math.floor(rand() * 4), seed: rand(), gseed: (hash(seed ^ 0xabc, ox + i, oz + j) >>> 0) };
     const id = addSolid(bd.x0 + 0.1, bd.x0 + bd.w - 0.1, bd.z0 + 0.1, bd.z0 + bd.d - 0.1, 'building');

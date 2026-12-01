@@ -146,9 +146,9 @@ GROUND_COLOR[BIOME.TERRA] = {
 };
 // Neon-Nacht: dunkle, nasse Großstadt (Feinfarben je Zone über paint)
 GROUND_COLOR[BIOME.NIGHT] = {
-  [T.ROAD]: [0x3c4049, 0x383c45], [T.WALK]: [0x4c5058, 0x474b53], [T.LOT]: [0x26282f, 0x26282f],
-  [T.PLAZA]: [0x42454e, 0x3d404a], [T.GRASS]: [0x2c4a36, 0x284531], [T.WATER]: [0x16293a, 0x132536],
-  [T.SAND]: [0x44444c, 0x404048], [T.SNOW]: [0xf4f8fb, 0xe9f0f5], [T.ICE]: [0xbfe6f5, 0xb3def0], [T.RAIL]: [0x44464e, 0x40424a],
+  [T.ROAD]: [0x565a66, 0x515560], [T.WALK]: [0x686c78, 0x636774], [T.LOT]: [0x3a3d47, 0x3a3d47],
+  [T.PLAZA]: [0x5c606c, 0x575b66], [T.GRASS]: [0x3a5a44, 0x36543f], [T.WATER]: [0x203c58, 0x1c3650],
+  [T.SAND]: [0x5a5a64, 0x565660], [T.SNOW]: [0xf4f8fb, 0xe9f0f5], [T.ICE]: [0xbfe6f5, 0xb3def0], [T.RAIL]: [0x5a5c66, 0x565862],
 };
 // Tiefes Meer (Inselwelt, Küste), für alle Welten gleich; an der Costa türkisblau
 for (const g of GROUND_COLOR) g[T.SEA] = [0x1f63a4, 0x1d5e9c];
@@ -172,5 +172,5 @@ export const ATMOSPHERE = [
   { sky: 0x9ec2b2, sun: 0xf6ecd0, sunI: 1.7, hemiSky: 0xdcece2, hemiGround: 0x3f4a2a, hemiI: 1.2, fogNear: 90, fogFar: 200 },    // Sumpf: dunstiger
   { sky: 0x9fcdf0, sun: 0xfff6e4, sunI: 2.0, hemiSky: 0xe8f4ff, hemiGround: 0x7a8a5a, hemiI: 1.2, fogNear: 170, fogFar: 330 },   // Skyport: heller Tag, weite Sicht
   { sky: 0xa6d4ee, sun: 0xfff0c8, sunI: 2.25, hemiSky: 0xf2f6e8, hemiGround: 0x9a6a40, hemiI: 1.15, fogNear: 170, fogFar: 340 },   // Terra Roxa: warmer, sonniger Tropentag, weite Sicht
-  { sky: 0x0c1020, sun: 0x5a6aa0, sunI: 0.7, hemiSky: 0x33406a, hemiGround: 0x1c2234, hemiI: 1.0, fogNear: 110, fogFar: 250 },   // Neon-Nacht: tiefblaue Großstadtnacht, Neon leuchtet selbst
+  { sky: 0x16223e, sun: 0x8a97c8, sunI: 1.15, hemiSky: 0x5267a0, hemiGround: 0x30384c, hemiI: 1.7, fogNear: 140, fogFar: 320 },   // Neon-Nacht: helle Großstadtnacht (gut sichtbar), Neon leuchtet selbst
 ];
