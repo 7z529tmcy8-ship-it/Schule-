@@ -1216,6 +1216,116 @@ function polarModel() {
   return m;
 }
 
+// Wüstenbulle: breiter Militär-Geländewagen (Vorbild: Humvee mit Plane hinten), sandfarben matt.
+// ~4,6 m lang, 2,15 m breit, 1,9 m hoch. Fast nur ebene Flächen: flache breite Haube, eckige Kotflügel mit
+// kantigen Radausschnitten, zweigeteilte steile Frontscheibe, kurze Kabine, Ladefläche mit Stoffplane auf Spriegeln.
+// Heck: Ersatzrad und zwei Kanister außen, zwei lange Funkantennen.
+function bulleModel() {
+  const m = [], add = (...b) => m.push(b);
+  const W = 8.6, X = W / 2, ZF = 9.2, ZR = -9.0, FA = 6.4, RA = -6.6;
+  const BOT = 1.9, BELT = 5.3, ROOF = 7.4, CAB_F = 2.3, CAB_R = -1.9, TOPC = 7.9;
+  const OPEN = 2.1, OPEN_Y = 4.35, CH = 0.6;                                                   // Radausschnitt: halbe Länge, Oberkante
+  // senkrechter Stab mit Neigung (Antennen): Fuß bei (z, y), Länge L, Neigung a (negativ = nach hinten)
+  const rod = (x, y, z, L, a, t, key) => add(x, y + Math.cos(a) * L / 2 - L / 2, z + Math.sin(a) * L / 2, t, L, t, key, a);
+  // ---- Fahrgestell, Mittelwanne (zwischen den Rädern)
+  add(0, 1.3, -0.2, 5.0, 0.7, 17.0, 'chassis');
+  add(0, BOT, (ZF - 0.4 + ZR) / 2, 5.6, BELT - BOT, ZF - 0.4 - ZR, 'matt');
+  // ---- Außenteile der Karosserie: ganze Flanken außer den Radausschnitten, darüber flache Kotflügel
+  const XO = 2.8, WO = X - XO;                                                         // äußere Zone x 2,8 … 4,3
+  for (const s of [-1, 1]) {
+    const x = s * (XO + WO / 2);
+    for (const [za, zb, y0] of [[ZF - 0.4, FA + OPEN, 2.6], [FA - OPEN, RA + OPEN, BOT], [RA - OPEN, ZR, 2.6]]) add(x, y0, (za + zb) / 2, WO, BELT - y0, za - zb, 'matt');
+    for (const a of [FA, RA]) {
+      add(x, OPEN_Y, a, WO, BELT - OPEN_Y, OPEN * 2, 'matt');                         // über dem Rad
+      for (const d of [-1, 1]) if (a === FA || d > 0) add(x, OPEN_Y - CH * 0.707, a + d * OPEN, WO - 0.04, CH * 1.414, CH * 1.414, 'matt', Math.PI / 4);   // abgeschrägte Ecken (45°-Quader, hinten am Heck kein Platz)
+    }
+  }
+  // ---- Haube und Front: breite flache Haube, abgeschrägte Nase, senkrechte Frontplatte mit Gitterschlitzen
+  add(0, BELT, (CAB_F + ZF - 1.0) / 2, W, 0.3, ZF - 1.0 - CAB_F, 'matt');            // Haube (ganze Breite inkl. Kotflügel)
+  add(0, BELT + 0.3, (CAB_F + ZF - 1.4) / 2 - 0.2, 3.6, 0.18, ZF - 1.4 - CAB_F - 0.6, 'matt');   // flache Haubenmitte (leicht erhaben)
+  { const len = Math.hypot(1.25, 0.8), ang = Math.atan2(0.8, 1.25);                  // Nase: von der Haube schräg nach vorn unten
+    add(0, BELT + 0.3 - 0.4 - 0.15, ZF - 0.62, W, 0.3, len + 0.1, 'matt', ang); }
+  add(0, 2.6, ZF - 0.3, W, BELT - 0.8 - 2.6, 0.6, 'matt');                            // senkrechte Frontplatte
+  for (let k = 0; k < 9; k++) add(-1.6 + k * 0.4, 3.15, ZF + 0.02, 0.2, 1.2, 0.05, 'grille');   // Gitterschlitze in der Mitte
+  for (const s of [-1, 1]) {
+    add(s * 3.0, 3.25, ZF + 0.02, 1.4, 1.4, 0.06, 'clad');                            // eckige Fassung
+    add(s * 3.0, 3.45, ZF + 0.06, 1.0, 1.0, 0.06, 'light'); add(s * 3.0, 3.35, ZF + 0.06, 0.75, 1.2, 0.06, 'light');   // runder Scheinwerfer (Kreuz)
+    add(s * 3.0, 3.75, ZF + 0.1, 0.35, 0.35, 0.04, 'lens');
+    add(s * 3.0, 4.85, ZF - 0.55, 0.55, 0.25, 0.25, 'blink');                         // Blinker oben an der Nase
+    add(s * 1.95, 3.3, ZF + 0.03, 0.45, 0.3, 0.05, 'clad');                           // Tarnlicht
+  }
+  add(0, 2.05, ZF + 0.25, W + 0.2, 0.9, 0.7, 'steel');                                // schwere Stoßstange (Stahlprofil)
+  for (const s of [-1, 1]) {
+    add(s * 1.4, 2.2, ZF + 0.68, 0.35, 0.6, 0.25, 'steel');                           // Abschleppösen
+    add(s * 3.7, 2.25, ZF + 0.62, 0.4, 0.5, 0.15, 'clad');
+  }
+  add(0, 2.25, ZF + 0.62, 1.8, 0.45, 0.06, 'plate');                                  // Kennzeichen-Schild (Stoßstange)
+  for (const s of [-1, 1]) for (const z of [7.6, 3.8]) add(s * (X + 0.04), BELT - 0.4, z, 0.1, 0.35, 0.5, 'clad');   // Gummi-Haubenverschlüsse
+  for (let k = 0; k < 5; k++) add(0, BELT + 0.49, 3.2 + k * 0.35, 2.4, 0.04, 0.12, 'clad');   // Lüftungsschlitze vor der Scheibe
+  // ---- Kabine (2 Türen): zweigeteilte, fast senkrechte Frontscheibe, festes Dach
+  add(0, BELT, (CAB_F + CAB_R) / 2, W - 0.5, ROOF - BELT, CAB_F - CAB_R - 0.5, 'matt');
+  add(0, ROOF, (CAB_F + CAB_R) / 2 - 0.05, W - 0.3, 0.3, CAB_F - CAB_R + 0.1, 'matt');   // Dach
+  add(0, BELT + 0.1, CAB_F - 0.1, W - 0.5, ROOF - BELT - 0.05, 0.4, 'matt', -0.1);     // Scheibenrahmen
+  for (const s of [-1, 1]) {
+    add(s * 1.85, BELT + 0.35, CAB_F + 0.12, 3.3, ROOF - BELT - 0.7, 0.06, 'pane', -0.1);   // Scheibenhälften
+    add(s * 1.6, BELT + 0.5, CAB_F + 0.24, 1.6, 0.08, 0.08, 'clad');                 // Wischer
+  }
+  add(0, BELT + 0.35, CAB_F + 0.14, 0.4, ROOF - BELT - 0.7, 0.08, 'matt', -0.1);       // Mittelsteg
+  for (const s of [-1, 1]) {
+    const xs = s * (X - 0.24);
+    add(xs, BELT + 0.35, (CAB_F - 0.7 + CAB_R + 0.5) / 2, 0.06, ROOF - BELT - 0.75, CAB_F - 0.7 - CAB_R - 0.5, 'pane');   // Türfenster
+    add(s * (X + 0.02), BOT + 0.4, CAB_R + 0.3, 0.05, ROOF - BOT - 0.8, 0.07, 'shut'); // Türfugen
+    add(s * (X + 0.02), BOT + 0.4, CAB_F - 0.4, 0.05, BELT - BOT - 0.6, 0.07, 'shut');
+    add(s * (X + 0.04), BELT - 0.6, CAB_R + 0.9, 0.06, 0.2, 0.6, 'clad');             // Türgriff
+    for (const y of [3.0, 4.7]) add(s * (X + 0.06), y, CAB_F - 0.55, 0.12, 0.45, 0.3, 'clad');   // Scharniere außen
+    add(s * (X + 0.35), BELT + 0.2, CAB_F - 0.2, 0.6, 0.12, 0.12, 'clad');            // Spiegelarm
+    add(s * (X + 0.7), BELT + 0.3, CAB_F - 0.2, 0.25, 1.1, 0.7, 'clad');              // großer eckiger Spiegel
+  }
+  // ---- Ladefläche mit Stoffplane auf Spriegeln
+  const BZ0 = CAB_R, BZ1 = ZR + 0.15;
+  add(0, BELT, (BZ0 + BZ1) / 2, W - 0.3, TOPC - BELT, BZ0 - BZ1, 'canvas');          // Plane (Kasten)
+  add(0, TOPC, (BZ0 + BZ1) / 2, W - 0.7, 0.2, BZ0 - BZ1 - 0.2, 'canvas');            // leicht gewölbtes Dach der Plane
+  for (const z of [-2.4, -4.6, -6.6, -8.5]) {                                         // Spriegel zeichnen sich ab
+    add(0, TOPC + 0.05, z, W - 0.5, 0.2, 0.3, 'canvas2');
+    for (const s of [-1, 1]) add(s * (X - 0.12), BELT + 0.1, z, 0.08, TOPC - BELT, 0.3, 'canvas2');
+  }
+  for (const s of [-1, 1]) {
+    add(s * (X - 0.1), BELT + 0.05, (BZ0 + BZ1) / 2, 0.1, 0.2, BZ0 - BZ1, 'strap');   // Planen-Unterkante mit Spanngurt
+    for (let k = 0; k < 6; k++) add(s * (X - 0.08), BELT - 0.25, -2.6 - k * 1.1, 0.06, 0.35, 0.12, 'strap');   // Haken
+  }
+  add(0, BELT + 0.4, ZR + 0.12, W - 0.5, TOPC - BELT - 0.5, 0.08, 'canvas2');        // Heckplane (zugerollt hängt sie oben)
+  add(0, TOPC - 0.55, ZR + 0.08, W - 0.6, 0.45, 0.4, 'canvas');                       // Rolle
+  for (const s of [-1, 1]) add(s * 2.4, BELT + 0.4, ZR + 0.1, 0.18, TOPC - BELT - 0.9, 0.06, 'strap');
+  // ---- Heck: Bordwand, Leuchten, Ersatzrad und Kanister außen
+  add(0, 2.6, ZR + 0.12, W - 0.4, 0.06, 0.06, 'shut');
+  for (const s of [-1, 1]) {
+    add(s * 3.85, 3.2, ZR - 0.03, 0.8, 0.55, 0.08, 'clad');
+    add(s * 3.85, 3.28, ZR - 0.07, 0.58, 0.38, 0.05, 'rear');                        // kleine eckige Rückleuchten
+  }
+  add(0, 2.05, ZR - 0.15, W + 0.2, 0.75, 0.6, 'steel');                               // Heckstoßstange
+  add(0, 2.1, ZR - 0.6, 0.6, 0.45, 0.5, 'chassis');                                   // Anhängerkupplung
+  add(0, 3.0, ZR - 0.03, 1.6, 0.5, 0.05, 'plate');
+  { const cx = -2.1, cy = 4.2, z = ZR - 0.55, R = 1.7;                                 // Ersatzrad auf Schwenkträger
+    add(cx, cy - R * 0.8, z, R * 2 * 0.62, R * 1.6, 0.9, 'tire'); add(cx, cy - R * 0.62, z, R * 1.6, R * 1.24, 0.9, 'tire');
+    add(cx, cy - 0.55, z - 0.48, 1.1, 1.1, 0.06, 'rim'); add(cx, cy - 0.18, z - 0.52, 0.35, 0.35, 0.05, 'steel');
+    add(cx, cy - 1.2, ZR - 0.15, 0.5, 2.4, 0.3, 'steel'); }
+  for (const cx of [0.55, 1.8]) {                                                     // zwei Kanister in der Halterung
+    add(cx, 2.85, ZR - 0.45, 1.0, 1.75, 0.65, 'can');
+    add(cx, 4.6, ZR - 0.45, 0.5, 0.18, 0.3, 'can');                                   // Griff
+    add(cx, 3.5, ZR - 0.79, 0.65, 0.5, 0.05, 'can2');                                 // Prägung (X)
+  }
+  add(1.17, 2.7, ZR - 0.45, 2.7, 0.15, 0.75, 'steel'); add(1.17, 3.9, ZR - 0.8, 2.7, 0.12, 0.08, 'steel');   // Halterung
+  // ---- Antennen: zwei lange Funkantennen an den hinteren Ecken, leicht nach hinten geneigt
+  for (const s of [-1, 1]) {
+    add(s * (X - 0.15), BELT - 0.3, ZR + 0.9, 0.5, 0.5, 0.5, 'clad');                // Antennenfuß
+    rod(s * (X - 0.15), BELT + 0.2, ZR + 0.9, 7.5, -0.12, 0.08, 'clad');
+  }
+  // ---- Fahrwerk: Achsen und Naben, dunkle Schweller unter der Tür
+  for (const z of [FA, RA]) { add(0, 1.45, z, 6.4, 0.45, 0.45, 'chassis'); add(0, 1.2, z, 1.3, 0.9, 1.1, 'chassis'); }
+  for (const s of [-1, 1]) add(s * (X - 0.3), BOT - 0.35, (FA - OPEN + RA + OPEN) / 2, 0.7, 0.4, FA - RA - OPEN * 2 - 0.2, 'chassis');
+  return m;
+}
+
 const wheels4 = (x, zf, zr = -zf, size = [1.4, 2.6, 2.6]) => ({ size, positions: [[-x, zf], [x, zf], [-x, zr], [x, zr]] });
 const two = (r = 0.9, d = 0.9) => ({ circles: [[0, d], [0, -d]], circleRadius: r });
 
@@ -1753,6 +1863,17 @@ export const GARAGE_CARS = {
       light: 0xf2f6ff, rim: 0x9aa0a8, tire: 0x17171a },
     model: barberModel(),
     wheels: { ...wheels4(3.25, 6.0, -6.0, [1.6, 3.4, 3.4]), spokes: 5, slick: true },
+  },
+
+  bulle: {
+    name: 'Wüstenbulle', tier: 'epic', desc: 'Sandfarbener Militär-Geländewagen mit Plane: breit, schwer, geländegängig und rammt Verfolger aus dem Weg.',
+    vMax: 25, accel: 19, turnRate: 2.9, grip: 6.6, drag: 0.08, mass: 2.4, hp: 200, ramPower: 1.5, offroad: true,
+    circles: [[0, 1.8], [0, 0], [0, -1.8]], circleRadius: 1.15,
+    palette: { ...BASE_PAL, body: 0xc4ab7c, matt: 0xc4ab7c, canvas: 0xa8956a, canvas2: 0x93805a, strap: 0x5d5340, steel: 0x4b4a44,
+      chassis: 0x2a2a28, clad: 0x232421, grille: 0x141513, shut: 0x9c8760, pane: 0x1d2228, glass: 0x1d2228, lens: 0xaab4c0,
+      light: 0xfff3c8, blink: 0xffa02a, can: 0x55603d, can2: 0x47512f, plate: 0xe8e2cc, rim: 0xa89468, tire: 0x1b1b1c },
+    model: bulleModel(),
+    wheels: { ...wheels4(3.6, 6.4, -6.6, [1.5, 3.8, 3.8]), spokes: 8 },
   },
 
   goldstunde: {
