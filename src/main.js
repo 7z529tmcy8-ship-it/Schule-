@@ -22,6 +22,7 @@ import { createProps, PROP_POINTS } from './world/props.js';
 import { icon, hydrateIcons } from './ui/icons.js';
 import { createBoxShow } from './ui/boxShow.js';
 import { createHourShow } from './ui/hourShow.js';
+import { createCourier } from './modes/courier.js';
 import { sfx } from './audio/sfx.js';
 import { createWeather } from './fx/weather.js';
 import { createTumbleweeds } from './fx/tumbleweeds.js';
@@ -53,6 +54,7 @@ const ui = {
   busted: $('busted'), sirens: $('sirens'), heatfill: $('heatfill'), banner: $('banner'), hpbar: $('hpbar'), hpfill: $('hpfill'), hptext: $('hptext'), hitFlash: $('hitFlash'),
   sideL: $('sideL'), sideR: $('sideR'), minimap: $('minimap'), street: $('streetName'), iceWarn: $('iceWarn'), repair: $('repair'), repairText: $('repairText'), repairFill: $('repairFill'), stick: $('stick'), stickKnob: $('stickKnob'),
   pause: $('pause'), wrecked: $('wrecked'),
+  courier: $('courier'), cArrow: $('cArrow'), cTask: $('cTask'), cTime: $('cTime'), cDist: $('cDist'), cCargo: $('cCargo'),
 };
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
@@ -96,6 +98,7 @@ const props = createProps(view.scene, () => world);
 const weather = createWeather(view.scene);
 const minimap = createMinimap(document.getElementById('minimap'));
 const tumbleweeds = createTumbleweeds(view.scene, particles);
+const courier = createCourier(view.scene);
 const iceFx = createIceFx(view.scene);
 const save = loadSave();
 ensureGarage(save);
@@ -122,6 +125,7 @@ function newRun(seed = newSeed()) {
   lastLevelShown = -1;
   particles.clear();
   iceFx.clear();
+  courier.clear(); ui.courier.hidden = true;
   showIceWarn(false);
   setPlayerMesh();
   world = createWorld(seed, save.map);
@@ -328,6 +332,7 @@ function allVehicles() { return [player, ...police.list.map(c => c.v)]; }
 
 function hit(damage, impact) {
   cam.addShake(Math.min(1.2, impact * 0.06));
+  if (courier.active) courierEvent(courier.bump(impact, world, player));
   if (damage <= 0) return;
   player.hp -= damage * CFG.playerDamageMul;
   ui.hitFlash.classList.add('on');
@@ -342,6 +347,9 @@ function wreck(title = 'Totalschaden!') {
   loop.setTimeScale(0.25);                      // kurze Zeitlupe
 
   // Ergebnis berechnen und speichern
+  const deliveries = courier.state.deliveries, kurier = save.mode === 'kurier';
+  courier.stop(); ui.courier.hidden = true;
+  if (kurier) save.courierBest = Math.max(save.courierBest, deliveries);
   const final = Math.floor(score);
   const bonus = Math.floor(final / CFG.score.pointsPerBonusCoin);
   const record = final > save.best;
@@ -363,6 +371,7 @@ function wreck(title = 'Totalschaden!') {
     <div class="row total"><span>Punkte</span><b>${fmt(final)}${record ? '<span class="new">NEU!</span>' : ''}</b></div>
     <div class="row"><span>Bestwert</span><b>${fmt(save.best)}</b></div>
     <div class="row"><span>${icon('clock')} Zeit</span><b>${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</b></div>
+    ${kurier ? `<div class="row"><span>${icon('parcel')} Lieferungen</span><b>${deliveries}${deliveries && deliveries >= save.courierBest ? '<span class="new">BESTWERT</span>' : ''}</b></div>` : ''}
     <div class="row"><span>${icon('cop')} Zerstört</span><b>${copsDestroyed}${bestCombo > 1 ? ` · beste Kombo ×${bestCombo}` : ''}</b></div>
     <div class="row"><span>${icon('siren')} Fahndungsstufe</span><b>${wanted.level + 1}</b></div>
     <div class="row"><span>${icon('coin')} Münzen</span><b>+${runCoins} <small>(+${bonus} Bonus${mulExtra ? `, +${mulExtra} ${type.name}` : ''})</small></b></div>
@@ -421,6 +430,7 @@ function update(dt) {
       particles.sparks(c.x, c.z, 5);
     }
     distance += Math.hypot(player.x - px, player.z - pz);
+    if (courier.active) courierEvent(courier.update(dt, player, world));
   }
 
   police.update(dt, player, world, state === 'play', wanted.cfg);
@@ -580,6 +590,8 @@ function render(alpha, dt) {
     ui.street.classList.toggle('on', !!name);
   }
   coins.render(pos.x, pos.z, clock);
+  courier.render(clock);
+  if (courier.active && state === 'play') updateCourierHud();
   props.render(pos.x, pos.z);
   view.render();
 
@@ -1038,7 +1050,8 @@ $('btnShopBack').addEventListener('click', () => { sfx.click(); showScreen('main
 
 // Startmenü
 function showRecords() {
-  ui.records.innerHTML = (save.best > 0 ? `<span class="pill">${icon('trophy')} ${fmt(save.best)}</span>` : '') +
+  ui.records.innerHTML = (save.mode === 'kurier' && save.courierBest > 0 ? `<span class="pill">${icon('parcel')} ${save.courierBest}</span>` : '') +
+    (save.best > 0 ? `<span class="pill">${icon('trophy')} ${fmt(save.best)}</span>` : '') +
     `<span class="pill">${icon('coin')} ${fmt(save.coins)}</span>` +
     (save.bestLevel > 1 ? `<span class="pill">${icon('siren')} Stufe ${save.bestLevel}</span>` : '');
   $('playCar').textContent = `mit ${VEHICLES[save.selected].name}`;
@@ -1050,6 +1063,19 @@ function showRecords() {
   $('shopBadge').hidden = !(giftAvailable(save) || (d && save.coins >= d.price));
   $('shopBadge').textContent = '!';
 }
+
+// Modus-Wahl im Hauptmenü
+function renderModePick() {
+  for (const b of document.querySelectorAll('#modePick button')) { const on = b.dataset.mode === save.mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }
+}
+document.getElementById('modePick').addEventListener('click', e => {
+  const b = e.target.closest('button[data-mode]');
+  if (!b || b.dataset.mode === save.mode) return;
+  sfx.unlock(); sfx.click();
+  save.mode = b.dataset.mode; writeSave(save);
+  renderModePick(); showRecords();
+});
+renderModePick();
 
 function showScreen(name) {
   menuView = name;
@@ -1188,6 +1214,61 @@ function startDriving() {
   ui.hud.hidden = false;
   state = 'play';
   showStartInfo();
+  if (save.mode === 'kurier') { courier.start(world, player); ui.courier.hidden = false; lastCargo = -1; }
+}
+
+// ---------- Kurier-Modus ----------
+const _t = new Vector3();
+let lastCargo = -1, courierInfoTimer = 0;
+function courierInfo(small, big) {
+  const el = $('startInfo');
+  el.innerHTML = `<small>${small}</small><b>${big}</b>`;
+  el.classList.add('show');
+  clearTimeout(courierInfoTimer); clearTimeout(startInfoTimer);
+  courierInfoTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+function courierPop() { ui.courier.classList.remove('pop'); void ui.courier.offsetWidth; ui.courier.classList.add('pop'); }
+function courierEvent(ev) {
+  if (!ev) return;
+  if (ev.type === 'pickup') {
+    sfx.coin(); courierPop();
+    courierInfo('Paket geladen', ev.fragile ? 'Wertvoll! Vorsichtig fahren' : 'Bring es zum grünen Ziel');
+  } else if (ev.type === 'deliver') {
+    runCoins += ev.coins * (boost.double ? 2 : 1);
+    score += CFG.score.perCop * 6 * (wanted.level + 1) * (ev.fragile ? 2 : 1);
+    wanted.add(CFG.wanted.perCop);                          // jede Lieferung macht die Polizei wütender
+    sfx.fanfare(1); cam.addShake(0.25); courierPop();
+    for (let k = 0; k < 3; k++) particles.sparks(player.x + (Math.random() - 0.5) * 4, player.z + (Math.random() - 0.5) * 4, 6);
+    courierInfo(`Lieferung ${ev.n}`, `Geliefert! +${ev.coins * (boost.double ? 2 : 1)} ${icon('coin')}`);
+  } else if (ev.type === 'crack') {
+    sfx.crack(1); courierInfo('Vorsicht', `Paket beschädigt – noch ${ev.left} Stöße`);
+  } else if (ev.type === 'broken') {
+    sfx.thud(); cam.addShake(0.4);
+    courierInfo('Paket zerbrochen', 'Hol ein neues Paket');
+  } else if (ev.type === 'timeout') {
+    ui.courier.hidden = true;
+    wreck('Zu spät!');
+  }
+}
+function updateCourierHud() {
+  const S = courier.state;
+  const t = Math.ceil(S.time);
+  ui.cTime.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+  ui.cTask.textContent = S.phase === 'pickup' ? 'Paket abholen' : S.fragile ? 'Wertvoll liefern' : 'Paket liefern';
+  ui.cDist.textContent = `${Math.round(Math.hypot(S.tx - player.x, S.tz - player.z))} m`;
+  ui.courier.classList.toggle('deliver', S.phase === 'deliver');
+  ui.courier.classList.toggle('fragile', S.phase === 'deliver' && S.fragile);
+  ui.courier.classList.toggle('hurry', S.time < 10);
+  // Pfeil: Richtung zum Ziel auf dem Bildschirm
+  _a.set(player.x, 0, player.z).project(view.camera);
+  _t.set(S.tx, 0, S.tz).project(view.camera);
+  const ang = Math.atan2((_t.x - _a.x) * innerWidth, (_t.y - _a.y) * innerHeight);
+  ui.cArrow.firstElementChild.style.transform = `rotate(${ang}rad)`;
+  const cargo = S.phase === 'deliver' && S.fragile ? S.cargo : 0;
+  if (cargo !== lastCargo) {
+    lastCargo = cargo;
+    ui.cCargo.innerHTML = cargo ? Array.from({ length: courier.FRAGILE_HP }, (_, i) => `<i class="${i < cargo ? '' : 'gone'}"></i>`).join('') : '';
+  }
 }
 
 // Münzrausch-Start: kurze Einblendung
@@ -1241,6 +1322,6 @@ window.__bj = {
   get copsDestroyed() { return copsDestroyed; },
   get score() { return score; },
   get runCoins() { return runCoins; },
-  save, coins,
+  save, coins, courier,
   teleport(x, z, yaw = 0) { Object.assign(player, { x, z, yaw, prevX: x, prevZ: z, prevYaw: yaw, vx: 0, vz: 0 }); cam.snap(player); },
 };

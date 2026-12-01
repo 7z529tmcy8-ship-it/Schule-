@@ -854,3 +854,38 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
   .start-info { top: calc(max(12px, env(safe-area-inset-top)) + 236px); }   /* unter der Minikarte */
 }
 @media (min-width: 900px) { .minimap { width: 160px; height: 160px; } }
+
+/* Modus-Wahl im Hauptmenü */
+.mode-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mode-pick button {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px;
+  font: inherit; font-weight: 800; font-size: 16px; color: var(--ink); cursor: pointer;
+  background: #fff; border: 3px solid var(--ink); border-radius: 14px; box-shadow: 0 3px 0 var(--ink); padding: 6px 10px;
+}
+.mode-pick button .ic { width: 22px; height: 22px; }
+.mode-pick button.on { background: var(--accent); color: #fff; }
+.mode-pick button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+
+/* Kurier: Auftrag oben in der Mitte (Pfeil zum Ziel, Restzeit, Entfernung, Zustand wertvoller Ladung) */
+.courier {
+  position: absolute; left: 50%; top: max(12px, env(safe-area-inset-top)); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 8px;
+  background: var(--paper); color: var(--ink); border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink);
+  pointer-events: none;
+}
+.courier .c-arrow { width: 44px; height: 44px; border-radius: 12px; border: 3px solid var(--ink); background: #ffc93c33; display: grid; place-items: center; }
+.courier .c-arrow .ic { width: 30px; height: 30px; transition: transform .1s linear; }
+.courier .c-info { display: flex; flex-direction: column; line-height: 1.05; min-width: 96px; }
+.courier .c-info small { font-size: 11px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; }
+.courier .c-info b { font-size: 24px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.courier .c-info span { font-size: 12px; font-weight: 700; opacity: .7; }
+.courier.deliver .c-arrow { background: #2fd07a40; }
+.courier.fragile .c-arrow { background: #b36bff40; }
+.courier.hurry b { color: #e53935; animation: c-pulse .5s ease-in-out infinite alternate; }
+.courier .c-cargo { display: flex; gap: 4px; }
+.courier .c-cargo i { width: 14px; height: 14px; border-radius: 4px; border: 2px solid var(--ink); background: #b36bff; }
+.courier .c-cargo i.gone { background: #d8d2c4; }
+.courier.pop { animation: c-pop .45s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes c-pulse { to { transform: scale(1.12); } }
+@keyframes c-pop { 40% { transform: translateX(-50%) scale(1.15); } }
+@media (max-width: 700px) { .courier { top: calc(max(12px, env(safe-area-inset-top)) + 96px); } }

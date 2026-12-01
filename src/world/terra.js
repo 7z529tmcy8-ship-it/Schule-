@@ -40,9 +40,9 @@ function roadsAt(s, x, z) {
   let bx = n0 - 1, bz = k0 - 1, dNS = 1e9, dEW = 1e9, cNS = 0, cEW = 0;
   for (let n = n0 - 1; n <= n0 + 1; n++) { const c = xMain(s, n, z); if (c <= x) bx = n; if (Math.abs(x - c) < dNS) { dNS = Math.abs(x - c); cNS = c; } }
   for (let k = k0 - 1; k <= k0 + 1; k++) { const c = zMain(s, k, x); if (c <= z) bz = k; if (Math.abs(z - c) < dEW) { dEW = Math.abs(z - c); cEW = c; } }
-  const sEW = secEW(s, bx, bz) ? Math.abs(z - zSec(s, bz, x)) : 1e9;
-  const sNS = secNS(s, bx, bz) ? Math.abs(x - xSec(s, bx, z)) : 1e9;
-  return { bx, bz, dNS, dEW, cNS, cEW, sNS, sEW, dMain: Math.min(dNS, dEW), dSec: Math.min(sNS, sEW) };
+  const csEW = secEW(s, bx, bz) ? zSec(s, bz, x) : 1e9, csNS = secNS(s, bx, bz) ? xSec(s, bx, z) : 1e9;
+  const sEW = Math.abs(z - csEW), sNS = Math.abs(x - csNS);
+  return { bx, bz, dNS, dEW, cNS, cEW, csNS, csEW, sNS, sEW, dMain: Math.min(dNS, dEW), dSec: Math.min(sNS, sEW) };
 }
 
 // Flüsse: Höhenlinie eines verzerrten Rauschens → lange, mäandernde Bänder. r < 1 = Wasser
@@ -328,6 +328,57 @@ export function generateTerraChunk(seed, cx, cz) {
     paint[k] = col;
   }
 
+  // ---- Feiner Boden: jede Kachel in vier Viertel mit eigener Farbe. Pisten- und Uferkanten folgen den echten
+  // (krummen) Linien in halber Kachel-Auflösung, Gras hat Büschel, Flecken und trockene Stellen, Wasser eine tiefe Mitte.
+  const sub = new Uint32Array(N * 4);
+  const rrC = new Float32Array(17 * 17);                                            // Fluss-Wert an den Kachel-Ecken
+  for (let b = 0; b <= CHUNK; b++) for (let a = 0; a <= CHUNK; a++) rrC[b * 17 + a] = riverR(s, ox + a, oz + b);
+  const rrAt = (u, v) => {                                                          // u, v: Position im Chunk (Kacheln)
+    const a = Math.min(15, Math.floor(u)), b = Math.min(15, Math.floor(v)), fu = u - a, fv = v - b;
+    return (rrC[b * 17 + a] * (1 - fu) + rrC[b * 17 + a + 1] * fu) * (1 - fv) + (rrC[(b + 1) * 17 + a] * (1 - fu) + rrC[(b + 1) * 17 + a + 1] * fu) * fv;
+  };
+  const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+  const OPEN = { pasto: 1, mata: 1, edge: 1, galeria: 1, river: 1, bank: 1 };
+  for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
+    const k = at(i, j), c = info[k], q = c.q;
+    for (let n = 0; n < 4; n++) {
+      const u = i + 0.25 + (n & 1) * 0.5, v = j + 0.25 + (n >> 1) * 0.5, sx = ox + u, sz = oz + v;
+      const jit = (hash(s ^ 0x5b, Math.floor(sx * 2), Math.floor(sz * 2)) & 255) / 255;
+      const clump = fbm(s ^ 0x5c1, sx / 5, sz / 5, 2);
+      let col = c.kind === 'station' ? paint[k] : 0;
+      const dM = Math.min(Math.abs(sx - q.cNS), Math.abs(sz - q.cEW)), dS = Math.min(Math.abs(sx - q.csNS), Math.abs(sz - q.csEW));
+      const natural = OPEN[c.kind] || c.kind === 'road' || c.kind === 'track';
+      if (col) { /* Tankstelle behält ihre Farbe */ }
+      else if (natural && dM < HW && c.kind !== 'river' && c.kind !== 'bank') col = lerpHex(0xb4582f, 0xa24c28, clump);                  // rote Piste
+      else if (natural && dS < SW && c.kind !== 'river' && c.kind !== 'bank') col = lerpHex(0x7e4c2e, 0x6e4228, clump);                   // Matschpiste
+      else if (OPEN[c.kind] || c.kind === 'road' || c.kind === 'track') {
+        const rr = rrAt(u, v);
+        if (rr < 1 && (c.kind === 'river' || c.kind === 'bank')) {                                                                      // Wasser: tief dunkel, flach heller
+          col = lerpHex(0x6a4e30, 0xa8885a, clamp01(rr * rr));
+        } else if (rr < 1.3 && (c.kind === 'river' || c.kind === 'bank' || c.kind === 'galeria')) col = lerpHex(0xc89a64, 0xa87a4e, clamp01((rr - 1) / 0.3));   // nasser Ufersand
+        else {
+          const dry = dryAt(s, sx, sz);
+          if (c.kind === 'mata') col = lerpHex(0x34692b, 0x4a8a38, clump);
+          else if (c.kind === 'edge') col = lerpHex(0x528a3a, 0x6aa046, clump);
+          else if (c.kind === 'galeria') col = lerpHex(0x4f8a3a, 0x6aa848, clump);
+          else {
+            const big = fbm(s ^ 0x5c2, sx / 16, sz / 16, 2);                                                                          // große Farbflächen
+            col = lerpHex(0x66a03a, 0xa2d058, clamp01((clump - 0.3) * 2.2));
+            col = big < 0.5 ? lerpHex(col, 0x4f8a32, (0.5 - big) * 1.4) : lerpHex(col, 0xb8c862, (big - 0.5) * 1.2);
+            col = lerpHex(col, 0xc4b660, clamp01((dry - 0.45) * 3) * 0.85);
+            if (dry > 0.74) col = lerpHex(col, 0xb07a4e, Math.min(0.55, (dry - 0.74) * 8));
+            const burn = fbm(s ^ 0xb0e, sx / 45, sz / 45, 2);
+            if (burn > 0.72) col = lerpHex(col, clump > 0.55 ? 0x6a7a3a : 0x4a4236, Math.min(0.8, (burn - 0.72) * 10));      // abgebrannte Fläche, erstes Grün
+          }
+          if (rr < 1.7) col = lerpHex(col, 0x6a8a3a, clamp01((1.7 - rr) / 0.4) * 0.5);                                              // sattes Grün am Wasser
+          const near = Math.min(dM - HW, dS - SW);                                                                                     // Staub an den Pistenrändern
+          if (near < 0.9) col = lerpHex(col, dM - HW < dS - SW ? 0xb7804f : 0x8a6a40, clamp01((0.9 - near) / 0.9) * 0.6);
+        }
+      } else col = lerpHex(paint[k], dim(paint[k], 0.9), clump);
+      sub[k * 4 + n] = dim(col, 0.93 + jit * 0.14) || 0x010101;
+    }
+  }
+
   // ---- Gebäude, Hindernisse, Kleinteile der Anlagen
   for (const F of feats) {
     for (const b of F.builds) {
@@ -399,6 +450,7 @@ export function generateTerraChunk(seed, cx, cz) {
     switch (c.kind) {
       case 'road':
         if (rand() < 0.012) coin(x, z);
+        if (rand() < 0.012) decor.push({ kind: 'puddle', x: x + (rand() - 0.5) * 1.5, z: z + (rand() - 0.5) * 1.5, c: rand() });
         break;
       case 'bridge': {
         decor.push({ kind: 'deck', x, z, c: c.ew ? 1 : 0 }); deck[k] = 1;
@@ -407,7 +459,10 @@ export function generateTerraChunk(seed, cx, cz) {
         if (rand() < 0.03) coin(x, z);
         break;
       }
-      case 'track': if (rand() < 0.012) coin(x, z); break;
+      case 'track':
+        if (rand() < 0.012) coin(x, z);
+        if (rand() < 0.07) decor.push({ kind: 'puddle', x: x + (rand() - 0.5), z: z + (rand() - 0.5), c: rand() });
+        break;
       case 'ford': if (rand() < 0.3) decor.push({ kind: 'pebbles', x, z, c: rand() }); if (rand() < 0.04) coin(x, z); break;
       case 'runway': {
         const r = c.run;
@@ -430,11 +485,14 @@ export function generateTerraChunk(seed, cx, cz) {
         if (rand() < 0.012) coin(x, z);
         break;
       case 'river':
-        if (c.rr > 0.75 && rand() < 0.02) decor.push({ kind: 'lily', x, z, c: rand() });
+        if (c.rr > 0.8 && rand() < 0.35) decor.push({ kind: 'riverfoam', x, z, c: rand() * 0.8 });
+        if (c.rr > 0.7 && rand() < 0.025) decor.push({ kind: 'aguape', x, z, c: rand() });
+        else if (c.rr > 0.75 && rand() < 0.03) decor.push({ kind: 'lily', x, z, c: rand() });
         else if (rand() < 0.006) decor.push({ kind: 'snag', x, z, c: rand() });
         break;
       case 'bank':
-        if (rand() < 0.01) decor.push({ kind: 'heron', x, z, c: 0 });
+        if (rand() < 0.3) decor.push({ kind: 'reeds', x: x + (rand() - 0.5) * 2, z: z + (rand() - 0.5) * 2, c: rand() });
+        else if (rand() < 0.02) decor.push({ kind: 'heron', x, z, c: 0 });
         break;
       case 'roca':
         if (gx % 2 && rand() < 0.5) decor.push({ kind: 'manioc', x, z, c: rand() });
@@ -451,24 +509,38 @@ export function generateTerraChunk(seed, cx, cz) {
           }
         }
         if (!free) break;
+        if (c.rr < 1.7 && rand() < 0.15) decor.push({ kind: 'reeds', x: x + (rand() - 0.5) * 2, z: z + (rand() - 0.5) * 2, c: rand() });
         const r = rand();
         if (c.kind === 'mata') {
           if (r < 0.13) { addSolid(x - 0.7, x + 0.7, z - 0.7, z + 0.7, 'tree'); trees.push({ x, z, kind: 'jungletree', size: 0.9 + rand() * 0.4, rot: rand() }); }
           else if (r < 0.17) { addSolid(x - 0.5, x + 0.5, z - 0.5, z + 0.5, 'tree'); trees.push({ x, z, kind: 'babacu', size: 0.9 + rand() * 0.3, rot: rand() }); }
           else if (r < 0.20) { addSolid(x - 0.4, x + 0.4, z - 0.4, z + 0.4, 'tree'); trees.push({ x, z, kind: 'acai', size: 0.9 + rand() * 0.3, rot: rand() }); }
           else if (r < 0.28) addProp('fern', x, z, rand() * 6);
+          else if (r < 0.32) addProp('heliconia', x, z, rand() * 6);
+          else if (r < 0.36) addProp('arbusto', x, z, rand() * 6);
         } else if (c.kind === 'edge' || c.kind === 'galeria') {
           if (r < 0.035) { addSolid(x - 0.7, x + 0.7, z - 0.7, z + 0.7, 'tree'); trees.push({ x, z, kind: 'jungletree', size: 0.8 + rand() * 0.4, rot: rand() }); }
           else if (r < 0.065) { addSolid(x - 0.4, x + 0.4, z - 0.4, z + 0.4, 'tree'); trees.push({ x, z, kind: c.kind === 'galeria' ? 'acai' : 'babacu', size: 0.9 + rand() * 0.3, rot: rand() }); }
           else if (r < 0.1) addProp('fern', x, z, rand() * 6);
+          else if (r < 0.14) addProp(c.kind === 'galeria' ? 'heliconia' : 'arbusto', x, z, rand() * 6);
+          else if (r < 0.2) addProp('capim', x + (rand() - 0.5) * 2, z + (rand() - 0.5) * 2, rand() * 6);
         } else {
           const grove = fbm(s ^ 0x9a1, tx / 26, tz / 26, 2) > 0.66, herd = fbm(s ^ 0x9a2, tx / 40, tz / 40, 2) > 0.67;
           if (r < (grove ? 0.03 : 0.0012)) { addSolid(x - 0.45, x + 0.45, z - 0.45, z + 0.45, 'tree'); trees.push({ x, z, kind: 'babacu', size: 0.85 + rand() * 0.35, rot: rand() }); }
           else if (r < (grove ? 0.03 : 0.0012) + 0.0005) { addSolid(x - 0.8, x + 0.8, z - 0.8, z + 0.8, 'tree'); trees.push({ x, z, kind: 'castanheira', size: 0.65 + rand() * 0.12, rot: rand() }); }
-          else if (r < 0.04 && rand() < (herd ? 0.7 : 0.03)) addProp('cow', x + (rand() - 0.5) * 2, z + (rand() - 0.5) * 2, rand() * 6.28, COW[Math.floor(rand() * COW.length)]);
-          else if (r < 0.043) addProp('cupim', x + (rand() - 0.5) * 2, z + (rand() - 0.5) * 2, rand() * 3);
+          else if (r < 0.0024) { addSolid(x - 0.5, x + 0.5, z - 0.5, z + 0.5, 'tree'); trees.push({ x, z, kind: 'ipe', size: 0.8 + rand() * 0.25, rot: rand() }); }
+          else if (r < 0.04 && rand() < (herd ? 0.7 : 0.03)) {
+            addProp('cow', x + (rand() - 0.5) * 2, z + (rand() - 0.5) * 2, rand() * 6.28, COW[Math.floor(rand() * COW.length)]);
+            if (rand() < 0.4) decor.push({ kind: 'egret', x: x + 1.2 + rand(), z: z + (rand() - 0.5) * 2, c: 0 });
+          }
+          else if (r < 0.0415) addProp('cupim', x + (rand() - 0.5) * 2, z + (rand() - 0.5) * 2, rand() * 3);
           else if (r < 0.0465) { addSolid(x - 0.3, x + 0.3, z - 0.3, z + 0.3, 'tree'); trees.push({ x, z, kind: 'deadtree', size: 1.3, rot: rand() }); }
           else if (r < 0.09) decor.push({ kind: c.dry > 0.6 ? 'drypatch' : 'grasstuft', x: x + (rand() - 0.5) * 2, z: z + (rand() - 0.5) * 2, c: rand() });
+          if (rand() < 0.22) decor.push({ kind: 'grasstuft', x: x + (rand() - 0.5) * 3, z: z + (rand() - 0.5) * 3, c: rand() });
+          else if (r < 0.11) decor.push({ kind: 'wildflowers', x: x + (rand() - 0.5) * 2, z: z + (rand() - 0.5) * 2, c: rand() });
+          else if (r < 0.14 && fbm(s ^ 0x5c1, tx / 5, tz / 5, 2) > 0.58) addProp('capim', x + (rand() - 0.5) * 2, z + (rand() - 0.5) * 2, rand() * 6);
+          else if (r < 0.146) addProp('arbusto', x + (rand() - 0.5) * 2, z + (rand() - 0.5) * 2, rand() * 6);
+          else if (r < 0.152 || (r < 0.17 && fbm(s ^ 0xb0e, tx / 45, tz / 45, 2) > 0.72)) decor.push({ kind: 'stump', x: x + (rand() - 0.5) * 2, z: z + (rand() - 0.5) * 2, c: 0 });
           if (rand() < 0.002) coin(x, z);
         }
         break;
@@ -497,5 +569,5 @@ export function generateTerraChunk(seed, cx, cz) {
     if (cs.some(c => c > oz - 3 && c < oz + CHUNK + 3)) hLines.push([k, cs]);
   }
   return { cx, cz, biome: BIOME.TERRA, boosts: [], stations, tiles, tileBiome, tileBiome2, tileMix, solidAt, solids,
-    buildings, trees, props, decor, coins, paint, deck, vLines, hLines };
+    buildings, trees, props, decor, coins, paint, sub, animWater: true, deck, vLines, hLines };
 }

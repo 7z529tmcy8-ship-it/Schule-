@@ -67,6 +67,10 @@ const PATHS = {
   coin2: `<circle cx="9" cy="13" r="6.6" fill="#e0a420" ${S}/>
     <circle cx="14.6" cy="10.4" r="6.6" fill="#ffc93c" ${S}/>
     <path d="M12.6 7.6h3.2M14.2 7.6v5.8" stroke="#8a5a00" stroke-width="1.8" stroke-linecap="round"/>`,
+  parcel: `<path d="M3.6 7.6 12 3.8l8.4 3.8v8.8L12 20.2l-8.4-3.8z" fill="#d9a066" ${S}/>
+    <path d="M3.6 7.6 12 11.4l8.4-3.8M12 11.4v8.8" fill="none" ${S}/>
+    <path d="M7.8 5.7l8.4 3.8v3" fill="none" stroke="#ffc93c" stroke-width="2.2" stroke-linecap="round"/>`,
+  arrow: `<path d="M12 2.8 20 19.4l-8-3.6-8 3.6z" fill="#ffc93c" ${S}/>`,
   star: `<path d="M12 2.4l2.9 6.2 6.7.8-5 4.6 1.4 6.7L12 17.3l-6 3.4 1.4-6.7-5-4.6 6.7-.8z" fill="#ffc93c" ${S}/>`,
 };
 

@@ -237,6 +237,25 @@ const KINDS = {
       q.box(0.25, 1.1, 0, 0.3, 0.45, 0.3, 0xc8c43a);                                 // Bananenbüschel
     },
   },
+  capim: {
+    r: 0.6, colors: [0x7ab040, 0x9ac04a],
+    draw: q => {
+      q.box(0, 0, 0, 0.22, 1.2, 0.22, 0x7ab040); q.box(0.3, 0, 0.12, 0.2, 0.95, 0.2, 0x8aba48);
+      q.box(-0.28, 0, -0.1, 0.2, 1.05, 0.2, 0x6aa038); q.box(0.05, 0, 0.32, 0.18, 0.8, 0.18, 0x9ac04a);
+      q.box(0.02, 1.15, 0, 0.12, 0.3, 0.12, 0xc8b070);                               // Rispe
+    },
+  },
+  arbusto: {
+    r: 0.8, colors: [0x4f8a34, 0x5f9a3c],
+    draw: q => { q.box(0, 0, 0, 1.5, 0.8, 1.3, 0x4f8a34); q.box(0.2, 0.7, -0.1, 1.0, 0.5, 0.9, 0x5f9a3c); q.box(-0.4, 0.6, 0.4, 0.25, 0.25, 0.25, 0xf2f0e0); },
+  },
+  heliconia: {
+    r: 0.6, colors: [0x3f8a34, 0xe8402a],
+    draw: q => {
+      for (const [x, z] of [[0, 0], [0.4, 0.2], [-0.3, 0.3]]) { q.box(x, 0, z, 0.12, 1.4, 0.12, 0x3f7a2c); q.box(x + 0.25, 1.0, z, 0.5, 0.9, 0.1, 0x4f9a38); }
+      for (let k = 0; k < 4; k++) q.box(0.05, 0.9 + k * 0.18, 0.05 + (k % 2) * 0.12, 0.3, 0.12, 0.12, k % 2 ? 0xf2c230 : 0xe8402a);   // Hummerschere-Blüte
+    },
+  },
   snowman: {
     r: 0.6, colors: [0xffffff, 0xff8a1a],
     draw: q => {

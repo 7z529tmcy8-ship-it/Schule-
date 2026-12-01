@@ -130,7 +130,11 @@ function buildGround(c) {
       }
       if (c.paint?.[k]) color = c.paint[k];                 // feste Farbe (z. B. Laufbahn im Stadion)
       const x0 = ox + i * TILE, z0 = oz + j * TILE;
-      q.quad(x0, z0, x0 + TILE, z0 + TILE, 0, color);
+      if (c.sub?.[k * 4]) {                                 // feiner Boden: vier Viertel mit eigener Farbe (weiche Kanten, kein Schachbrett)
+        const h = TILE / 2, s4 = k * 4;
+        q.quad(x0, z0, x0 + h, z0 + h, 0, c.sub[s4]); q.quad(x0 + h, z0, x0 + TILE, z0 + h, 0, c.sub[s4 + 1]);
+        q.quad(x0, z0 + h, x0 + h, z0 + TILE, 0, c.sub[s4 + 2]); q.quad(x0 + h, z0 + h, x0 + TILE, z0 + TILE, 0, c.sub[s4 + 3]);
+      } else q.quad(x0, z0, x0 + TILE, z0 + TILE, 0, color);
       if (c.gravel?.[k]) {                         // Kiesweg: helles Grau-Beige mit Körnung
         const col = parity ? 0xd9cfbc : 0xd3c8b3;
         q.quad(x0, z0, x0 + TILE, z0 + TILE, 0.005, col);
@@ -146,7 +150,7 @@ function buildGround(c) {
         if ((i + j) % 2) q.quad(x0 + 1.0, z0 + 1.8, x0 + 2.6, z0 + 2.0, 0.02, 0xd8fbfa);               // Glanz
         continue;
       }
-      if (type === T.WATER) {
+      if (type === T.WATER && !c.animWater) {
         // dezenter Wellen-Glanz (kein heller Uferrand)
         if ((i * 7 + j * 3) % 4 === 0) q.quad(x0 + 0.8, z0 + 1.6, x0 + 2.6, z0 + 1.85, 0.02, shade(color, 1.35));
       }
@@ -304,6 +308,20 @@ function buildGround(c) {
       q.box(x + 0.8, 0.2, z + 0.3, 0.2, 0.6, 0.2, 0x5a4a3a);
     } else if (d.kind === 'manioc') {              // Maniok-Reihe: kleine Büsche auf roter Erde
       for (let n = 0; n < 3; n++) { q.box(x, 0, z - 1.3 + n * 1.3, 0.1, 0.7, 0.1, 0x8a5a3a); q.box(x, 0.6, z - 1.3 + n * 1.3, 0.9, 0.5, 0.9, n % 2 ? 0x5a9a3a : 0x6aaa44); }
+    } else if (d.kind === 'puddle') {              // Pfütze auf der Piste: dunkler Rand, Himmel spiegelt sich
+      const w = 1.0 + d.c * 1.2, l = 0.7 + d.c * 0.8;
+      q.quad(x - w, z - l, x + w, z + l, 0.012, 0x6a3e26); q.quad(x - w + 0.25, z - l + 0.2, x + w - 0.25, z + l - 0.2, 0.016, 0x8fb2c4);
+      q.quad(x - w * 0.4, z - 0.1, x + w * 0.1, z + 0.08, 0.02, 0xd8eef6);
+    } else if (d.kind === 'reeds') {               // Schilf am Ufer
+      for (let n = 0; n < 5; n++) { const dx = ((n * 37 + d.c * 90) % 9) * 0.3 - 1.2, dz = ((n * 53 + d.c * 70) % 9) * 0.3 - 1.2; q.box(x + dx, 0, z + dz, 0.12, 1.1 + (n % 3) * 0.35, 0.12, n % 2 ? 0x7a9a3a : 0x8aaa44); if (n % 2) q.box(x + dx, 1.1 + (n % 3) * 0.35, z + dz, 0.16, 0.35, 0.16, 0x6a4a2a); }
+    } else if (d.kind === 'riverfoam') {           // heller Saum, wo das Wasser ans Ufer läuft
+      q.quad(x - 2, z - 0.15 + d.c, x + 2 - d.c, z + 0.15 + d.c, 0.022, 0xd8c8a4); q.quad(x - 1 + d.c, z - 0.6, x + 0.6, z - 0.48, 0.022, 0xc8b48c);
+    } else if (d.kind === 'aguape') {              // treibende Wasserhyazinthen: grüne Teppiche mit lila Blüten
+      for (let n = 0; n < 4; n++) { const dx = ((n * 41 + d.c * 80) % 7) * 0.45 - 1.4, dz = ((n * 29 + d.c * 60) % 7) * 0.45 - 1.4; q.box(x + dx, 0, z + dz, 0.9, 0.18, 0.8, n % 2 ? 0x4f9a38 : 0x5aa840); if (n % 2 === 0) q.box(x + dx, 0.18, z + dz, 0.25, 0.2, 0.25, 0xa86ad8); }
+    } else if (d.kind === 'stump') {               // Baumstumpf nach der Rodung
+      q.box(x, 0, z, 0.8, 0.45, 0.8, 0x6a5040); q.box(x, 0.45, z, 0.6, 0.02, 0.6, 0xb89a70);
+    } else if (d.kind === 'egret') {               // Kuhreiher bei der Herde
+      q.box(x, 0, z, 0.08, 0.35, 0.08, 0xd8b040); q.box(x, 0.35, z, 0.25, 0.3, 0.45, 0xf8f6f0); q.box(x, 0.6, z + 0.22, 0.14, 0.16, 0.16, 0xf8f6f0); q.box(x, 0.62, z + 0.36, 0.06, 0.06, 0.18, 0xe8b23a);
     } else if (d.kind === 'snowedge') {
       if (d.c) q.quad(x - 0.3, z - 2, x + 0.3, z + 2, 0.035, 0xffffff);
       else q.quad(x - 2, z - 0.3, x + 2, z + 0.3, 0.035, 0xffffff);
@@ -1599,6 +1617,11 @@ function obstacle(q, t) {
       for (let k = 0; k < 6; k++) q.box(x + lean * k * 0.25, k * H / 6, z, 0.55 * s, H / 6 + 0.05, 0.55 * s, k % 2 ? 0x7a6a52 : 0x6e604a);
       const tx = x + lean * 1.5;
       q.box(tx, H - 0.6, z, 1.1 * s, 1.0 * s, 1.1 * s, 0x6a6a3a);
+      if (t.rot > 0.82) {                                                                 // Arara (Ara) sitzt in der Krone
+        const col = t.rot > 0.91 ? [0xd8302a, 0x2f6fd8] : [0x2f7fd8, 0xf2c230];
+        q.box(tx + 0.7, H + 0.5, z + 0.3, 0.35, 0.45, 0.35, col[0]); q.box(tx + 0.7, H + 0.95, z + 0.3, 0.28, 0.25, 0.3, col[0]);
+        q.box(tx + 0.7, H + 0.1, z + 0.15, 0.2, 0.5, 0.15, col[1]); q.box(tx + 0.7, H + 0.95, z + 0.47, 0.1, 0.12, 0.12, 0x2a2a2a);
+      }
       for (let a = 0; a < 8; a++) {
         const ang = a / 8 * Math.PI * 2 + t.rot * 3, dx = Math.cos(ang), dz = Math.sin(ang);
         for (const [r0, y0, w] of [[0.5, 0.9, 0.6], [1.4, 1.8, 0.65], [2.4, 2.1, 0.6], [3.3, 1.7, 0.5], [4.0, 0.9, 0.35]]) q.box(tx + dx * r0 * s, H + y0 * s - 0.2, z + dz * r0 * s, w * 1.4 * s, 0.22, w * 1.4 * s, a % 2 ? 0x4f9a38 : 0x5fae44);
@@ -1614,6 +1637,17 @@ function obstacle(q, t) {
       q.box(x + 0.8 * s, 15.4 * s, z - 0.5 * s, 6.4 * s, 1.2 * s, 6 * s, 0x4f8f34);
       q.box(x - 1.6 * s, 14.6 * s, z + 1.8 * s, 3.6 * s, 1.0 * s, 3 * s, 0x4a8a30);
       break;
+    case 'ipe': {
+      // Ipê: blühender Baum (rosa oder gelb), schlanker Stamm, lockere Krone voller Blüten
+      const bloom = t.rot > 0.5 ? [0xe86aa8, 0xf28cc0, 0xd85898] : [0xf2c230, 0xf8d850, 0xe2b020];
+      q.box(x, 0, z, 0.6 * s, 4.5 * s, 0.6 * s, 0x6a5040);
+      q.box(x + 0.6 * s, 3.6 * s, z, 1.4 * s, 0.35, 0.35, 0x6a5040); q.box(x - 0.5 * s, 3.9 * s, z + 0.3, 1.2 * s, 0.35, 0.35, 0x6a5040);
+      q.box(x, 4.3 * s, z, 5.2 * s, 1.6 * s, 4.8 * s, bloom[0]);
+      q.box(x + 0.7 * s, 5.6 * s, z - 0.4 * s, 3.4 * s, 1.1 * s, 3.2 * s, bloom[1]);
+      q.box(x - 1.4 * s, 5.0 * s, z + 1.3 * s, 1.8 * s, 1.0 * s, 1.6 * s, bloom[2]);
+      q.box(x + 2.4 * s, 4.0 * s, z + 1.6 * s, 0.6, 0.6, 0.6, bloom[1]);
+      break;
+    }
     case 'mango':
       // Mangobaum am Hof: kurzer Stamm, dichte, dunkle, runde Krone
       q.box(x, 0, z, 0.9 * s, 2.2 * s, 0.9 * s, 0x5a4030);
@@ -1694,6 +1728,33 @@ function obstacle(q, t) {
   }
 }
 
+// Bewegtes Wasser (Terra Roxa): Glanzstreifen, die langsam treiben und aufblitzen (kleiner Shader-Zusatz, sehr günstig)
+const waterU = { value: 0 };
+const glintMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.75, depthWrite: false });
+glintMat.onBeforeCompile = sh => {
+  sh.uniforms.uTime = waterU;
+  sh.vertexShader = 'uniform float uTime;\nvarying float vGl;\n' + sh.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = vec3(position);
+    float ph = position.x * 0.37 + position.z * 0.23;
+    transformed.x += sin(uTime * 0.9 + ph) * 0.5; transformed.z += cos(uTime * 0.7 + ph * 1.3) * 0.4;
+    vGl = 0.15 + 0.85 * max(0.0, sin(uTime * 1.5 + ph * 2.1));`);
+  sh.fragmentShader = 'varying float vGl;\n' + sh.fragmentShader.replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( diffuse, opacity * vGl );');
+};
+function buildWater(c) {
+  if (!c.animWater) return null;
+  const q = createBoxBuilder();
+  const ox = c.cx * CHUNK_M, oz = c.cz * CHUNK_M;
+  for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
+    if (c.tiles[j * CHUNK + i] !== T.WATER) continue;
+    const x0 = ox + i * TILE, z0 = oz + j * TILE, h = (i * 7 + j * 13 + c.cx * 3 + c.cz * 5) & 7;
+    if (h & 1) q.quad(x0 + 0.4 + h * 0.2, z0 + 0.8 + (h & 3) * 0.5, x0 + 1.5 + h * 0.2, z0 + 0.92 + (h & 3) * 0.5, 0.03, 0xe8d4a8);
+    if (h === 2 || h === 7) q.quad(x0 + 1.6, z0 + 2.8 - (h & 3) * 0.3, x0 + 2.6, z0 + 2.9 - (h & 3) * 0.3, 0.03, 0xf8ecd0);
+  }
+  if (q.empty) return null;
+  const m = new THREE.Mesh(q.build(), glintMat);
+  m.renderOrder = 1;
+  return m;
+}
+
 function buildObjects(c) {
   const q = createBoxBuilder();
   for (const b of c.buildings) BUILD[b.style](q, b);
@@ -1711,13 +1772,14 @@ export function createWorldRenderer(scene, world, radius = 2) {
 
   function drop(k) {
     const e = live.get(k);
-    for (const m of [e.ground, e.objects]) if (m) { scene.remove(m); m.geometry.dispose(); }
+    for (const m of [e.ground, e.objects, e.water]) if (m) { scene.remove(m); m.geometry.dispose(); }
     live.delete(k);
   }
 
   return {
     // budget = wie viele neue Chunks dieses Bild maximal gebaut werden
     update(x, z, budget = 1) {
+      waterU.value = performance.now() / 1000;
       const cx = world.chunkCoord(x), cz = world.chunkCoord(z);
       center = { cx, cz };
       const want = [];
@@ -1731,10 +1793,11 @@ export function createWorldRenderer(scene, world, radius = 2) {
         want.sort((a, b) => a[0] - b[0]);
         for (const [, wx, wz, k] of want.slice(0, budget)) {
           const c = world.chunk(wx, wz);
-          const ground = buildGround(c), objects = buildObjects(c);
+          const ground = buildGround(c), objects = buildObjects(c), water = buildWater(c);
           scene.add(ground);
           if (objects) scene.add(objects);
-          live.set(k, { ground, objects });
+          if (water) scene.add(water);
+          live.set(k, { ground, objects, water });
         }
       }
       for (const k of [...live.keys()]) {
