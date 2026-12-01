@@ -14,6 +14,19 @@ const isAve = m => ((m % 3) + 3) % 3 === 0;
 const jit = (seed, m, salt) => (mulberry32(hash(seed ^ salt, m, 7))() - 0.5) * 5;
 const lineNS = (seed, m, gz) => m * SP + (isAve(m) ? Math.sin(gz / 120 + m * 1.3) * 4 : jit(seed, m, 0x15));
 const lineEW = (seed, m, gx) => m * SP + (isAve(m) ? Math.sin(gx / 130 + m * 1.9) * 4 : jit(seed, m, 0x2a));
+// Nächste Avenue-Avenue-Kreuzung (Scramble) zu (px, pz)
+function aveCross(seed, px, pz) {
+  const a = Math.round(px / (SP * 3)), b = Math.round(pz / (SP * 3));
+  let cxp = a * SP * 3, czp = b * SP * 3;
+  for (let k = 0; k < 3; k++) { cxp = lineNS(seed, a * 3, czp); czp = lineEW(seed, b * 3, cxp); }
+  return { x: cxp, z: czp, d: Math.hypot(px - cxp, pz - czp) };
+}
+const isExNS = m => ((m % 6) + 6) % 6 === 0;                        // jede 2. Avenue (NS) trägt die Hochstraße
+// Wahrzeichen-Block (roter Gitterturm): höchstens einer je 12×12-Block-Region
+function landmarkBlock(seed, bx, bz) {
+  const R = 12, ra = Math.floor(bx / R), rb = Math.floor(bz / R), h = mulberry32(hash(seed ^ 0x70e7, ra, rb));
+  return bx === ra * R + Math.floor(h() * R) && bz === rb * R + Math.floor(h() * R);
+}
 
 // Viertel eines Blocks (bx, bz = Blockindex)
 function district(seed, bx, bz) {
@@ -121,7 +134,19 @@ export function generateNeonChunk(seed, cx, cz) {
     const warm = rand() < 0.6;
     for (const sKey of ['s', 'n', 'w', 'e']) {
       if (b.hide?.includes(sKey)) continue;                        // Wand am Nachbarhaus
-      const [nx, nz, L] = sides[sKey], axes = Math.max(1, Math.round(L / 1.8));
+      const [nx, nz, L] = sides[sKey], H = b.floors * FLOOR;
+      // Riesen-Videotafeln (Shibuya): große leuchtende Bildschirmflächen auf der Schauseite
+      const bill = (b.bill && sKey === b.front) || (dist === 'downtown' && sKey === b.front && rand() < 0.4);
+      if (bill) {
+        const n = 2 + Math.floor(rand() * 3);
+        for (let k = 0; k < n; k++) {
+          const sc = NEON[Math.floor(rand() * NEON.length)], bh = 1.8 + rand() * 2.6, y = 2.5 + rand() * Math.max(1, H - bh - 3), bw = Math.min(L - 0.6, 2.2 + rand() * 2.5);
+          if (nz) gbox(cx2 + (rand() - 0.5) * (L - bw), y, cz2 + nz * (d / 2 + 0.12), bw, bh, 0.15, sc);
+          else gbox(cx2 + nx * (w / 2 + 0.12), y, cz2 + (rand() - 0.5) * (L - bw), 0.15, bh, bw, sc);
+        }
+        continue;                                                  // Schauseite ist Werbewand statt Fensterraster
+      }
+      const axes = Math.max(1, Math.round(L / 1.8));
       for (let a = 0; a < axes; a++) {
         const pa = -L / 2 + (a + 0.5) * L / axes;
         for (let fl = 0; fl < b.floors; fl++) {
@@ -162,8 +187,10 @@ export function generateNeonChunk(seed, cx, cz) {
     const style = dist === 'downtown' ? 'hochhaus' : dist === 'neon' ? 'shophouse' : 'block';
     const floors = dist === 'downtown' ? 8 + Math.floor(rand() * 14) : dist === 'neon' ? 3 + Math.floor(rand() * 3) : 2 + Math.floor(rand() * 2);
     const base = dist === 'suburb' ? [0x45495a, 0x4a4f62, 0x40455a] : [0x3a4052, 0x3f4560, 0x463c56, 0x384056];
+    const bc = aveCross(seed, ox + i + w / 2, oz + j + d / 2);
     const bd = { x0: (ox + i) * TILE, z0: (oz + j) * TILE, w: w * TILE, d: d * TILE, style, floors,
-      color: base[Math.floor(rand() * base.length)], front: f, roof: rand(), side: Math.floor(rand() * 4), seed: rand(), gseed: (hash(seed ^ 0xabc, ox + i, oz + j) >>> 0) };
+      color: base[Math.floor(rand() * base.length)], front: f, roof: rand(), side: Math.floor(rand() * 4), seed: rand(),
+      gseed: (hash(seed ^ 0xabc, ox + i, oz + j) >>> 0), bill: dist === 'downtown' && bc.d < 9 };
     const id = addSolid(bd.x0 + 0.1, bd.x0 + bd.w - 0.1, bd.z0 + 0.1, bd.z0 + bd.d - 0.1, 'building');
     buildings.push(bd);
     for (let a = 0; a < w; a++) for (let c = 0; c < d; c++) { tiles[at(i + a, j + c)] = T.LOT; solidAt[at(i + a, j + c)] = id; }
@@ -213,7 +240,11 @@ export function generateNeonChunk(seed, cx, cz) {
     }
     if (c.mid && (c.ns ? gz : gx) % 5 === 0) { addProp('lamp', x, z, 0); gbox(x, 6.0, z, 0.5, 0.3, 0.5, 0xfff0c8); continue; }
     if (c.road === 'alley') {
-      if (c.dist === 'neon' && (gx + gz) % 2 === 0) { const nc = NEON[Math.floor(rand() * NEON.length)]; gbox(x + (rand() < 0.5 ? -1.3 : 1.3), 2.2 + rand() * 3, z, 0.5, 1.6, 0.1, nc); gquad(x - 1.5, z - 1.5, x + 1.5, z + 1.5, 0.02, nc); }
+      if (c.dist === 'neon') {
+        if ((gx + gz) % 2 === 0) { const nc = NEON[Math.floor(rand() * NEON.length)]; gbox(x + (rand() < 0.5 ? -1.3 : 1.3), 2.2 + rand() * 3, z, 0.5, 1.6, 0.1, nc); gquad(x - 1.5, z - 1.5, x + 1.5, z + 1.5, 0.02, nc); }
+        for (const s2 of [-1, 1]) if (rand() < 0.7) { const lx = c.ns ? x + s2 * 1.4 : x, lz = c.ns ? z : z + s2 * 1.4; gbox(lx, 3.2, lz, 0.42, 0.55, 0.42, rand() < 0.5 ? 0xff5a2a : 0xff7a3a); }   // rote Papierlaternen
+        gquad(x - 1.4, z - 1.4, x + 1.4, z + 1.4, 0.015, 0x6a2a1a);
+      }
       if (rand() < 0.08) addProp(rand() < 0.5 ? 'scooter' : 'crate', x + (rand() - 0.5) * 1.4, z + (rand() - 0.5) * 1.4, rand() * 6);
       if (rand() < 0.07) coin(x, z);                                    // riskant, aber lohnend
       continue;
@@ -237,11 +268,40 @@ export function generateNeonChunk(seed, cx, cz) {
       addSolid(x - 0.3, x + 0.3, z - 0.3, z + 0.3, 'post'); trees.push({ x, z, kind: 'tlight', size: 1, rot: c.ns ? 0 : Math.PI / 2 });
       gbox(x, 4.0, z + (c.ns ? 2.2 : 0), 0.3, 0.3, 0.3, 0xff2a2a);
     }
+    // Scramble-Kreuzung (Shibuya): Zebrastreifen in beide Richtungen am Avenue-Avenue-Knoten
+    if (c.road === 'ave' && c.side === undefined) { const cr = aveCross(seed, gx + 0.5, gz + 0.5); if (cr.d < 6) decor.push({ kind: 'scramble', x, z, c: cr.d < 2.6 ? 1 : 0 }); }
     // Fahrbahnmarkierung
     if (c.road === 'street' && c.lane < 0.3 && (c.ns ? gz : gx) % 3 === 0) decor.push({ kind: 'dash', x, z, c: 0 });
     if (c.road === 'ave' && c.lane > 1.3 && c.lane < 1.7 && (c.ns ? gz : gx) % 3 === 0) decor.push({ kind: 'dash', x, z, c: 0 });
     if (tiles[k] === T.ROAD && rand() < 0.03) coin(x, z);
   }
+
+  // Hochstraße (Shuto Expressway): erhöhte Schnellstraße über jeder 2. Nord-Süd-Avenue – darunter fährt man durch
+  {
+    const mMin = Math.floor(ox / SP) - 1, mMax = Math.floor((ox + CHUNK) / SP) + 1;
+    for (let m = mMin; m <= mMax; m++) {
+      if (!isExNS(m)) continue;
+      for (let j = 0; j < CHUNK; j++) {
+        const gz = oz + j, cxp = lineNS(seed, m, gz + 0.5), tx = Math.floor(cxp);
+        if (tx < ox || tx >= ox + CHUNK) continue;                      // nur eigene Spalten (keine Doppelung)
+        const x = cxp * TILE, z = (gz + 0.5) * TILE;
+        trees.push({ x, z, kind: 'exdeck', size: 1, rot: 0 });          // Deck (nur Optik, nicht fest)
+        if (((gz % 9) + 9) % 9 === 0) { addSolid(x - 0.6, x + 0.6, z - 0.6, z + 0.6, 'post'); trees.push({ x, z, kind: 'pillar', size: 1, rot: 0 }); }
+      }
+    }
+  }
+  // Roter Gitterturm als Wahrzeichen (höchstens einer je Region, nicht am Start, nicht im Hafen)
+  for (let bx = Math.floor(ox / SP); bx <= Math.floor((ox + CHUNK) / SP); bx++)
+    for (let bz = Math.floor(oz / SP); bz <= Math.floor((oz + CHUNK) / SP); bz++) {
+      if (!landmarkBlock(seed, bx, bz) || district(seed, bx, bz) === 'harbor') continue;
+      const tx = bx * SP + 8, tz = bz * SP + 8;
+      if (tx < ox || tx >= ox + CHUNK || tz < oz || tz >= oz + CHUNK) continue;
+      const kk = at(tx - ox, tz - oz), x = (tx + 0.5) * TILE, z = (tz + 0.5) * TILE;
+      if (solidAt[kk] >= 0 || Math.hypot(x - st.x, z - st.z) < 48) continue;
+      addSolid(x - 2.4, x + 2.4, z - 2.4, z + 2.4, 'redtower');
+      trees.push({ x, z, kind: 'redtower', size: 1, rot: 0 });
+      for (const yy of [18, 34, 50, 64]) gbox(x, yy, z, 0.7, 0.7, 0.7, 0xff3b3b);
+    }
 
   return { cx, cz, biome: BIOME.NIGHT, boosts, stations, tiles, tileBiome, tileBiome2, tileMix, solidAt, solids,
     buildings, trees, props, decor, coins, paint, glow, animWater: true, vLines: [], hLines: [] };

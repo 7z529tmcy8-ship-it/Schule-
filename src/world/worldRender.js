@@ -333,6 +333,10 @@ function buildGround(c) {
       q.quad(x + 0.2, z + 0.0 + o * 0.3, x + 1.5, z + 0.08 + o * 0.3, 0.012, 0xc8c0b0);
     } else if (d.kind === 'dunegrass') {           // Dünengras: helle, trockene Halme
       for (let n = 0; n < 4; n++) q.box(x + (n - 1.5) * 0.22, 0, z + ((n * 37 + d.c * 90) % 5) * 0.1 - 0.2, 0.08, 0.45 + (n % 2) * 0.25, 0.08, n % 2 ? 0xc8b46a : 0xb4a058);
+    } else if (d.kind === 'scramble') {            // Shibuya-Scramble: Zebrastreifen in beide Richtungen
+      for (let n = -1; n <= 1; n++) q.quad(x + n * 1.15 - 0.28, z - TILE / 2, x + n * 1.15 + 0.28, z + TILE / 2, 0.02, 0xeceae0);
+      for (let n = -1; n <= 1; n++) q.quad(x - TILE / 2, z + n * 1.15 - 0.28, x + TILE / 2, z + n * 1.15 + 0.28, 0.024, 0xeceae0);
+      if (d.c) { q.quad(x - 1.7, z - 0.9, x + 1.7, z - 0.5, 0.03, 0xeceae0); q.quad(x - 1.7, z + 0.5, x + 1.7, z + 0.9, 0.03, 0xeceae0); }
     } else if (d.kind === 'snowedge') {
       if (d.c) q.quad(x - 0.3, z - 2, x + 0.3, z + 2, 0.035, 0xffffff);
       else q.quad(x - 2, z - 0.3, x + 2, z + 0.3, 0.035, 0xffffff);
@@ -1790,6 +1794,27 @@ function obstacle(q, t) {
       q.box(x, 0, z, 0.26, 5.0, 0.26, 0x1e2026); q.box(x, 5.0, z, 0.26, 0.26, 2.6, 0x1e2026);
       q.box(x, 4.4, z + 2.2, 0.5, 1.4, 0.3, 0x15171c);
       break;
+    case 'exdeck': {
+      // Hochstraßen-Deck (nur Optik): erhöhte Fahrbahn mit Leitplanken, darunter fährt man durch
+      q.box(x, 7, z, 18, 0.7, TILE * 1.3, 0x3c414c);
+      q.box(x, 7.7, z, 18, 0.12, TILE * 1.3, 0x4a505c);
+      for (const sx of [-1, 1]) q.box(x + sx * 8.9, 7.8, z, 0.5, 0.9, TILE * 1.3, 0x2a2e38);
+      break;
+    }
+    case 'redtower': {
+      // Roter Gitterturm (Wahrzeichen, an Tokyo Tower angelehnt – kein Nachbau): rot-weiße Segmente, Deck, Antenne
+      const H = 64, red = 0xd1402a, white = 0xe8e2d0;
+      for (let seg = 0; seg < 8; seg++) {
+        const y = seg * H / 8, t = seg / 8, o = (1 - t) * 6 + 1.2, col = seg % 2 ? white : red;
+        for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) q.box(x + sx * o, y, z + sz * o, 0.5, H / 8, 0.5, col);
+        q.box(x, y, z - o, o * 2, 0.3, 0.3, red); q.box(x, y, z + o, o * 2, 0.3, 0.3, red);
+        q.box(x - o, y, z, 0.3, 0.3, o * 2, red); q.box(x + o, y, z, 0.3, 0.3, o * 2, red);
+        if (seg < 7) for (const [sx, sz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) q.box(x + sx * o, y + H / 16, z + sz * o, sx ? 0.25 : o * 1.6, H / 8, sz ? 0.25 : o * 1.6, red, 0.5);
+      }
+      q.box(x, H * 0.42, z, 7, 2.6, 7, white); q.box(x, H * 0.66, z, 5, 2, 5, white);
+      q.box(x, H, z, 0.4, 14, 0.4, 0xb8bcc2);
+      break;
+    }
     case 'deadtree':
       q.box(x, 0, z, 0.4 * s, 2.6 * s, 0.4 * s, 0x8a7a66);
       q.box(x + 0.5 * s, 1.6 * s, z, 1.0 * s, 0.25, 0.25, 0x8a7a66);
