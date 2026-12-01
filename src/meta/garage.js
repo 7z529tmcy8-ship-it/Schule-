@@ -98,7 +98,7 @@ const giftsClaimed = save => {
   return save.gifts;
 };
 export const openGifts = save => GIFTS.filter(g => !giftsClaimed(save).includes(g.id));
-export const giftAvailable = save => openGifts(save).length > 0 || dailyGiftReady(save);
+export const giftAvailable = save => openGifts(save).length > 0 || dailyGiftReady(save) || cyberGiftReady(save);
 
 // Tägliches Geschenk: jeden Tag eine Holzkiste gratis
 export const dailyGiftReady = (save, now = Date.now()) => save.dailyGift !== Math.floor(localMs(now) / DAY);
@@ -260,29 +260,53 @@ export function buyBundle(save, key) {
   return b;
 }
 
-// ---------------------------------------------------------------- Cyber Monday
-// Montag nach dem 4. Donnerstag im November (Thanksgiving + 4 Tage), Ortszeit
-export function isCyberMonday(now = Date.now()) {
-  const d = new Date(now);
-  const first = new Date(d.getFullYear(), 10, 1).getDay();                 // Wochentag des 1. November
-  const cm = new Date(d.getFullYear(), 10, 1 + ((4 - first + 7) % 7) + 21 + 4);   // kann auch der 1. Dezember sein
-  return d.getFullYear() === cm.getFullYear() && d.getMonth() === cm.getMonth() && d.getDate() === cm.getDate();
-}
+// ---------------------------------------------------------------- Cyber Week
 export const msToMidnight = (now = Date.now()) => { const d = new Date(now); d.setHours(24, 0, 0, 0); return d - now; };
+// Cyber Week: von Black Friday (Tag nach Thanksgiving) bis zum Sonntag nach Cyber Monday (10 Tage, Ortszeit)
+function cyberMonday(year) {
+  const first = new Date(year, 10, 1).getDay();
+  return new Date(year, 10, 1 + ((4 - first + 7) % 7) + 21 + 4);
+}
+function cyberWeekRange(now) {
+  const cm = cyberMonday(new Date(now).getFullYear());
+  return [new Date(cm.getFullYear(), cm.getMonth(), cm.getDate() - 3), new Date(cm.getFullYear(), cm.getMonth(), cm.getDate() + 7)];   // [Black Friday 0:00, Montag danach 0:00)
+}
+export const isCyberWeek = (now = Date.now()) => { const [a, b] = cyberWeekRange(now); return now >= a.getTime() && now < b.getTime(); };
+export const msToCyberEnd = (now = Date.now()) => cyberWeekRange(now)[1].getTime() - now;
+const today = now => Math.floor(localMs(now) / DAY);
+const boughtToday = (save, key, now) => save.cyberBuys?.day === today(now) && save.cyberBuys.keys.includes(key);
+
+// Gratis in der Cyber Week: jeden Tag eine Goldkiste
+export const cyberGiftReady = (save, now = Date.now()) => isCyberWeek(now) && save.cyberGift !== today(now);
+export function claimCyberGift(save, now = Date.now()) {
+  if (!cyberGiftReady(save, now)) return false;
+  save.cyberGift = today(now);
+  return true;
+}
+
 export function cyberDeals(save, now = Date.now()) {
-  if (!isCyberMonday(now)) return [];
+  if (!isCyberWeek(now)) return [];
+  const day = today(now);
   const deals = [
+    { key: 'cyberMega', title: 'Mega-Kistenberg', crate: 'gold', crates: 25, full: GOLD_BOX_PRICE * 25, price: Math.round(GOLD_BOX_PRICE * 25 * 0.3) },
     { key: 'cyber10', title: 'Kistenberg', crate: 'gold', crates: 10, full: GOLD_BOX_PRICE * 10, price: GOLD_BOX_PRICE * 5 },
-    { key: 'cyber5', title: 'Kisten-Fünfer', crate: 'gold', crates: 5, full: GOLD_BOX_PRICE * 5, price: Math.round(GOLD_BOX_PRICE * 5 * 0.6) },
   ];
-  deals.push({ key: 'cyberRush', title: 'Münzrausch', rush: 1, full: 1500, price: 600 });   // eine Runde: überall Münzen, ×5
+  // Tagesknaller: ein episches Auto, das man noch nicht hat, für 99 Münzen (jeden Tag ein anderes)
+  const epics = GARAGE_ORDER.filter(id => VEHICLES[id].tier === 'epic' && !save.owned.includes(id));
+  if (epics.length || boughtToday(save, 'cyberEpic', now)) { const car = epics.length ? epics[day % epics.length] : save.cyberBuys.cars?.cyberEpic; deals.push({ key: 'cyberEpic', title: 'Tagesknaller', car, full: priceOf(car), price: 99, daily: true }); }
   const missing = GARAGE_ORDER.filter(id => VEHICLES[id].tier === 'legendary' && !save.owned.includes(id));
-  if (missing.length) {
-    const day = Math.floor((now - new Date(now).getTimezoneOffset() * 60000) / DAY);
-    const car = missing[day % missing.length];
-    deals.push({ key: 'cyberCar', title: 'Legendär-Deal', car, full: priceOf(car), price: Math.round(priceOf(car) * 0.5) });
-  }
-  return deals;
+  if (missing.length || boughtToday(save, 'cyberCar', now)) { const car = missing.length ? missing[day % missing.length] : save.cyberBuys.cars?.cyberCar; deals.push({ key: 'cyberCar', title: 'Legendär-Deal', car, full: priceOf(car), price: Math.round(priceOf(car) * 0.4), daily: true }); }
+  // Booster-Tresor: von jedem Booster 5 Stück (einmal pro Tag)
+  const boostFull = BOOSTERS.reduce((n, b) => n + b.price * 5, 0);
+  deals.push({ key: 'cyberBoost', title: 'Booster-Tresor', boost: 5, full: boostFull, price: Math.round(boostFull * 0.25), daily: true });
+  // Alle Lackfarben, die noch fehlen
+  const paints = PAINTS.filter(p => p.price > 0 && !save.paints.includes(p.hex));
+  if (paints.length >= 3) { const full = paints.reduce((n, p) => n + p.price, 0); deals.push({ key: 'cyberPaint', title: 'Farbrausch', paints: paints.map(p => p.hex), full, price: Math.round(full * 0.25) }); }
+  deals.push({ key: 'cyberRush', title: 'Münzrausch', rush: 1, full: 1500, price: 600 });   // eine Runde: überall Münzen, ×5
+  return deals.map(d => {
+    const done = d.daily && boughtToday(save, d.key, now);
+    return { ...d, done, ...(done && save.cyberBuys.cars?.[d.key] ? { car: save.cyberBuys.cars[d.key] } : {}) };   // heute gekauftes Auto weiter zeigen
+  });
 }
 export const RUSH_PER_DAY = 2;
 export const rushLeft = (save, now = Date.now()) => RUSH_PER_DAY - (save.rushBuys?.day === Math.floor(localMs(now) / DAY) ? save.rushBuys.n : 0);
@@ -291,8 +315,15 @@ export function buyCyber(save, key) {
   if (!d || save.coins < d.price) return null;
   if (d.rush && rushLeft(save) <= 0) return null;
   if (d.car && save.owned.includes(d.car)) return null;
+  if (d.done) return null;
   save.coins -= d.price;
   if (d.car) save.owned.push(d.car);
+  if (d.boost) for (const b of BOOSTERS) save.boosters[b.key] = Math.min(BOOSTER_MAX, (save.boosters[b.key] ?? 0) + d.boost);
+  if (d.paints) for (const h of d.paints) if (!save.paints.includes(h)) save.paints.push(h);
+  if (d.daily) {
+    const day = today(Date.now()), same = save.cyberBuys?.day === day;
+    save.cyberBuys = { day, keys: [...(same ? save.cyberBuys.keys : []), d.key], cars: { ...(same ? save.cyberBuys.cars : {}), ...(d.car ? { [d.key]: d.car } : {}) } };
+  }
   if (d.rush) {
     save.boosters.rush = (save.boosters.rush ?? 0) + d.rush;
     const day = Math.floor(localMs(Date.now()) / DAY);

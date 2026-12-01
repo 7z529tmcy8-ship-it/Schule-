@@ -22,7 +22,9 @@ const DEFAULTS = () => ({
   bundles: {},           // Wochen-Pakete { week, list, bought }
   mapBest: {},           // Bestwert je Karte
   mode: 'jagd',          // Spielmodus: jagd (Verfolgung) | kurier
-  courierBest: 0,        // meiste Lieferungen in einer Runde
+  courierBest: 0,
+  cyberGift: -1,         // Tag, an dem die Gratis-Goldkiste der Cyber Week zuletzt abgeholt wurde
+  cyberBuys: {},         // Cyber-Week-Käufe heute { day, keys }        // meiste Lieferungen in einer Runde
   hourReward: false,     // Belohnung für 1 Stunde Spielzeit abgeholt
   devPrev: null,         // Entwickler-Account aktiv: eigene Autos vor dem Einloggen (zum Wiederherstellen beim Abmelden)
   stats: { runs: 0, copsDestroyed: 0, timePlayed: 0, coinsCollected: 0 },

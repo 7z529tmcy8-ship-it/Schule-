@@ -890,3 +890,7 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 @keyframes c-pop { 40% { transform: translateX(-50%) scale(1.15); } }
 @media (max-width: 700px) { .courier { top: calc(max(12px, env(safe-area-inset-top)) + 96px); } }
 .courier[hidden] { display: none; }
+
+/* Cyber Week: Farbrausch-Kachel zeigt die Farben als Kleckse */
+.paint-row { display: grid; grid-template-columns: repeat(3, 26px); gap: 6px; }
+.paint-row i { width: 26px; height: 26px; border-radius: 8px; border: 3px solid var(--ink); }
