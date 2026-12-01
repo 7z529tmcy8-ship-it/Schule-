@@ -15,6 +15,7 @@ export const MAPS = [
   { id: 'bucht', name: 'Mangrovenbucht', desc: 'Reine Natur an der Golfküste: Bucht, Strände, Mangroven, Sumpf und Marsch – kaum Hindernisse', kind: 'bay', start: 'Damm', colors: ['#2f9fa8', '#f6f1e2', '#4f5a34', '#a8b25a'] },
   { id: 'skyport', name: 'Skyport', desc: 'Großer Flughafen mit Startbahnen, Terminal, Hangars, Fracht, Autobahnkreuz und Umland – viel Platz zum Fahren', kind: 'airport', start: 'Terminal', police: 'airport', colors: ['#3a3d42', '#b0b2b0', '#f2c230', '#86b05a'] },
   { id: 'terra', name: 'Terra Roxa', desc: 'Weites Grenzland am Amazonas: Rinderweiden, rote Pisten, braune Flüsse, Fazendas, Dörfer und Buschpisten – flach und offen für Vollgas', kind: 'terra', start: 'Estrada', colors: ['#b4582f', '#86b84a', '#9c7a4e', '#3f7a32'] },
+  { id: 'neon', name: 'Neon-Nacht', desc: 'Riesige Großstadt bei Nacht: Neon-Hochhäuser, Leuchtgassen, Hafen, Hochstraße und nasse, spiegelnde Straßen', kind: 'night', start: 'Avenue', police: 'night', colors: ['#0b0e1a', '#ff3d8b', '#2fd3e0', '#ffd21f'] },
   { id: 'rione', name: 'Rione Notte', desc: 'Raue Hafenstadt im Süden: breite Corsi, enge Gassen, Hinterhöfe, Streetrace-Treffpunkte', kind: 'rione', start: 'Corso', colors: ['#47494d', '#d9a95e', '#c77a5a', '#85807a'] },
   { id: 'list', name: 'Hannover-List', desc: 'Gründerzeit-Viertel, Stadtwald und Kanal', kind: 'hannover', start: 'Hauptbahnhof', colors: ['#c9c5bb', '#4f7a3a', '#3d8fd6'] },
 ];
@@ -24,7 +25,7 @@ export const mapById = id => MAPS.find(m => m.id === id) ?? MAPS[0];
 // Wochen-Karte: Die Weltreise ist immer spielbar, dazu jede Woche (Wechsel montags 0 Uhr Ortszeit) genau eine weitere Karte.
 // Reihenfolge fest, damit alle Spieler dieselbe Karte haben. In der Woche ab 30.11.2026 ist es die Wüste.
 export const ALWAYS_MAP = 'world';
-const ROTATION = ['desert', 'skyport', 'costa', 'jungle', 'terra', 'ice', 'rione', 'canyon', 'bucht', 'savanna', 'list', 'prairie', 'insel'];
+const ROTATION = ['desert', 'neon', 'skyport', 'costa', 'jungle', 'terra', 'ice', 'rione', 'canyon', 'bucht', 'savanna', 'list', 'prairie', 'insel'];
 const DAY = 86400000;
 const weekNo = now => Math.floor((Math.floor((now - new Date(now).getTimezoneOffset() * 60000) / DAY) + 3) / 7);
 const START_WEEK = weekNo(new Date(2026, 10, 30, 12).getTime());

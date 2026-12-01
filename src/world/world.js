@@ -7,6 +7,7 @@ import { rioneStart } from './rione.js';
 import { bayStart } from './bay.js';
 import { airportStart } from './airport.js';
 import { terraStart } from './terra.js';
+import { neonStart } from './neon.js';
 import { T, TILE, CHUNK, CHUNK_M, GROUND, ICE_ROAD, JUNGLE_GROUND, PRAIRIE_GROUND, CANYON_GROUND, FAIRWAY, BUNKER, VINEYARD, MARSH, SANDY, MUD, PASTURE, MUDTRACK, BIOME } from './tiles.js';
 
 // Welt-Daten: erzeugt Chunks bei Bedarf und beantwortet Fragen wie
@@ -122,6 +123,7 @@ export function createWorld(seed, mapId = 'world') {
       if (map.kind === 'bay') return bayStart(seed);
       if (map.kind === 'airport') return airportStart(seed);
       if (map.kind === 'terra') return terraStart(seed);
+      if (map.kind === 'night') return neonStart(seed);
       if (map.kind === 'island') { const s = islandStart(seed); return { x: s.x * TILE, z: s.z * TILE, yaw: s.yaw }; }
       const s = mapStart(seed, map);
       return { x: (s.x - 0.5) * TILE, z: s.z * TILE, yaw: 0 };    // rechte Spur der Nord-Süd-Piste

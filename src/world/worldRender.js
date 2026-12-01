@@ -12,7 +12,7 @@ const GLASS = 0x35506e;
 const MARK = 0xf4f1e8;
 
 const tmp = new THREE.Color(), tmp2 = new THREE.Color();
-const BIOME_GROUND = [T.GRASS, T.GRASS, T.SAND, T.SNOW, T.GRASS, T.GRASS, T.GRASS, T.SAND, T.GRASS, T.GRASS, T.GRASS, T.PLAZA, T.GRASS, T.GRASS, T.GRASS, T.GRASS];   // Grundboden je Welt (Savanne, Dschungel, Wüste, Eis, Prärie)
+const BIOME_GROUND = [T.GRASS, T.GRASS, T.SAND, T.SNOW, T.GRASS, T.GRASS, T.GRASS, T.SAND, T.GRASS, T.GRASS, T.GRASS, T.PLAZA, T.GRASS, T.GRASS, T.GRASS, T.GRASS, T.PLAZA];   // Grundboden je Welt (Savanne, Dschungel, Wüste, Eis, Prärie)
 const blendHex = (a, b, t) => tmp.setHex(a).lerp(tmp2.setHex(b), t).getHex();
 const shade = (hex, f) => tmp.setHex(hex).multiplyScalar(f).getHex();
 
@@ -162,7 +162,7 @@ function buildGround(c) {
   for (const bp of c.boosts ?? []) boostPad(q, bp);
   // Erdpisten: Reifenspuren und heller Mittelstreifen folgen den Kurven (pro Kachelreihe ein Stück)
   // (im Canyonland sind die Straßen Asphalt-Highways: dort keine Reifenspuren)
-  const asphalt = b => b === BIOME.CANYON || b === BIOME.COSTA || b === BIOME.GOLF || b === BIOME.VINE || b === BIOME.RIONE || b === BIOME.GULF || b === BIOME.SWAMP || b === BIOME.AIRPORT;   // dort keine Reifenspuren
+  const asphalt = b => b === BIOME.CANYON || b === BIOME.COSTA || b === BIOME.GOLF || b === BIOME.VINE || b === BIOME.RIONE || b === BIOME.GULF || b === BIOME.SWAMP || b === BIOME.AIRPORT || b === BIOME.NIGHT;   // dort keine Reifenspuren
   const isRoad = (i, j) => i >= 0 && j >= 0 && i < CHUNK && j < CHUNK && c.tiles[j * CHUNK + i] === T.ROAD && !asphalt(c.tileBiome[j * CHUNK + i]) && !c.deck?.[j * CHUNK + i];   // keine Spuren auf Holzbrücken
   for (const [, cs] of c.vLines) {
     for (let j = 0; j < CHUNK; j++) {
@@ -1318,7 +1318,42 @@ function bushhangar(q, b) {
   if (c.z0 <= b.z0 + 0.01) q.box((c.x0 + c.x1) / 2, H - 1.2, b.z0 + 0.3, c.x1 - c.x0, 1.2, 0.6, shade(col, 0.8));   // Torbalken
 }
 
-const BUILD = { sede, galpao, igreja, casinha, rusthall, bushhangar, terminal, pier, garage, warehouse, firestation, atctower, hangar, stands, palazzo, casa, hotel, medvilla, modvilla, sierra, butte, rockarch, cabin, gasstation, altbau, villa, modern, factory, tower, station, gardenhut, farmhouse, windmill, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge };
+// ---------------------------------------------------------------- Neon-Nacht (Großstadt bei Nacht)
+// Nur die dunkle Struktur wird hier gezeichnet (beleuchtetes Material). Leuchtende Fenster, Schilder und
+// Laternen kommen aus der Leuchtebene (c.glow), die der Generator befüllt.
+function hochhaus(q, b) {
+  const FLOOR = 3.0, cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2, w = b.w - 0.4, d = b.d - 0.4, h = b.floors * FLOOR;
+  const dark = b.color, base = shade(dark, 0.7);
+  q.box(cx, 0, cz, w, h, d, dark);
+  q.box(cx, 0, cz, w + 0.3, 2.2, d + 0.3, base);                                   // Sockel/Erdgeschoss
+  for (let y = FLOOR; y < h - 0.5; y += FLOOR) q.box(cx, y, cz, w + 0.06, 0.25, d + 0.06, shade(dark, 0.78));   // Geschossbänder
+  // senkrechte Mullions (dünne dunkle Stege) an den vier Seiten
+  for (const [nx, nz, L] of [[0, 1, w], [0, -1, w], [1, 0, d], [-1, 0, d]]) {
+    const n = Math.max(2, Math.round(L / 2.2));
+    for (let k = 1; k < n; k++) { const a = -L / 2 + k * L / n; if (nz) q.box(cx + a, 2.2, cz + nz * (d / 2 + 0.03), 0.18, h - 2.6, 0.08, base); else q.box(cx + nx * (w / 2 + 0.03), 2.2, cz + a, 0.08, h - 2.6, 0.18, base); }
+  }
+  q.box(cx, h, cz, w + 0.2, 0.6, d + 0.2, shade(dark, 0.85));                        // Dachkante
+  q.box(cx, h + 0.6, cz, w * 0.5, 1.6, d * 0.5, base);                               // Technikaufbau
+  if (b.seed > 0.5) { q.box(cx + w * 0.2, h + 2.2, cz, 0.2, 4 + b.seed * 4, 0.2, base); q.box(cx + w * 0.2, h + 6 + b.seed * 4, cz, 0.18, 0.18, 0.18, 0xff3b3b); }   // Antenne mit rotem Licht
+}
+function block(q, b) {
+  const FLOOR = 3.0, cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2, w = b.w - 0.3, d = b.d - 0.3, h = b.floors * FLOOR;
+  const dark = b.color;
+  q.box(cx, 0, cz, w, h, d, dark);
+  q.box(cx, 0, cz, w + 0.25, 2.4, d + 0.25, shade(dark, 0.72));                      // Ladenfront (Erdgeschoss)
+  for (let y = FLOOR; y < h; y += FLOOR) q.box(cx, y, cz, w + 0.05, 0.2, d + 0.05, shade(dark, 0.8));
+  q.box(cx, h, cz, w + 0.3, 0.5, d + 0.3, shade(dark, 0.86));
+  if (b.seed > 0.6) q.box(cx, h + 0.5, cz + d * 0.2, 0.2, 2.6, 0.2, shade(dark, 0.7));
+}
+function shophouse(q, b) {
+  const FLOOR = 2.8, cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2, w = b.w - 0.25, d = b.d - 0.25, h = b.floors * FLOOR;
+  q.box(cx, 0, cz, w, h, d, b.color);
+  q.box(cx, 0, cz, w + 0.2, 2.2, d + 0.2, shade(b.color, 0.68));                     // Erdgeschoss-Laden
+  for (let y = FLOOR; y < h; y += FLOOR) q.box(cx, y, cz, w + 0.04, 0.18, d + 0.04, shade(b.color, 0.8));
+  q.box(cx, h, cz, w + 0.2, 0.35, d + 0.2, shade(b.color, 0.84));
+}
+
+const BUILD = { hochhaus, block, shophouse, sede, galpao, igreja, casinha, rusthall, bushhangar, terminal, pier, garage, warehouse, firestation, atctower, hangar, stands, palazzo, casa, hotel, medvilla, modvilla, sierra, butte, rockarch, cabin, gasstation, altbau, villa, modern, factory, tower, station, gardenhut, farmhouse, windmill, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge };
 
 // ---------------------------------------------------------------- Einzel-Hindernisse
 function obstacle(q, t) {
@@ -1730,6 +1765,31 @@ function obstacle(q, t) {
       L(3.45, 0, 0.5, 0.1, 2.0, 0.5, 0x5a4a3e);                                           // Stoßstange
       break;
     }
+    case 'container':
+      // gestapelte Hafencontainer (fest)
+      for (let k = 0; k < (t.rot > 0.5 ? 2 : 1); k++) q.box(x, k * 2.6 * s, z, 6.0 * s, 2.5 * s, 2.5 * s, [0xb5442f, 0x2f6a8a, 0xc9a227, 0x3f7a4a, 0x8a4a2a][Math.floor((t.rot * 7 + k) % 5)]);
+      for (const sx of [-1, 1]) q.box(x + sx * 2.95 * s, 0, z, 0.1, 2.5 * s, 2.5 * s, 0x2a2a2e);
+      break;
+    case 'crane': {
+      // Hafenkran: Portal mit Ausleger
+      const H = 11 * s;
+      for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) q.box(x + dx * 2.4 * s, 0, z + dz * 1.4 * s, 0.5, H, 0.5, 0xf2b134);
+      q.box(x, H, z, 5.6 * s, 0.8, 3.4 * s, 0xf2b134);
+      q.box(x, H + 0.8, z + 3 * s, 0.8, 0.8, 7 * s, 0xf2b134);                        // Ausleger
+      q.box(x, H - 1.2, z + 5.5 * s, 1.0, 2.4, 1.0, 0x3a3c42);                        // Laufkatze
+      break;
+    }
+    case 'hydrant':
+      q.box(x, 0, z, 0.5, 0.9, 0.5, 0xd13a2a); q.box(x, 0.9, z, 0.36, 0.22, 0.36, 0xb5302a);
+      for (const sx of [-1, 1]) q.box(x + sx * 0.33, 0.55, z, 0.16, 0.16, 0.16, 0xb5302a);
+      break;
+    case 'lamppost':
+      q.box(x, 0, z, 0.22, 6.4, 0.22, 0x2a2c32); q.box(x, 6.4, z + 0.5, 0.18, 0.18, 1.2, 0x2a2c32);
+      break;
+    case 'tlight':
+      q.box(x, 0, z, 0.26, 5.0, 0.26, 0x1e2026); q.box(x, 5.0, z, 0.26, 0.26, 2.6, 0x1e2026);
+      q.box(x, 4.4, z + 2.2, 0.5, 1.4, 0.3, 0x15171c);
+      break;
     case 'deadtree':
       q.box(x, 0, z, 0.4 * s, 2.6 * s, 0.4 * s, 0x8a7a66);
       q.box(x + 0.5 * s, 1.6 * s, z, 1.0 * s, 0.25, 0.25, 0x8a7a66);
@@ -1766,6 +1826,19 @@ function buildWater(c) {
   return m;
 }
 
+// Neon-Nacht: Leuchtebene (Fenster, Schilder, Laternen, nasse Spiegelungen) – unbeleuchtetes Material,
+// additiv, damit es im Dunkeln wie echtes Licht glüht. c.glow = [{b:[x,y,z,w,h,d],c} | {q:[x0,z0,x1,z1,y],c}]
+const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+function buildGlow(c) {
+  if (!c.glow || !c.glow.length) return null;
+  const q = createBoxBuilder();
+  for (const g of c.glow) { if (g.b) q.box(g.b[0], g.b[1], g.b[2], g.b[3], g.b[4], g.b[5], g.c); else q.quad(g.q[0], g.q[1], g.q[2], g.q[3], g.q[4], g.c); }
+  if (q.empty) return null;
+  const m = new THREE.Mesh(q.build(), glowMat);
+  m.renderOrder = 2;
+  return m;
+}
+
 function buildObjects(c) {
   const q = createBoxBuilder();
   for (const b of c.buildings) BUILD[b.style](q, b);
@@ -1783,7 +1856,7 @@ export function createWorldRenderer(scene, world, radius = 2) {
 
   function drop(k) {
     const e = live.get(k);
-    for (const m of [e.ground, e.objects, e.water]) if (m) { scene.remove(m); m.geometry.dispose(); }
+    for (const m of [e.ground, e.objects, e.water, e.glow]) if (m) { scene.remove(m); m.geometry.dispose(); }
     live.delete(k);
   }
 
@@ -1804,11 +1877,12 @@ export function createWorldRenderer(scene, world, radius = 2) {
         want.sort((a, b) => a[0] - b[0]);
         for (const [, wx, wz, k] of want.slice(0, budget)) {
           const c = world.chunk(wx, wz);
-          const ground = buildGround(c), objects = buildObjects(c), water = buildWater(c);
+          const ground = buildGround(c), objects = buildObjects(c), water = buildWater(c), glow = buildGlow(c);
           scene.add(ground);
           if (objects) scene.add(objects);
           if (water) scene.add(water);
-          live.set(k, { ground, objects, water });
+          if (glow) scene.add(glow);
+          live.set(k, { ground, objects, water, glow });
         }
       }
       for (const k of [...live.keys()]) {
