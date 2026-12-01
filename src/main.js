@@ -125,6 +125,7 @@ function newRun(seed = newSeed()) {
   showIceWarn(false);
   setPlayerMesh();
   world = createWorld(seed, save.map);
+  police.setLivery(world.map.police);
   worldView = createWorldRenderer(view.scene, world, CFG.world.viewRadius);
   const s = world.startPoint();
   player = createVehicle(type, s.x, s.z, s.yaw);

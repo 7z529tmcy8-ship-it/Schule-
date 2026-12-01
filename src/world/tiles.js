@@ -21,9 +21,9 @@ export const T = {
 // Themenwelten (als Zahl pro Kachel gespeichert)
 // CITY und FOREST gibt es nur auf der Stadtkarte (Hannover-List)
 // COSTA, GOLF und VINE gibt es nur auf der Küstenkarte (Costa Bonita)
-export const BIOME = { SAVANNA: 0, JUNGLE: 1, DESERT: 2, ICE: 3, PRAIRIE: 4, CITY: 5, FOREST: 6, CANYON: 7, COSTA: 8, GOLF: 9, VINE: 10, RIONE: 11, GULF: 12, SWAMP: 13 };
-export const BIOME_KEY = ['savanna', 'jungle', 'desert', 'ice', 'prairie', 'city', 'forest', 'canyon', 'costa', 'golf', 'vine', 'rione', 'gulf', 'swamp'];
-export const BIOME_NAME = ['Savanne', 'Dschungel', 'Wüste', 'Eiswelt', 'Prärie', 'Stadt', 'Stadtwald', 'Canyonland', 'Mittelmeer', 'Golfplatz', 'Weinberg', 'Rione Notte', 'Mangrovenbucht', 'Sumpf'];
+export const BIOME = { SAVANNA: 0, JUNGLE: 1, DESERT: 2, ICE: 3, PRAIRIE: 4, CITY: 5, FOREST: 6, CANYON: 7, COSTA: 8, GOLF: 9, VINE: 10, RIONE: 11, GULF: 12, SWAMP: 13, AIRPORT: 14 };
+export const BIOME_KEY = ['savanna', 'jungle', 'desert', 'ice', 'prairie', 'city', 'forest', 'canyon', 'costa', 'golf', 'vine', 'rione', 'gulf', 'swamp', 'airport'];
+export const BIOME_NAME = ['Savanne', 'Dschungel', 'Wüste', 'Eiswelt', 'Prärie', 'Stadt', 'Stadtwald', 'Canyonland', 'Mittelmeer', 'Golfplatz', 'Weinberg', 'Rione Notte', 'Mangrovenbucht', 'Sumpf', 'Skyport'];
 
 // Untergrund-Werte: grip = Haftung, drag = Bremswirkung, speedMul = Anteil vom Höchsttempo
 export const GROUND = {
@@ -130,6 +130,12 @@ GROUND_COLOR[BIOME.GULF] = {
 // Sumpf: dunkler Matsch, dunkles Wasser
 GROUND_COLOR[BIOME.SWAMP] = { ...GROUND_COLOR[BIOME.GULF],
   [T.GRASS]: [0x4f5a34, 0x4a5531], [T.WATER]: [0x3d4a32, 0x3a472f], [T.ROAD]: [0x6a5a40, 0x655539] };
+// Skyport: Asphalt, Beton, gepflegter Rasen (Feinfarben je Zone über paint)
+GROUND_COLOR[BIOME.AIRPORT] = {
+  [T.ROAD]: [0x4e5156, 0x4e5156], [T.WALK]: [0xb8b8b2, 0xb2b2ac], [T.LOT]: [0x8a8c8e, 0x8a8c8e],
+  [T.PLAZA]: [0xb0b2b0, 0xaaacaa], [T.GRASS]: [0x86b05a, 0x80aa55], [T.WATER]: [0x4f8fb8, 0x4b89b0],
+  [T.SAND]: [0xd8c48a, 0xd2bd82], [T.SNOW]: [0xf4f8fb, 0xe9f0f5], [T.ICE]: [0xbfe6f5, 0xb3def0], [T.RAIL]: [0x8a8580, 0x837e79],
+};
 // Tiefes Meer (Inselwelt, Küste), für alle Welten gleich; an der Costa türkisblau
 for (const g of GROUND_COLOR) g[T.SEA] = [0x1f63a4, 0x1d5e9c];
 GROUND_COLOR[BIOME.COSTA][T.SEA] = [0x2a93c6, 0x288cbe];
@@ -150,4 +156,5 @@ export const ATMOSPHERE = [
   { sky: 0xaab2ba, sun: 0xe4e6e8, sunI: 1.35, hemiSky: 0xd2d8de, hemiGround: 0x5e5a55, hemiI: 1.25, fogNear: 95, fogFar: 220 },   // Rione Notte: grauer, bewölkter Tag
   { sky: 0xa8d8e8, sun: 0xfff0d2, sunI: 2.1, hemiSky: 0xeaf6f6, hemiGround: 0x7a8a5a, hemiI: 1.2, fogNear: 130, fogFar: 270 },   // Mangrovenbucht: schwül, warmes Licht
   { sky: 0x9ec2b2, sun: 0xf6ecd0, sunI: 1.7, hemiSky: 0xdcece2, hemiGround: 0x3f4a2a, hemiI: 1.2, fogNear: 90, fogFar: 200 },    // Sumpf: dunstiger
+  { sky: 0x9fcdf0, sun: 0xfff6e4, sunI: 2.0, hemiSky: 0xe8f4ff, hemiGround: 0x7a8a5a, hemiI: 1.2, fogNear: 170, fogFar: 330 },   // Skyport: heller Tag, weite Sicht
 ];

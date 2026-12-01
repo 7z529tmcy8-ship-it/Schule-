@@ -12,7 +12,7 @@ const GLASS = 0x35506e;
 const MARK = 0xf4f1e8;
 
 const tmp = new THREE.Color(), tmp2 = new THREE.Color();
-const BIOME_GROUND = [T.GRASS, T.GRASS, T.SAND, T.SNOW, T.GRASS, T.GRASS, T.GRASS, T.SAND, T.GRASS, T.GRASS, T.GRASS, T.PLAZA, T.GRASS, T.GRASS];   // Grundboden je Welt (Savanne, Dschungel, Wüste, Eis, Prärie)
+const BIOME_GROUND = [T.GRASS, T.GRASS, T.SAND, T.SNOW, T.GRASS, T.GRASS, T.GRASS, T.SAND, T.GRASS, T.GRASS, T.GRASS, T.PLAZA, T.GRASS, T.GRASS, T.GRASS];   // Grundboden je Welt (Savanne, Dschungel, Wüste, Eis, Prärie)
 const blendHex = (a, b, t) => tmp.setHex(a).lerp(tmp2.setHex(b), t).getHex();
 const shade = (hex, f) => tmp.setHex(hex).multiplyScalar(f).getHex();
 
@@ -158,7 +158,7 @@ function buildGround(c) {
   for (const bp of c.boosts ?? []) boostPad(q, bp);
   // Erdpisten: Reifenspuren und heller Mittelstreifen folgen den Kurven (pro Kachelreihe ein Stück)
   // (im Canyonland sind die Straßen Asphalt-Highways: dort keine Reifenspuren)
-  const asphalt = b => b === BIOME.CANYON || b === BIOME.COSTA || b === BIOME.GOLF || b === BIOME.VINE || b === BIOME.RIONE || b === BIOME.GULF || b === BIOME.SWAMP;   // dort keine Reifenspuren
+  const asphalt = b => b === BIOME.CANYON || b === BIOME.COSTA || b === BIOME.GOLF || b === BIOME.VINE || b === BIOME.RIONE || b === BIOME.GULF || b === BIOME.SWAMP || b === BIOME.AIRPORT;   // dort keine Reifenspuren
   const isRoad = (i, j) => i >= 0 && j >= 0 && i < CHUNK && j < CHUNK && c.tiles[j * CHUNK + i] === T.ROAD && !asphalt(c.tileBiome[j * CHUNK + i]);
   for (const [, cs] of c.vLines) {
     for (let j = 0; j < CHUNK; j++) {
@@ -201,6 +201,19 @@ function buildGround(c) {
       q.quad(x, z - 1.9, x + TILE, z - 1.6, 0.03, 0x6a6e78); q.quad(x, z - 0.4, x + TILE, z - 0.1, 0.03, 0x6a6e78);
       q.quad(x, z + 0.9, x + TILE, z + 1.2, 0.03, 0x6a6e78); q.quad(x, z + 2.4, x + TILE, z + 2.7, 0.03, 0x6a6e78);
       for (const o of [0.5, 1.5, 2.5, 3.5]) { q.quad(x + o - 0.15, z - 2.2, x + o + 0.15, z + 0.2, 0.02, 0x6b5340); q.quad(x + o - 0.15, z + 0.6, x + o + 0.15, z + 3.0, 0.02, 0x6b5340); }
+    } else if (d.kind === 'mark') {                 // Bodenmarkierung (Bahn, Rollweg, Parkplatz)
+      q.quad(x - d.w / 2, z - d.d / 2, x + d.w / 2, z + d.d / 2, 0.02, d.c);
+    } else if (d.kind === 'jetbridge') {            // Fluggastbrücke (nur Optik, darunter frei)
+      const x1 = d.x1, mx = (x + x1) / 2;
+      q.box(mx, 4.0, z, x1 - x, 2.8, 2.6, 0xd8dde4); q.box(mx, 4.6, z + 1.31, x1 - x - 1, 1.0, 0.05, 0x5f8fb4);
+      q.box(d.c < 0 ? x + 1 : x1 - 1, 0, z, 0.6, 4.0, 0.6, 0x8a9096);
+    } else if (d.kind === 'overpass') {             // Hochstraße über der Vorfahrt (Abflugebene)
+      q.box((x + d.x1) / 2, 7.2, (z + d.z1) / 2, d.x1 - x, 0.9, d.z1 - z + 2, 0xb8bcc2);
+      q.box((x + d.x1) / 2, 8.1, z - 1, d.x1 - x, 1.0, 0.3, 0xd8dce0); q.box((x + d.x1) / 2, 8.1, d.z1 + 1, d.x1 - x, 1.0, 0.3, 0xd8dce0);
+    } else if (d.kind === 'bridge') {               // Autobahn-Überführung (nur Optik, darunter frei)
+      q.box((x + d.x1) / 2, 7.5, (z + d.z1) / 2, d.x1 - x, 1.2, d.z1 - z, 0xb0b4b8);
+      q.box((x + d.x1) / 2, 8.7, (z + d.z1) / 2, d.x1 - x - 1, 0.05, d.z1 - z, 0x4e5156);
+      for (const ex of [x + 0.2, d.x1 - 0.2]) q.box(ex, 8.7, (z + d.z1) / 2, 0.4, 1.0, d.z1 - z, 0xd8dce0);
     } else if (d.kind === 'curb') {                 // Randstein am Damm über dem Wasser
       if (d.c) q.box(x + 1.75, 0, z, 0.35, 0.35, TILE, 0xc8c4bc); else q.box(x, 0, z + 1.75, TILE, 0.35, 0.35, 0xc8c4bc);
     } else if (d.kind === 'planks') {               // Holzsteg: Bohlenfugen
@@ -1066,7 +1079,101 @@ function stands(q, b) {
   }
 }
 
-const BUILD = { stands, palazzo, casa, hotel, medvilla, modvilla, sierra, butte, rockarch, cabin, gasstation, altbau, villa, modern, factory, tower, station, gardenhut, farmhouse, windmill, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge };
+// ---------------------------------------------------------------- Skyport (Flughafen)
+// Große Gebäude werden je Chunk nur im Ausschnitt b.clip gezeichnet (sonst ploppen sie weg); Fassaden-Details nur an
+// den Außenkanten des ganzen Gebäudes, die in diesem Ausschnitt liegen.
+function clipBox(q, b, y0, h, col, pad = 0) {
+  const c = b.clip, x0 = c.x0 - (c.x0 <= b.x0 ? pad : 0), x1 = c.x1 + (c.x1 >= b.x0 + b.w ? pad : 0);
+  const z0 = c.z0 - (c.z0 <= b.z0 ? pad : 0), z1 = c.z1 + (c.z1 >= b.z0 + b.d ? pad : 0);
+  if (x1 > x0 && z1 > z0) q.box((x0 + x1) / 2, y0, (z0 + z1) / 2, x1 - x0, h, z1 - z0, col);
+}
+// Fassadenseiten des Gebäudes, die im Ausschnitt liegen: [Flächen-Index, fester Wert, von, bis, entlang x?]
+function sidesIn(b) {
+  const c = b.clip, out = [];
+  if (c.z0 <= b.z0 + 0.01) out.push([4, b.z0 - 0.03, c.x0, c.x1, true]);
+  if (c.z1 >= b.z0 + b.d - 0.01) out.push([3, b.z0 + b.d + 0.03, c.x0, c.x1, true]);
+  if (c.x0 <= b.x0 + 0.01) out.push([1, b.x0 - 0.03, c.z0, c.z1, false]);
+  if (c.x1 >= b.x0 + b.w - 0.01) out.push([0, b.x0 + b.w + 0.03, c.z0, c.z1, false]);
+  return out;
+}
+const sideFace = (q, s, y, h, col, from = s[2], to = s[3]) => {
+  const [fi, v, , , ax] = s, m = (from + to) / 2, len = to - from;
+  if (len <= 0) return;
+  if (ax) q.face(m, y, v, len, h, 0, col, fi); else q.face(v, y, m, 0, h, len, col, fi);
+};
+function terminal(q, b) {
+  clipBox(q, b, 0, b.h, b.color);
+  clipBox(q, b, b.h, 0.6, 0xc8ccd2, 3);                                          // weit auskragendes Dach
+  for (const s of sidesIn(b)) {
+    sideFace(q, s, 0.6, b.h - 1.6, 0x5f8fb4);                                     // Glasfassade
+    for (let y = 4; y < b.h - 1; y += 4) sideFace(q, s, y, 0.25, 0xe8ecf0);       // Geschossbänder
+    for (let p = Math.ceil(s[2] / 6) * 6; p < s[3]; p += 6) sideFace(q, s, 0.6, b.h - 1.6, 0xd8dde4, p - 0.15, p + 0.15);   // Pfosten
+    if (s[0] === 4) {                                                             // Landseite: Vordach über dem Gehweg, Eingänge
+      const c = b.clip; q.box((c.x0 + c.x1) / 2, 7.5, b.z0 - 4, c.x1 - c.x0, 0.4, 8, 0xd8dde4);
+      for (let p = Math.ceil(s[2] / 24) * 24 + 8; p < s[3]; p += 24) sideFace(q, s, 0.05, 3, 0x2a3a48, p - 3, p + 3);
+    }
+  }
+  const c = b.clip;                                                                // Schriftzug-Feld oben (nur Mitte)
+  if (c.x0 <= b.x0 + b.w / 2 && c.x1 > b.x0 + b.w / 2 && c.z0 <= b.z0 + 0.01) q.face(b.x0 + b.w / 2, b.h - 3.2, b.z0 - 0.06, 40, 2.2, 0, 0x2f7bff, 4);
+}
+function pier(q, b) {
+  clipBox(q, b, 3.5, b.h - 3.5, b.color); clipBox(q, b, 0, 3.5, 0xb8bcc2);
+  clipBox(q, b, b.h, 0.4, 0xc8ccd2, 0.6);
+  for (const s of sidesIn(b)) { sideFace(q, s, 4.2, 2.2, 0x5f8fb4); sideFace(q, s, 0.2, 2.6, 0x3a4a5a); }
+}
+function garage(q, b) {
+  for (let f = 0; f < 5; f++) {
+    clipBox(q, b, f * 3, 0.5, b.color);                                           // Decks
+    clipBox(q, b, f * 3 + 0.5, 2.5, 0x3a3d42);                                     // dunkles Inneres
+  }
+  clipBox(q, b, 15, 0.6, b.color);
+  for (const s of sidesIn(b)) {
+    for (let f = 0; f < 5; f++) sideFace(q, s, f * 3 + 0.5, 1.0, 0xc8ccd2);        // Brüstungen
+    for (let p = Math.ceil(s[2] / 8) * 8; p < s[3]; p += 8) sideFace(q, s, 0, 15, 0xa8acb2, p - 0.4, p + 0.4);   // Stützen
+  }
+  const c = b.clip;
+  for (let k = 0; k < 6; k++) { const x = c.x0 + 3 + ((k * 37) % Math.max(1, c.x1 - c.x0 - 6)), z = c.z0 + 3 + ((k * 53) % Math.max(1, c.z1 - c.z0 - 6)); q.box(x, 15.6, z, 1.8, 1.2, 4, [0xd8d8d2, 0x8a1c1c, 0x2a2f38][k % 3]); }   // Autos oben
+}
+function warehouse(q, b) {
+  clipBox(q, b, 0, b.h, b.color); clipBox(q, b, b.h, 0.5, 0x8a9096, 0.3);
+  for (const s of sidesIn(b)) {
+    for (let y = 1; y < b.h; y += 1.2) sideFace(q, s, y, 0.12, shade(b.color, 0.9));   // Wellblech
+    for (let p = Math.ceil(s[2] / 12) * 12 + 6; p < s[3]; p += 12) sideFace(q, s, 0.05, 5, 0x4a5058, p - 2.5, p + 2.5);   // Rolltore
+    sideFace(q, s, b.h - 1.6, 0.9, 0xf2b134);                                       // gelbes Band
+  }
+}
+function firestation(q, b) {
+  clipBox(q, b, 0, b.h, b.color); clipBox(q, b, b.h, 0.5, 0xb8322a, 0.3);
+  for (const s of sidesIn(b)) { for (let p = Math.ceil(s[2] / 10) * 10 + 5; p < s[3]; p += 10) sideFace(q, s, 0.05, 5.5, 0xc8302a, p - 3.5, p + 3.5); sideFace(q, s, 6.5, 1.2, 0x3a4a5a); }
+}
+function atctower(q, b) {
+  const x = b.x0 + b.w / 2, z = b.z0 + b.d / 2;
+  if (!(x >= b.clip.x0 && x < b.clip.x1 && z >= b.clip.z0 && z < b.clip.z1)) return;
+  q.box(x, 0, z, 10, 4, 10, 0xc8ccd2);
+  q.box(x, 4, z, 5, b.h - 12, 5, b.color);
+  for (let y = 8; y < b.h - 10; y += 6) q.box(x, y, z, 5.3, 0.3, 5.3, 0xb8bcc2);
+  q.box(x, b.h - 8, z, 9, 1, 9, 0xe8ecf0);                                         // Kanzel
+  q.box(x, b.h - 7, z, 10, 4, 10, 0x3f6f8f);                                        // Glas
+  q.box(x, b.h - 3, z, 10.6, 0.8, 10.6, 0xe8ecf0);
+  q.box(x, b.h - 2.2, z, 0.3, 5, 0.3, 0x8a9096); q.box(x, b.h + 2.5, z, 0.6, 0.6, 0.6, 0xe53935);
+}
+function hangar(q, b) {
+  const c = b.clip, H = b.h;
+  // Rück- und Seitenwände, gewölbtes Dach in Stufen, offene Nordseite mit Toröffnung
+  if (c.z0 <= b.z0 + 0.01) q.box((c.x0 + c.x1) / 2, 0, b.z0 + 0.6, c.x1 - c.x0, H, 1.2, b.color);
+  if (c.x0 <= b.x0 + 0.01) q.box(b.x0 + 0.6, 0, (c.z0 + c.z1) / 2, 1.2, H, c.z1 - c.z0, b.color);
+  if (c.x1 >= b.x0 + b.w - 0.01) q.box(b.x0 + b.w - 0.6, 0, (c.z0 + c.z1) / 2, 1.2, H, c.z1 - c.z0, b.color);
+  for (let k = 0; k < 4; k++) {
+    const inset = [0, 3, 7, 12][k], x0 = Math.max(c.x0, b.x0 + inset), x1 = Math.min(c.x1, b.x0 + b.w - inset);
+    if (x1 > x0) q.box((x0 + x1) / 2, H + k * 1.4, (c.z0 + c.z1) / 2, x1 - x0, 1.4, c.z1 - c.z0, k % 2 ? 0xb8bec4 : 0xc8ced4);
+  }
+  if (c.z1 >= b.z0 + b.d - 0.01) {                                                 // Torrahmen oben über der Öffnung
+    q.box((c.x0 + c.x1) / 2, H - 3, b.z0 + b.d - 0.4, c.x1 - c.x0, 3, 0.8, 0x8a9096);
+    q.box((c.x0 + c.x1) / 2, H - 2.4, b.z0 + b.d + 0.05, Math.min(30, c.x1 - c.x0), 1.4, 0.1, 0x2f7bff);
+  }
+}
+
+const BUILD = { terminal, pier, garage, warehouse, firestation, atctower, hangar, stands, palazzo, casa, hotel, medvilla, modvilla, sierra, butte, rockarch, cabin, gasstation, altbau, villa, modern, factory, tower, station, gardenhut, farmhouse, windmill, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge };
 
 // ---------------------------------------------------------------- Einzel-Hindernisse
 function obstacle(q, t) {
@@ -1275,6 +1382,44 @@ function obstacle(q, t) {
       q.box(x + Math.cos(t.rot) * 1.2, 26.3, z + Math.sin(t.rot) * 1.2, 3.8, 2.4, 3.8, 0xfffbe6);
       break;
     }
+    case 'airliner': {
+      // Verkehrsflugzeug (nur Fahrwerk und Triebwerke sind fest): Rumpf hoch genug zum Drunterdurchfahren
+      const k = s, fx = Math.sin(t.rot), fz = Math.cos(t.rot), sx = fz, sz = -fx;
+      const B = (a, b, y, len, wid, h, col) => {                    // a entlang Rumpf, b quer
+        const px = x + fx * a + sx * b, pz = z + fz * a + sz * b, alongX = Math.abs(fx) > 0.5;
+        q.box(px, y, pz, alongX ? len : wid, h, alongX ? wid : len, col);
+      };
+      const L = 38 * k;
+      for (let n = 0; n < 9; n++) { const a = -L / 2 + 2 + n * (L - 4) / 9; B(a + (L - 4) / 18, 0, 3.4 * k, (L - 4) / 9 + 0.1, 4.0 * k, 4.0 * k, 0xf4f6f8); }   // Rumpf
+      B(L / 2 - 1.6, 0, 3.9 * k, 3.2, 3.0 * k, 3.0 * k, 0xf4f6f8); B(L / 2 - 0.3, 0, 4.3 * k, 1.2, 2.0 * k, 2.0 * k, 0xf4f6f8);       // Nase
+      B(L / 2 - 1.2, 0, 6.0 * k, 0.6, 2.4 * k, 0.6 * k, 0x1d2a3a);                                                                   // Cockpitfenster
+      B(0, 0, 5.2 * k, L - 8, 4.05 * k, 0.5 * k, 0x2f5fa8);                                                                         // Fensterband/Streifen
+      B(-L / 2 + 2, 0, 3.8 * k, 4, 2.6 * k, 2.6 * k, 0xf4f6f8);                                                                     // Heckkonus
+      B(-L / 2 + 3, 0, 7.4 * k, 5, 0.6 * k, 7 * k, 0x2f5fa8);                                                                       // Seitenleitwerk
+      B(-L / 2 + 3, 0, 7.6 * k, 3.5, 12 * k, 0.4 * k, 0xe8ecf0);                                                                    // Höhenleitwerk
+      for (const sd of [-1, 1]) {
+        for (let n = 0; n < 9; n++) B(-n * 1.0, sd * (3.2 + n * 1.75) * k, 3.6 * k + n * 0.1, 7.2 - n * 0.55, 1.9 * k, 0.45 * k, 0xe8ecf0);   // Flügel (gepfeilt, fein gestuft)
+        B(-9.2, sd * 18.6 * k, 4.4 * k, 1.6, 0.4 * k, 1.6 * k, 0x2f5fa8);                                                          // Winglet
+        B(1.5, sd * 7.5 * k, 1.4 * k, 5 * k, 2.6 * k, 2.6 * k, 0xc8ccd2); B(4.1 * k, sd * 7.5 * k, 1.7 * k, 0.2, 2.0 * k, 2.0 * k, 0x2a2d31);   // Triebwerk
+        B(-L * 0.05, sd * 3 * k, 0, 1.4, 1.2, 1.6 * k, 0x2a2d31);                                                                   // Hauptfahrwerk
+      }
+      B(L * 0.38, 0, 0, 0.8, 0.8, 1.6 * k, 0x2a2d31);                                                                               // Bugfahrwerk
+      break;
+    }
+    case 'fueltank': {
+      // runder Tank (Achteck aus zwei Quadern), Dach, Treppe
+      const r = s;
+      q.box(x, 0, z, r * 2 * 0.92, 9, r * 2 * 0.38 * 2, 0xe8ecee); q.box(x, 0, z, r * 2 * 0.38 * 2, 9, r * 2 * 0.92, 0xe8ecee);
+      q.box(x, 9, z, r * 1.5, 0.6, r * 1.5, 0xd0d4d6); q.box(x, 3, z, r * 1.86, 0.5, r * 1.86, 0x2f7bff);
+      q.box(x + r * 0.9, 0, z, 0.3, 9.5, 1.2, 0x8a9096);
+      break;
+    }
+    case 'pillar': q.box(x, 0, z, 1.0 * s, 7.2, 1.0 * s, 0xb8bcc2); break;
+    case 'edgelight': q.box(x, 0, z, 0.3, 0.5, 0.3, 0x5a5e64); q.box(x, 0.5, z, 0.35, 0.25, 0.35, 0xfff3c8); break;
+    case 'fence':
+      if (t.rot) { q.box(x, 0, z, 0.1, 2.4, 4, 0x9aa0a6); for (const o of [-2, 0]) q.box(x, 0, z + o, 0.2, 2.6, 0.2, 0x6a7078); q.box(x, 2.4, z, 0.25, 0.25, 4, 0x6a7078); }
+      else { q.box(x, 0, z, 4, 2.4, 0.1, 0x9aa0a6); for (const o of [-2, 0]) q.box(x + o, 0, z, 0.2, 2.6, 0.2, 0x6a7078); q.box(x, 2.4, z, 4, 0.25, 0.25, 0x6a7078); }
+      break;
     case 'baldcypress': {
       // Sumpfzypresse: verbreiterter Stammfuß, hoher Stamm, flache Kronen-Etagen, Spanisches Moos hängt herab
       q.box(x, 0, z, 1.6 * s, 1.0 * s, 1.6 * s, 0x6a5240);

@@ -22,7 +22,22 @@ export function createPolice(scene, hooks) {
     return VEHICLES.streife;
   }
 
+  // Lackierung der Verfolger je Karte (z. B. Flughafen-Sicherheit): Varianten werden einmal angelegt
+  const LIVERIES = {
+    airport: { streife: { body: 0xf6f6f2, band: 0xf2c230, stripe: 0x1d3a6e }, transporter: { body: 0xf6f6f2, canvas: 0xf2c230, stripe: 0x1d3a6e } },
+  };
+  let livery = null;
+  const variants = new Map();
+  function dress(type) {
+    if (!livery) return type;
+    const id = Object.keys(VEHICLES).find(k => VEHICLES[k] === type), over = LIVERIES[livery]?.[id];
+    if (!over) return type;
+    const key = livery + ':' + id;
+    if (!variants.has(key)) { const t = Object.create(type); t.palette = { ...type.palette, ...over }; variants.set(key, t); }
+    return variants.get(key);
+  }
   function addCop(type, x, z, yaw, speed) {
+    type = dress(type);
     const v = createVehicle(type, x, z, yaw);
     v.vx = Math.sin(yaw) * speed; v.vz = Math.cos(yaw) * speed;
     v.isCop = true;
@@ -76,6 +91,7 @@ export function createPolice(scene, hooks) {
   }
 
   return {
+    setLivery(l) { livery = l ?? null; },
     get list() { return cops; },
     get alive() { return cops.filter(c => !c.v.dead).length; },
 

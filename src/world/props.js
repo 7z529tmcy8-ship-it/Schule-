@@ -59,6 +59,19 @@ const KINDS = {
       q.box(-0.5, 1.2, -0.1, 0.2, 0.15, 0.2, 0xff6fa0); q.box(0.3, 1.3, 0.15, 0.2, 0.15, 0.2, 0xffd21f); q.box(0.05, 1.15, -0.2, 0.2, 0.15, 0.2, 0xffffff);
     },
   },
+  // Skyport: Gepäckwagen, Flugzeugschlepper, Leitkegel
+  baggage: {
+    r: 0.8, colors: [0x5a6068, 0xf2b134],
+    draw: q => { q.box(0, 0.3, 0, 1.4, 0.15, 2.4, 0x5a6068); for (const [x, z] of [[0.6, 0.9], [-0.6, 0.9], [0.6, -0.9], [-0.6, -0.9]]) q.box(x, 0, z, 0.2, 0.35, 0.35, 0x1e1e24); q.box(0, 0.45, 0, 1.2, 0.9, 2.0, 0x8a6a4a); q.box(0, 1.35, 0, 1.3, 0.1, 2.1, 0xf2b134); },
+  },
+  tug: {
+    r: 1.0, heavy: true, colors: [0xf2b134, 0x2a2d31],
+    draw: q => { q.box(0, 0.3, 0, 1.8, 0.8, 3.0, 0xf2b134); q.box(0, 1.1, -0.6, 1.4, 0.8, 1.0, 0x2a3a48); for (const [x, z] of [[0.8, 1.0], [-0.8, 1.0], [0.8, -1.0], [-0.8, -1.0]]) q.box(x, 0, z, 0.3, 0.6, 0.6, 0x1e1e24); q.box(0, 1.9, -0.6, 0.3, 0.2, 0.3, 0xff8a1a); },
+  },
+  cone: {
+    r: 0.3, colors: [0xff6a1a, 0xffffff],
+    draw: q => { q.box(0, 0, 0, 0.5, 0.08, 0.5, 0xff6a1a); q.box(0, 0.08, 0, 0.32, 0.3, 0.32, 0xff6a1a); q.box(0, 0.38, 0, 0.24, 0.12, 0.24, 0xffffff); q.box(0, 0.5, 0, 0.16, 0.2, 0.16, 0xff6a1a); },
+  },
   // Mangrovenbucht: zerbrechliche Pflanzen (bremsen kaum, beschädigen das Auto nicht)
   mangrove: {
     r: 0.9, colors: [0x3f6a34, 0x6a5240],
