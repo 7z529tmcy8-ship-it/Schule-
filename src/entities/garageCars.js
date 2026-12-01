@@ -1557,6 +1557,78 @@ function aurelisModel() {
   return m;
 }
 
+// Aurelis Expedition GT: riesiges Luxus-Expeditionsmobil auf 6x6 (nach Foto, eigenständig – kein Nachbau).
+// Ein zusammenhängender Körper: kantige, hohe Lkw-Kabine vorn + großer Wohnaufbau dahinter. Titansilber mit
+// glanzschwarzem Carbon unten, großer Aurelis-Senkrechtgrill, aggressive LED-Front, Dachlichtleiste, riesige
+// Offroad-Reifen und hohe Bodenfreiheit, Panoramafenster, Dachterrasse mit Geländer, durchgehendes Heck-Leuchtband.
+function expeditiongtModel() {
+  const m = [], add = (...b) => m.push(b);
+  const W = 10, X = W / 2;
+  const CF = 14.5, CR = 6.5;                                   // Kabine (z-Bereich)
+  const BF = 6.5, BR = -20.5, BW = W + 0.6, BH = 10.2;         // Wohnaufbau
+  // ---- Leiterrahmen / hohe Bodenfreiheit
+  add(0, 2.0, -3, 6.6, 1.3, 36, 'carbon');
+  add(0, 1.2, 6.5, 6.6, 1.0, 0.0, 'carbon');
+  // ---- Fahrerkabine (kantig, hoch)
+  add(0, 2.9, (CF + CR) / 2, W, 7.0, CF - CR, 'skin');
+  add(0, 2.9, CF - 0.2, W - 0.2, 5.0, 0.5, 'skin');                                    // Frontmaske
+  { const len = Math.hypot(1.2, 1.3), ang = Math.atan2(1.3, 1.2);                      // geneigte Haubenkante oben
+    add(0, 9.6, CF - 0.7, W - 0.6, 0.4, len + 0.1, 'skin', ang); }
+  add(0, 7.0, CF - 0.95, W - 1.4, 2.3, 1.3, 'pane', -0.22);                            // Windschutzscheibe (geneigt)
+  for (const s of [-1, 1]) add(s * (X - 0.08), 6.6, (CF - 0.6 + CR + 1.2) / 2, 0.08, 2.3, CF - 0.6 - CR - 1.2, 'pane');   // Seitenfenster Kabine
+  // Aurelis-Senkrechtgrill + „AURELIS“-Balken + untere Maske
+  add(0, 3.0, CF + 0.04, 4.6, 3.6, 0.12, 'clad');
+  for (let k = -5; k <= 5; k++) add(k * 0.4, 3.2, CF + 0.1, 0.12, 3.2, 0.05, 'chrome');
+  add(0, 6.0, CF + 0.14, 4.2, 0.6, 0.05, 'badge');                                     // AURELIS-Balken
+  add(0, 6.8, CF + 0.1, 0.9, 0.7, 0.06, 'badge');                                      // Logo
+  // aggressive LED-Scheinwerfer (schmal oben, eckig unten) + Nebel
+  for (const s of [-1, 1]) {
+    add(s * 3.6, 5.6, CF + 0.02, 1.9, 0.4, 0.1, 'clad'); add(s * 3.6, 5.66, CF + 0.08, 1.7, 0.2, 0.06, 'drl');
+    add(s * 4.1, 3.4, CF + 0.02, 1.0, 1.4, 0.1, 'clad'); add(s * 4.1, 3.5, CF + 0.08, 0.76, 1.1, 0.06, 'light');
+    add(s * 2.2, 1.6, CF + 0.1, 0.7, 0.4, 0.06, 'drl');                                // Nebel
+    add(s * (X + 0.25), 6.4, CF - 2.2, 0.5, 2.6, 0.9, 'carbon');                       // großer Außenspiegel
+    add(s * (X + 0.5), 6.9, CF - 2.2, 0.5, 1.4, 0.7, 'skin');
+  }
+  add(0, 1.0, CF + 0.1, W + 0.4, 1.1, 0.7, 'carbon');                                  // Rammstoßstange/Skid
+  for (const s of [-1, 1]) add(s * 2.2, 0.4, CF + 0.5, 0.35, 1.9, 0.5, 'clad');        // Bügel
+  add(0, 10.0, CF - 1.6, W - 0.6, 0.6, 1.0, 'clad');                                   // Dachlichtleiste Halter
+  for (let k = -4; k <= 4; k++) add(k * 0.9, 10.4, CF - 1.6, 0.6, 0.3, 0.3, 'drl');
+  // ---- Wohnaufbau (groß, breiter/höher als Kabine)
+  add(0, 2.8, (BF + BR) / 2, BW, BH, BF - BR, 'skin');
+  add(0, 2.8 + BH, (BF + BR) / 2, BW - 0.4, 0.4, BF - BR, 'skin');                     // Dach
+  // Panorama-Seitenfenster (lange Bänder) + Carbon-Grafik
+  for (const s of [-1, 1]) {
+    for (const [z0, z1] of [[5.2, 1.4], [0.6, -3.4], [-4.2, -8.0]]) add(s * (BW / 2 + 0.02), 7.6, (z0 + z1) / 2, 0.06, 2.6, z0 - z1, 'pane');
+    add(s * (BW / 2 + 0.03), 3.0, -14, 0.08, 4.2, 12, 'carbon');                       // schräge schwarze Carbon-Grafik unten
+    add(s * (BW / 2 + 0.04), 5.4, -3, 0.06, 0.2, 18, 'chrome');                        // Zierleiste
+    add(s * (BW / 2 + 0.05), 8.2, -11.5, 0.05, 1.2, 2.4, 'badge');                     // AURELIS-Logo seitlich
+    // untere Staufächer (Carbon)
+    add(s * (BW / 2 + 0.02), 2.4, -3, 0.1, 1.6, 18, 'carbon');
+    for (let z = BR + 3; z < BF - 2; z += 3) add(s * (BW / 2 + 0.06), 2.4, z, 0.05, 1.4, 0.08, 'shut');
+  }
+  // Tür (Fahrerseite hinter der Kabine)
+  add(-(BW / 2 + 0.03), 4.4, 4.4, 0.08, 4.6, 1.6, 'pane');
+  add(-(BW / 2 + 0.05), 4.4, 3.5, 0.06, 4.6, 0.1, 'clad');
+  // Dachterrasse mit Geländer
+  for (const s of [-1, 1]) add(s * (BW / 2 - 0.3), 2.8 + BH + 0.4, (BF + BR) / 2, 0.12, 0.9, BF - BR - 1, 'clad');
+  add(0, 2.8 + BH + 1.2, BR + 1, BW - 0.6, 0.12, 0.12, 'clad'); add(0, 2.8 + BH + 1.2, BF - 1, BW - 0.6, 0.12, 0.12, 'clad');
+  add(0, 2.8 + BH + 0.5, BR + 1.4, BW - 1.2, 0.3, 3, 'carbon');                        // Solarpanel/Deck hinten
+  // ---- Heck: durchgehendes rotes Leuchtband, AURELIS, Leiter, Stoßstange
+  add(0, 6.8, BR - 0.04, BW - 1.2, 0.5, 0.12, 'clad');
+  add(0, 6.84, BR - 0.09, BW - 1.5, 0.32, 0.06, 'rear');
+  for (const s of [-1, 1]) add(s * (BW / 2 + 0.02), 5.0, BR + 0.6, 0.06, 4.2, 0.1, 'rear');   // senkrechte Eck-Leuchten
+  add(0, 8.0, BR - 0.05, 3.0, 0.7, 0.05, 'badge');                                     // AURELIS
+  add(0, 1.4, BR - 0.2, W + 0.2, 1.0, 0.7, 'carbon');                                  // Heckstoßstange
+  for (const s of [-1, 1]) add(s * 2.4, 0.6, BR - 0.5, 0.4, 1.9, 0.5, 'clad');
+  for (const s of [1]) { for (const xx of [3.2, 4.0]) add(s * xx, 3, BR - 0.3, 0.15, 7, 0.15, 'clad'); for (let r = 0; r < 7; r++) add(s * 3.6, 3.2 + r * 0.9, BR - 0.3, 0.9, 0.12, 0.14, 'clad'); }   // Leiter
+  // ---- Kotflügel / Radkästen über den großen Reifen (eckig)
+  for (const [z, w] of [[9.5, 6], [-11.2, 10.5]]) for (const s of [-1, 1]) {
+    add(s * (X + 0.3), 4.6, z, 1.0, 0.7, w, 'carbon');
+    for (const d of [-1, 1]) add(s * (X + 0.3), 4.0, z + d * (w / 2 - 1.2), 1.0, 1.4, 2.4, 'carbon', d * 0.55);
+  }
+  return m;
+}
+
 const wheels4 = (x, zf, zr = -zf, size = [1.4, 2.6, 2.6]) => ({ size, positions: [[-x, zf], [x, zf], [-x, zr], [x, zr]] });
 const two = (r = 0.9, d = 0.9) => ({ circles: [[0, d], [0, -d]], circleRadius: r });
 
@@ -2128,6 +2200,17 @@ export const GARAGE_CARS = {
       rear: 0xff2630, plate: 0xf0f0ea, rim: 0x3a3d42, tire: 0x17171a },
     model: aurelisModel(),
     wheels: { ...wheels4(3.2, 5.6, -5.5, [1.5, 3.0, 3.0]), spokes: 10, slick: true },
+  },
+
+  expeditiongt: {
+    name: 'Aurelis Expedition GT', tier: 'legendary', desc: 'Riesiges Luxus-Expeditionsmobil auf 6x6: unaufhaltsam im Gelände, extrem robust, rammt alles weg und bringt +25 % Münzen.',
+    vMax: 24, accel: 15, turnRate: 2.3, grip: 7.2, drag: 0.08, mass: 3.4, hp: 300, ramPower: 2.2, offroad: true, coinMul: 1.25,
+    circles: [[0, 3.4], [0, 1.6], [0, 0], [0, -1.8], [0, -3.6]], circleRadius: 1.4,
+    palette: { ...BASE_PAL, body: 0xc6cace, skin: 0xc6cace, carbon: 0x17191d, pane: 0x141820, glass: 0x141820, clad: 0x1b1d21,
+      grille: 0x0f1114, chrome: 0xdadfe6, badge: 0xe2e6ea, shut: 0x2a2c30, drl: 0xeaf4ff, light: 0xf4fbff, rear: 0xff2630,
+      plate: 0xf0f0ea, rim: 0x2e3136, tire: 0x17171a },
+    model: expeditiongtModel(),
+    wheels: { size: [2.6, 5.2, 5.2], spokes: 6, positions: [[-4.3, 9.5], [4.3, 9.5], [-4.3, -9.0], [4.3, -9.0], [-4.3, -13.4], [4.3, -13.4]] },
   },
 
   goldstunde: {
