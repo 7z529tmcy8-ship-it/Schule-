@@ -1729,6 +1729,95 @@ function aurelisv8Model() {
 // Lang, breit, kantig: lange flache Haube, breiter Chromgrill mit Querstreben, vier eckige Scheinwerfer, gerade
 // Linien, eckige Radläufe, Turbinen-Felgen, Chromstoßstangen und -zierleisten, volle rote Heck-Leuchte.
 // Zweifarbig: unten metallic-burgunderrot ('tone'), oben Champagner-Silber ('skin'), gerade Trennlinie an der Gürtellinie.
+// Aurelis Hydra X1: Reverse-Trike aus Superbike, ATV-Quad und Jetski.
+// Zwei große Vorderräder, ein breites Heckrad, Jetski-Bug, Lenker + Sattel,
+// breite Seiten-Schwimmer, hinten große Wasserjet-Einheit mit Leuchtring.
+function hydraModel() {
+  const m = [], add = (...b) => m.push(b);
+  // ---- Kiel / Unterboden (schwarz), durchgehend und tief
+  add(0, 0.25, 0.3, 4.0, 1.0, 23.0, 'clad');
+  add(0, 0.15, -1.0, 2.6, 0.5, 20.0, 'matt');                                   // Mittelgrat unten
+  // ---- Hauptrumpf (Silber), flach und breit
+  add(0, 1.0, -0.5, 4.4, 1.7, 19.0, 'skin');
+  add(0, 2.2, -1.0, 3.6, 0.9, 15.0, 'skin');                                    // Deckband
+  // blaue Signatur-Streifen über dem Rumpf
+  for (const s of [-1, 1]) add(s * 1.35, 2.55, -0.5, 0.9, 0.3, 13.5, 'accent');
+  add(0, 2.5, 3.5, 2.0, 0.3, 7.0, 'accent');                                    // blauer Mittelkeil vorn
+  // ---- Jetski-Bug: gestufte, nach vorn abfallende Spitze
+  add(0, 1.15, 10.4, 3.4, 1.5, 2.2, 'skin');
+  add(0, 0.95, 12.0, 2.4, 1.4, 1.8, 'skin');
+  add(0, 0.8, 13.4, 1.5, 1.2, 1.6, 'skin');
+  add(0, 0.65, 14.6, 0.8, 1.0, 1.4, 'clad');                                    // schwarze Bugspitze
+  add(0, 1.9, 11.2, 2.6, 0.5, 2.6, 'accent', -0.18);                           // blaue Bugschräge
+  add(0, 0.55, 9.8, 4.2, 0.7, 2.0, 'clad');                                     // schwarzer Frontsplitter
+  // ---- schmale LED-Scheinwerfer auf der schwarzen Bugfront
+  for (const s of [-1, 1]) add(s * 0.95, 1.45, 14.1, 1.4, 0.35, 0.18, 'light');
+  add(0, 1.45, 14.15, 0.5, 0.22, 0.16, 'glow');                                 // blauer Mittelpunkt
+  // ---- Front-Cowl / Armaturenverkleidung vor dem Lenker
+  add(0, 2.4, 6.6, 3.8, 1.5, 3.2, 'skin');
+  add(0, 2.5, 7.1, 2.2, 1.0, 2.8, 'accent');                                    // blaues Cowl-Zentrum
+  add(0, 3.2, 6.2, 2.0, 0.5, 1.2, 'matt');                                      // dunkles Instrumentenfeld
+  // ---- Lenker (schwarz): Riser, breite Stange, Griffe, Spiegelstummel
+  add(0, 3.0, 5.0, 1.0, 1.8, 1.0, 'clad');
+  add(0, 4.5, 5.2, 5.6, 0.45, 0.45, 'clad');
+  for (const s of [-1, 1]) {
+    add(s * 2.6, 4.45, 5.55, 0.9, 0.5, 0.6, 'matt');                           // Griff
+    add(s * 3.05, 4.5, 5.3, 0.4, 0.4, 0.4, 'clad');                            // Bar-Ende
+    add(s * 1.5, 4.0, 5.9, 0.5, 0.5, 0.6, 'matt');                             // Hebel
+  }
+  // ---- Sattel (schwarz) hinter dem Lenker
+  add(0, 2.9, -0.3, 3.2, 0.8, 5.4, 'clad');
+  add(0, 3.3, -2.6, 3.0, 1.0, 1.8, 'clad');                                     // Sitzhöcker
+  // ---- Schwingarme zu den Vorderrädern (Silber + Blau)
+  for (const s of [-1, 1]) {
+    add(s * 3.5, 1.5, 8.2, 3.2, 1.1, 2.6, 'skin');
+    add(s * 3.7, 1.45, 8.2, 2.9, 0.5, 1.1, 'accent');                          // blaue Armkante
+    add(s * 2.5, 2.3, 9.6, 1.8, 0.8, 4.0, 'skin', -0.14);                      // Frontflügel
+    add(s * 2.7, 2.25, 10.1, 1.1, 0.4, 3.2, 'accent', -0.14);                  // blauer Flügelstreifen
+  }
+  // ---- Vordere Kotflügel über den großen Rädern (schwarz), mit Steg zum Körper
+  for (const s of [-1, 1]) {
+    const x = s * 5.0;
+    add(x, 4.8, 8.5, 2.3, 0.7, 4.0, 'clad');                                    // Abdeckung oben
+    add(x, 3.6, 10.5, 2.3, 1.6, 0.6, 'clad', -0.45);                           // vordere Schürze
+    add(x, 3.6, 6.5, 2.3, 1.6, 0.6, 'clad', 0.45);                            // hintere Schürze
+    add(x - s * 1.6, 4.4, 8.5, 1.4, 0.6, 2.6, 'skin');                         // Steg zum Schwingarm
+    add(x + s * 0.15, 4.3, 8.5, 0.5, 0.5, 3.8, 'accent');                      // blaue Zierleiste
+  }
+  // ---- breite Seiten-Schwimmerpaneele (Silber mit Blau und schwarzer Unterkante)
+  for (const s of [-1, 1]) {
+    add(s * 2.7, 0.7, -1.5, 1.5, 1.3, 12.5, 'skin');
+    add(s * 3.0, 0.55, -1.5, 1.0, 0.6, 11.5, 'accent');                        // blauer Streifen
+    add(s * 2.7, 0.2, -1.5, 1.6, 0.4, 12.5, 'clad');                           // schwarze Unterkante
+    add(s * 3.1, 1.2, 4.8, 0.8, 0.9, 2.0, 'skin', -0.2);                       // vorderer Schwimmerzipfel
+    add(s * 3.0, 0.9, -7.6, 1.2, 1.1, 2.4, 'clad', 0.2);                       // hinterer Schwimmerabschluss
+    add(s * 3.1, 1.3, -7.8, 0.6, 0.5, 1.6, 'glow', 0.2);                       // blauer Jet-Schlitz seitlich
+  }
+  // ---- flacher, durchgehender Heckaufbau über dem freiliegenden Heckrad (Rad unten frei)
+  add(0, 3.7, -4.0, 3.2, 1.3, 2.4, 'skin');                                      // vom Sattel
+  add(0, 3.8, -4.0, 1.6, 0.8, 2.4, 'accent');
+  add(0, 4.8, -7.3, 3.8, 0.8, 5.0, 'skin');                                      // Hugger-Dach über dem Rad
+  add(0, 4.85, -7.3, 1.8, 0.5, 5.0, 'accent');                                   // blaues Band
+  add(0, 4.1, -5.6, 3.2, 1.4, 1.6, 'skin');                                      // Brücke Sattel→Hugger (keine Lücke)
+  for (const s of [-1, 1]) add(s * 1.85, 4.0, -7.3, 0.4, 1.4, 4.6, 'clad');     // schmale Schürze, Rad sichtbar
+  add(0, 4.2, -4.9, 2.2, 0.4, 0.5, 'rear');                                      // Bremslicht
+  // ---- Wasserjet-Düse hinter dem Heckrad: Glühring zeigt nach HINTEN (Rückfläche)
+  const NY = 2.7;
+  add(0, NY, -10.1, 2.6, 2.6, 1.3, 'clad');                                      // kurzer Düsenhals am Rad
+  add(0, NY, -10.8, 3.3, 3.3, 0.9, 'matt');                                      // Düsenkörper (dunkel)
+  for (const s of [-1, 1]) for (const d of [-1, 1]) add(s * 1.75, NY + d * 1.75, -10.8, 1.0, 1.0, 0.9, 'clad');  // achteckige Ecken
+  const NZ = -11.4;                                                              // Rückfläche = ganz hinten
+  add(0, NY + 1.45, NZ, 2.5, 0.7, 0.3, 'glow');                                  // Leuchtring oben
+  add(0, NY - 1.45, NZ, 2.5, 0.7, 0.3, 'glow');                                  // Leuchtring unten
+  for (const s of [-1, 1]) {
+    add(s * 1.45, NY, NZ, 0.7, 2.5, 0.3, 'glow');                                // Leuchtring Seiten
+    add(s * 1.0, NY + 1.0, NZ, 1.0, 1.0, 0.3, 'glow');                           // obere Ecke
+    add(s * 1.0, NY - 1.0, NZ, 1.0, 1.0, 0.3, 'glow');                           // untere Ecke
+  }
+  add(0, NY, NZ, 1.5, 1.5, 0.3, 'glow');                                         // heller Jet-Kern
+  return m;
+}
+
 function varenneModel() {
   const m = [], add = (...b) => m.push(b);
   const W = 8.0, X = W / 2, ZF = 12.0, ZR = -9.4, FA = 6.8, RA = -6.1;
@@ -2395,6 +2484,16 @@ export const GARAGE_CARS = {
       plate: 0xf0f0ea, rim: 0xc6ccd2, tire: 0x17171a },
     model: varenneModel(),
     wheels: { ...wheels4(3.1, 6.8, -6.1, [1.5, 3.1, 3.1]), spokes: 12, slick: false },
+  },
+
+  hydra: {
+    name: 'Aurelis Hydra X1', tier: 'legendary', desc: 'Jet-Trike aus Superbike, Quad und Jetski: zwei Vorderräder, ein breites Heckrad mit leuchtendem Wasserjet. Sehr schnell und wendig, geländegängig – Gras, Sand und Schnee bremsen ihn nicht.',
+    vMax: 28.5, accel: 24, turnRate: 3.7, grip: 5.2, drag: 0.08, mass: 1.1, hp: 150, offroad: true, ...two(0.95, 1.3),
+    palette: { ...BASE_PAL, body: 0xd0d4da, skin: 0xd0d4da, accent: 0x1657c8, clad: 0x15161a, matt: 0x2a2d33,
+      light: 0xdff2ff, glow: 0x33a0ff, rear: 0xff2630, plate: 0xf0f0ea, rim: 0x9aa0aa, tire: 0x161619 },
+    model: hydraModel(),
+    wheels: { size: [1.5, 2.7, 2.7], spokes: 8, slick: false,
+      positions: [[-5.0, 8.5, 1, 1], [5.0, 8.5, 1, 1], [0, -7.5, 1.05, 0]] },
   },
 
   goldstunde: {
