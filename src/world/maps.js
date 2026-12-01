@@ -20,3 +20,15 @@ export const MAPS = [
 ];
 
 export const mapById = id => MAPS.find(m => m.id === id) ?? MAPS[0];
+
+// Wochen-Karte: Die Weltreise ist immer spielbar, dazu jede Woche (Wechsel montags 0 Uhr Ortszeit) genau eine weitere Karte.
+// Reihenfolge fest, damit alle Spieler dieselbe Karte haben. In der Woche ab 30.11.2026 ist es die Wüste.
+export const ALWAYS_MAP = 'world';
+const ROTATION = ['desert', 'skyport', 'costa', 'jungle', 'terra', 'ice', 'rione', 'canyon', 'bucht', 'savanna', 'list', 'prairie', 'insel'];
+const DAY = 86400000;
+const weekNo = now => Math.floor((Math.floor((now - new Date(now).getTimezoneOffset() * 60000) / DAY) + 3) / 7);
+const START_WEEK = weekNo(new Date(2026, 10, 30, 12).getTime());
+export const weeklyMapId = (now = Date.now()) => ROTATION[(((weekNo(now) - START_WEEK) % ROTATION.length) + ROTATION.length) % ROTATION.length];
+export const nextWeeklyMapId = (now = Date.now()) => weeklyMapId(now + 7 * DAY);
+// Offen: Weltreise, die Wochen-Karte – und für den Entwickler-Account alle Karten
+export const mapOpen = (id, dev = false, now = Date.now()) => dev || id === ALWAYS_MAP || id === weeklyMapId(now);

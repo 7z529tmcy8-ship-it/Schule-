@@ -256,6 +256,32 @@ const KINDS = {
       for (let k = 0; k < 4; k++) q.box(0.05, 0.9 + k * 0.18, 0.05 + (k % 2) * 0.12, 0.3, 0.12, 0.12, k % 2 ? 0xf2c230 : 0xe8402a);   // Hummerschere-Blüte
     },
   },
+  // Wüste: Agave (blaugrüne Rosette), trockener Dornbusch, Kamel (Farbe je Tier)
+  agave: {
+    r: 0.6, colors: [0x6f9a8a, 0x8ab0a0],
+    draw: q => {
+      q.box(0, 0, 0, 0.5, 0.4, 0.5, 0x6f9a8a);
+      for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) q.box(x * 0.4, 0.15, z * 0.4, x ? 0.7 : 0.22, 0.55, z ? 0.7 : 0.22, 0x7ea898);
+      for (const [x, z] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) q.box(x * 0.3, 0.2, z * 0.3, 0.2, 0.7, 0.2, 0x8ab0a0);
+      q.box(0, 0.4, 0, 0.12, 1.3, 0.12, 0x8a7a4a); q.box(0, 1.6, 0, 0.3, 0.2, 0.3, 0xe8c040);     // Blütenstängel
+    },
+  },
+  dryshrub: {
+    r: 0.6, colors: [0x9a8a5a, 0x7a6a44],
+    draw: q => { q.box(0, 0, 0, 1.2, 0.6, 1.0, 0x8a7a4e); q.box(0.2, 0.5, -0.1, 0.8, 0.35, 0.7, 0x9a8a5a); q.box(-0.4, 0.4, 0.3, 0.3, 0.3, 0.3, 0x6f8a4a); },
+  },
+  camel: {
+    r: 1.0, colors: [0xc89a62, 0x8a6a44],
+    draw: q => {
+      for (const [x, z] of [[0.28, 0.6], [-0.28, 0.6], [0.28, -0.6], [-0.28, -0.6]]) q.box(x, 0, z, 0.18, 1.2, 0.18, 0xc89a62);
+      q.box(0, 1.15, 0, 0.7, 0.6, 1.6, 0xc89a62);                                   // Körper
+      q.box(0, 1.75, -0.05, 0.5, 0.45, 0.6, 0xd0a46c);                              // Höcker
+      q.box(0, 1.45, 0.95, 0.3, 0.9, 0.3, 0xc89a62);                                // Hals
+      q.box(0, 2.25, 1.1, 0.32, 0.3, 0.55, 0xc89a62); q.box(0, 2.3, 1.38, 0.2, 0.15, 0.06, 0x3a2a1a);   // Kopf
+      q.box(0, 1.5, 0, 0.74, 0.12, 0.8, 0xb8302a); q.box(0, 1.35, 0, 0.76, 0.1, 0.5, 0xf2c230);   // Satteldecke
+      q.box(0, 0.9, -0.85, 0.08, 0.5, 0.08, 0x8a6a44);
+    },
+  },
   snowman: {
     r: 0.6, colors: [0xffffff, 0xff8a1a],
     draw: q => {

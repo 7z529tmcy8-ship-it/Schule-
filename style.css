@@ -894,3 +894,13 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 /* Cyber Week: Farbrausch-Kachel zeigt die Farben als Kleckse */
 .paint-row { display: grid; grid-template-columns: repeat(3, 26px); gap: 6px; }
 .paint-row i { width: 26px; height: 26px; border-radius: 8px; border: 3px solid var(--ink); }
+
+/* Wochen-Karte: gesperrte Karten grau mit Schloss, Hinweis zur nächsten Karte */
+.map-card .map-swatch { position: relative; display: grid; place-items: center; }
+.map-card .map-swatch .ic { width: 26px; height: 26px; }
+.map-card.locked { opacity: .55; filter: grayscale(.85); }
+.map-card.shake { animation: map-shake .35s; }
+.map-tag { position: absolute; left: 6px; top: 6px; font-style: normal; font-size: 11px; font-weight: 900; letter-spacing: .5px; text-transform: uppercase;
+  background: var(--accent); color: #fff; border: 2px solid var(--ink); border-radius: 8px; padding: 1px 7px; }
+.map-week { grid-column: 1 / -1; margin: 2px 4px; font-size: 13px; font-weight: 700; color: var(--ink); opacity: .75; text-align: center; }
+@keyframes map-shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }

@@ -322,6 +322,17 @@ function buildGround(c) {
       q.box(x, 0, z, 0.8, 0.45, 0.8, 0x6a5040); q.box(x, 0.45, z, 0.6, 0.02, 0.6, 0xb89a70);
     } else if (d.kind === 'egret') {               // Kuhreiher bei der Herde
       q.box(x, 0, z, 0.08, 0.35, 0.08, 0xd8b040); q.box(x, 0.35, z, 0.25, 0.3, 0.45, 0xf8f6f0); q.box(x, 0.6, z + 0.22, 0.14, 0.16, 0.16, 0xf8f6f0); q.box(x, 0.62, z + 0.36, 0.06, 0.06, 0.18, 0xe8b23a);
+    } else if (d.kind === 'skull') {               // ausgebleichter Rinderschädel im Sand
+      q.box(x, 0, z, 0.5, 0.3, 0.6, 0xf2ecdc); q.box(x, 0.05, z + 0.4, 0.3, 0.2, 0.3, 0xe8e0cc);
+      for (const s of [-1, 1]) q.box(x + s * 0.45, 0.2, z - 0.1, 0.45, 0.1, 0.1, 0xe8e0cc);
+      q.box(x - 0.12, 0.31, z + 0.05, 0.1, 0.02, 0.1, 0x3a3028); q.box(x + 0.12, 0.31, z + 0.05, 0.1, 0.02, 0.1, 0x3a3028);
+    } else if (d.kind === 'saltcrack') {           // Salzkruste: graue Risse im Sechseck-Muster
+      const o = d.c * 1.2;
+      q.quad(x - 1.6, z - 0.04 + o * 0.3, x + 0.2, z + 0.04 + o * 0.3, 0.012, 0xb8b0a0);
+      q.quad(x + 0.15, z - 1.2 + o * 0.3, x + 0.23, z + 0.04 + o * 0.3, 0.012, 0xb8b0a0);
+      q.quad(x + 0.2, z + 0.0 + o * 0.3, x + 1.5, z + 0.08 + o * 0.3, 0.012, 0xc8c0b0);
+    } else if (d.kind === 'dunegrass') {           // Dünengras: helle, trockene Halme
+      for (let n = 0; n < 4; n++) q.box(x + (n - 1.5) * 0.22, 0, z + ((n * 37 + d.c * 90) % 5) * 0.1 - 0.2, 0.08, 0.45 + (n % 2) * 0.25, 0.08, n % 2 ? 0xc8b46a : 0xb4a058);
     } else if (d.kind === 'snowedge') {
       if (d.c) q.quad(x - 0.3, z - 2, x + 0.3, z + 2, 0.035, 0xffffff);
       else q.quad(x - 2, z - 0.3, x + 2, z + 0.3, 0.035, 0xffffff);

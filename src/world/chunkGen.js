@@ -191,12 +191,11 @@ function canyonRaw(seed, gx, gz, map) {
     if (Math.abs(gx - st.x) < 12 && Math.abs(gz - st.z) < 12) return false;
     return Math.abs(fbm(seed ^ 0x5ca1, gx / 60, gz / 60, 2) - 0.5) < 0.05;
   }
-  if (info.b !== BIOME.DESERT) return false;
-  const st = startTile(seed);
-  if (Math.abs(gx - st.x) < 12 && Math.abs(gz - st.z) < 12) return false;
-  if (fbm(seed ^ 0x77ab, gx / 110, gz / 110, 2) < 0.5) return false;        // nur in manchen Gegenden
-  return Math.abs(fbm(seed ^ 0x5ca1, gx / 75, gz / 75, 2) - 0.5) < 0.03;
+  return false;                                                               // Wüste: keine Schluchten mehr (dort trockene Flussbetten)
 }
+// Wüste: trockenes Flussbett (Wadi) – flach und befahrbar, dort wo früher Schluchten lagen
+const wadiAt = (seed, gx, gz) => fbm(seed ^ 0x77ab, gx / 110, gz / 110, 2) >= 0.5 && Math.abs(fbm(seed ^ 0x5ca1, gx / 75, gz / 75, 2) - 0.5) < 0.035;
+const hamadaAt = (seed, gx, gz) => fbm(seed ^ 0x4a3a, gx / 90, gz / 90, 2) > 0.6;                  // Steinwüste
 // Liegt die Kachel auf einer Piste? 'v' = Nord-Süd, 'h' = Ost-West
 function roadDir(seed, gx, gz) {
   const fx = Math.floor(gx / CHUNK), fz = Math.floor(gz / CHUNK);
@@ -287,7 +286,7 @@ export function generateChunk(seed, cx, cz, map = null) {
   //    können hereinschwingen, deshalb werden die Familien cx−1 … cx+1 bzw. cz−1 … cz+1 geprüft.
   const vLines = [], hLines = [];        // Mittellinien für Grafik und Münzen: [Familie, Werte je Zeile/Spalte]
   const bridgeW = new Uint8Array(N);                 // Inselwelt: Straße über Fluss/See (Steinbrücke)
-  const bigIce = new Uint8Array(N);
+  const bigIce = new Uint8Array(N), saltPan = new Uint8Array(N);
   if (isl) {
     // Straßennetz der Insel: Ring, Speichen, Küstenabzweige (nur Straßen in der Nähe prüfen)
     const I = island(seed), x0 = ox, x1 = ox + CHUNK, z0 = oz, z1 = oz + CHUNK;
@@ -425,7 +424,8 @@ export function generateChunk(seed, cx, cz, map = null) {
       if (lake > 0.67) tiles[k] = T.WATER;
       else if (lake > 0.62) tiles[k] = T.SAND;
     } else if (b === BIOME.DESERT) {
-      if (fbm(seed ^ 0x7777, gx / 9, gz / 9, 2) > 0.76) tiles[k] = T.WATER;    // Oase
+      if (fbm(seed ^ 0x5a17, gx / 50, gz / 50, 2) > 0.72 && tileMix[k] < 0.3) { tiles[k] = T.PLAZA; saltPan[k] = 1; }   // Salzsee: hart und schnell
+      else if (fbm(seed ^ 0x7777, gx / 9, gz / 9, 2) > 0.76) tiles[k] = T.WATER;    // Oase
     } else if (b === BIOME.ICE) {
       // große zugefrorene Seen: spiegelglatt, ohne Eislöcher – ideal zum Driften
       if (fbm(seed ^ 0x1ce1, gx / 24, gz / 24, 3) > 0.6) { tiles[k] = T.ICE; bigIce[k] = 1; continue; }
@@ -607,9 +607,29 @@ export function generateChunk(seed, cx, cz, map = null) {
       else if ((t === T.SAND || t === T.WALK) && free && rand() < 0.06) addProp('tallgrass', x + jx(), z + jx(), rand() * 6);
       if (t === T.SAND && rand() < 0.3) decor.push({ kind: 'pebbles', x: x + jx(), z: z + jx(), c: rand() });
     } else if (b === BIOME.DESERT) {
+      const gx = ox + i, gz = oz + j, wadi = wadiAt(seed, gx, gz), ham = hamadaAt(seed, gx, gz);
       if (side && rand() < 0.1) addProp('barrel', x - side[0] * 1.1, z - side[1] * 1.1);
-      else if (t === T.SAND && free && rand() < 0.07) addProp('cactusS', x + jx(), z + jx());
-      if ((t === T.SAND || t === T.WALK) && rand() < 0.35) decor.push({ kind: 'ripple', x: x + jx(), z: z + jx(), c: rand() });
+      else if (t === T.SAND && free) {
+        const r = rand();
+        if (r < (wadi ? 0.14 : 0.035)) addProp('dryshrub', x + jx(), z + jx(), rand() * 6);
+        else if (r < 0.07 + (wadi ? 0.1 : 0)) addProp('cactusS', x + jx(), z + jx());
+        else if (r < 0.095 + (wadi ? 0.1 : 0)) addProp('agave', x + jx(), z + jx(), rand() * 6);
+        else if (r < 0.096 + (wadi ? 0.1 : 0) && !nearWater(i, j)) {             // kleine Kamel-Karawane
+          for (let n = 0; n < 3; n++) addProp('camel', x + n * 2.6, z + (rand() - 0.5) * 1.2, Math.PI / 2 + (rand() - 0.5) * 0.4);
+        }
+        if (rand() < 0.004) decor.push({ kind: 'skull', x: x + jx(), z: z + jx(), c: rand() });
+        if (rand() < 0.0006 && solidAt[k] < 0) {                                  // verlassenes Wrack im Sand
+          const rot = rand() < 0.5 ? 1 : 0;
+          solidAt[k] = solids.length; solids.push({ minX: rot ? x - 3.6 : x - 1.4, maxX: rot ? x + 3.6 : x + 1.4, minZ: rot ? z - 1.4 : z - 3.6, maxZ: rot ? z + 1.4 : z + 3.6, kind: 'wreck' });
+          trees.push({ x, z, kind: 'rusttruck', size: rand(), rot });
+        }
+      }
+      if (t === T.SAND && (wadi || ham) && rand() < 0.45) decor.push({ kind: 'pebbles', x: x + jx(), z: z + jx(), c: rand() });
+      else if ((t === T.SAND || t === T.WALK) && !ham && rand() < 0.3) decor.push({ kind: 'ripple', x: x + jx(), z: z + jx(), c: rand() });
+      if (t === T.SAND && !ham && rand() < 0.12) decor.push({ kind: 'dunegrass', x: x + jx(), z: z + jx(), c: rand() });
+      if (saltPan[k] && rand() < 0.5) decor.push({ kind: 'saltcrack', x: x + jx() * 0.6, z: z + jx() * 0.6, c: rand() });
+      if (t === T.SAND && nearWater(i, j) && rand() < 0.5) decor.push({ kind: 'reeds', x: x + jx() * 0.6, z: z + jx() * 0.6, c: rand() });
+      if (t === T.WATER && rand() < 0.25) decor.push({ kind: 'lily', x: x + jx(), z: z + jx(), c: rand() });
       if (t === T.ROAD && rand() < 0.12) decor.push({ kind: 'sanddrift', x: x + jx() * 0.8, z: z + jx() * 0.8, c: rand() });
     } else if (b === BIOME.COSTA) {
       if (prom[k] && free && (ox + i) % 3 === 0 && rand() < 0.7) {                // Promenade: Palmen und Laternen
@@ -666,6 +686,41 @@ export function generateChunk(seed, cx, cz, map = null) {
     if ((alley || shore) && rand() < 0.6) { addCoin((ox + i + 0.5) * TILE, (oz + j + 0.5) * TILE); risky++; }
   }
 
+  // 7. Wüste fein: jede Kachel in vier Viertel – Dünen mit Licht- und Schattenkamm, Steinwüste, trockene Flussbetten,
+  //    Salzseen, grüner Ring um die Oasen, Pisten mit vom Wind verwehten Rändern
+  let sub = null;
+  if (tileBiome.includes(BIOME.DESERT)) {
+    sub = new Uint32Array(N * 4);
+    const lerpC = (a, b, t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return ((((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * t) << 16 | (((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * t) << 8 | ((a & 255) + ((b & 255) - (a & 255)) * t)) >>> 0; };
+    const dimC = (c, f) => ((Math.min(255, ((c >> 16) & 255) * f) << 16) | (Math.min(255, ((c >> 8) & 255) * f) << 8) | Math.min(255, (c & 255) * f)) >>> 0;
+    for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
+      const k = at(i, j), t = tiles[k];
+      if (tileBiome[k] !== BIOME.DESERT || tileMix[k] > 0.3 || bridge[k] || (t !== T.SAND && t !== T.ROAD && t !== T.WALK && t !== T.PLAZA)) continue;
+      const green = t === T.SAND && nearWater(i, j);
+      for (let n = 0; n < 4; n++) {
+        const u = i + 0.25 + (n & 1) * 0.5, v = j + 0.25 + (n >> 1) * 0.5, sx = ox + u, sz = oz + v;
+        const jit = (hash(seed ^ 0x5b, Math.floor(sx * 2), Math.floor(sz * 2)) & 255) / 255;
+        const clump = fbm(seed ^ 0x5c1, sx / 5, sz / 5, 2);
+        let dRoad = 9;
+        for (const [, cs] of vLines) dRoad = Math.min(dRoad, Math.abs(sx - cs[j]));
+        for (const [, cs] of hLines) dRoad = Math.min(dRoad, Math.abs(sz - cs[i]));
+        let col;
+        if (saltPan[k]) col = lerpC(0xf6f3ea, 0xe4dccb, clump);
+        else if (t === T.ROAD || t === T.WALK || dRoad < 1.05) {
+          col = lerpC(0xc4945c, 0xb88a54, clump);
+          if (dRoad > 0.7) col = lerpC(col, 0xe8c991, (dRoad - 0.7) / 0.6);                   // verwehter Rand
+        } else if (green) col = lerpC(0x8fb34e, 0xa6c260, clump);
+        else if (hamadaAt(seed, sx, sz)) col = lerpC(0xc49a6a, 0xa8784e, clump);
+        else if (wadiAt(seed, sx, sz)) col = lerpC(0xd8b685, 0xc29c6c, clump);
+        else {
+          const ridge = 0.5 + 0.5 * Math.sin(sx * 0.42 + sz * 0.16 + fbm(seed ^ 0xd0e, sx / 20, sz / 20, 2) * 7);
+          col = ridge > 0.85 ? 0xf8e6b8 : ridge < 0.18 ? 0xd4aa6e : lerpC(0xe4c086, 0xf2d8a2, ridge);
+        }
+        sub[k * 4 + n] = dimC(col, 0.95 + jit * 0.1) || 0x010101;
+      }
+    }
+  }
+
   return { cx, cz, biome: centerBiome, tiles, tileBiome, tileBiome2, tileMix, solidAt, solids, buildings, trees, props, decor, coins, vLines, hLines,
-    bridge, canyonWalls, boosts, bridgeW, stations, gravel, pool };
+    bridge, canyonWalls, boosts, bridgeW, stations, gravel, pool, sub };
 }

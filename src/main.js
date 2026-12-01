@@ -28,7 +28,7 @@ import { createWeather } from './fx/weather.js';
 import { createTumbleweeds } from './fx/tumbleweeds.js';
 import { createIceFx } from './fx/iceFx.js';
 import { ATMOSPHERE } from './world/tiles.js';
-import { MAPS, mapById } from './world/maps.js';
+import { MAPS, mapById, mapOpen, weeklyMapId, nextWeeklyMapId } from './world/maps.js';
 import { createMinimap } from './ui/minimap.js';
 import { LANDMARKS, STREET_NAMES, streetAt } from './world/hannover.js';
 import { loadSave, writeSave } from './meta/save.js';
@@ -102,6 +102,7 @@ const courier = createCourier(view.scene);
 const iceFx = createIceFx(view.scene);
 const save = loadSave();
 ensureGarage(save);
+if (!mapOpen(save.map, isDev(save))) save.map = 'world';          // Karte der letzten Woche ist zu → zurück zur Weltreise
 writeSave(save);
 type = tunedType(save.selected, save);
 sfx.setEnabled(save.settings.sound);
@@ -773,19 +774,26 @@ const swatchCss = m => m.colors.length > 1
   : m.colors[0];
 
 function renderMaps() {
-  $('mapList').innerHTML = MAPS.map(m => {
-    const best = save.mapBest[m.id];
-    return `<button class="map-card${m.id === save.map ? ' cur' : ''}${m.kind !== 'single' ? ' wide' : ''}" data-map="${m.id}">
-      <span class="map-swatch" style="background:${swatchCss(m)}"></span>
+  const dev = isDev(save), week = weeklyMapId(), next = mapById(nextWeeklyMapId());
+  const ms = msToNextWeek(), d = Math.floor(ms / 86400000), h = Math.floor(ms / 3600000) % 24;
+  const card = m => {
+    const best = save.mapBest[m.id], open = mapOpen(m.id, dev), tag = m.id === 'world' ? 'Immer' : m.id === week ? 'Diese Woche' : '';
+    return `<button class="map-card${m.id === save.map ? ' cur' : ''}${open ? '' : ' locked'}${m.kind !== 'single' || tag ? ' wide' : ''}" data-map="${m.id}"${open ? '' : ' aria-disabled="true"'}>
+      <span class="map-swatch" style="background:${swatchCss(m)}">${tag ? `<em class="map-tag">${tag}</em>` : ''}${open ? '' : icon('lock')}</span>
       <b>${m.name}</b><small>${m.desc}</small>
       ${best ? `<span class="best">${icon('trophy')} ${fmt(best)}</span>` : ''}
     </button>`;
-  }).join('');
+  };
+  const first = [mapById('world'), mapById(week)], rest = MAPS.filter(m => !first.includes(m));
+  $('mapList').innerHTML = first.map(card).join('') +
+    `<p class="map-week">Neue Wochen-Karte in ${d > 0 ? `${d} T ${h} Std` : `${h} Std`} · nächste: <b>${next.name}</b>${dev ? ' · Entwickler: alle offen' : ''}</p>` +
+    rest.map(card).join('');
 }
 $('mapList').addEventListener('click', e => {
   const b = e.target.closest('[data-map]');
   if (!b) return;
   sfx.click();
+  if (!mapOpen(b.dataset.map, isDev(save))) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }   // gesperrt: kurz wackeln
   if (b.dataset.map !== save.map) {
     save.map = b.dataset.map;
     writeSave(save);
@@ -1200,6 +1208,7 @@ $('accForm').addEventListener('submit', e => {
 $('btnLogout').addEventListener('click', () => {
   sfx.click();
   accountLogout(save);
+  if (!mapOpen(save.map, false)) { save.map = 'world'; newRun(); previewId = null; }   // gesperrte Karte → Weltreise
   writeSave(save);
   if (previewId !== save.selected) previewCar(save.selected);
   renderAccount(); renderAccountChip();
