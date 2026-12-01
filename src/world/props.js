@@ -204,6 +204,39 @@ const KINDS = {
     r: 0.5, colors: [0x4f9d4a, 0x5aad54],
     draw: q => { q.box(0, 0, 0, 0.5, 1.4, 0.5, 0x4f9d4a); q.box(0.35, 0.6, 0, 0.3, 0.6, 0.3, 0x5aad54); },
   },
+  // Terra Roxa: weißes Zebu-Rind (Buckel, Hängeohren), Farbe pro Tier (tint); Termitenhügel; Holzstapel; Bananenstaude
+  cow: {
+    r: 1.0, colors: [0xf4f1ea, 0x2a2420],
+    draw: q => {
+      for (const [x, z] of [[0.3, 0.7], [-0.3, 0.7], [0.3, -0.7], [-0.3, -0.7]]) q.box(x, 0, z, 0.2, 0.65, 0.2, 0xffffff);
+      for (const [x, z] of [[0.3, 0.7], [-0.3, 0.7], [0.3, -0.7], [-0.3, -0.7]]) q.box(x, 0, z, 0.22, 0.12, 0.22, 0x2a2420);   // Hufe
+      q.box(0, 0.6, 0, 0.8, 0.75, 1.9, 0xffffff);                                    // Körper
+      q.box(0, 1.3, 0.55, 0.45, 0.35, 0.5, 0xffffff);                                // Buckel
+      q.box(0, 0.45, 0.35, 0.3, 0.35, 0.6, 0xffffff);                                // Wamme
+      q.box(0, 0.95, 1.15, 0.42, 0.5, 0.55, 0xffffff);                               // Kopf
+      q.box(0, 0.95, 1.43, 0.3, 0.22, 0.04, 0x3a302a);                               // Maul
+      for (const x of [-0.29, 0.29]) { q.box(x, 0.95, 1.05, 0.14, 0.32, 0.12, 0xffffff); q.box(x * 0.6, 1.45, 1.1, 0.08, 0.14, 0.08, 0x3a302a); }   // Hängeohren, Hörner
+      q.box(0, 0.6, -1.0, 0.08, 0.6, 0.08, 0x2a2420);                                // Schwanz
+    },
+  },
+  cupim: {
+    r: 0.7, colors: [0xb0603a, 0x8a4a2e],
+    draw: q => { q.box(0, 0, 0, 1.3, 0.7, 1.1, 0xa85a36); q.box(0.1, 0.7, 0, 0.9, 0.6, 0.8, 0xb0603a); q.box(-0.05, 1.3, 0.05, 0.5, 0.4, 0.5, 0xa85a36); },
+  },
+  logs: {
+    r: 1.1, colors: [0x8a6a44, 0xc9a46a],
+    draw: q => {
+      for (const [x, y] of [[-0.4, 0], [0.4, 0], [0, 0.5]]) { q.box(x, y, 0, 0.5, 0.5, 3.4, 0x7a5a3a); q.box(x, y + 0.08, 1.71, 0.36, 0.36, 0.02, 0xc9a46a); q.box(x, y + 0.08, -1.71, 0.36, 0.36, 0.02, 0xc9a46a); }
+    },
+  },
+  banana: {
+    r: 0.6, colors: [0x6ab84a, 0x4a8a34],
+    draw: q => {
+      q.box(0, 0, 0, 0.3, 1.8, 0.3, 0x7a8a4a);
+      for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { q.box(x * 0.6, 1.7, z * 0.6, x ? 1.2 : 0.5, 0.12, z ? 1.2 : 0.5, 0x6ab84a); q.box(x * 1.2, 1.45, z * 1.2, x ? 0.6 : 0.45, 0.12, z ? 0.6 : 0.45, 0x5aa840); }
+      q.box(0.25, 1.1, 0, 0.3, 0.45, 0.3, 0xc8c43a);                                 // Bananenbüschel
+    },
+  },
   snowman: {
     r: 0.6, colors: [0xffffff, 0xff8a1a],
     draw: q => {

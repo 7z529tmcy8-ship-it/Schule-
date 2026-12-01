@@ -21,9 +21,9 @@ export const T = {
 // Themenwelten (als Zahl pro Kachel gespeichert)
 // CITY und FOREST gibt es nur auf der Stadtkarte (Hannover-List)
 // COSTA, GOLF und VINE gibt es nur auf der Küstenkarte (Costa Bonita)
-export const BIOME = { SAVANNA: 0, JUNGLE: 1, DESERT: 2, ICE: 3, PRAIRIE: 4, CITY: 5, FOREST: 6, CANYON: 7, COSTA: 8, GOLF: 9, VINE: 10, RIONE: 11, GULF: 12, SWAMP: 13, AIRPORT: 14 };
-export const BIOME_KEY = ['savanna', 'jungle', 'desert', 'ice', 'prairie', 'city', 'forest', 'canyon', 'costa', 'golf', 'vine', 'rione', 'gulf', 'swamp', 'airport'];
-export const BIOME_NAME = ['Savanne', 'Dschungel', 'Wüste', 'Eiswelt', 'Prärie', 'Stadt', 'Stadtwald', 'Canyonland', 'Mittelmeer', 'Golfplatz', 'Weinberg', 'Rione Notte', 'Mangrovenbucht', 'Sumpf', 'Skyport'];
+export const BIOME = { SAVANNA: 0, JUNGLE: 1, DESERT: 2, ICE: 3, PRAIRIE: 4, CITY: 5, FOREST: 6, CANYON: 7, COSTA: 8, GOLF: 9, VINE: 10, RIONE: 11, GULF: 12, SWAMP: 13, AIRPORT: 14, TERRA: 15 };
+export const BIOME_KEY = ['savanna', 'jungle', 'desert', 'ice', 'prairie', 'city', 'forest', 'canyon', 'costa', 'golf', 'vine', 'rione', 'gulf', 'swamp', 'airport', 'terra'];
+export const BIOME_NAME = ['Savanne', 'Dschungel', 'Wüste', 'Eiswelt', 'Prärie', 'Stadt', 'Stadtwald', 'Canyonland', 'Mittelmeer', 'Golfplatz', 'Weinberg', 'Rione Notte', 'Mangrovenbucht', 'Sumpf', 'Skyport', 'Terra Roxa'];
 
 // Untergrund-Werte: grip = Haftung, drag = Bremswirkung, speedMul = Anteil vom Höchsttempo
 export const GROUND = {
@@ -50,6 +50,8 @@ export const BUNKER = { grip: 0.55, drag: 9, speedMul: 0.5 };              // ti
 export const MARSH = { grip: 0.85, drag: 2.2, speedMul: 0.93 };            // Sägegras-Marsch: offen und schnell
 export const SANDY = { grip: 0.8, drag: 3, speedMul: 0.88 };              // Strand, Dünen, Palmetto-Sand
 export const MUD = { grip: 0.7, drag: 4.5, speedMul: 0.78 };               // Matsch im Sumpf und an den Mangroven
+export const PASTURE = { grip: 0.88, drag: 2.0, speedMul: 0.94 };          // kurz gefressene Rinderweide: weit und schnell
+export const MUDTRACK = { grip: 0.74, drag: 2.6, speedMul: 0.9 };          // matschige Nebenpiste, Furt, Uferschlamm
 export const VINEYARD = { grip: 0.8, drag: 3.5, speedMul: 0.86 };          // lockere Erde zwischen den Rebzeilen
 
 // Bodenfarben je Welt [Ton A, Ton B] (leichtes Schachbrett)
@@ -136,6 +138,12 @@ GROUND_COLOR[BIOME.AIRPORT] = {
   [T.PLAZA]: [0xb0b2b0, 0xaaacaa], [T.GRASS]: [0x86b05a, 0x80aa55], [T.WATER]: [0x4f8fb8, 0x4b89b0],
   [T.SAND]: [0xd8c48a, 0xd2bd82], [T.SNOW]: [0xf4f8fb, 0xe9f0f5], [T.ICE]: [0xbfe6f5, 0xb3def0], [T.RAIL]: [0x8a8580, 0x837e79],
 };
+// Terra Roxa: rote Erdpisten, Weide, braune Flüsse (Feinfarben je Zone über paint)
+GROUND_COLOR[BIOME.TERRA] = {
+  [T.ROAD]: [0xb4582f, 0xb4582f], [T.WALK]: [0xc48c5c, 0xbe8758], [T.LOT]: [0xa87a52, 0xa87a52],
+  [T.PLAZA]: [0xcc935f, 0xc68e5b], [T.GRASS]: [0x86b84a, 0x81b247], [T.WATER]: [0x9c7a4e, 0x97764b],
+  [T.SAND]: [0x7e4c2e, 0x78482b], [T.SNOW]: [0xf4f8fb, 0xe9f0f5], [T.ICE]: [0xbfe6f5, 0xb3def0], [T.RAIL]: [0x8a8580, 0x837e79],
+};
 // Tiefes Meer (Inselwelt, Küste), für alle Welten gleich; an der Costa türkisblau
 for (const g of GROUND_COLOR) g[T.SEA] = [0x1f63a4, 0x1d5e9c];
 GROUND_COLOR[BIOME.COSTA][T.SEA] = [0x2a93c6, 0x288cbe];
@@ -157,4 +165,5 @@ export const ATMOSPHERE = [
   { sky: 0xa8d8e8, sun: 0xfff0d2, sunI: 2.1, hemiSky: 0xeaf6f6, hemiGround: 0x7a8a5a, hemiI: 1.2, fogNear: 130, fogFar: 270 },   // Mangrovenbucht: schwül, warmes Licht
   { sky: 0x9ec2b2, sun: 0xf6ecd0, sunI: 1.7, hemiSky: 0xdcece2, hemiGround: 0x3f4a2a, hemiI: 1.2, fogNear: 90, fogFar: 200 },    // Sumpf: dunstiger
   { sky: 0x9fcdf0, sun: 0xfff6e4, sunI: 2.0, hemiSky: 0xe8f4ff, hemiGround: 0x7a8a5a, hemiI: 1.2, fogNear: 170, fogFar: 330 },   // Skyport: heller Tag, weite Sicht
+  { sky: 0xa6d4ee, sun: 0xfff0c8, sunI: 2.25, hemiSky: 0xf2f6e8, hemiGround: 0x9a6a40, hemiI: 1.15, fogNear: 170, fogFar: 340 },   // Terra Roxa: warmer, sonniger Tropentag, weite Sicht
 ];

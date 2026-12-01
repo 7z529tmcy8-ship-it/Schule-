@@ -7,6 +7,7 @@ import { generateCostaChunk } from './costa.js';
 import { generateRioneChunk } from './rione.js';
 import { generateBayChunk } from './bay.js';
 import { generateAirportChunk } from './airport.js';
+import { generateTerraChunk } from './terra.js';
 import { placeVillaPlots } from './villas.js';
 import { island, landness, climate, islandStart, medCoast, lineDist as islLineDist, ISL_MED_T, ISL_MED_W } from './island.js';
 
@@ -231,6 +232,7 @@ export function generateChunk(seed, cx, cz, map = null) {
   if (map?.kind === 'rione') return generateRioneChunk(seed, cx, cz);
   if (map?.kind === 'bay') return generateBayChunk(seed, cx, cz);
   if (map?.kind === 'airport') return generateAirportChunk(seed, cx, cz);
+  if (map?.kind === 'terra') return generateTerraChunk(seed, cx, cz);
   const N = CHUNK * CHUNK;
   const tiles = new Uint8Array(N);
   const tileBiome = new Uint8Array(N);

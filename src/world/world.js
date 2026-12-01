@@ -6,7 +6,8 @@ import { costaStart } from './costa.js';
 import { rioneStart } from './rione.js';
 import { bayStart } from './bay.js';
 import { airportStart } from './airport.js';
-import { T, TILE, CHUNK, CHUNK_M, GROUND, ICE_ROAD, JUNGLE_GROUND, PRAIRIE_GROUND, CANYON_GROUND, FAIRWAY, BUNKER, VINEYARD, MARSH, SANDY, MUD, BIOME } from './tiles.js';
+import { terraStart } from './terra.js';
+import { T, TILE, CHUNK, CHUNK_M, GROUND, ICE_ROAD, JUNGLE_GROUND, PRAIRIE_GROUND, CANYON_GROUND, FAIRWAY, BUNKER, VINEYARD, MARSH, SANDY, MUD, PASTURE, MUDTRACK, BIOME } from './tiles.js';
 
 // Welt-Daten: erzeugt Chunks bei Bedarf und beantwortet Fragen wie
 // "Welche Kachel liegt hier?" oder "Welche Hindernisse sind in der Nähe?"
@@ -55,6 +56,8 @@ export function createWorld(seed, mapId = 'world') {
       if (t.type === T.GRASS && t.biome === BIOME.VINE) return VINEYARD;
       if (t.type === T.GRASS && (t.biome === BIOME.GULF || t.biome === BIOME.AIRPORT)) return MARSH;
       if (t.type === T.SAND && t.biome === BIOME.GULF) return SANDY;
+      if (t.type === T.GRASS && t.biome === BIOME.TERRA) return PASTURE;
+      if (t.type === T.SAND && t.biome === BIOME.TERRA) return MUDTRACK;
       if (t.type === T.GRASS && t.biome === BIOME.SWAMP) return MUD;
       return GROUND[t.type];
     },
@@ -118,6 +121,7 @@ export function createWorld(seed, mapId = 'world') {
       if (map.kind === 'rione') return rioneStart(seed);
       if (map.kind === 'bay') return bayStart(seed);
       if (map.kind === 'airport') return airportStart(seed);
+      if (map.kind === 'terra') return terraStart(seed);
       if (map.kind === 'island') { const s = islandStart(seed); return { x: s.x * TILE, z: s.z * TILE, yaw: s.yaw }; }
       const s = mapStart(seed, map);
       return { x: (s.x - 0.5) * TILE, z: s.z * TILE, yaw: 0 };    // rechte Spur der Nord-Süd-Piste

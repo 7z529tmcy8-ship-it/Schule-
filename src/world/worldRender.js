@@ -12,7 +12,7 @@ const GLASS = 0x35506e;
 const MARK = 0xf4f1e8;
 
 const tmp = new THREE.Color(), tmp2 = new THREE.Color();
-const BIOME_GROUND = [T.GRASS, T.GRASS, T.SAND, T.SNOW, T.GRASS, T.GRASS, T.GRASS, T.SAND, T.GRASS, T.GRASS, T.GRASS, T.PLAZA, T.GRASS, T.GRASS, T.GRASS];   // Grundboden je Welt (Savanne, Dschungel, Wüste, Eis, Prärie)
+const BIOME_GROUND = [T.GRASS, T.GRASS, T.SAND, T.SNOW, T.GRASS, T.GRASS, T.GRASS, T.SAND, T.GRASS, T.GRASS, T.GRASS, T.PLAZA, T.GRASS, T.GRASS, T.GRASS, T.GRASS];   // Grundboden je Welt (Savanne, Dschungel, Wüste, Eis, Prärie)
 const blendHex = (a, b, t) => tmp.setHex(a).lerp(tmp2.setHex(b), t).getHex();
 const shade = (hex, f) => tmp.setHex(hex).multiplyScalar(f).getHex();
 
@@ -159,7 +159,7 @@ function buildGround(c) {
   // Erdpisten: Reifenspuren und heller Mittelstreifen folgen den Kurven (pro Kachelreihe ein Stück)
   // (im Canyonland sind die Straßen Asphalt-Highways: dort keine Reifenspuren)
   const asphalt = b => b === BIOME.CANYON || b === BIOME.COSTA || b === BIOME.GOLF || b === BIOME.VINE || b === BIOME.RIONE || b === BIOME.GULF || b === BIOME.SWAMP || b === BIOME.AIRPORT;   // dort keine Reifenspuren
-  const isRoad = (i, j) => i >= 0 && j >= 0 && i < CHUNK && j < CHUNK && c.tiles[j * CHUNK + i] === T.ROAD && !asphalt(c.tileBiome[j * CHUNK + i]);
+  const isRoad = (i, j) => i >= 0 && j >= 0 && i < CHUNK && j < CHUNK && c.tiles[j * CHUNK + i] === T.ROAD && !asphalt(c.tileBiome[j * CHUNK + i]) && !c.deck?.[j * CHUNK + i];   // keine Spuren auf Holzbrücken
   for (const [, cs] of c.vLines) {
     for (let j = 0; j < CHUNK; j++) {
       const cxm = cs[j] * TILE, z0 = oz + j * TILE;
@@ -287,6 +287,23 @@ function buildGround(c) {
     } else if (d.kind === 'crack') {
       q.quad(x - 1, z - 0.05, x + 0.6, z + 0.05, 0.022, 0xffffff);
       q.quad(x + 0.5, z - 0.05, x + 0.6, z + 0.9, 0.022, 0xffffff);
+    } else if (d.kind === 'deck') {                 // Holzbrücke: Bohlen quer zur Fahrtrichtung
+      for (let n = 0; n < 5; n++) { const o = -2 + n * 0.8; if (d.c) q.quad(x + o, z - 2, x + o + 0.06, z + 2, 0.012, 0x5e4228); else q.quad(x - 2, z + o, x + 2, z + o + 0.06, 0.012, 0x5e4228); }
+    } else if (d.kind === 'brail') {               // Brückengeländer aus Holz (nur Optik)
+      const ew = d.c & 2, pos = d.c & 1 ? 1 : -1;
+      if (ew) { const rz = z + pos * 1.8; for (const o of [-1, 1]) q.box(x + o, 0, rz, 0.22, 1.0, 0.22, 0x5e4228); q.box(x, 0.8, rz, TILE, 0.14, 0.14, 0x6b4a2e); q.box(x, 0.4, rz, TILE, 0.1, 0.1, 0x6b4a2e); }
+      else { const rx = x + pos * 1.8; for (const o of [-1, 1]) q.box(rx, 0, z + o, 0.22, 1.0, 0.22, 0x5e4228); q.box(rx, 0.8, z, 0.14, 0.14, TILE, 0x6b4a2e); q.box(rx, 0.4, z, 0.1, 0.1, TILE, 0x6b4a2e); }
+    } else if (d.kind === 'tiremark') {            // weiß gestrichener halber Reifen als Pistenmarke
+      q.box(x, 0, z, 0.9, 0.35, 0.9, 0xf2f0ea); q.box(x, 0.35, z, 0.4, 0.02, 0.4, 0x3a3a3a);
+    } else if (d.kind === 'slabcrack') {           // Risse im alten Beton, Unkraut
+      q.quad(x - 1.4, z - 0.05 + d.c, x + 0.4, z + 0.05 + d.c, 0.012, 0x6f6c66);
+      q.quad(x + 0.3, z - 0.9 + d.c, x + 0.4, z + d.c, 0.012, 0x6f6c66);
+      q.box(x - 0.6, 0, z + d.c - 0.3, 0.4, 0.3, 0.3, 0x6f9a44);
+    } else if (d.kind === 'snag') {                // treibendes Totholz im Fluss
+      if (d.c > 0.5) q.box(x, 0, z, 3.2, 0.25, 0.4, 0x6a5a48); else q.box(x, 0, z, 0.4, 0.25, 3.2, 0x6a5a48);
+      q.box(x + 0.8, 0.2, z + 0.3, 0.2, 0.6, 0.2, 0x5a4a3a);
+    } else if (d.kind === 'manioc') {              // Maniok-Reihe: kleine Büsche auf roter Erde
+      for (let n = 0; n < 3; n++) { q.box(x, 0, z - 1.3 + n * 1.3, 0.1, 0.7, 0.1, 0x8a5a3a); q.box(x, 0.6, z - 1.3 + n * 1.3, 0.9, 0.5, 0.9, n % 2 ? 0x5a9a3a : 0x6aaa44); }
     } else if (d.kind === 'snowedge') {
       if (d.c) q.quad(x - 0.3, z - 2, x + 0.3, z + 2, 0.035, 0xffffff);
       else q.quad(x - 2, z - 0.3, x + 2, z + 0.3, 0.035, 0xffffff);
@@ -1173,7 +1190,106 @@ function hangar(q, b) {
   }
 }
 
-const BUILD = { terminal, pier, garage, warehouse, firestation, atctower, hangar, stands, palazzo, casa, hotel, medvilla, modvilla, sierra, butte, rockarch, cabin, gasstation, altbau, villa, modern, factory, tower, station, gardenhut, farmhouse, windmill, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge };
+// ---------------------------------------------------------------- Terra Roxa (Amazonas-Grenzland)
+// Fazenda-Haupthaus: Holzwände (Bretterfugen), Sockel, Veranda mit Pfosten und Hängematte, großes Ziegel-Walmdach
+function sede(q, b) {
+  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2, w = b.w - 3, d = b.d - 4.5, base = 0.7, h = 3.0;
+  const post = 0x6b4a2e, tile = [0xb4532f, 0xa84b2b, 0xbe5c36], hz = cz + 0.4;
+  q.box(cx, 0, cz - 0.4, w + 2.6, base, d + 3.4, 0x9a8a72);                              // Sockel mit Verandaboden
+  q.box(cx, base, hz, w, h, d, b.color);
+  for (let y = base + 0.5; y < base + h; y += 0.55) q.box(cx, y, hz, w + 0.04, 0.05, d + 0.04, shade(b.color, 0.88));   // Bretterfugen
+  const fz = hz - d / 2 - 0.03, shut = b.seed > 0.5 ? 0x2f7a5a : 0x2f5a8a;
+  for (const fx of [-w / 3, w / 3]) {
+    q.box(cx + fx, base + 1.0, fz, 1.1, 1.2, 0.06, 0x2a2420);
+    for (const o of [-0.78, 0.78]) q.box(cx + fx + o, base + 1.0, fz - 0.02, 0.42, 1.2, 0.06, shut);   // Fensterläden
+  }
+  q.box(cx, base, fz, 1.0, 2.1, 0.06, 0x6b4a2e);                                          // Tür
+  for (const sx of [-1, 1]) for (const oz of [-d / 4, d / 4]) q.box(cx + sx * (w / 2 + 0.03), base + 1.0, hz + oz, 0.06, 1.1, 1.0, 0x2a2420);
+  const vz = hz - d / 2 - 1.5;
+  for (let k = 0; k <= 4; k++) q.box(cx - (w + 2) / 2 + k * (w + 2) / 4, base, vz, 0.25, h, 0.25, post);   // Verandapfosten
+  q.box(cx - (w + 2) / 4 - 0.5, base + 0.75, vz, (w + 2) / 2 - 1.2, 0.1, 0.1, post);       // Geländer (Treppe in der Mitte frei)
+  q.box(cx + (w + 2) / 4 + 0.5, base + 0.75, vz, (w + 2) / 2 - 1.2, 0.1, 0.1, post);
+  q.box(cx, 0, vz - 0.7, 1.8, 0.35, 0.8, 0x8a7a62);                                       // Stufe
+  q.box(cx - w / 4, base + 0.9, vz + 0.7, 2.0, 0.14, 0.55, 0xd9443a);                     // Hängematte
+  for (let k = 0; k < 4; k++) q.box(cx, base + h + k * 0.5, cz - 0.3, w + 2.8 - k * (w / 4.5), 0.5, d + 3.6 - k * (d / 4.5), tile[k % 3]);
+}
+// Offener Schuppen (Galpão): Holzpfosten, Wellblech-Satteldach (Roststellen) – darunter kann man durchfahren
+function galpao(q, b) {
+  const x0 = b.x0 + 0.6, x1 = b.x0 + b.w - 0.6, z0 = b.z0 + 0.6, z1 = b.z0 + b.d - 0.6, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, H = 4.6, post = 0x6b4a2e;
+  for (const px of [x0, cx, x1]) for (const pz of [z0, z1]) q.box(px, 0, pz, 0.35, H, 0.35, post);
+  for (const pz of [z0, z1]) q.box(cx, H - 0.3, pz, x1 - x0, 0.3, 0.3, post);
+  const W = x1 - x0 + 1.6, D = z1 - z0 + 1.6;
+  for (let k = 0; k < 5; k++) q.box(cx, H + k * 0.35, cz, W, 0.35, D * (1 - k / 5), k % 2 ? 0x9aa0a4 : 0xa8aeb2);
+  q.box(cx - W / 4, H + 0.36, cz - D * 0.3, W / 5, 0.36, D * 0.16, 0x9a5a36);              // Rost
+  q.box(cx + W / 5, H + 0.71, cz + D * 0.18, W / 6, 0.36, D * 0.12, 0x8a4e30);
+  q.box(x0 + 1.4, 0, z1 - 0.8, 2.2, 0.7, 0.7, 0x7a7a72);                                   // Futtertrog
+}
+// Dorfkirche: weiß, blauer Sockel, Glockenturm an der Front mit Kreuz, Ziegeldach
+function igreja(q, b) {
+  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2, w = b.w - 6, d = b.d - 6, H = 6.5, blue = 0x2f6fb0, white = b.color;
+  q.box(cx, 0, cz + 1, w, H, d, white);
+  q.box(cx, 0, cz + 1, w + 0.1, 0.6, d + 0.1, blue);
+  for (let k = 0; k < 4; k++) q.box(cx, H + k * 0.6, cz + 1, w + 0.8 - k * (w / 4.2), 0.6, d + 0.6, k % 2 ? 0xa84b2b : 0xb4532f);
+  for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) q.box(cx + sx * (w / 2 + 0.03), 2.2, cz + 1 - d / 2 + 3.5 + k * 4, 0.06, 2.2, 1.0, 0x5a8ac0);
+  const fz = cz + 1 - d / 2;
+  q.box(cx, 0, fz - 1.0, 3.6, 11, 3.0, white); q.box(cx, 0, fz - 1.0, 3.7, 0.6, 3.1, blue);
+  q.box(cx, 11, fz - 1.0, 4.0, 0.5, 3.4, blue);
+  q.box(cx, 8.0, fz - 2.53, 1.2, 1.8, 0.06, 0x2a2420); q.box(cx, 8.6, fz - 2.2, 0.6, 0.7, 0.5, 0xc9a227);   // Glocke
+  q.box(cx, 11.5, fz - 1.0, 0.25, 2.4, 0.25, 0xf4f4f0); q.box(cx, 12.8, fz - 1.0, 1.3, 0.25, 0.25, 0xf4f4f0);   // Kreuz
+  q.box(cx, 0, fz - 2.53, 1.4, 2.6, 0.06, blue);                                         // Tür
+  for (const sx of [-1, 1]) q.box(cx + sx * (w / 2 - 1.2), 2.6, fz - 0.03, 0.9, 1.6, 0.06, 0x5a8ac0);
+}
+// Dorfhaus: bunte Wände, Erdspritzer am Sockel, weiße Kante, Tür und Fenster zur Straße, Ziegel- oder Wellblechdach
+function casinha(q, b) {
+  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2, w = b.w - 3.2, d = b.d - 3.2, H = 3.0;
+  q.box(cx, 0, cz, w, H, d, b.color);
+  q.box(cx, 0, cz, w + 0.08, 0.45, d + 0.08, blendHex(b.color, 0xa8603a, 0.55));
+  q.box(cx, H - 0.3, cz, w + 0.06, 0.3, d + 0.06, 0xf4f0e6);
+  const f = b.front, along = f === 's' || f === 'n', sg = f === 's' || f === 'w' ? -1 : 1;
+  const put = (u, y, ww, hh, col, out = 0.04) => along ? q.box(cx + u, y, cz + sg * (d / 2 + out), ww, hh, 0.06, col) : q.box(cx + sg * (w / 2 + out), y, cz + u, 0.06, hh, ww, col);
+  put(-1.3, 0, 1.0, 2.1, b.seed > 0.5 ? 0x6b4a2e : 0x2f6fb0);
+  put(1.3, 0.9, 1.5, 1.3, 0xf4f0e6); put(1.3, 1.0, 1.2, 1.1, 0x2a2a2e, 0.07);
+  if (b.roof < 0.55) for (let k = 0; k < 3; k++) q.box(cx, H + k * 0.45, cz, w + 0.8 - k * (w / 3.2), 0.45, d + 0.8 - k * (d / 3.2), k % 2 ? 0xa84b2b : 0xb4532f);
+  else for (let k = 0; k < 3; k++) q.box(cx, H + k * 0.3, cz, along ? w + 0.9 : w + 0.9 - k * (w / 3), 0.3, along ? d + 0.9 - k * (d / 3) : d + 0.9, k % 2 ? 0x9aa0a4 : 0xa9afb3);
+  if (b.seed > 0.65) {                                                                   // Vordach über der Tür
+    if (along) q.box(cx - 1.3, 2.3, cz + sg * (d / 2 + 0.6), 1.8, 0.12, 1.2, 0x9aa0a4); else q.box(cx + sg * (w / 2 + 0.6), 2.3, cz - 1.3, 1.2, 0.12, 1.8, 0x9aa0a4);
+  }
+}
+// Verlassene Fabrikhalle: rostiges Wellblech, fehlende Platten, Dach mit Löchern; side 1 = halb eingestürzt
+function rusthall(q, b) {
+  const H = b.h, rust = b.color, c = b.clip, mid = b.x0 + b.w * 0.55;
+  const part = (x0, x1, y0, h, col) => { const a = Math.max(x0, c.x0), e = Math.min(x1, c.x1); if (e > a && c.z1 > c.z0) q.box((a + e) / 2, y0, (c.z0 + c.z1) / 2, e - a, h, c.z1 - c.z0, col); };
+  if (b.side) { part(b.x0, mid, 0, H, rust); part(mid, b.x0 + b.w, 0, H * 0.45, shade(rust, 0.85)); part(mid, b.x0 + b.w, H * 0.45, 0.4, 0x5a4a3a); }
+  else part(b.x0, b.x0 + b.w, 0, H, rust);
+  part(b.x0, b.side ? mid : b.x0 + b.w, H, 0.4, 0x7a6a5a);                              // Dach
+  for (const s of sidesIn(b)) {
+    const top = (p) => b.side && p > mid ? H * 0.45 : H;
+    for (let y = 0.8; y < H - 0.4; y += 1.0) sideFace(q, s, y, 0.14, shade(rust, 0.78), s[2], s[4] ? Math.min(s[3], b.side ? mid : s[3]) : s[3]);   // Wellen
+    for (let p = Math.ceil(s[2] / 9) * 9 + 3; p < s[3]; p += 9) {
+      const hh = top(p);
+      if (((p * 7 + b.seed * 100) | 0) % 3 === 0) sideFace(q, s, hh * 0.35, hh * 0.4, 0x2a2420, p - 1.6, p + 1.6);   // fehlende Platten
+      else sideFace(q, s, 0.05, Math.min(4.5, hh - 0.5), 0x5a4a3e, p - 2, p + 2);       // altes Tor
+    }
+  }
+  for (let k = 0; k < 4; k++) {                                                          // Löcher im Dach
+    const hx = b.x0 + b.w * (0.15 + 0.2 * k), hz = b.z0 + b.d * (0.3 + 0.35 * (k % 2));
+    if (hx >= c.x0 && hx < c.x1 && hz >= c.z0 && hz < c.z1 && (!b.side || hx < mid)) q.box(hx, H + 0.41, hz, 3.2, 0.02, 2.4, 0x2a2420);
+  }
+}
+// Kleiner Flugzeughangar an der Buschpiste: Wellblech, offen nach Süden zur Piste, Bogendach in Stufen
+function bushhangar(q, b) {
+  const c = b.clip, H = b.h, col = b.color, z1 = b.z0 + b.d;
+  if (c.z1 >= z1 - 0.01) q.box((c.x0 + c.x1) / 2, 0, z1 - 0.6, c.x1 - c.x0, H, 1.2, col);
+  if (c.x0 <= b.x0 + 0.01) q.box(b.x0 + 0.6, 0, (c.z0 + c.z1) / 2 + 1, 1.2, H, c.z1 - c.z0 - 2, col);
+  if (c.x1 >= b.x0 + b.w - 0.01) q.box(b.x0 + b.w - 0.6, 0, (c.z0 + c.z1) / 2 + 1, 1.2, H, c.z1 - c.z0 - 2, col);
+  for (let k = 0; k < 3; k++) {
+    const inset = [0, 2.5, 6][k], x0 = Math.max(c.x0, b.x0 + inset), x1 = Math.min(c.x1, b.x0 + b.w - inset);
+    if (x1 > x0) q.box((x0 + x1) / 2, H + k * 1.0, (c.z0 + c.z1) / 2, x1 - x0, 1.0, c.z1 - c.z0, k % 2 ? shade(col, 0.9) : col);
+  }
+  if (c.z0 <= b.z0 + 0.01) q.box((c.x0 + c.x1) / 2, H - 1.2, b.z0 + 0.3, c.x1 - c.x0, 1.2, 0.6, shade(col, 0.8));   // Torbalken
+}
+
+const BUILD = { sede, galpao, igreja, casinha, rusthall, bushhangar, terminal, pier, garage, warehouse, firestation, atctower, hangar, stands, palazzo, casa, hotel, medvilla, modvilla, sierra, butte, rockarch, cabin, gasstation, altbau, villa, modern, factory, tower, station, gardenhut, farmhouse, windmill, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge };
 
 // ---------------------------------------------------------------- Einzel-Hindernisse
 function obstacle(q, t) {
@@ -1477,6 +1593,98 @@ function obstacle(q, t) {
       q.box(x + 0.3 * s, 0.8 * s, z - 0.2 * s, 1.3 * s, 0.6 * s, 1.2 * s, 0x7fae4c);
       q.box(x - 0.5 * s, 0.7 * s, z + 0.5 * s, 0.3, 0.3, 0.3, 0xffe14d);
       break;
+    case 'babacu': {
+      // Babaçu-Palme: schlanker, gerader Stamm, Krone aus langen, nach oben und außen gebogenen Wedeln
+      const H = 7.5 * s, lean = (t.rot - 0.5) * 0.5;
+      for (let k = 0; k < 6; k++) q.box(x + lean * k * 0.25, k * H / 6, z, 0.55 * s, H / 6 + 0.05, 0.55 * s, k % 2 ? 0x7a6a52 : 0x6e604a);
+      const tx = x + lean * 1.5;
+      q.box(tx, H - 0.6, z, 1.1 * s, 1.0 * s, 1.1 * s, 0x6a6a3a);
+      for (let a = 0; a < 8; a++) {
+        const ang = a / 8 * Math.PI * 2 + t.rot * 3, dx = Math.cos(ang), dz = Math.sin(ang);
+        for (const [r0, y0, w] of [[0.5, 0.9, 0.6], [1.4, 1.8, 0.65], [2.4, 2.1, 0.6], [3.3, 1.7, 0.5], [4.0, 0.9, 0.35]]) q.box(tx + dx * r0 * s, H + y0 * s - 0.2, z + dz * r0 * s, w * 1.4 * s, 0.22, w * 1.4 * s, a % 2 ? 0x4f9a38 : 0x5fae44);
+      }
+      break;
+    }
+    case 'castanheira':
+      // Paranussbaum: auf der Weide stehen gelassener Urwaldriese mit hellem Stamm und flacher Schirmkrone
+      q.box(x, 0, z, 2.2 * s, 1.2 * s, 2.2 * s, 0x8a8070);
+      q.box(x, 0, z, 1.1 * s, 15 * s, 1.1 * s, 0x9a9488);
+      q.box(x + 1.3 * s, 12.5 * s, z, 2.8 * s, 0.5, 0.5, 0x8a8478); q.box(x - 1.1 * s, 13.2 * s, z + 0.4, 2.4 * s, 0.5, 0.5, 0x8a8478);
+      q.box(x, 14 * s, z, 9 * s, 1.6 * s, 8 * s, 0x3f7a2c);
+      q.box(x + 0.8 * s, 15.4 * s, z - 0.5 * s, 6.4 * s, 1.2 * s, 6 * s, 0x4f8f34);
+      q.box(x - 1.6 * s, 14.6 * s, z + 1.8 * s, 3.6 * s, 1.0 * s, 3 * s, 0x4a8a30);
+      break;
+    case 'mango':
+      // Mangobaum am Hof: kurzer Stamm, dichte, dunkle, runde Krone
+      q.box(x, 0, z, 0.9 * s, 2.2 * s, 0.9 * s, 0x5a4030);
+      q.box(x, 1.8 * s, z, 6.0 * s, 2.4 * s, 5.6 * s, 0x2f6a2a);
+      q.box(x, 4.2 * s, z, 4.6 * s, 1.4 * s, 4.4 * s, 0x387a30);
+      q.box(x, 5.6 * s, z, 2.6 * s, 0.8 * s, 2.6 * s, 0x3f8436);
+      q.box(x + 2.2 * s, 2.2 * s, z + 1.0 * s, 0.35, 0.45, 0.35, 0xe8a030);              // reife Mango
+      break;
+    case 'acai':
+      // Açaí: mehrere dünne Stämme mit kleinen, hängenden Kronen
+      for (const [dx, dz, h] of [[0, 0, 7.5], [0.7, 0.3, 6.2], [-0.5, 0.6, 5.4], [0.2, -0.7, 6.8]]) {
+        const px = x + dx * s, pz = z + dz * s, hh = h * s;
+        q.box(px, 0, pz, 0.22 * s, hh, 0.22 * s, 0x7a7058);
+        for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) q.box(px + ox * 0.8 * s, hh - 0.3, pz + oz * 0.8 * s, ox ? 1.6 * s : 0.3, 0.2, oz ? 1.6 * s : 0.3, 0x4f9a38);
+        q.box(px, hh - 0.2, pz, 0.6 * s, 0.6 * s, 0.6 * s, 0x5fae44);
+        q.box(px + 0.3, hh - 1.0, pz, 0.3, 0.5, 0.3, 0x4a2a4a);                            // Beeren
+      }
+      break;
+    case 'bushplane': {
+      // Kleines Hochdecker-Buschflugzeug (eigener Entwurf); rot 0: Nase nach Süden, 1: nach Osten. Unter den Flügeln frei.
+      const [main, stripe] = [[0xf4f4f0, 0xc8302a], [0xf2c230, 0x1d2433], [0xf4f4f0, 0x2f6fb0], [0xd8d2c0, 0x3f7a32]][s | 0];
+      const L = (a, bb, y, la, wb, h, col) => t.rot ? q.box(x + a, y, z + bb, la, h, wb, col) : q.box(x + bb, y, z - a, wb, h, la, col);
+      L(0.8, 0, 0.6, 3.6, 1.25, 1.5, main);                                               // Kabine
+      L(0.8, 0, 1.3, 2.2, 1.3, 0.55, 0x2a3a4a);                                           // Fensterband
+      L(-2.7, 0, 1.0, 3.4, 0.7, 0.8, main);                                               // Rumpfheck
+      L(-0.6, 0, 1.05, 6.8, 1.28, 0.16, stripe);                                          // Zierstreifen
+      L(2.9, 0, 0.75, 0.9, 1.0, 1.05, stripe);                                            // Motorhaube
+      L(3.4, 0, 1.25, 0.1, 0.2, 0.2, 0x2a2a2e); L(3.45, 0, 0.45, 0.06, 2.0, 0.12, 0x2a2a2e); L(3.45, 0, 0.35, 0.06, 0.12, 1.9, 0x2a2a2e);   // Propeller
+      L(1.0, 0, 2.15, 1.6, 11, 0.16, main);                                               // Hochdecker-Flügel
+      for (const sb of [-5.2, 5.2]) L(1.0, sb, 2.1, 1.6, 0.6, 0.2, stripe);                // Flügelspitzen
+      for (const sb of [-1, 1]) { L(1.0, sb * 1.4, 0.9, 0.16, 0.16, 1.25, 0x8a9096); L(1.0, sb * 2.3, 1.6, 0.16, 1.6, 0.14, 0x8a9096); }   // Streben
+      L(-3.9, 0, 1.6, 0.9, 3.6, 0.14, main); L(-4.0, 0, 1.6, 1.0, 0.16, 1.5, stripe);     // Leitwerk
+      for (const sb of [-1.1, 1.1]) { L(1.6, sb, 0, 0.55, 0.3, 0.6, 0x1e1e24); L(1.6, sb * 0.7, 0.4, 0.15, 0.8, 0.12, 0x8a9096); }   // Fahrwerk
+      L(-4.2, 0, 0, 0.3, 0.2, 0.35, 0x1e1e24);
+      break;
+    }
+    case 'windsock':
+      q.box(x, 0, z, 0.15, 5.0, 0.15, 0xd8dcdf);
+      for (let k = 0; k < 4; k++) q.box(x + 0.5 + k * 0.6, 4.4 + 0.05 * k, z, 0.6, 0.55 - k * 0.08, 0.55 - k * 0.08, k % 2 ? 0xf4f4f0 : 0xff6a1a);
+      break;
+    case 'watertower':
+      // Wasserturm am Hof: vier Holzbeine, blauer Kunststofftank
+      for (const [dx, dz] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) q.box(x + dx * s, 0, z + dz * s, 0.22, 4.6 * s, 0.22, 0x6b4a2e);
+      q.box(x, 4.6 * s, z, 2.2 * s, 0.2, 2.2 * s, 0x6b4a2e);
+      q.box(x, 4.8 * s, z, 2.0 * s, 1.6 * s, 1.4 * s, 0x2f6fb0); q.box(x, 4.8 * s, z, 1.4 * s, 1.6 * s, 2.0 * s, 0x2f6fb0);
+      q.box(x, 6.4 * s, z, 1.3 * s, 0.3, 1.3 * s, 0x2a5a96);
+      break;
+    case 'chimney':
+      q.box(x, 0, z, 3.0, 2.0, 3.0, 0x8a3f2e);
+      for (let k = 0; k < 6; k++) q.box(x, 2 + k * 3, z, 2.6 - k * 0.12, 3, 2.6 - k * 0.12, k % 2 ? 0x9a4a32 : 0xa8503a);
+      q.box(x, 20, z, 2.2, 0.5, 2.2, 0x5a2a1e);
+      break;
+    case 'silo':
+      q.box(x, 0, z, 3.0, 10, 1.3, 0x9a6a46); q.box(x, 0, z, 1.3, 10, 3.0, 0x9a6a46); q.box(x, 0, z, 2.5, 10, 2.5, 0xa0704a);
+      for (const y of [3, 6.5]) q.box(x, y, z, 2.6, 0.3, 2.6, 0x7a4a2e);
+      q.box(x, 10, z, 2.0, 0.8, 2.0, 0x8a5a3a); q.box(x, 10.8, z, 1.0, 0.6, 1.0, 0x8a5a3a);
+      q.box(x + 1.35, 0, z, 0.15, 10.5, 0.5, 0x5a4030);                                    // Leiter
+      break;
+    case 'rusttruck': {
+      // verlassener, verrosteter Lastwagen mit platten Reifen; rot 0: entlang z, 1: entlang x
+      const cab = [0x8a4a2a, 0x5a7a8a, 0x9a6a3a][Math.floor(s * 3)], rust = 0x8a4e30;
+      const L = (a, bb, y, la, wb, h, col) => t.rot ? q.box(x + a, y, z + bb, la, h, wb, col) : q.box(x + bb, y, z - a, wb, h, la, col);
+      L(2.6, 0, 0.6, 1.6, 2.3, 1.3, cab); L(1.2, 0, 0.6, 1.4, 2.5, 2.2, cab);              // Haube, Kabine
+      L(1.4, 0, 1.7, 0.08, 2.0, 0.7, 0x2a2420);                                           // kaputte Scheibe
+      L(-1.6, 0, 0.9, 4.2, 2.5, 0.3, rust);                                               // Ladefläche
+      for (const sb of [-1.2, 1.2]) L(-1.6, sb, 1.2, 4.2, 0.12, 0.8, 0x6a3a22);          // Bordwände
+      L(-0.8, 0, 1.2, 1.2, 1.4, 0.5, 0x5a4030);                                           // alte Ladung
+      for (const a of [2.6, -2.4]) for (const sb of [-1.1, 1.1]) L(a, sb, 0, 1.0, 0.4, 0.75, 0x2a2826);   // platte Reifen
+      L(3.45, 0, 0.5, 0.1, 2.0, 0.5, 0x5a4a3e);                                           // Stoßstange
+      break;
+    }
     case 'deadtree':
       q.box(x, 0, z, 0.4 * s, 2.6 * s, 0.4 * s, 0x8a7a66);
       q.box(x + 0.5 * s, 1.6 * s, z, 1.0 * s, 0.25, 0.25, 0x8a7a66);
