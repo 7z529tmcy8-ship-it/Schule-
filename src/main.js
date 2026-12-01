@@ -1180,30 +1180,32 @@ function renderAccount() {
   const dev = isDev(save);
   $('accForm').hidden = dev;
   $('accIn').hidden = !dev;
-  $('accMsg').textContent = ''; $('accMsg').className = 'acc-msg';
-  $('accCode').value = '';
+  $('accMsg').textContent = ''; $('accMsg').className = 'vela-msg';
+  $('accName').value = ''; $('accCode').value = '';
 }
 $('btnAccount').addEventListener('click', () => { sfx.unlock(); sfx.click(); showScreen('account'); });
-$('btnAccountClose').addEventListener('click', () => { sfx.click(); $('accCode').blur(); showScreen('main'); });
+$('btnAccountClose').addEventListener('click', () => { sfx.click(); $('accName').blur(); $('accCode').blur(); showScreen('main'); });
+// Vela.ID ist nur Optik: jede Eingabe wird angenommen, keine echte Anmeldung, nichts wird verschickt oder gespeichert.
+// Nur der versteckte Entwickler-Code (in einem der Felder) schaltet den Entwickler-Account frei.
 $('accForm').addEventListener('submit', e => {
   e.preventDefault();
   if (accBusy) return;
-  const code = $('accCode').value;
+  const name = $('accName').value, code = $('accCode').value;
   const msg = $('accMsg');
-  if (!code.trim()) { msg.textContent = 'Bitte einen Code eingeben.'; msg.className = 'acc-msg bad'; return; }
   accBusy = true; $('btnLogin').disabled = true;
-  msg.textContent = 'Wird geprüft …'; msg.className = 'acc-msg';
-  $('accCode').blur();
+  msg.textContent = 'Connecting …'; msg.className = 'vela-msg';
+  $('accName').blur(); $('accCode').blur();
   setTimeout(() => {
     accBusy = false; $('btnLogin').disabled = false;
-    if (accountLogin(save, code)) {
-      writeSave(save); sfx.click();
+    if (accountLogin(save, code) || accountLogin(save, name)) {   // versteckter Entwickler-Code
+      writeSave(save); sfx.fanfare(0);
       renderAccount(); renderAccountChip();
-      msg.textContent = '';
-    } else {
-      msg.textContent = 'Anmeldung fehlgeschlagen. Code prüfen und erneut versuchen.'; msg.className = 'acc-msg bad';
+    } else {                                                      // normaler Gast: einfach ins Menü (optisch verbunden)
+      sfx.click();
+      renderAccount();
+      showScreen('main');
     }
-  }, 900);
+  }, 700);
 });
 $('btnLogout').addEventListener('click', () => {
   sfx.click();

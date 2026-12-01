@@ -151,21 +151,27 @@
     </div>
   </div>
 
-  <!-- Account -->
-  <div class="screen" id="account" hidden>
-    <div class="settings-card account-card">
-      <h2 class="screen-title">Account</h2>
-      <form id="accForm" class="acc-form" autocomplete="off">
-        <label for="accCode">Account-Code</label>
-        <input id="accCode" type="text" inputmode="text" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="24" placeholder="Code eingeben">
-        <p class="acc-msg" id="accMsg" role="status"></p>
-        <button class="big" id="btnLogin" type="submit">Einloggen</button>
+  <!-- Account: Vela.ID (optischer Login im Stil früher Anmeldemasken – nur fürs Spiel, keine echte Anmeldung) -->
+  <div class="screen vela" id="account" hidden>
+    <button class="vela-close" id="btnAccountClose" aria-label="Schließen">&times;</button>
+    <div class="vela-wrap">
+      <form id="accForm" class="vela-form" autocomplete="off">
+        <h1 class="vela-brand">Vela<span>.ID</span></h1>
+        <p class="vela-sub">Sign in to continue.</p>
+        <div class="vela-fields">
+          <input id="accName" class="vela-input" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="40" placeholder="Vela ID">
+          <input id="accCode" class="vela-input" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="40" placeholder="Password">
+        </div>
+        <p class="vela-msg" id="accMsg" role="status"></p>
+        <button class="vela-btn" id="btnLogin" type="submit">Connect</button>
       </form>
-      <div class="acc-in" id="accIn" hidden>
-        <p class="acc-who"><b>Entwickler-Account</b><small>Alle Autos sind freigeschaltet.</small></p>
-        <button class="danger" id="btnLogout">Abmelden</button>
+      <div class="vela-in" id="accIn" hidden>
+        <div class="vela-check">&#10003;</div>
+        <p class="vela-who">Connected as <b>Developer</b></p>
+        <p class="vela-note">Alle Autos sind freigeschaltet.</p>
+        <button class="vela-signout" id="btnLogout">Sign out</button>
       </div>
-      <button class="big ghost" id="btnAccountClose">Zurück</button>
+      <p class="vela-footer">Designed for a seamless experience.</p>
     </div>
   </div>
 

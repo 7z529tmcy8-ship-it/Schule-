@@ -904,3 +904,64 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
   background: var(--accent); color: #fff; border: 2px solid var(--ink); border-radius: 8px; padding: 1px 7px; }
 .map-week { grid-column: 1 / -1; margin: 2px 4px; font-size: 13px; font-weight: 700; color: var(--ink); opacity: .75; text-align: center; }
 @keyframes map-shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+/* Vela.ID – optischer Login im Stil früher Anmeldemasken (rein fürs Spiel, keine echte Anmeldung).
+   Reinweiß, viel Weißraum, dünne Schrift, dezentes Blau, absolute Zurückhaltung. */
+.screen.vela {
+  background: #fff;
+  justify-content: flex-start;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+  font-family: "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
+  font-weight: 300;
+}
+.vela-close {
+  position: absolute; top: calc(env(safe-area-inset-top) + 12px); right: 16px;
+  width: 40px; height: 40px; border: 0; background: transparent;
+  font: 300 30px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; color: #c7c7cc; cursor: pointer;
+}
+.vela-close:active { color: #8e8e93; }
+.vela-wrap {
+  width: 100%; max-width: 340px; margin: auto; padding: 24px;
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+}
+.vela-brand { margin: 0 0 6px; text-shadow: none; font-size: 40px; font-weight: 200; letter-spacing: .5px; color: #333; }
+.vela-brand span { color: #007aff; }
+.vela-sub { margin: 0 0 34px; font-size: 15px; font-weight: 300; color: #8e8e93; }
+.vela-form { width: 100%; display: flex; flex-direction: column; align-items: stretch; }
+.vela-fields {
+  border: 1px solid #e2e2e7; border-radius: 8px; overflow: hidden; background: #fff; margin-bottom: 20px;
+}
+.vela-input {
+  width: 100%; border: 0; background: #fff; padding: 13px 14px;
+  font: 300 16px/1.2 "Helvetica Neue", Helvetica, Arial, sans-serif; color: #333;
+}
+.vela-input + .vela-input { border-top: 1px solid #e2e2e7; }
+.vela-input::placeholder { color: #b7b7bd; font-weight: 300; }
+.vela-input:focus { outline: none; background: #fcfcfd; }
+.vela-msg { margin: -8px 0 12px; min-height: 16px; font-size: 13px; font-weight: 300; color: #8e8e93; }
+.vela-btn {
+  width: 100%; border: 0; border-radius: 8px; padding: 13px;
+  background: #007aff; color: #fff; cursor: pointer;
+  font: 300 17px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: .2px;
+}
+.vela-btn:active { background: #0066d6; }
+.vela-btn:disabled { opacity: .5; }
+.vela-in { width: 100%; display: flex; flex-direction: column; align-items: center; }
+.vela-check {
+  width: 58px; height: 58px; border-radius: 50%; border: 1px solid #007aff; color: #007aff;
+  display: grid; place-items: center; font-size: 28px; font-weight: 300; margin-bottom: 18px;
+}
+.vela-who { margin: 0 0 4px; font-size: 17px; font-weight: 300; color: #333; }
+.vela-who b { font-weight: 500; }
+.vela-note { margin: 0 0 28px; font-size: 13px; font-weight: 300; color: #8e8e93; }
+.vela-signout {
+  border: 0; background: transparent; color: #007aff; cursor: pointer;
+  font: 300 16px/1 "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+.vela-signout:active { color: #0066d6; }
+.vela-footer {
+  position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 20px);
+  margin: 0; text-align: center; font-size: 12px; font-weight: 300; color: #c7c7cc;
+}
+.vela-form[hidden], .vela-in[hidden] { display: none; }
