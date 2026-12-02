@@ -397,10 +397,10 @@ function hit(damage, impact) {
   if (player.hp <= 0) destroyVehicle(player);
 }
 
-function wreck(title = 'Totalschaden!') {
+function wreck(title = 'Totalschaden!', ico = 'crash') {
   state = 'wrecked';
   grolltitan.clear();
-  $('wreckTitle').innerHTML = `${title} ${icon('crash')}`;
+  $('wreckTitle').innerHTML = `${title} ${icon(ico)}`;
   loop.setTimeScale(0.25);                      // kurze Zeitlupe
 
   // Ergebnis berechnen und speichern
@@ -1392,6 +1392,13 @@ function setPaused(p) {
   ui.pause.hidden = !p;
 }
 
+// Runde freiwillig beenden: Pause aufheben, Runde regulär abschließen (Münzen/Score werden gutgeschrieben)
+function endRun() {
+  if (state !== 'play') return;
+  setPaused(false);
+  wreck('Runde beendet', 'trophy');
+}
+
 $('btnGo').addEventListener('click', startDriving);
 $('btnAgain').addEventListener('click', startDriving);
 $('btnMenu').addEventListener('click', toMenu);
@@ -1399,6 +1406,7 @@ $('btnPause').addEventListener('click', () => setPaused(true));
 $('btnFly').addEventListener('click', e => { e.preventDefault(); toggleFly(); });
 $('btnSummon').addEventListener('click', e => { e.preventDefault(); summonMonster(); });
 $('btnResume').addEventListener('click', () => setPaused(false));
+$('btnEndRun').addEventListener('click', () => endRun());
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
 window.addEventListener('keydown', e => {
   if (e.target instanceof HTMLInputElement) return;                 // Tippen im Code-Feld
