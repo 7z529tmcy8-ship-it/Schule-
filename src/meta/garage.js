@@ -249,11 +249,10 @@ export function weeklyBundles(save, now = Date.now()) {
 export function buyBundle(save, key) {
   const w = weeklyBundles(save);
   const b = w.list.find(x => x.key === key);
-  // Kisten-Angebote ohne Limit, Auto- und Booster-Paket einmal pro Woche
-  if (!b || (!b.crate && w.bought.includes(key)) || save.coins < b.price) return null;
-  if (b.car && save.owned.includes(b.car)) return null;          // inzwischen anders freigeschaltet
+  // Pakete ohne Kauf-Limit (beliebig oft kaufbar)
+  if (!b || save.coins < b.price) return null;
+  if (b.car && save.owned.includes(b.car)) return null;          // Auto schon freigeschaltet
   save.coins -= b.price;
-  if (!b.crate) w.bought.push(key);
   if (b.car) save.owned.push(b.car);
   if (b.paint && !save.paints.includes(b.paint)) save.paints.push(b.paint);
   for (const [k, n] of b.items) save.boosters[k] = Math.min(BOOSTER_MAX, (save.boosters[k] ?? 0) + n);
@@ -293,42 +292,29 @@ export function cyberDeals(save, now = Date.now()) {
   ];
   // Tagesknaller: ein episches Auto, das man noch nicht hat, für 99 Münzen (jeden Tag ein anderes)
   const epics = GARAGE_ORDER.filter(id => VEHICLES[id].tier === 'epic' && !save.owned.includes(id));
-  if (epics.length || boughtToday(save, 'cyberEpic', now)) { const car = epics.length ? epics[day % epics.length] : save.cyberBuys.cars?.cyberEpic; deals.push({ key: 'cyberEpic', title: 'Tagesknaller', car, full: priceOf(car), price: 99, daily: true }); }
+  if (epics.length) { const car = epics[day % epics.length]; deals.push({ key: 'cyberEpic', title: 'Tagesknaller', car, full: priceOf(car), price: 99 }); }
   const missing = GARAGE_ORDER.filter(id => VEHICLES[id].tier === 'legendary' && !save.owned.includes(id));
-  if (missing.length || boughtToday(save, 'cyberCar', now)) { const car = missing.length ? missing[day % missing.length] : save.cyberBuys.cars?.cyberCar; deals.push({ key: 'cyberCar', title: 'Legendär-Deal', car, full: priceOf(car), price: Math.round(priceOf(car) * 0.4), daily: true }); }
-  // Booster-Tresor: von jedem Booster 5 Stück (einmal pro Tag)
+  if (missing.length) { const car = missing[day % missing.length]; deals.push({ key: 'cyberCar', title: 'Legendär-Deal', car, full: priceOf(car), price: Math.round(priceOf(car) * 0.4) }); }
+  // Booster-Tresor: von jedem Booster 5 Stück
   const boostFull = BOOSTERS.reduce((n, b) => n + b.price * 5, 0);
-  deals.push({ key: 'cyberBoost', title: 'Booster-Tresor', boost: 5, full: boostFull, price: Math.round(boostFull * 0.25), daily: true });
+  deals.push({ key: 'cyberBoost', title: 'Booster-Tresor', boost: 5, full: boostFull, price: Math.round(boostFull * 0.25) });
   // Alle Lackfarben, die noch fehlen
   const paints = PAINTS.filter(p => p.price > 0 && !save.paints.includes(p.hex));
   if (paints.length >= 3) { const full = paints.reduce((n, p) => n + p.price, 0); deals.push({ key: 'cyberPaint', title: 'Farbrausch', paints: paints.map(p => p.hex), full, price: Math.round(full * 0.25) }); }
   deals.push({ key: 'cyberRush', title: 'Münzrausch', rush: 1, full: 1500, price: 600 });   // eine Runde: überall Münzen, ×5
-  return deals.map(d => {
-    const done = d.daily && boughtToday(save, d.key, now);
-    return { ...d, done, ...(done && save.cyberBuys.cars?.[d.key] ? { car: save.cyberBuys.cars[d.key] } : {}) };   // heute gekauftes Auto weiter zeigen
-  });
+  return deals;
 }
 export const RUSH_PER_DAY = 2;
 export const rushLeft = (save, now = Date.now()) => RUSH_PER_DAY - (save.rushBuys?.day === Math.floor(localMs(now) / DAY) ? save.rushBuys.n : 0);
 export function buyCyber(save, key) {
   const d = cyberDeals(save).find(x => x.key === key);
   if (!d || save.coins < d.price) return null;
-  if (d.rush && rushLeft(save) <= 0) return null;
-  if (d.car && save.owned.includes(d.car)) return null;
-  if (d.done) return null;
+  if (d.car && save.owned.includes(d.car)) return null;          // Auto schon freigeschaltet
   save.coins -= d.price;
   if (d.car) save.owned.push(d.car);
   if (d.boost) for (const b of BOOSTERS) save.boosters[b.key] = Math.min(BOOSTER_MAX, (save.boosters[b.key] ?? 0) + d.boost);
   if (d.paints) for (const h of d.paints) if (!save.paints.includes(h)) save.paints.push(h);
-  if (d.daily) {
-    const day = today(Date.now()), same = save.cyberBuys?.day === day;
-    save.cyberBuys = { day, keys: [...(same ? save.cyberBuys.keys : []), d.key], cars: { ...(same ? save.cyberBuys.cars : {}), ...(d.car ? { [d.key]: d.car } : {}) } };
-  }
-  if (d.rush) {
-    save.boosters.rush = (save.boosters.rush ?? 0) + d.rush;
-    const day = Math.floor(localMs(Date.now()) / DAY);
-    save.rushBuys = { day, n: (save.rushBuys?.day === day ? save.rushBuys.n : 0) + 1 };
-  }
+  if (d.rush) save.boosters.rush = (save.boosters.rush ?? 0) + d.rush;
   return d;
 }
 

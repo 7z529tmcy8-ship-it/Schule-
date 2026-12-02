@@ -35,7 +35,7 @@ import { LANDMARKS, STREET_NAMES, streetAt } from './world/hannover.js';
 import { loadSave, writeSave } from './meta/save.js';
 import { GARAGE_ORDER, TIERS, ensureGarage, buyCar, openBox, priceOf, statBars, BOX_PRICE, BOX_REFUND,
   UPGRADES, UPGRADE_MAX, levelsOf, upgradeCost, buyUpgrade, tunedType,
-  GOLD_BOX_PRICE, GOLD_ODDS, BOX_ODDS, BOOSTERS, BOOSTER_MAX, buyBooster, PAINTS, buyPaint, dailyDeal, buyDeal, giftAvailable, openGifts, weeklyBundles, buyBundle, openPaidBox, msToNextWeek, dailyGiftReady, claimDailyGift, claimCoinGift, cyberDeals, buyCyber, msToMidnight, msToCyberEnd, cyberGiftReady, claimCyberGift, rushLeft, RUSH_PER_DAY, SCHEMES, setScheme, isDev, accountLogin, accountLogout, HOUR_REWARD, hourRewardReady, claimHourReward } from './meta/garage.js';
+  GOLD_BOX_PRICE, GOLD_ODDS, BOX_ODDS, BOOSTERS, BOOSTER_MAX, buyBooster, PAINTS, buyPaint, dailyDeal, buyDeal, giftAvailable, openGifts, weeklyBundles, buyBundle, openPaidBox, msToNextWeek, dailyGiftReady, claimDailyGift, claimCoinGift, cyberDeals, buyCyber, msToMidnight, msToCyberEnd, cyberGiftReady, claimCyberGift, SCHEMES, setScheme, isDev, accountLogin, accountLogout, HOUR_REWARD, hourRewardReady, claimHourReward } from './meta/garage.js';
 import { carThumb, crateThumb } from './ui/carThumb.js';
 
 hydrateIcons();
@@ -963,20 +963,20 @@ function renderShop(animateCoins = false) {
       art: crateArt('gold'), done: !cyberGiftReady(save), doneText: 'Morgen wieder', buy: `<button class="tile-buy free" data-buy="cybergift">Gratis</button>` });
     parts.push(section('cyber', 'Cyber Week', `noch <b>${dd > 0 ? `${dd} T ${h} Std` : `${h} Std ${mi} Min`}</b>`, gift + cyber.map(d => {
       const off = Math.round((1 - d.price / d.full) * 100);
-      if (d.boost) return tile({ id: 'cyber-boost', theme: 'cyber', tag: 'Einmal am Tag', title: d.title, sub: `Von jedem Booster ${d.boost} Stück · <s>${fmt(d.full)}</s>`, off, save: d.full - d.price,
-        done: d.done, doneText: 'Morgen wieder', art: iconArt('shield', 'magnet', 'coin2'), buy: priceBtn('cyber', d.price, `data-key="${d.key}"`) });
+      if (d.boost) return tile({ id: 'cyber-boost', theme: 'cyber', tag: 'Mega-Rabatt', title: d.title, sub: `Von jedem Booster ${d.boost} Stück · <s>${fmt(d.full)}</s>`, off, save: d.full - d.price,
+        art: iconArt('shield', 'magnet', 'coin2'), buy: priceBtn('cyber', d.price, `data-key="${d.key}"`) });
       if (d.paints) return tile({ id: 'cyber-paint', theme: 'cyber', tag: `${d.paints.length} Lackfarben`, title: d.title, sub: `Alle fehlenden Farben · <s>${fmt(d.full)}</s>`, off, save: d.full - d.price,
         art: `<div class="paint-row">${d.paints.slice(0, 6).map(h => `<i style="background:#${h.toString(16).padStart(6, '0')}"></i>`).join('')}</div>`, buy: priceBtn('cyber', d.price, `data-key="${d.key}"`) });
       if (d.rush) {
-        const have = save.boosters.rush ?? 0, left = rushLeft(save);
-        return tile({ id: 'cyber-rush', theme: 'cyber', tag: `Eine Runde · noch ${left}/${RUSH_PER_DAY} heute`, title: d.title, done: left <= 0, doneText: 'Morgen wieder',
+        const have = save.boosters.rush ?? 0;
+        return tile({ id: 'cyber-rush', theme: 'cyber', tag: 'Eine Runde', title: d.title,
           sub: `Überall Münzen, jede zählt ×5${have ? ` · Vorrat ${have}` : ''} · <s>${fmt(d.full)}</s>`, off, save: d.full - d.price,
           art: `<div class="tile-icons n3">${icon('coin')}${icon('coin2')}${icon('coin')}</div><span class="rush-x5">×5</span>`, buy: priceBtn('cyber', d.price, `data-key="${d.key}"`) });
       }
       if (d.car) {
         const t = VEHICLES[d.car], epic = d.key === 'cyberEpic';
-        return tile({ id: `cyber-${d.key}`, theme: 'cyber', tag: epic ? 'Episch · nur heute' : 'Legendär · nur heute', title: `${d.title}: ${t.name}`, sub: `<s>${fmt(d.full)}</s>`, off, save: d.full - d.price,
-          ribbon: epic ? 'Wahnsinn' : 'Mega-Deal', done: d.done, doneText: 'Gekauft', art: carArt(d.car), buy: priceBtn('cyber', d.price, `data-key="${d.key}"`) });
+        return tile({ id: `cyber-${d.key}`, theme: 'cyber', tag: epic ? 'Episch' : 'Legendär', title: `${d.title}: ${t.name}`, sub: `<s>${fmt(d.full)}</s>`, off, save: d.full - d.price,
+          ribbon: epic ? 'Wahnsinn' : 'Mega-Deal', art: carArt(d.car), buy: priceBtn('cyber', d.price, `data-key="${d.key}"`) });
       }
       return tile({ id: `cyber-${d.key}`, theme: 'cyber', tag: 'ohne Limit', title: d.title, sub: `${d.crates}× Goldkiste · <s>${fmt(d.full)}</s>`, off, save: d.full - d.price,
         ribbon: d.crates >= 25 ? 'Bester Deal' : null, art: crateArt('gold', 3), buy: priceBtn('cyber', d.price, `data-key="${d.key}"`) });
