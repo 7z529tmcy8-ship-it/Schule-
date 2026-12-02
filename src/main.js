@@ -1,7 +1,7 @@
 import { CFG } from './config.js';
 import { createLoop } from './core/loop.js';
 import { initInput, readInput, setInputOverride, setControlMode } from './core/input.js';
-import { Vector3 } from 'three';
+import { Vector3, Matrix4 } from 'three';
 import { createScene } from './render/scene.js';
 import { createFollowCamera } from './render/camera.js';
 import { buildVehicleMesh, syncVehicleMesh, wreckVehicleMesh } from './render/voxelModels.js';
@@ -1304,7 +1304,8 @@ function startDriving() {
 }
 
 // ---------- Kurier-Modus ----------
-const _t = new Vector3();
+const _t = new Vector3(), _p = new Vector3(), _q = new Vector3();
+const _camInv = new Matrix4();
 let lastCargo = -1, courierInfoTimer = 0;
 function courierInfo(small, big) {
   const el = $('startInfo');
@@ -1345,10 +1346,17 @@ function updateCourierHud() {
   ui.courier.classList.toggle('deliver', S.phase === 'deliver');
   ui.courier.classList.toggle('fragile', S.phase === 'deliver' && S.fragile);
   ui.courier.classList.toggle('hurry', S.time < 10);
-  // Pfeil: Richtung zum Ziel auf dem Bildschirm
-  _a.set(player.x, 0, player.z).project(view.camera);
-  _t.set(S.tx, 0, S.tz).project(view.camera);
-  const ang = Math.atan2((_t.x - _a.x) * innerWidth, (_t.y - _a.y) * innerHeight);
+  // Pfeil: zeigt zum Ziel auf dem Bildschirm. Pfeil-Icon zeigt bei rotate(0) nach oben, +Winkel = im Uhrzeigersinn.
+  // Weit entfernte Ziele können hinter der Kamera liegen (Kurier-Ziele sind 180–420 m weit); dort spiegelt
+  // project() das Ergebnis – das wird über die Kamera-Raum-Tiefe (z > 0 = hinter der Kamera) korrigiert.
+  view.camera.updateMatrixWorld();
+  _camInv.copy(view.camera.matrixWorld).invert();
+  _t.set(S.tx, 0, S.tz).applyMatrix4(_camInv);                 // Kamera-Raum: z > 0 = hinter der Kamera
+  _p.set(S.tx, 0, S.tz).project(view.camera);
+  _q.set(player.x, 0, player.z).project(view.camera);
+  let dx = (_p.x - _q.x) * innerWidth, dy = (_p.y - _q.y) * innerHeight;
+  if (_t.z > 0) { dx = -dx; dy = -dy; }                        // Ziel hinter der Kamera: gespiegelte Projektion umdrehen
+  const ang = Math.atan2(dx, dy);
   ui.cArrow.firstElementChild.style.transform = `rotate(${ang}rad)`;
   const cargo = S.phase === 'deliver' && S.fragile ? S.cargo : 0;
   if (cargo !== lastCargo) {
