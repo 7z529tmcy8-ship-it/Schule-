@@ -31,5 +31,5 @@ const weekNo = now => Math.floor((Math.floor((now - new Date(now).getTimezoneOff
 const START_WEEK = weekNo(new Date(2026, 10, 30, 12).getTime());
 export const weeklyMapId = (now = Date.now()) => ROTATION[(((weekNo(now) - START_WEEK) % ROTATION.length) + ROTATION.length) % ROTATION.length];
 export const nextWeeklyMapId = (now = Date.now()) => weeklyMapId(now + 7 * DAY);
-// Offen: Weltreise, die Wochen-Karte – und für den Entwickler-Account alle Karten
-export const mapOpen = (id, dev = false, now = Date.now()) => dev || id === ALWAYS_MAP || id === weeklyMapId(now);
+// Alle Karten sind frei spielbar (keine Wochen-Sperre mehr).
+export const mapOpen = () => true;

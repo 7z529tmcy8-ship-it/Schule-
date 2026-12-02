@@ -29,7 +29,7 @@ import { createWeather } from './fx/weather.js';
 import { createTumbleweeds } from './fx/tumbleweeds.js';
 import { createIceFx } from './fx/iceFx.js';
 import { ATMOSPHERE } from './world/tiles.js';
-import { MAPS, mapById, mapOpen, weeklyMapId, nextWeeklyMapId } from './world/maps.js';
+import { MAPS, mapById, mapOpen } from './world/maps.js';
 import { createMinimap } from './ui/minimap.js';
 import { LANDMARKS, STREET_NAMES, streetAt } from './world/hannover.js';
 import { loadSave, writeSave } from './meta/save.js';
@@ -836,20 +836,15 @@ const swatchCss = m => m.colors.length > 1
   : m.colors[0];
 
 function renderMaps() {
-  const dev = isDev(save), week = weeklyMapId(), next = mapById(nextWeeklyMapId());
-  const ms = msToNextWeek(), d = Math.floor(ms / 86400000), h = Math.floor(ms / 3600000) % 24;
   const card = m => {
-    const best = save.mapBest[m.id], open = mapOpen(m.id, dev), tag = m.id === 'world' ? 'Immer' : m.id === week ? 'Diese Woche' : '';
-    return `<button class="map-card${m.id === save.map ? ' cur' : ''}${open ? '' : ' locked'}${m.kind !== 'single' || tag ? ' wide' : ''}" data-map="${m.id}"${open ? '' : ' aria-disabled="true"'}>
-      <span class="map-swatch" style="background:${swatchCss(m)}">${tag ? `<em class="map-tag">${tag}</em>` : ''}${open ? '' : icon('lock')}</span>
+    const best = save.mapBest[m.id];
+    return `<button class="map-card${m.id === save.map ? ' cur' : ''}${m.kind !== 'single' ? ' wide' : ''}" data-map="${m.id}">
+      <span class="map-swatch" style="background:${swatchCss(m)}"></span>
       <b>${m.name}</b><small>${m.desc}</small>
       ${best ? `<span class="best">${icon('trophy')} ${fmt(best)}</span>` : ''}
     </button>`;
   };
-  const first = [mapById('world'), mapById(week)], rest = MAPS.filter(m => !first.includes(m));
-  $('mapList').innerHTML = first.map(card).join('') +
-    `<p class="map-week">Neue Wochen-Karte in ${d > 0 ? `${d} T ${h} Std` : `${h} Std`} · nächste: <b>${next.name}</b>${dev ? ' · Entwickler: alle offen' : ''}</p>` +
-    rest.map(card).join('');
+  $('mapList').innerHTML = MAPS.map(card).join('');
 }
 $('mapList').addEventListener('click', e => {
   const b = e.target.closest('[data-map]');
