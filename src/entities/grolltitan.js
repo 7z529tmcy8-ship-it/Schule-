@@ -105,6 +105,7 @@ export function createGrolltitan(scene) {
     get active() { return S.on; },
     get phase() { return S.phase; },
     get t() { return +S.t.toFixed(2); },
+    get pos() { return { x: S.followX, z: S.followZ }; },
     summon(x, z, yaw) {
       S.on = true; S.phase = 'rise'; S.t = 0; S.yBase = -RISE_DEPTH;
       S.yaw = yaw; S.aimYaw = yaw; S.fireTimer = FIRE_INT * 0.5; S.beamT = 0;
@@ -118,10 +119,13 @@ export function createGrolltitan(scene) {
       if (!S.on) return null;
       const ev = { roar: false, fired: false, sank: false };
       S.t += dt;
-      // Mitlaufen: hinter/neben dem Spieler auftauchen und ihm folgen, damit es im Bild bleibt
+      // Mitlaufen: seitlich versetzt neben dem Spieler bleiben (nicht hinter der Kamera),
+      // und eng folgen, damit es auch bei Höchsttempo mithält.
       const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
-      const tx = player.x - fx * 15 + fz * 7, tz = player.z - fz * 15 - fx * 7;
-      const k = Math.min(1, dt * 1.8);
+      const tx = player.x - fx * 4 + fz * 12, tz = player.z - fz * 4 - fx * 12;
+      let k = Math.min(1, dt * 5);
+      // Wenn es zu weit zurückfällt (z. B. nach dem Aufstieg bei voller Fahrt), schneller aufholen
+      if (Math.hypot(tx - S.followX, tz - S.followZ) > 40) k = Math.min(1, dt * 14);
       S.followX += (tx - S.followX) * k; S.followZ += (tz - S.followZ) * k;
 
       if (S.phase === 'rise') {

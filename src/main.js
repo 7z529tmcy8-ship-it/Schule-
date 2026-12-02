@@ -316,8 +316,8 @@ function canSummonNow() { return state === 'play' && !player.dead && !!player.ty
 function summonMonster() {
   if (!canSummonNow()) return;
   summonEnergy = 0;
-  const bx = player.x - Math.sin(player.yaw) * 15 + Math.cos(player.yaw) * 7;
-  const bz = player.z - Math.cos(player.yaw) * 15 - Math.sin(player.yaw) * 7;
+  const bx = player.x - Math.sin(player.yaw) * 4 + Math.cos(player.yaw) * 12;
+  const bz = player.z - Math.cos(player.yaw) * 4 - Math.sin(player.yaw) * 12;
   grolltitan.summon(bx, bz, player.yaw);
   cam.addShake(0.5); sfx.riser?.();
 }
