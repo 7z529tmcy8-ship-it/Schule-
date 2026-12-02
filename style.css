@@ -981,3 +981,9 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 .fly-btn .fly-bar { position: absolute; left: 6px; right: 6px; bottom: -11px; height: 7px; border: 2px solid var(--ink); border-radius: 5px; background: #0d1422; overflow: hidden; }
 .fly-btn .fly-bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #2f7bff, #7fdcff); transition: width .1s linear; }
 .fly-btn[hidden] { display: none; }
+.summon-btn { background: #1d2a1c; color: #9CFF57; }
+.summon-btn .fly-bar i { background: linear-gradient(90deg, #4a7a2a, #9CFF57); }
+.summon-btn.ready { color: #d6ffb0; box-shadow: 0 0 18px #7CFF4A, 0 5px 0 var(--ink); animation: summonPulse 1s ease-in-out infinite; }
+.summon-btn.on { background: #3a6a22; color: #eaffd6; box-shadow: 0 0 22px #9CFF57, 0 5px 0 var(--ink); }
+.summon-btn:not(.ready):not(.on) { filter: grayscale(.5); opacity: .7; }
+@keyframes summonPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }

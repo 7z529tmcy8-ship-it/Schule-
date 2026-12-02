@@ -1729,6 +1729,63 @@ function aurelisv8Model() {
 // Lang, breit, kantig: lange flache Haube, breiter Chromgrill mit Querstreben, vier eckige Scheinwerfer, gerade
 // Linien, eckige Radläufe, Turbinen-Felgen, Chromstoßstangen und -zierleisten, volle rote Heck-Leuchte.
 // Zweifarbig: unten metallic-burgunderrot ('tone'), oben Champagner-Silber ('skin'), gerade Trennlinie an der Gürtellinie.
+// Marschgleiter LC-9: großes Militär-Luftkissenboot (LCAC-Stil). Flaches offenes Deck
+// auf dicker schwarzer Gummischürze, zwei große ummantelte Heck-Fans mit Rudern,
+// Steuerhaus, Warnstreifen. Fährt als Hovercraft (gleitet über Wasser/Sand/Schnee).
+function grollgleiterModel() {
+  const m = [], add = (...b) => m.push(b);
+  const W = 9.0, X = W / 2, L = 18.0;
+  // ---- Luftkissen-Schürze (dickes schwarzes Gummi) rundum, mit Segmentfalten
+  add(0, 0.55, 0, W + 0.8, 1.5, L, 'clad');
+  add(0, 0.15, 0, W + 1.5, 0.6, L + 0.7, 'clad');                                 // breiter Bodenrand
+  for (let z = -L / 2 + 1.4; z <= L / 2 - 1.4; z += 2.3) for (const s of [-1, 1]) add(s * (X + 0.5), 0.55, z, 0.35, 1.6, 1.1, 'shade');
+  for (let x = -X + 1.4; x <= X - 1.4; x += 2.3) for (const s of [-1, 1]) add(x, 0.55, s * (L / 2 + 0.5), 1.1, 1.6, 0.35, 'shade');
+  // ---- flaches Deck (oliv) + strukturierte Deckplatte
+  add(0, 1.55, 0, W - 0.4, 0.7, L - 1.0, 'skin');
+  add(0, 1.95, -0.5, W - 2.2, 0.3, L - 4.0, 'tone');
+  // ---- niedrige Seitenwände mit Reling und Warnstreifen
+  for (const s of [-1, 1]) {
+    add(s * (X - 0.4), 2.25, -0.5, 0.5, 1.4, L - 2.4, 'matt');
+    add(s * (X - 0.4), 3.05, -0.5, 0.6, 0.22, L - 2.4, 'chrome');                 // Reling
+    add(s * (X - 0.35), 2.6, 2.2, 0.55, 0.7, 4.6, 'warn');                        // Warnstreifen vorn
+  }
+  // ---- Bugrampe (angewinkelt) mit Warn-Chevron
+  add(0, 2.1, L / 2 - 0.5, W - 1.2, 1.9, 1.3, 'matt', -0.4);
+  add(0, 2.2, L / 2 + 0.05, W - 2.4, 1.1, 0.5, 'warn', -0.4);
+  add(0, 1.0, L / 2 + 0.3, W - 0.6, 0.7, 0.5, 'chrome');                          // Rammschutz unten
+  // ---- Steuerhaus vorne rechts (Fenster rundum, Antenne)
+  add(2.2, 2.7, 4.4, 3.2, 2.7, 3.6, 'matt');
+  add(2.2, 3.5, 4.4, 3.3, 1.1, 3.7, 'pane');
+  add(2.2, 4.45, 4.4, 3.4, 0.4, 3.8, 'matt');                                     // Dach
+  add(3.4, 5.3, 4.4, 0.18, 1.8, 0.18, 'chrome');                                  // Antenne
+  add(-1.0, 3.0, 5.3, 1.2, 0.5, 0.2, 'light');                                    // Frontlicht
+  // ---- Maschinenhaus hinten zwischen den Fans
+  add(0, 2.5, -5.4, 4.2, 2.1, 3.0, 'matt');
+  add(0, 2.6, -5.4, 2.4, 1.3, 3.1, 'warn');
+  add(0, 3.7, -5.4, 3.0, 0.5, 2.0, 'chrome');                                     // Lüftungsgitter
+  // ---- zwei große ummantelte Heck-Fans (Käfig + Blätter + Ruder)
+  const fan = (fx) => {
+    const cy = 3.5, cz = -7.6, R = 2.6;
+    add(fx, cy + R - 0.5, cz, 2 * (R - 0.9), 0.7, 1.5, 'matt');                   // Mantel oben
+    add(fx, cy - R + 0.5, cz, 2 * (R - 0.9), 0.7, 1.5, 'matt');                   // unten
+    for (const s of [-1, 1]) {
+      add(fx + s * (R - 0.35), cy, cz, 0.7, 2 * (R - 0.9), 1.5, 'matt');          // Seiten
+      add(fx + s * (R - 1.1), cy + (R - 1.1), cz, 1.4, 1.4, 1.5, 'matt');         // obere Ecke
+      add(fx + s * (R - 1.1), cy - (R - 1.1), cz, 1.4, 1.4, 1.5, 'matt');         // untere Ecke
+    }
+    add(fx, cy, cz - 0.45, 2 * R - 1.3, 0.5, 0.3, 'chrome');                      // Blatt waagrecht (hinten sichtbar)
+    add(fx, cy, cz - 0.45, 0.5, 2 * R - 1.3, 0.3, 'chrome');                      // Blatt senkrecht
+    add(fx + (R - 1.3), cy + (R - 1.3), cz - 0.45, 1.6, 0.4, 0.3, 'chrome', 0);   // Diagonalblatt
+    add(fx - (R - 1.3), cy + (R - 1.3), cz - 0.45, 1.6, 0.4, 0.3, 'chrome', 0);
+    add(fx, cy, cz - 0.1, 1.3, 1.3, 0.6, 'warn');                                 // Nabe
+    for (const rv of [-1.0, 1.0]) add(fx + rv, cy - 1.3, cz - 1.5, 0.3, 2.2, 1.0, 'matt');  // 2 niedrige Ruder dahinter
+  };
+  fan(-2.7); fan(2.7);
+  // ---- Hecklichter (rot) am Maschinenhaus
+  for (const s of [-1, 1]) add(s * 1.6, 2.2, -6.95, 0.8, 0.5, 0.2, 'rear');
+  return m;
+}
+
 // Aurelis Hydra X1: Reverse-Trike aus Superbike, ATV-Quad und Jetski.
 // Zwei große Vorderräder, ein breites Heckrad, Jetski-Bug, Lenker + Sattel,
 // breite Seiten-Schwimmer, hinten große Wasserjet-Einheit mit Leuchtring.
@@ -2494,6 +2551,16 @@ export const GARAGE_CARS = {
     model: hydraModel(),
     wheels: { size: [1.5, 2.7, 2.7], spokes: 8, slick: false,
       positions: [[-5.0, 8.5, 1, 1], [5.0, 8.5, 1, 1], [0, -7.5, 1.05, 0]] },
+  },
+
+  grollgleiter: {
+    name: 'Marschgleiter LC-9', tier: 'legendary', desc: 'Militär-Luftkissenboot mit zwei Käfig-Fans: gleitet über Wasser, Sand und Schnee. Spezial: ruft den Grolltitan – ein Kaiju steigt auf und fegt die Polizei mit einem Energiestrahl weg.',
+    vMax: 27, accel: 20, turnRate: 3.0, grip: 3.4, drag: 0.08, mass: 1.6, hp: 185, hover: true, glide: true, canSummon: true,
+    circles: [[0, 3.0], [0, 0], [0, -3.0]], circleRadius: 1.7,
+    palette: { ...BASE_PAL, body: 0x5c6038, skin: 0x5c6038, tone: 0x6f7446, clad: 0x242428, shade: 0x161619,
+      matt: 0x4a4e54, pane: 0x1b2733, glass: 0x1b2733, chrome: 0x9aa0aa, warn: 0xd6b23c, light: 0xeaf4ff, rear: 0xff2630 },
+    model: grollgleiterModel(),
+    wheels: { size: [1, 1, 1], positions: [] },
   },
 
   goldstunde: {

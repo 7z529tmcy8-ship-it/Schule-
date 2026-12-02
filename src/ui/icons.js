@@ -72,6 +72,9 @@ const PATHS = {
     <circle cx="4.5" cy="7.5" r="2.6" fill="none" ${S} stroke-width="1.6"/><circle cx="19.5" cy="7.5" r="2.6" fill="none" ${S} stroke-width="1.6"/>
     <path d="M2.4 7.5h4.2M17.4 7.5h4.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
     <circle cx="8" cy="19.5" r="2" fill="none" ${S} stroke-width="1.4"/><circle cx="16" cy="19.5" r="2" fill="none" ${S} stroke-width="1.4"/>`,
+  monster: `<path d="M3 20c1-5 3-8 7-9 1-3 3-4 6-4 3 0 5 2 5 5 0 3-2 5-5 5l-2 3-1.5-2.5L11 20l-1.5-2z" fill="currentColor" ${S} stroke-width="1.4"/>
+    <path d="M9 7l1.4 2.4M13 6l1 2.6M16.5 6.4l.8 2.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+    <circle cx="16.4" cy="11" r="1.1" fill="#9af0ff"/>`,
   parcel: `<path d="M3.6 7.6 12 3.8l8.4 3.8v8.8L12 20.2l-8.4-3.8z" fill="#d9a066" ${S}/>
     <path d="M3.6 7.6 12 11.4l8.4-3.8M12 11.4v8.8" fill="none" ${S}/>
     <path d="M7.8 5.7l8.4 3.8v3" fill="none" stroke="#ffc93c" stroke-width="2.2" stroke-linecap="round"/>`,

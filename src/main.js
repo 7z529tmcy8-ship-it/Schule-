@@ -13,6 +13,7 @@ import { createWorld } from './world/world.js';
 import { createWorldRenderer } from './world/worldRender.js';
 import { collideVehicles, vehicleDamage } from './entities/vehicleCollision.js';
 import { createParticles } from './fx/particles.js';
+import { createGrolltitan } from './entities/grolltitan.js';
 import { createPolice } from './police/police.js';
 import { createWanted } from './police/wanted.js';
 import { createHeli } from './police/heli.js';
@@ -56,6 +57,7 @@ const ui = {
   pause: $('pause'), wrecked: $('wrecked'),
   courier: $('courier'), cArrow: $('cArrow'), cTask: $('cTask'), cTime: $('cTime'), cDist: $('cDist'), cCargo: $('cCargo'),
   btnFly: $('btnFly'), flyFill: $('flyFill'),
+  btnSummon: $('btnSummon'), summonFill: $('summonFill'),
 };
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
@@ -100,6 +102,7 @@ const weather = createWeather(view.scene);
 const minimap = createMinimap(document.getElementById('minimap'));
 const tumbleweeds = createTumbleweeds(view.scene, particles);
 const courier = createCourier(view.scene);
+const grolltitan = createGrolltitan(view.scene);
 const iceFx = createIceFx(view.scene);
 const save = loadSave();
 ensureGarage(save);
@@ -128,6 +131,7 @@ function newRun(seed = newSeed()) {
   particles.clear();
   iceFx.clear();
   courier.clear(); ui.courier.hidden = true;
+  grolltitan.clear(); summonEnergy = 0.5;
   showIceWarn(false);
   setPlayerMesh();
   world = createWorld(seed, save.map);
@@ -305,6 +309,31 @@ function updateFlight(dt) {
   ui.flyFill.style.width = `${flyEnergy * 100}%`;
 }
 
+// Grolltitan-Spezial (Marschgleiter): Leiste lädt langsam, bei voll ruft der Knopf das Kaiju.
+const SUMMON_CHARGE = 0.05;                     // Aufladung pro Sekunde (~20 s bis voll)
+let summonEnergy = 0.5;
+function canSummonNow() { return state === 'play' && !player.dead && !!player.type.canSummon && !grolltitan.active && summonEnergy >= 1; }
+function summonMonster() {
+  if (!canSummonNow()) return;
+  summonEnergy = 0;
+  const bx = player.x - Math.sin(player.yaw) * 15 + Math.cos(player.yaw) * 7;
+  const bz = player.z - Math.cos(player.yaw) * 15 - Math.sin(player.yaw) * 7;
+  grolltitan.summon(bx, bz, player.yaw);
+  cam.addShake(0.5); sfx.riser?.();
+}
+function updateSummon(dt) {
+  if (!player.type.canSummon) return;
+  if (!grolltitan.active) summonEnergy = Math.min(1, summonEnergy + SUMMON_CHARGE * dt);
+  const ev = grolltitan.update(dt, player, police.list.map(c => c.v), v => { if (!v.dead) destroyVehicle(v); });
+  if (ev) {
+    if (ev.roar) { cam.addShake(0.9); sfx.thud?.(); }
+    if (ev.fired) { cam.addShake(0.35); sfx.burst?.(); }
+  }
+  ui.btnSummon.classList.toggle('ready', summonEnergy >= 1 && !grolltitan.active);
+  ui.btnSummon.classList.toggle('on', grolltitan.active);
+  ui.summonFill.style.width = `${summonEnergy * 100}%`;
+}
+
 const REPAIR_TIME = 3, REPAIR_COOLDOWN = 25;   // nach jeder Reparatur eine Weile keine neue (gegen Tankstellen-Camping)
 let stationT = 0, stationUsed = null, lastRepair = -999;
 function updateStation(dt) {
@@ -370,6 +399,7 @@ function hit(damage, impact) {
 
 function wreck(title = 'Totalschaden!') {
   state = 'wrecked';
+  grolltitan.clear();
   $('wreckTitle').innerHTML = `${title} ${icon('crash')}`;
   loop.setTimeScale(0.25);                      // kurze Zeitlupe
 
@@ -441,6 +471,7 @@ function update(dt) {
     player.steerInput = 0; player.brake = true;   // Wrack rollt aus
   }
   if (state === 'play') updateFlight(dt);
+  if (state === 'play') updateSummon(dt);
   const px = player.x, pz = player.z;
   stepVehicle(player, dt, player.airborne ? FLY_GROUND : world.groundAt(player.x, player.z));
   if (player.dead) { player.vx *= 0.96; player.vz *= 0.96; }
@@ -610,6 +641,7 @@ function render(alpha, dt) {
   const cityMap = world.map.kind === 'hannover';
   ui.minimap.hidden = !cityMap;
   ui.btnFly.hidden = !(state === 'play' && !loop.paused && player.type.canFly);
+  ui.btnSummon.hidden = !(state === 'play' && !loop.paused && player.type.canSummon);
   if (cityMap && state === 'play' && !loop.paused) minimap.update(dt, world, player, police.list.map(c => c.v), LANDMARKS, STREET_NAMES, ui.street.classList.contains('on') ? ui.street.textContent : null);
   // Navi-Anzeige: auf welcher Straße fährt man gerade?
   streetTimer -= dt;
@@ -621,6 +653,7 @@ function render(alpha, dt) {
   }
   coins.render(pos.x, pos.z, clock);
   courier.render(clock);
+  grolltitan.render(clock);
   if (courier.active && state === 'play') updateCourierHud();
   props.render(pos.x, pos.z);
   view.render();
@@ -1361,6 +1394,7 @@ $('btnAgain').addEventListener('click', startDriving);
 $('btnMenu').addEventListener('click', toMenu);
 $('btnPause').addEventListener('click', () => setPaused(true));
 $('btnFly').addEventListener('click', e => { e.preventDefault(); toggleFly(); });
+$('btnSummon').addEventListener('click', e => { e.preventDefault(); summonMonster(); });
 $('btnResume').addEventListener('click', () => setPaused(false));
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
 window.addEventListener('keydown', e => {
@@ -1382,6 +1416,7 @@ window.__bj = {
   get copsDestroyed() { return copsDestroyed; },
   get score() { return score; },
   get runCoins() { return runCoins; },
-  save, coins, courier,
+  save, coins, courier, grolltitan,
+  summon() { summonEnergy = 1; summonMonster(); },
   teleport(x, z, yaw = 0) { Object.assign(player, { x, z, yaw, prevX: x, prevZ: z, prevYaw: yaw, vx: 0, vz: 0 }); cam.snap(player); },
 };
