@@ -111,6 +111,25 @@ function boostPad(q, bp) {
   }
 }
 
+// Stunt-Rampe: symmetrischer, gestufter Keil (von beiden Seiten befahrbar), mit Warnstreifen
+function stuntRamp(q, rp) {
+  const alongZ = rp.yaw === 0;                       // Anstieg entlang z (sonst entlang x)
+  const W = 5.2, seg = 0.8;
+  const prof = [0.5, 1.0, 1.45, 1.0, 0.5];           // Höhen der Segmente (Spitze in der Mitte)
+  const n = prof.length;
+  for (let s = 0; s < n; s++) {
+    const h = prof[s], ac = (s - (n - 1) / 2) * seg;
+    const col = s % 2 ? 0x3a3f4b : 0x55585f;
+    if (alongZ) {
+      q.box(rp.x, 0, rp.z + ac, W, h, seg + 0.04, col);
+      q.box(rp.x, h, rp.z + ac, W, 0.08, seg + 0.05, s === (n - 1) / 2 ? 0xffc21f : (s % 2 ? 0x15161a : 0xffc21f));  // Warnstreifen oben
+    } else {
+      q.box(rp.x + ac, 0, rp.z, seg + 0.04, h, W, col);
+      q.box(rp.x + ac, h, rp.z, seg + 0.05, 0.08, W, s === (n - 1) / 2 ? 0xffc21f : (s % 2 ? 0x15161a : 0xffc21f));
+    }
+  }
+}
+
 function buildGround(c) {
   const q = createBoxBuilder();
   const ox = c.cx * CHUNK_M, oz = c.cz * CHUNK_M;
@@ -160,6 +179,7 @@ function buildGround(c) {
     }
   }
   for (const bp of c.boosts ?? []) boostPad(q, bp);
+  for (const rp of c.ramps ?? []) stuntRamp(q, rp);
   // Erdpisten: Reifenspuren und heller Mittelstreifen folgen den Kurven (pro Kachelreihe ein Stück)
   // (im Canyonland sind die Straßen Asphalt-Highways: dort keine Reifenspuren)
   const asphalt = b => b === BIOME.CANYON || b === BIOME.COSTA || b === BIOME.GOLF || b === BIOME.VINE || b === BIOME.RIONE || b === BIOME.GULF || b === BIOME.SWAMP || b === BIOME.AIRPORT || b === BIOME.NIGHT;   // dort keine Reifenspuren

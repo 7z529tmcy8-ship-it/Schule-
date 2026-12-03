@@ -57,7 +57,7 @@ const ui = {
   pause: $('pause'), wrecked: $('wrecked'),
   courier: $('courier'), cArrow: $('cArrow'), cTask: $('cTask'), cTime: $('cTime'), cDist: $('cDist'), cCargo: $('cCargo'),
   btnFly: $('btnFly'), flyFill: $('flyFill'),
-  btnSummon: $('btnSummon'), summonFill: $('summonFill'),
+  btnSummon: $('btnSummon'), summonFill: $('summonFill'), stunt: $('stunt'),
 };
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
@@ -132,6 +132,7 @@ function newRun(seed = newSeed()) {
   iceFx.clear();
   courier.clear(); ui.courier.hidden = true;
   grolltitan.clear(); summonEnergy = 0.5;
+  jumping = false; jumpH = 0; jumpSpin = 0; rampCool = 0; ui.stunt?.classList.remove('on');
   showIceWarn(false);
   setPlayerMesh();
   world = createWorld(seed, save.map);
@@ -309,6 +310,57 @@ function updateFlight(dt) {
   ui.flyFill.style.width = `${flyEnergy * 100}%`;
 }
 
+// Stunt-Sprung über Rampen: ballistischer Bogen, in der Luft drehen (Spin), Bonus bei der Landung.
+const JUMP_GRAV = 24;                                   // Fallbeschleunigung des Sprungbogens (m/s^2)
+let jumping = false, jumpVy = 0, jumpH = 0, jumpAir = 0, jumpSpin = 0, rampCool = 0;
+let stuntTimer = null;
+function showStunt(html, kind) {
+  ui.stunt.innerHTML = html;
+  ui.stunt.className = `stunt on ${kind}`;
+  clearTimeout(stuntTimer);
+  stuntTimer = setTimeout(() => ui.stunt.classList.remove('on'), kind === 'air' ? 700 : 1500);
+}
+function updateJump(dt) {
+  rampCool = Math.max(0, rampCool - dt);
+  if (!jumping) {
+    player.jumpH = 0; player.jumpSpin = 0;
+    // Absprung: schnell genug, auf einer Rampe, nicht schon in der Luft oder fliegend
+    if (rampCool <= 0 && !player.airborne && !player.dead && Math.abs(player.speed) > 9 && !(player.type.canFly && flying) && world.rampAt(player.x, player.z)) {
+      jumping = true; jumpH = 0.001; jumpAir = 0; jumpSpin = 0;
+      jumpVy = Math.min(15, 6.5 + Math.abs(player.speed) * 0.42);     // mehr Tempo = höher/weiter
+      const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
+      player.vx += fx * 4; player.vz += fz * 4;                       // Schub nach vorn
+      player.airborne = true; player.jumpH = jumpH;
+      sfx.whoosh?.(); cam.addShake(0.25);
+      showStunt('<b>ABHEBEN!</b>', 'air');
+    }
+    return;
+  }
+  jumpAir += dt;
+  jumpVy -= JUMP_GRAV * dt;
+  jumpH = Math.max(0, jumpH + jumpVy * dt);
+  jumpSpin += (player.steer || 0) * 7 * dt;                           // Lenken in der Luft = Drehung
+  player.jumpH = jumpH; player.jumpSpin = jumpSpin; player.camY = jumpH; player.airborne = true;
+  if (jumpH <= 0 && jumpVy < 0) landJump();
+}
+function landJump() {
+  jumping = false; rampCool = 0.6;
+  player.jumpH = 0; player.jumpSpin = 0; player.camY = 0; player.airborne = false;
+  cam.addShake(0.4); particles.sparks(player.x, player.z, 6); (sfx.land ?? sfx.thud)?.();
+  if (state !== 'play') return;
+  const spins = Math.floor(Math.abs(jumpSpin) / (Math.PI * 2) + 0.15);   // ganze Drehungen (mit Toleranz)
+  bumpCombo();
+  const mult = (wanted.level + 1) * combo;
+  const pts = (Math.round(jumpAir * 90) + spins * 140 + 40) * mult;
+  score += pts;
+  const bonusCoins = Math.round(jumpAir * 2 + spins * 3) * (boost.double ? 2 : 1);
+  runCoins += bonusCoins;
+  const name = spins >= 1 ? `${spins * 360}° SPIN` : jumpAir > 1.1 ? 'WEITFLUG' : 'SPRUNG';
+  const combotag = combo > 1 ? ` <i>×${combo}</i>` : '';
+  showStunt(`<b>${name}${combotag}</b><span>+${fmt(pts)}${bonusCoins ? ` · ${icon('coin')} +${bonusCoins}` : ''}</span>`, 'land');
+  if (jumpAir > 1.0 || spins >= 1) { loop.setTimeScale(0.4); setTimeout(() => { if (state === 'play') loop.setTimeScale(1); }, 240); }
+}
+
 // Grolltitan-Spezial (Marschgleiter): Leiste lädt langsam, bei voll ruft der Knopf das Kaiju.
 const SUMMON_CHARGE = 0.05;                     // Aufladung pro Sekunde (~20 s bis voll)
 let summonEnergy = 0.5;
@@ -472,6 +524,7 @@ function update(dt) {
   }
   if (state === 'play') updateFlight(dt);
   if (state === 'play') updateSummon(dt);
+  if (state === 'play') updateJump(dt);
   const px = player.x, pz = player.z;
   stepVehicle(player, dt, player.airborne ? FLY_GROUND : world.groundAt(player.x, player.z));
   if (player.dead) { player.vx *= 0.96; player.vz *= 0.96; }
@@ -530,6 +583,7 @@ function update(dt) {
   for (const v of all) {
     if (v.sinkT != null) { v.sinkT += dt; v.vx *= 0.9; v.vz *= 0.9; continue; }
     if (v.dead) continue;
+    if (v === player && v.airborne) continue;                     // in der Luft: kein Eis/Turbo/Brücke
     // Eis: wer zu lange auf dem Eis bleibt (langsam noch schneller), bricht ein
     const onIce = world.tileAt(v.x, v.z) === world.T.ICE;
     v.iceT = onIce ? (v.iceT ?? 0) + dt * (Math.abs(v.speed) < 6 ? 1.7 : 1) : Math.max(0, (v.iceT ?? 0) - dt * 2);
@@ -560,7 +614,7 @@ function update(dt) {
 
   // Kleinteile umfahren (Spieler und Polizei)
   for (const v of all) {
-    if (v.dead) continue;
+    if (v.dead || (v === player && v.airborne)) continue;         // in der Luft nichts umfahren
     for (const pr of props.hit(v)) {
       particles.debris(pr.x, pr.z, pr.colors);
       if (pr.heavy) particles.debris(pr.x, pr.z, pr.colors);        // parkendes Auto: doppelt so viele Trümmer

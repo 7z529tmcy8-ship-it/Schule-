@@ -69,6 +69,12 @@ export function createWorld(seed, mapId = 'world') {
       for (const b of c.boosts ?? []) if (Math.abs(b.x - x) < 2.2 && Math.abs(b.z - z) < 2.2) return b;
       return null;
     },
+    // Steht hier eine Stunt-Rampe? (Rückgabe: die Rampe oder null)
+    rampAt(x, z) {
+      const c = chunk(Math.floor(x / CHUNK_M), Math.floor(z / CHUNK_M));
+      for (const r of c.ramps ?? []) if (Math.abs(r.x - x) < 2.6 && Math.abs(r.z - z) < 2.6) return r;
+      return null;
+    },
     // Steht man in der Reparatur-Zone einer Tankstelle? (Rückgabe: die Tankstelle oder null)
     stationAt(x, z) {
       const c = chunk(Math.floor(x / CHUNK_M), Math.floor(z / CHUNK_M));

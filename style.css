@@ -981,6 +981,17 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 .fly-btn .fly-bar { position: absolute; left: 6px; right: 6px; bottom: -11px; height: 7px; border: 2px solid var(--ink); border-radius: 5px; background: #0d1422; overflow: hidden; }
 .fly-btn .fly-bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #2f7bff, #7fdcff); transition: width .1s linear; }
 .fly-btn[hidden] { display: none; }
+/* Stunt-Einblendung (Rampensprünge) */
+.stunt { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%) scale(.6); text-align: center;
+  pointer-events: none; opacity: 0; transition: opacity .12s ease, transform .12s cubic-bezier(.2,1.7,.5,1); z-index: 6; }
+.stunt.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.stunt b { display: block; font-size: clamp(30px, 9vw, 60px); font-weight: 900; font-style: italic; letter-spacing: 1px;
+  color: #ffd21f; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 0 5px 0 rgba(0,0,0,.25); }
+.stunt b i { font-style: italic; color: #9CFF57; -webkit-text-stroke: 3px var(--ink); }
+.stunt span { display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; font-size: clamp(18px, 5vw, 28px); font-weight: 900;
+  color: #fff; -webkit-text-stroke: 2.5px var(--ink); paint-order: stroke fill; }
+.stunt span .ic { width: 22px; height: 22px; -webkit-text-stroke: 0; }
+.stunt.air b { color: #ff8a1a; }
 .summon-btn { background: #1d2a1c; color: #9CFF57; }
 .summon-btn .fly-bar i { background: linear-gradient(90deg, #4a7a2a, #9CFF57); }
 .summon-btn.ready { color: #d6ffb0; box-shadow: 0 0 18px #7CFF4A, 0 5px 0 var(--ink); animation: summonPulse 1s ease-in-out infinite; }

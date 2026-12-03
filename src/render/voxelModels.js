@@ -300,6 +300,14 @@ export function syncVehicleMesh(mesh, v, alpha) {
     mesh.body.rotation.x += Math.sin(t * 5 + 1.2) * 0.07 * k;
   }
 
+  if (v.jumpH) {                                           // Stunt-Sprung: Auto steigt, dreht sich (Spin) und hebt die Nase
+    mesh.group.position.y += v.jumpH;
+    mesh.body.rotation.y = v.jumpSpin || 0;
+    mesh.body.rotation.x = -0.16;
+  } else if (mesh.body.rotation.y) {
+    mesh.body.rotation.y = 0;
+  }
+
   if (mesh.trailer) {                                       // Gelenk: hinterer Wagen knickt in Kurven ab (weich nachgeführt)
     const want = v.steer * speedFrac * 0.42 * Math.sign(v.speed || 1);
     mesh.trailer.rotation.y += (want - mesh.trailer.rotation.y) * 0.12;

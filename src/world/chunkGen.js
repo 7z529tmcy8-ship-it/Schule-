@@ -396,6 +396,22 @@ export function generateChunk(seed, cx, cz, map = null) {
     boosts.push(vertical ? { x: c * TILE, z: (oz + n + 0.5) * TILE, yaw: 0 } : { x: (ox + n + 0.5) * TILE, z: c * TILE, yaw: Math.PI / 2 });
   }
 
+  // 1d. Stunt-Rampen auf geraden Straßenstücken (eigener Zufall), höchstens eine pro Chunk, karten-übergreifend
+  const ramps = [];
+  const rrand = mulberry32(hash(seed ^ 0x7a2b, cx, cz));
+  if (rrand() < 0.3) {
+    for (let tries = 0; tries < 8 && !ramps.length; tries++) {
+      const i = 2 + Math.floor(rrand() * 12), j = 2 + Math.floor(rrand() * 12), k = at(i, j);
+      if (tiles[k] !== T.ROAD || bridge[k] || bridgeW[k] || isStart(i, j)) continue;
+      const rz = tiles[at(i, j - 1)] === T.ROAD && tiles[at(i, j + 1)] === T.ROAD;
+      const rx = tiles[at(i - 1, j)] === T.ROAD && tiles[at(i + 1, j)] === T.ROAD;
+      if (rz === rx) continue;                                                     // nur auf geraden Stücken
+      const x = (ox + i + 0.5) * TILE, z = (oz + j + 0.5) * TILE;
+      if (boosts.some(b => Math.abs(b.x - x) < 6 && Math.abs(b.z - z) < 6)) continue;   // nicht auf einem Turbo-Streifen
+      ramps.push({ x, z, yaw: rz ? 0 : Math.PI / 2 });
+    }
+  }
+
   // 2. Wasser: Flüsse im Dschungel, Oasen in der Wüste, zugefrorene Seen (mit Eislöchern) in der Eiswelt
   for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
     const k = at(i, j);
@@ -724,5 +740,5 @@ export function generateChunk(seed, cx, cz, map = null) {
   }
 
   return { cx, cz, biome: centerBiome, tiles, tileBiome, tileBiome2, tileMix, solidAt, solids, buildings, trees, props, decor, coins, vLines, hLines,
-    bridge, canyonWalls, boosts, bridgeW, stations, gravel, pool, sub };
+    bridge, canyonWalls, boosts, ramps, bridgeW, stations, gravel, pool, sub };
 }
