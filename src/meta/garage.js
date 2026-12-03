@@ -270,7 +270,8 @@ function cyberWeekRange(now) {
   const cm = cyberMonday(new Date(now).getFullYear());
   return [new Date(cm.getFullYear(), cm.getMonth(), cm.getDate() - 3), new Date(cm.getFullYear(), cm.getMonth(), cm.getDate() + 7)];   // [Black Friday 0:00, Montag danach 0:00)
 }
-export const isCyberWeek = (now = Date.now()) => { const [a, b] = cyberWeekRange(now); return now >= a.getTime() && now < b.getTime(); };
+// Cyber-Week-Angebote sind deaktiviert (auf Wunsch entfernt). Zum Reaktivieren die Datumsprüfung zurückholen.
+export const isCyberWeek = () => false;
 export const msToCyberEnd = (now = Date.now()) => cyberWeekRange(now)[1].getTime() - now;
 const today = now => Math.floor(localMs(now) / DAY);
 const boughtToday = (save, key, now) => save.cyberBuys?.day === today(now) && save.cyberBuys.keys.includes(key);
