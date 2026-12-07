@@ -12,7 +12,7 @@ const GLASS = 0x35506e;
 const MARK = 0xf4f1e8;
 
 const tmp = new THREE.Color(), tmp2 = new THREE.Color();
-const BIOME_GROUND = [T.GRASS, T.GRASS, T.SAND, T.SNOW, T.GRASS, T.GRASS, T.GRASS, T.SAND, T.GRASS, T.GRASS, T.GRASS, T.PLAZA, T.GRASS, T.GRASS, T.GRASS, T.GRASS, T.PLAZA, T.GRASS];   // Grundboden je Welt (… Skyport, Terra, Neon, Sperrzone)
+const BIOME_GROUND = [T.GRASS, T.GRASS, T.SAND, T.SNOW, T.GRASS, T.GRASS, T.GRASS, T.SAND, T.GRASS, T.GRASS, T.GRASS, T.PLAZA, T.GRASS, T.GRASS, T.GRASS, T.GRASS, T.PLAZA, T.GRASS, T.SNOW];   // Grundboden je Welt (… Neon, Sperrzone, Frostheim)
 const blendHex = (a, b, t) => tmp.setHex(a).lerp(tmp2.setHex(b), t).getHex();
 const shade = (hex, f) => tmp.setHex(hex).multiplyScalar(f).getHex();
 
@@ -883,6 +883,23 @@ function gardenhut(q, b) {
   q.box(cx, 0, cz + 1.01, 0.8, 1.6, 0.05, 0x3a2a1a);
 }
 
+// Frostheim: Lebkuchenhaus mit Zuckerguss-Kanten, verschneitem Giebeldach, leuchtenden Fenstern und Bonbons
+function lebkuchen(q, b) {
+  const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2, w = b.w - 1.4, d = b.d - 1.4, h = 3.4;
+  q.box(cx, 0, cz, w, h, d, 0x7a4a2a);                                                 // Lebkuchenbraun
+  for (const sx of [-1, 1]) q.box(cx + sx * w / 2, 0, cz, 0.16, h, d, 0xf4f4f0);        // weiße Eckkanten
+  q.box(cx, 0, cz + d / 2, w, h, 0.16, 0xf4f4f0);
+  q.box(cx, h - 0.2, cz, w + 0.1, 0.25, d + 0.1, 0xf4f4f0);                             // obere Kante
+  q.box(cx, 0, cz + d / 2 + 0.03, 1.0, 2.0, 0.08, b.color);                             // Tür
+  for (const fx of [-w / 3, w / 3]) q.box(cx + fx, 1.3, cz + d / 2 + 0.03, 0.9, 0.9, 0.08, 0xffdf8a);   // leuchtende Fenster
+  for (let k = 0; k < 4; k++) q.box(cx, h + k * 0.45, cz, w + 1.0 - k * (w / 4), 0.5, d + 1.0, 0xf6fafd);   // Schneedach
+  const candy = [0xff3b3b, 0x2f9e4a, 0x3aa0ff, 0xffd21f];
+  for (let n = 0; n < 5; n++) q.box(cx - w / 2 + 0.4 + n * (w / 4.5), h + 0.1, cz + d / 2 + 0.6, 0.3, 0.3, 0.3, candy[n % candy.length]);   // Bonbons
+  q.box(cx, h - 0.1, cz + d / 2 + 0.12, w, 0.1, 0.1, 0xffe14a);                         // Lichterkette
+  q.box(cx - w / 2 + 0.6, h, cz - d / 4, 0.8, 1.8, 0.8, 0x6a4030);                      // Schornstein
+  q.box(cx - w / 2 + 0.6, h + 1.8, cz - d / 4, 1.0, 0.3, 1.0, 0xf6fafd);                // Schneehaube
+}
+
 // Prärie: rote Scheune mit Satteldach (in Stufen), weißen Kanten und Silo
 function farmhouse(q, b) {
   const cx = b.x0 + b.w / 2, cz = b.z0 + b.d / 2;
@@ -1377,7 +1394,7 @@ function shophouse(q, b) {
   q.box(cx, h, cz, w + 0.2, 0.35, d + 0.2, shade(b.color, 0.84));
 }
 
-const BUILD = { hochhaus, block, shophouse, sede, galpao, igreja, casinha, rusthall, bushhangar, terminal, pier, garage, warehouse, firestation, atctower, hangar, stands, palazzo, casa, hotel, medvilla, modvilla, sierra, butte, rockarch, cabin, gasstation, altbau, villa, modern, factory, tower, station, gardenhut, farmhouse, windmill, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge };
+const BUILD = { hochhaus, block, shophouse, sede, galpao, igreja, casinha, rusthall, bushhangar, terminal, pier, garage, warehouse, firestation, atctower, hangar, stands, palazzo, casa, hotel, medvilla, modvilla, sierra, butte, rockarch, cabin, gasstation, altbau, villa, modern, factory, tower, station, gardenhut, farmhouse, windmill, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge, lebkuchen };
 
 // ---------------------------------------------------------------- Einzel-Hindernisse
 function obstacle(q, t) {
@@ -1920,6 +1937,78 @@ function obstacle(q, t) {
       q.box(x + s * 0.4, s * 2.4, z - s * 0.3, s * 1.5, s * 1.8, s * 1.5, 0x857d71);
       q.box(x, s * 3.9, z, s * 0.9, s * 1.1, s * 0.9, 0xeaf0f4);                             // Schneekappe
       break;
+    // ---- Frostheim (Weihnachtsdorf)
+    case 'xmastree': {
+      q.box(x, 0, z, 0.6 * s, 1.0 * s, 0.6 * s, 0x6b4a2a);                                   // Stamm
+      const baub = [0xff4d4d, 0xffd21f, 0x3aa0ff, 0xff8ad0];
+      const layers = [[2.8, 0.9], [2.1, 2.1], [1.3, 3.2]];
+      let li = 0;
+      for (const [w, y] of layers) {
+        q.box(x, y * s, z, w * s, 1.15 * s, w * s, 0x236b35);
+        q.box(x, (y + 1.1) * s, z, (w - 0.5) * s, 0.22 * s, (w - 0.5) * s, 0xf4f8ff);        // Schnee
+        for (const [dx, dz] of [[w * 0.4, 0], [-w * 0.35, w * 0.25], [0, -w * 0.4]]) q.box(x + dx * s, (y + 0.4) * s, z + dz * s, 0.3 * s, 0.3 * s, 0.3 * s, baub[(li + (dx > 0 ? 1 : 0)) % baub.length]);   // Kugeln
+        li++;
+      }
+      q.box(x, 4.6 * s, z, 0.5 * s, 0.6 * s, 0.5 * s, 0xffe14a);                              // Stern (leuchtend)
+      break;
+    }
+    case 'bigtree': {
+      q.box(x, 0, z, 1.4, 1.6, 1.4, 0x6b4a2a);                                                // dicker Stamm
+      const baub = [0xff3b3b, 0xffd21f, 0x3aa0ff, 0xff7ad0, 0xb060ff];
+      const layers = [[8.0, 1.4], [6.4, 4.6], [4.8, 7.6], [3.2, 10.4]];
+      let li = 0;
+      for (const [w, y] of layers) {
+        q.box(x, y, z, w, 2.6, w, 0x1f6330);
+        q.box(x, y + 2.5, z, w - 0.9, 0.35, w - 0.9, 0xf4f8ff);                               // Schnee
+        for (let n = 0; n < 6; n++) { const a = n / 6 * Math.PI * 2 + li; q.box(x + Math.sin(a) * w * 0.42, y + 1.0, z + Math.cos(a) * w * 0.42, 0.55, 0.55, 0.55, baub[(n + li) % baub.length]); }
+        li++;
+      }
+      q.box(x, 13.0, z, 1.2, 1.6, 1.2, 0xffe14a);                                             // großer Stern
+      q.box(x, 13.0, z, 2.0, 0.3, 0.3, 0xffe14a); q.box(x, 13.0, z, 0.3, 0.3, 2.0, 0xffe14a);
+      for (const [gx, gz, c] of [[3.2, 2.6, 0xff3b3b], [-3.0, 3.0, 0x3aa0ff], [2.6, -3.2, 0xffd21f], [-3.4, -2.4, 0x2f9e4a]]) q.box(x + gx, 0, z + gz, 1.8, 1.6, 1.8, c);   // Geschenke am Fuß
+      break;
+    }
+    case 'bude': {
+      q.box(x, 0, z, 6.0, 2.8, 4.4, 0x8a5a36);                                                // Holzbude
+      q.box(x, 2.8, z, 6.6, 0.5, 5.0, 0xf4f8ff);                                              // Schneedach
+      for (let n = -2; n <= 2; n++) q.box(x + n * 1.3, 3.2, z + 2.3, 1.1, 0.5, 0.3, n % 2 ? 0xf4f4f0 : 0xc4302f);   // Streifen-Blende
+      q.box(x, 1.2, z + 2.3, 5.4, 0.5, 0.4, 0x6b4a2a);                                        // Theke
+      for (const sgx of [-2.6, 2.6]) q.box(x + sgx, 0, z + 2.0, 0.25, 3.0, 0.25, 0x5a3a22);   // Pfosten
+      q.box(x, 2.0, z + 2.5, 5.6, 0.12, 0.12, 0xffe14a);                                      // Lichterkette (leuchtend)
+      break;
+    }
+    case 'snowman': {
+      q.box(x, 0, z, 2.0 * s, 1.8 * s, 2.0 * s, 0xf6fafd);
+      q.box(x, 1.7 * s, z, 1.5 * s, 1.4 * s, 1.5 * s, 0xf6fafd);
+      q.box(x, 3.0 * s, z, 1.1 * s, 1.1 * s, 1.1 * s, 0xf6fafd);
+      q.box(x, 3.9 * s, z, 1.2 * s, 0.25 * s, 1.2 * s, 0x1a1a1e); q.box(x, 4.1 * s, z, 0.7 * s, 0.6 * s, 0.7 * s, 0x1a1a1e);   // Zylinder
+      q.box(x, 3.2 * s, z + 0.6 * s, 0.2, 0.2, 0.6, 0xff7a1a);                                // Karottennase
+      for (const e of [-0.3, 0.3]) q.box(x + e * s, 3.4 * s, z + 0.52 * s, 0.15, 0.15, 0.1, 0x1a1a1e);   // Augen
+      for (const by of [1.7, 2.1]) q.box(x, by * s, z + 0.76 * s, 0.14, 0.14, 0.1, 0x1a1a1e);            // Knöpfe
+      for (const s2 of [-1, 1]) q.box(x + s2 * 1.1 * s, 2.0 * s, z, 1.2 * s, 0.12, 0.12, 0x6b4a2a);      // Stockarme
+      break;
+    }
+    case 'gift': {
+      const c = [0xff3b3b, 0x2f9e4a, 0x3aa0ff, 0xffd21f, 0xb060ff][Math.floor((t.rot ?? 0) * 5) % 5];
+      q.box(x, 0, z, 1.7, 1.5, 1.7, c);
+      q.box(x, 0, z, 0.4, 1.55, 1.75, 0xf4f4f0); q.box(x, 0, z, 1.75, 1.55, 0.4, 0xf4f4f0);   // Band
+      q.box(x, 1.5, z, 0.7, 0.4, 0.7, 0xf4f4f0);                                              // Schleife
+      break;
+    }
+    case 'candycane': {
+      q.box(x, 0, z, 0.4, 3.2, 0.4, 0xf4f4f0);
+      for (let y = 0; y < 3.2; y += 0.6) q.box(x, y, z, 0.44, 0.3, 0.44, 0xd83a2a);           // rote Streifen
+      q.box(x, 3.2, z, 0.4, 0.4, 1.1, 0xf4f4f0); q.box(x, 3.2, z + 0.5, 0.44, 0.44, 0.3, 0xd83a2a);   // Haken
+      break;
+    }
+    case 'lantern': {
+      q.box(x, 0, z, 0.35 * s, 4.0 * s, 0.35 * s, 0x2a2d33);                                  // Mast
+      q.box(x, 4.0 * s, z, 1.0 * s, 1.0 * s, 1.0 * s, 0xffe6a0);                              // Laterne (leuchtend)
+      q.box(x, 4.9 * s, z, 1.2 * s, 0.3 * s, 1.2 * s, 0x2a2d33);                              // Deckel
+      q.box(x, 3.3 * s, z, 1.3 * s, 0.4 * s, 1.3 * s, 0x236b35);                              // Tannenkranz
+      for (const [dx, dz] of [[0.6, 0.6], [-0.6, 0.6], [0.6, -0.6], [-0.6, -0.6]]) q.box(x + dx * s, 3.3 * s, z + dz * s, 0.25, 0.25, 0.25, 0xff3b3b);   // rote Beeren
+      break;
+    }
   }
 }
 

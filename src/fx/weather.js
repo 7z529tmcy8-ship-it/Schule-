@@ -15,6 +15,7 @@ const LOOK = {
   [BIOME.NIGHT]: { color: 0xbcd0ff, size: 0.09, fall: 5.5, drift: 0.6, opacity: 0.5 },       // Nieselregen
   [BIOME.JUNGLE]: { color: 0xd8ff6a, size: 0.28, fall: -0.2, drift: 0.8, opacity: 0.8 },
   [BIOME.MILITARY]: { color: 0xcdd2cc, size: 0.1, fall: 0.08, drift: 2.0, opacity: 0.28 },   // leichter Dunst/Staub
+  [BIOME.XMAS]: { color: 0xffffff, size: 0.34, fall: 2.6, drift: 1.6, opacity: 0.95 },       // dichter Schneefall
 };
 
 export function createWeather(scene) {

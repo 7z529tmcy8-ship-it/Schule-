@@ -10,6 +10,7 @@ import { generateAirportChunk } from './airport.js';
 import { generateTerraChunk } from './terra.js';
 import { generateNeonChunk } from './neon.js';
 import { generateMilitaryChunk } from './military.js';
+import { generateXmasChunk } from './xmas.js';
 import { placeVillaPlots } from './villas.js';
 import { island, landness, climate, islandStart, medCoast, lineDist as islLineDist, ISL_MED_T, ISL_MED_W } from './island.js';
 
@@ -236,6 +237,7 @@ export function generateChunk(seed, cx, cz, map = null) {
   if (map?.kind === 'terra') return generateTerraChunk(seed, cx, cz);
   if (map?.kind === 'night') return generateNeonChunk(seed, cx, cz);
   if (map?.kind === 'military') return generateMilitaryChunk(seed, cx, cz);
+  if (map?.kind === 'xmas') return generateXmasChunk(seed, cx, cz);
   const N = CHUNK * CHUNK;
   const tiles = new Uint8Array(N);
   const tileBiome = new Uint8Array(N);
