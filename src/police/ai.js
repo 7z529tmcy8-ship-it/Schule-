@@ -66,17 +66,21 @@ export function thinkCop(cop, player, world, dt) {
 
   let steer = -angleDiff(cop.yaw, Math.atan2(tx - cop.x, tz - cop.z)) * 2.5;   // + = rechts
 
-  // 2. Fühler: Hindernisse voraus → zur freieren Seite lenken
+  // 2. Fühler: Hindernisse voraus → zur freieren Seite lenken.
+  //    Tempoabhängig: schneller = weiter vorausschauen, damit Verfolger bei hohem Tempo
+  //    nicht ständig in Häuser crashen (besseres Fahrverhalten, bleiben aber schlagbar).
   const a = P.feelerAngleDeg * DEG;
-  const front = freeDistance(world, cop.x, cop.z, cop.yaw, P.feelerFront);
-  const left = freeDistance(world, cop.x, cop.z, cop.yaw + a, P.feelerSide);    // yaw größer = links
-  const right = freeDistance(world, cop.x, cop.z, cop.yaw - a, P.feelerSide);
-  if (front < P.feelerFront) {
-    const urgency = 1 - front / P.feelerFront;
-    steer += (right >= left ? 1 : -1) * (0.6 + urgency * 1.6);
+  const lookF = Math.min(P.feelerFront * 2.4, P.feelerFront + speed * 0.75);
+  const lookS = Math.min(P.feelerSide * 1.8, P.feelerSide + speed * 0.35);
+  const front = freeDistance(world, cop.x, cop.z, cop.yaw, lookF);
+  const left = freeDistance(world, cop.x, cop.z, cop.yaw + a, lookS);           // yaw größer = links
+  const right = freeDistance(world, cop.x, cop.z, cop.yaw - a, lookS);
+  if (front < lookF) {
+    const urgency = 1 - front / lookF;
+    steer += (right >= left ? 1 : -1) * (0.6 + urgency * 1.7);
   }
-  if (left < P.feelerSide) steer += 0.8 * (1 - left / P.feelerSide);
-  if (right < P.feelerSide) steer -= 0.8 * (1 - right / P.feelerSide);
+  if (left < lookS) steer += 0.8 * (1 - left / lookS);
+  if (right < lookS) steer -= 0.8 * (1 - right / lookS);
 
   // Wenn das Ziel genau hinter uns liegt und wir sehr nah sind: nicht wild kreiseln
   cop.steerInput = clamp(steer, -1, 1);

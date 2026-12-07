@@ -16,7 +16,7 @@ Umsetzung des Skills `.claude/skills/blockjagd-bot-chaos/SKILL.md`. Bei Wiederau
 - [x] Phase 2: KI-Bots – Modul `src/modes/botAI.js` + `src/modes/bots.js` (fahren/fliehen, 3 Schwierigkeiten). (in Arbeit)
 - [x] Phase 3: Bot-Modi (Team-Verfolgung + Last Car Standing, Menüauswahl Bots/Stärke, HUD, Platzierung, Sieg) – getestet (Team-Verfolgung, Last Car Standing) + Menü-Auswahl.
 - [ ] Phase 4: Jumppad-Überarbeitung.
-- [ ] Phase 5: Fahrphysik + Polizei.
+- [x] Phase 5: Polizei-/Bot-KI mit tempoabhängigen Hindernis-Fühlern (weicht bei hohem Tempo besser aus, bleibt schlagbar). Spielerphysik bewusst unverändert (keine erkennbaren Probleme, Fahrgefühl bereits getunt) – wie vom Skill gefordert, nur bei Bedarf eingreifen.
 - [ ] Phase 6: Persönliche Rekorde pro Modus/Karte.
 - [x] Phase 7: CHRONOS – schwarz-violetter Sportwagen (chronos), Freischaltung nach 10800 s aktiver Spielzeit (save.stats.timePlayed), idempotent (save.chronos), Meldung über vorhandene Belohnungs-Show, Garagen-Fortschritt. Hinweis: AFK während einer laufenden Runde zählt mit (wie bei der 1-Stunden-Belohnung).
 - [ ] Phase 8: Tests + Abschluss.

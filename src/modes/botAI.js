@@ -83,18 +83,20 @@ export function thinkBot(bot, threats, world, dt) {
 
   let steer = -angleDiff(bot.yaw, targetAng) * 2.4;
 
-  // 2. Fühler: Hindernissen ausweichen (zur freieren Seite)
+  // 2. Fühler: Hindernissen ausweichen (zur freieren Seite), tempoabhängig weiter vorausschauen
   const a = P.feelerAngleDeg * DEG;
-  const front = freeDistance(world, bot.x, bot.z, bot.yaw, ai.feelFront);
-  const left = freeDistance(world, bot.x, bot.z, bot.yaw + a, ai.feelSide);
-  const right = freeDistance(world, bot.x, bot.z, bot.yaw - a, ai.feelSide);
-  if (front < ai.feelFront) {
-    const urgency = 1 - front / ai.feelFront;
+  const lookF = Math.min(ai.feelFront * 2.2, ai.feelFront + speed * 0.7);
+  const lookS = Math.min(ai.feelSide * 1.7, ai.feelSide + speed * 0.3);
+  const front = freeDistance(world, bot.x, bot.z, bot.yaw, lookF);
+  const left = freeDistance(world, bot.x, bot.z, bot.yaw + a, lookS);
+  const right = freeDistance(world, bot.x, bot.z, bot.yaw - a, lookS);
+  if (front < lookF) {
+    const urgency = 1 - front / lookF;
     steer += (right >= left ? 1 : -1) * (0.6 + urgency * 1.8) * ai.caution;
     if (front < 4 && speed > 10) bot.brake = true;        // Notbremse vor der Wand
   }
-  if (left < ai.feelSide) steer += 0.8 * (1 - left / ai.feelSide);
-  if (right < ai.feelSide) steer -= 0.8 * (1 - right / ai.feelSide);
+  if (left < lookS) steer += 0.8 * (1 - left / lookS);
+  if (right < lookS) steer -= 0.8 * (1 - right / lookS);
 
   steer += (Math.random() - 0.5) * ai.noise;              // Fehlerquote je Schwierigkeit
   ai.steer = clamp(steer, -1, 1);
