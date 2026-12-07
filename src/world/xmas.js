@@ -7,8 +7,8 @@ import { placeStation } from './stations.js';
 // drumherum Tannenwald, ein zugefrorener Teich und Deko (Schneemänner, Geschenke, Zuckerstangen, Laternen).
 // 1 Kachel = 4 m, +z = Norden. Alles pro Chunk deterministisch.
 
-const CELL = 16;                 // Rasterweite (Straße an jeder Zellgrenze)
-const ROAD_W = 2;                // Straßenbreite in Kacheln
+const CELL = 18;                 // Rasterweite (Straße an jeder Zellgrenze)
+const ROAD_W = 4;                // Straßenbreite in Kacheln (breite Dorfstraßen)
 const PLAZA = 13;                // halbe Marktplatz-Kante (Kacheln)
 const VILLAGE = 72;              // bis hier Dorf (Häuser), außerhalb Tannenwald (Kacheln)
 const POND = { cx: 56, cz: -40, r: 18 };   // zugefrorener Teich
@@ -67,7 +67,7 @@ export function generateXmasChunk(seed, cx, cz) {
     if (dist < PLAZA + CELL || dist >= VILLAGE) continue;          // Marktplatz-Umfeld + Wald frei lassen
     if (Math.hypot(centerGX - POND.cx, centerGZ - POND.cz) < POND.r + 6) continue;
     if (r() > 0.78) continue;                                       // locker besiedelt
-    const w = 6 + Math.floor(r() * 2), d = 5, offi = 2 + Math.floor(r() * 3), offj = 2 + Math.floor(r() * 3);
+    const w = 6 + Math.floor(r() * 2), d = 5, offi = ROAD_W + 1 + Math.floor(r() * 2), offj = ROAD_W + 1 + Math.floor(r() * 2);
     const gx0 = a * CELL + offi, gz0 = b * CELL + offj;
     const mx0 = gx0 * TILE, mx1 = (gx0 + w) * TILE, mz0 = gz0 * TILE, mz1 = (gz0 + d) * TILE;
     if (!touches(mx0, mx1, mz0, mz1)) continue;
