@@ -25,6 +25,9 @@ const DEFAULTS = () => ({
   botCount: 2,           // Anzahl KI-Bots in den Bot-Modi (1–3)
   botDiff: 1,            // Bot-Schwierigkeit (0 leicht, 1 mittel, 2 schwer)
   courierBest: 0,
+  records: {},           // persönliche Rekorde je Modus (und Modus@Karte): { score, time, wins }
+  activeTime: 0,         // kumulierte aktive Spielzeit in Sekunden (für CHRONOS-Freischaltung)
+  chronos: false,        // CHRONOS freigeschaltet
   cyberGift: -1,         // Tag, an dem die Gratis-Goldkiste der Cyber Week zuletzt abgeholt wurde
   cyberBuys: {},         // Cyber-Week-Käufe heute { day, keys }        // meiste Lieferungen in einer Runde
   hourReward: false,     // Belohnung für 1 Stunde Spielzeit abgeholt

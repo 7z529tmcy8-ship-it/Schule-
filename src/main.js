@@ -500,6 +500,16 @@ function wreck(title = 'Totalschaden!', ico = 'crash') {
   save.stats.copsDestroyed += copsDestroyed;
   save.stats.timePlayed += Math.floor(runTime);
   save.stats.coinsCollected += runCoins;
+  // Persönliche Rekorde je Modus (und Modus@Karte): beste Punktzahl, längste Zeit, Bot-Siege
+  const tSec = Math.floor(runTime);
+  const wonStanding = botMode === 'standing' && title.startsWith('Gewonnen');
+  let recScore = false, recTime = false;
+  for (const key of [save.mode, `${save.mode}@${save.map}`]) {
+    const r = save.records[key] ?? (save.records[key] = { score: 0, time: 0, wins: 0 });
+    if (final > (r.score || 0)) { r.score = final; if (key === save.mode) recScore = true; }
+    if (tSec > (r.time || 0)) { r.time = tSec; if (key === save.mode) recTime = true; }
+    if (wonStanding) r.wins = (r.wins || 0) + 1;
+  }
   writeSave(save);
   setTimeout(maybeHourReward, 1400);                // 1 Stunde voll? → große Belohnungs-Show über dem Ergebnis
 
@@ -511,11 +521,17 @@ function wreck(title = 'Totalschaden!', ico = 'crash') {
     else botRow = `<div class="row"><span>${icon('user')} Team</span><b>${bots.alive} von ${botStartN - 1} Bots überlebt</b></div>`;
     ui.botHud.hidden = true;
   }
+  // Rekordzeile dieses Modus (längste Zeit + ggf. Bot-Siege)
+  const MODE_NAME = { jagd: 'Verfolgung', kurier: 'Kurier', team: 'Team-Jagd', standing: 'Last Car' };
+  const mr = save.records[save.mode] ?? { time: 0, score: 0, wins: 0 };
+  let recRow = `<div class="row"><span>${icon('clock')} Beste Zeit · ${MODE_NAME[save.mode] ?? save.mode}</span><b>${Math.floor(mr.time / 60)}:${String(mr.time % 60).padStart(2, '0')}${recTime ? '<span class="new">NEU!</span>' : ''}</b></div>`;
+  if (recScore && !record) recRow += `<div class="row"><span>${icon('trophy')} Bester Modus-Wert</span><b>${fmt(mr.score)}<span class="new">NEU!</span></b></div>`;
+  if (botMode === 'standing') recRow += `<div class="row"><span>${icon('trophy')} Bot-Siege</span><b>${mr.wins || 0}</b></div>`;
 
   const t = Math.floor(runTime);
   ui.result.innerHTML = `
     <div class="row total"><span>Punkte</span><b>${fmt(final)}${record ? '<span class="new">NEU!</span>' : ''}</b></div>
-    ${botRow}
+    ${botRow}${recRow}
     <div class="row"><span>Bestwert</span><b>${fmt(save.best)}</b></div>
     <div class="row"><span>${icon('clock')} Zeit</span><b>${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</b></div>
     ${kurier ? `<div class="row"><span>${icon('parcel')} Lieferungen</span><b>${deliveries}${deliveries && deliveries >= save.courierBest ? '<span class="new">BESTWERT</span>' : ''}</b></div>` : ''}
@@ -1221,7 +1237,10 @@ $('btnShopBack').addEventListener('click', () => { sfx.click(); showScreen('main
 
 // Startmenü
 function showRecords() {
+  const mrec = save.records?.[save.mode];
   ui.records.innerHTML = (save.mode === 'kurier' && save.courierBest > 0 ? `<span class="pill">${icon('parcel')} ${save.courierBest}</span>` : '') +
+    (save.mode === 'standing' && mrec?.wins > 0 ? `<span class="pill">${icon('trophy')} ${mrec.wins} Siege</span>` : '') +
+    (BOT_MODES.includes(save.mode) && mrec?.time > 0 ? `<span class="pill">${icon('clock')} ${Math.floor(mrec.time / 60)}:${String(mrec.time % 60).padStart(2, '0')}</span>` : '') +
     (save.best > 0 ? `<span class="pill">${icon('trophy')} ${fmt(save.best)}</span>` : '') +
     `<span class="pill">${icon('coin')} ${fmt(save.coins)}</span>` +
     (save.bestLevel > 1 ? `<span class="pill">${icon('siren')} Stufe ${save.bestLevel}</span>` : '');
