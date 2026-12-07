@@ -1,0 +1,30 @@
+# BLOCKJAGD – BOT CHAOS: Fortschritt
+
+Umsetzung des Skills `.claude/skills/blockjagd-bot-chaos/SKILL.md`. Bei Wiederaufnahme zuerst diese Datei lesen.
+
+## Architektur-Notizen (Phase 1)
+- Spielschleife: `src/main.js` (fixed step), Fahrzeug-Physik `src/entities/vehicle.js` (`createVehicle`, `stepVehicle`, Eingabe über `v.steerInput`, `v.brake`; Vollgas implizit).
+- Kollision: `src/entities/collision.js` (`collideWithWorld`, `impactDamage`). Fahrzeug-gegen-Fahrzeug in main.js über `allVehicles()`.
+- KI-Vorbild: `src/police/police.js` (Manager) + `src/police/ai.js` (`thinkCop`: Ziel ansteuern, Fühler `world.dangerAt`, Reverse bei Steckenbleiben). Lackierungen über `dress()`.
+- Darstellung: `src/render/voxelModels.js` (`buildVehicleMesh`, `syncVehicleMesh`, `wreckVehicleMesh`, `disposeVehicleMesh`).
+- Karten: `world.spawnable(x,z)` für sichere Startpunkte, `world.groundAt`, `world.dangerAt`.
+- Speicherung: `src/meta/save.js` (+ Statistik in `wreck()` in main.js). Modi über `save.mode`.
+- Jumppads: Stunt-Rampen `ramps`/`world.rampAt` + Sprunglogik in main.js (`updateJump`).
+
+## Status
+- [x] Phase 0: Skill installiert, Fortschrittsdatei angelegt.
+- [~] Phase 2: KI-Bots – Modul `src/modes/botAI.js` + `src/modes/bots.js` (fahren/fliehen, 3 Schwierigkeiten). (in Arbeit)
+- [ ] Phase 3: Bot-Modi (Team-Verfolgung, Last Car Standing) + Menü-Auswahl.
+- [ ] Phase 4: Jumppad-Überarbeitung.
+- [ ] Phase 5: Fahrphysik + Polizei.
+- [ ] Phase 6: Persönliche Rekorde pro Modus/Karte.
+- [ ] Phase 7: CHRONOS-Auto nach 180 Min aktiver Spielzeit (Auto-Skill).
+- [ ] Phase 8: Tests + Abschluss.
+
+## Dateien
+- `.claude/skills/blockjagd-bot-chaos/SKILL.md` – Auftrag.
+- `src/modes/botAI.js` – Bot-Fahrentscheidungen (flieht vor Polizei, meidet Hindernisse).
+- `src/modes/bots.js` – Bot-Manager (spawnen, steuern, Wracks, Ausscheiden, Darstellung).
+
+## Offen/Blocker
+- Noch nichts getestet im Spiel; Integration in main.js + Menü steht aus.
