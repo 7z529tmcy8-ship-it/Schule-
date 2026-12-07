@@ -17,6 +17,7 @@ export const MAPS = [
   { id: 'terra', name: 'Terra Roxa', desc: 'Weites Grenzland am Amazonas: Rinderweiden, rote Pisten, braune Flüsse, Fazendas, Dörfer und Buschpisten – flach und offen für Vollgas', kind: 'terra', start: 'Estrada', colors: ['#b4582f', '#86b84a', '#9c7a4e', '#3f7a32'] },
   { id: 'neon', name: 'Neon-Nacht', desc: 'Riesige Großstadt bei Nacht: Neon-Hochhäuser, Leuchtgassen, Hafen, Hochstraße und nasse, spiegelnde Straßen', kind: 'night', start: 'Avenue', police: 'night', colors: ['#0b0e1a', '#ff3d8b', '#2fd3e0', '#ffd21f'] },
   { id: 'rione', name: 'Rione Notte', desc: 'Raue Hafenstadt im Süden: breite Corsi, enge Gassen, Hinterhöfe, Streetrace-Treffpunkte', kind: 'rione', start: 'Corso', colors: ['#47494d', '#d9a95e', '#c77a5a', '#85807a'] },
+  { id: 'sperrzone', name: 'Sperrzone 7', desc: 'Riesiges Militär-Sperrgebiet: Luftwaffenbasis mit Startbahnen, Hangars, Kasernen, Radartürmen, Bunkern, Checkpoints – drumherum Wälder, Berge, Felder und Fluchtwege', kind: 'military', start: 'Südtor', police: 'military', colors: ['#5a6240', '#9ea09c', '#3a3d42', '#4a6433'] },
   { id: 'list', name: 'Hannover-List', desc: 'Gründerzeit-Viertel, Stadtwald und Kanal', kind: 'hannover', start: 'Hauptbahnhof', colors: ['#c9c5bb', '#4f7a3a', '#3d8fd6'] },
 ];
 

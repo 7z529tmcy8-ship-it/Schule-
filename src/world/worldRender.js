@@ -12,7 +12,7 @@ const GLASS = 0x35506e;
 const MARK = 0xf4f1e8;
 
 const tmp = new THREE.Color(), tmp2 = new THREE.Color();
-const BIOME_GROUND = [T.GRASS, T.GRASS, T.SAND, T.SNOW, T.GRASS, T.GRASS, T.GRASS, T.SAND, T.GRASS, T.GRASS, T.GRASS, T.PLAZA, T.GRASS, T.GRASS, T.GRASS, T.GRASS, T.PLAZA];   // Grundboden je Welt (Savanne, Dschungel, Wüste, Eis, Prärie)
+const BIOME_GROUND = [T.GRASS, T.GRASS, T.SAND, T.SNOW, T.GRASS, T.GRASS, T.GRASS, T.SAND, T.GRASS, T.GRASS, T.GRASS, T.PLAZA, T.GRASS, T.GRASS, T.GRASS, T.GRASS, T.PLAZA, T.GRASS];   // Grundboden je Welt (… Skyport, Terra, Neon, Sperrzone)
 const blendHex = (a, b, t) => tmp.setHex(a).lerp(tmp2.setHex(b), t).getHex();
 const shade = (hex, f) => tmp.setHex(hex).multiplyScalar(f).getHex();
 
@@ -1840,6 +1840,85 @@ function obstacle(q, t) {
       q.box(x + 0.5 * s, 1.6 * s, z, 1.0 * s, 0.25, 0.25, 0x8a7a66);
       q.box(x + 0.9 * s, 1.6 * s, z, 0.25, 1.0 * s, 0.25, 0x8a7a66);
       q.box(x - 0.4 * s, 2.1 * s, z, 0.8 * s, 0.22, 0.22, 0x8a7a66);
+      break;
+    // ---- Sperrzone 7 (Militär)
+    case 'tank':
+      for (const sx of [-1.7, 1.7]) q.box(x + sx, 0, z, 1.0, 1.0, 6.0, 0x2a2d28);         // Ketten
+      q.box(x, 0.9, z, 4.4, 1.2, 5.2, 0x55603a);                                           // Wanne
+      q.box(x, 2.0, z - 0.3, 2.8, 1.2, 3.0, 0x4a5232);                                      // Turm
+      q.box(x, 2.3, z + 1.4, 0.4, 0.4, 3.8, 0x3a4228);                                      // Kanone
+      break;
+    case 'mtruck':
+      q.box(x, 0, z + 1.6, 3.0, 2.2, 2.6, 0x5a6240);                                        // Fahrerkabine
+      q.box(x, 2.3, z + 1.6, 3.1, 0.4, 2.7, 0x3a4228);
+      q.box(x, 0.3, z - 1.6, 3.2, 2.6, 4.4, 0x4a5232);                                      // Plane hinten
+      for (const sx of [-1.3, 1.3]) for (const sz of [2.2, -2.2]) q.box(x + sx, 0, z + sz, 0.7, 0.7, 0.7, 0x1a1a1a);
+      break;
+    case 'jeep':
+      q.box(x, 0.4, z, 2.6, 1.0, 4.2, 0x55603a);
+      q.box(x, 1.4, z + 0.6, 2.2, 0.7, 1.6, 0x4a5232);                                      // Fahrgastraum
+      for (const sx of [-1.1, 1.1]) for (const sz of [1.4, -1.4]) q.box(x + sx, 0, z + sz, 0.6, 0.7, 0.6, 0x15151a);
+      break;
+    case 'heli':
+      q.box(x, 0.8, z, 3.0, 2.0, 4.6, 0x4a5232);                                            // Rumpf
+      q.box(x, 1.4, z + 2.4, 2.4, 1.2, 1.2, 0x2a2f26);                                       // Cockpitnase
+      q.box(x, 1.6, z - 4.2, 0.8, 0.8, 4.0, 0x55603a);                                       // Heckausleger
+      q.box(x, 2.0, z - 6.0, 0.3, 1.6, 0.3, 0x3a4228);                                       // Heckrotor
+      q.box(x, 3.0, z, 9.0, 0.18, 0.5, 0x2a2d28); q.box(x, 3.0, z, 0.5, 0.18, 9.0, 0x2a2d28); // Hauptrotor
+      q.box(x, 3.0, z, 0.7, 0.4, 0.7, 0x55603a);
+      for (const sx of [-1.3, 1.3]) q.box(x + sx, 0, z, 0.25, 0.8, 4.0, 0x2a2d28);           // Kufen
+      break;
+    case 'radar':
+      q.box(x, 0, z, 1.8, 0.8, 1.8, 0x5a5e58);
+      q.box(x, 0.8, z, 0.5, 8.5, 0.5, 0x6a6e66);                                             // Mast
+      q.box(x, 8.4, z, 3.6, 3.6, 0.5, 0xb6bcc0);                                             // Schüssel
+      q.box(x, 9.0, z + 0.4, 0.4, 0.4, 1.6, 0x8a8f99);                                       // Speiser
+      break;
+    case 'watchtower':
+      for (const sx of [-1.2, 1.2]) for (const sz of [-1.2, 1.2]) q.box(x + sx, 0, z + sz, 0.5, 6.0, 0.5, 0x5a5e4a);
+      q.box(x, 2.8, z, 3.4, 0.3, 3.4, 0x4a4e3a);                                             // Zwischenboden
+      q.box(x, 6.0, z, 3.4, 2.2, 3.4, 0x6e7258);                                             // Kanzel
+      q.box(x, 6.5, z, 3.5, 1.1, 3.5, 0x15181a);                                             // Fensterband
+      q.box(x, 8.2, z, 3.9, 0.4, 3.9, 0x3a4030);                                             // Dach
+      break;
+    case 'bunker':
+      q.box(x, 0, z, 6.2, 1.8, 4.6, 0x7a7e6a);
+      q.box(x, 1.8, z, 5.0, 1.0, 3.6, 0x6e7260);
+      q.box(x, 2.8, z, 3.4, 0.7, 2.4, 0x62664e);
+      q.box(x, 0.9, z + 2.3, 1.6, 0.6, 0.3, 0x15181a);                                       // Sehschlitz
+      break;
+    case 'gatewall':
+      q.box(x, 0, z, (t.span ?? 6) * 2, 3.0, 1.2, 0x7a7e66);
+      q.box(x, 3.0, z, (t.span ?? 6) * 2 + 0.3, 0.35, 1.4, 0x62664e);
+      break;
+    case 'barrier':
+      q.box(x, 0, z, 0.5, 1.2, 0.5, 0x2a2d28);                                               // Pfosten
+      q.box(x, 1.0, z, 0.5, 0.35, 5.6, 0xd83a2a);                                            // Schranke
+      for (const sz of [-2, 0, 2]) q.box(x, 1.0, z + sz, 0.55, 0.37, 0.9, 0xf4f4f0);         // weiße Streifen
+      break;
+    case 'barrel':
+      q.box(x, 0, z, 0.9, 1.3, 0.9, 0x556b2f);
+      q.box(x, 0.5, z, 1.0, 0.18, 1.0, 0x3a4a20);
+      break;
+    case 'sandbag':
+      q.box(x, 0, z, 2.6, 0.6, 1.4, 0x8a8257);
+      q.box(x, 0.6, z, 2.0, 0.55, 1.1, 0x7d7650);
+      q.box(x, 1.1, z, 1.3, 0.5, 0.9, 0x8a8257);
+      break;
+    case 'hesco':                                                                             // Beton-/Sandbarriere (Engstelle)
+      q.box(x, 0, z, 5.0, 1.5, 1.7, 0x8a8257);
+      q.box(x, 1.5, z, 5.1, 0.22, 1.8, 0x6e6744);
+      q.box(x, 0, z, 5.05, 0.5, 1.75, 0x756e49);
+      break;
+    case 'crate':
+      q.box(x, 0, z, 1.8, 1.6, 1.8, 0x6a5a3a);
+      q.box(x, 0, z, 1.9, 0.25, 1.9, 0x4a3e28);
+      q.box(x, 1.4, z, 1.9, 0.25, 1.9, 0x4a3e28);
+      break;
+    case 'mount':
+      q.box(x, 0, z, s * 2.2, s * 2.6, s * 2.2, 0x7a7266);
+      q.box(x + s * 0.4, s * 2.4, z - s * 0.3, s * 1.5, s * 1.8, s * 1.5, 0x857d71);
+      q.box(x, s * 3.9, z, s * 0.9, s * 1.1, s * 0.9, 0xeaf0f4);                             // Schneekappe
       break;
   }
 }

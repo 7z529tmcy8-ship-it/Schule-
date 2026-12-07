@@ -14,6 +14,7 @@ const LOOK = {
   [BIOME.TERRA]: { color: 0xffe2b0, size: 0.13, fall: 0.06, drift: 2.2, opacity: 0.35 },    // warmer Staub in der Luft
   [BIOME.NIGHT]: { color: 0xbcd0ff, size: 0.09, fall: 5.5, drift: 0.6, opacity: 0.5 },       // Nieselregen
   [BIOME.JUNGLE]: { color: 0xd8ff6a, size: 0.28, fall: -0.2, drift: 0.8, opacity: 0.8 },
+  [BIOME.MILITARY]: { color: 0xcdd2cc, size: 0.1, fall: 0.08, drift: 2.0, opacity: 0.28 },   // leichter Dunst/Staub
 };
 
 export function createWeather(scene) {

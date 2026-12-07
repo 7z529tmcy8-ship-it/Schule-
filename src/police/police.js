@@ -26,6 +26,7 @@ export function createPolice(scene, hooks) {
   const LIVERIES = {
     airport: { streife: { body: 0xf6f6f2, band: 0xf2c230, stripe: 0x1d3a6e }, transporter: { body: 0xf6f6f2, canvas: 0xf2c230, stripe: 0x1d3a6e } },
     night: { streife: { body: 0x16181e, band: 0x2f7bff, stripe: 0xff2a4a }, transporter: { body: 0x16181e, canvas: 0x1d2230, stripe: 0x2f7bff }, abfang: { body: 0x16181e, band: 0x2f7bff, stripe: 0xff2a4a } },
+    military: { streife: { body: 0x55603a, band: 0x3a4228, stripe: 0xd8c84a }, transporter: { body: 0x55603a, canvas: 0x3a4228, stripe: 0xd8c84a }, abfang: { body: 0x4a5232, band: 0x2f3620, stripe: 0xd8c84a } },
   };
   let livery = null;
   const variants = new Map();
