@@ -18,7 +18,7 @@ Umsetzung des Skills `.claude/skills/blockjagd-bot-chaos/SKILL.md`. Bei Wiederau
 - [ ] Phase 4: Jumppad-Überarbeitung.
 - [ ] Phase 5: Fahrphysik + Polizei.
 - [ ] Phase 6: Persönliche Rekorde pro Modus/Karte.
-- [ ] Phase 7: CHRONOS-Auto nach 180 Min aktiver Spielzeit (Auto-Skill).
+- [x] Phase 7: CHRONOS – schwarz-violetter Sportwagen (chronos), Freischaltung nach 10800 s aktiver Spielzeit (save.stats.timePlayed), idempotent (save.chronos), Meldung über vorhandene Belohnungs-Show, Garagen-Fortschritt. Hinweis: AFK während einer laufenden Runde zählt mit (wie bei der 1-Stunden-Belohnung).
 - [ ] Phase 8: Tests + Abschluss.
 
 ## Dateien

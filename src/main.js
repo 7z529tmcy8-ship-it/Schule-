@@ -36,7 +36,7 @@ import { LANDMARKS, STREET_NAMES, streetAt } from './world/hannover.js';
 import { loadSave, writeSave } from './meta/save.js';
 import { GARAGE_ORDER, TIERS, ensureGarage, buyCar, openBox, priceOf, statBars, BOX_PRICE, BOX_REFUND,
   UPGRADES, UPGRADE_MAX, levelsOf, upgradeCost, buyUpgrade, tunedType,
-  GOLD_BOX_PRICE, GOLD_ODDS, BOX_ODDS, BOOSTERS, BOOSTER_MAX, buyBooster, PAINTS, buyPaint, dailyDeal, buyDeal, giftAvailable, openGifts, weeklyBundles, buyBundle, openPaidBox, msToNextWeek, dailyGiftReady, claimDailyGift, claimCoinGift, cyberDeals, buyCyber, msToMidnight, msToCyberEnd, cyberGiftReady, claimCyberGift, SCHEMES, setScheme, isDev, accountLogin, accountLogout, HOUR_REWARD, hourRewardReady, claimHourReward } from './meta/garage.js';
+  GOLD_BOX_PRICE, GOLD_ODDS, BOX_ODDS, BOOSTERS, BOOSTER_MAX, buyBooster, PAINTS, buyPaint, dailyDeal, buyDeal, giftAvailable, openGifts, weeklyBundles, buyBundle, openPaidBox, msToNextWeek, dailyGiftReady, claimDailyGift, claimCoinGift, cyberDeals, buyCyber, msToMidnight, msToCyberEnd, cyberGiftReady, claimCyberGift, SCHEMES, setScheme, isDev, accountLogin, accountLogout, HOUR_REWARD, hourRewardReady, claimHourReward, CHRONOS, chronosReady, claimChronos } from './meta/garage.js';
 import { carThumb, crateThumb } from './ui/carThumb.js';
 
 hydrateIcons();
@@ -848,8 +848,10 @@ function renderGarage() {
   for (const b of document.querySelectorAll('.g-tab')) b.classList.toggle('on', b.dataset.tab === gTab);
   gEl.go.hidden = !owned;
   gEl.buy.hidden = owned;
-  if (!owned && tier.exclusive) {                    // mythisch: nur als Belohnung
-    gEl.buy.innerHTML = `${icon('clock')} Belohnung für 1 Stunde Spielzeit`;
+  if (!owned && tier.exclusive) {                    // mythisch: nur als Belohnung (Fortschritt anzeigen)
+    const mins = Math.floor(save.stats.timePlayed / 60);
+    const need = id === 'chronos' ? 180 : id === 'goldstunde' ? 60 : null;
+    gEl.buy.innerHTML = need ? `${icon('clock')} Freispielen · ${Math.min(mins, need)} / ${need} Min` : `${icon('lock')} Belohnung`;
     gEl.buy.disabled = true;
   } else if (!owned) {
     const price = priceOf(id);
@@ -1349,10 +1351,18 @@ const hourShow = createHourShow($('hourShow'), {
   },
 });
 function maybeHourReward() {
-  if (!hourRewardReady(save) || !claimHourReward(save)) return;
-  writeSave(save);
-  sfx.unlock();
-  hourShow.open({ car: HOUR_REWARD.car, name: VEHICLES[HOUR_REWARD.car].name, coins: HOUR_REWARD.coins, title: HOUR_REWARD.title });
+  if (hourRewardReady(save) && claimHourReward(save)) {
+    writeSave(save); sfx.unlock();
+    hourShow.open({ car: HOUR_REWARD.car, name: VEHICLES[HOUR_REWARD.car].name, coins: HOUR_REWARD.coins, title: HOUR_REWARD.title });
+    return;   // nicht zwei Belohnungs-Shows gleichzeitig
+  }
+  maybeChronos();
+}
+// CHRONOS: nach 3 h aktiver Spielzeit einmalig freischalten (idempotent), Meldung über die vorhandene Belohnungs-Show
+function maybeChronos() {
+  if (!chronosReady(save) || !claimChronos(save)) return;
+  writeSave(save); sfx.unlock();
+  hourShow.open({ car: CHRONOS.car, name: VEHICLES[CHRONOS.car].name, coins: 0, title: CHRONOS.title });
 }
 function renderAccount() {
   const dev = isDev(save);

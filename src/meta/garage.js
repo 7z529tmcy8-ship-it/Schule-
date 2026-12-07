@@ -6,7 +6,7 @@ export const GARAGE_ORDER = [
   'buggy', 'pickup', 'taxi', 'quad', 'tuktuk',
   'rallye', 'sportwagen', 'neon', 'cabrio', 'abschlepp', 'stahlkeil', 'avanti', 'polar', 'safari', 'rettungswagen', 'schulbus', 'camper', 'hotrod',
   'muscle', 'trophy', 'macho', 'anik', 'stadtbahn', 'monstertruck', 'feuerwehr', 'schneepflug', 'polizeiklau', 'bulle', 'expedition', 'hovercraft', 'formel',
-  'minipanzer', 'ufo', 'hyper', 'lowrider', 'maibax', 'taktik', 'aurelis', 'expeditiongt', 'aurelisv8', 'varenne', 'hydra', 'grollgleiter', 'kullinator', 'barber', 'bonnie', 'toro', 'goldstunde', 'rakete',
+  'minipanzer', 'ufo', 'hyper', 'lowrider', 'maibax', 'taktik', 'aurelis', 'expeditiongt', 'aurelisv8', 'varenne', 'hydra', 'grollgleiter', 'kullinator', 'barber', 'bonnie', 'toro', 'chronos', 'goldstunde', 'rakete',
 ];
 
 // Aus dem Spiel genommene Fahrzeuge: Wer sie besaß, bekommt den Kaufpreis zurück
@@ -63,6 +63,17 @@ export function claimHourReward(save) {
   save.hourReward = true;
   save.coins += HOUR_REWARD.coins;
   if (!save.owned.includes(HOUR_REWARD.car)) save.owned.push(HOUR_REWARD.car);
+  return true;
+}
+
+// CHRONOS: nach 3 Stunden aktiver Spielzeit (gezählt wird nur gefahrene Zeit in save.stats.timePlayed,
+// Menüs/Pause/Hintergrund zählen nicht). Freischaltung einmalig (idempotent über save.chronos).
+export const CHRONOS = { seconds: 10800, car: 'chronos', title: 'CHRONOS' };
+export const chronosReady = (save, extra = 0) => !save.chronos && (save.stats.timePlayed + extra) >= CHRONOS.seconds;
+export function claimChronos(save) {
+  if (save.chronos) return false;                                    // schon vergeben → nie doppelt
+  save.chronos = true;
+  if (!save.owned.includes(CHRONOS.car)) save.owned.push(CHRONOS.car);
   return true;
 }
 

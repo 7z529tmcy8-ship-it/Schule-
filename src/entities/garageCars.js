@@ -1875,6 +1875,35 @@ function hydraModel() {
   return m;
 }
 
+// CHRONOS: exklusiver, flacher Sportwagen in Violett-Schwarz mit leuchtenden Violett-Linien.
+function chronosModel() {
+  const m = [], add = (...b) => m.push(b);
+  const W = 7.2, X = W / 2;
+  add(0, 0.35, 0, W, 0.5, 17.0, 'carbon');                       // Unterboden
+  add(0, 0.8, 0, W, 1.4, 16.0, 'body');                          // Hauptkörper
+  add(0, 0.85, 8.2, W - 1.2, 1.0, 1.8, 'body', -0.32);           // abfallende Nase
+  add(0, 1.0, 9.3, W - 2.4, 0.55, 0.9, 'carbon', -0.4);          // Frontsplitter
+  // Kabine (Fastback), dunkles Glas
+  add(0, 2.2, -0.6, W - 1.8, 1.3, 6.6, 'body');
+  add(0, 3.5, -0.9, W - 2.6, 0.35, 5.2, 'carbon');               // Dachschiene
+  add(0, 2.15, 2.9, W - 2.6, 1.15, 0.3, 'pane', -0.4);           // Frontscheibe
+  add(0, 2.15, -4.1, W - 2.6, 1.1, 0.3, 'pane', 0.55);           // Heckscheibe (fastback)
+  for (const s of [-1, 1]) add(s * (X - 0.55), 2.35, -0.6, 0.12, 0.85, 5.6, 'pane');   // Seitenfenster
+  // violette Signatur-Leuchtlinien
+  for (const s of [-1, 1]) add(s * (X + 0.03), 1.05, 0, 0.09, 0.26, 13.2, 'glow');     // Flanke
+  add(0, 1.92, 1.0, 0.34, 0.1, 11.0, 'glow');                    // Haubenmittellinie
+  for (const s of [-1, 1]) add(s * 1.4, 1.95, -7.6, 0.2, 0.1, 2.2, 'glow');            // Heckdeckel-Linien
+  // schmale Scheinwerfer + durchgehendes Heck-Leuchtband
+  for (const s of [-1, 1]) add(s * 2.0, 1.55, 9.0, 1.5, 0.3, 0.14, 'light');
+  add(0, 1.65, -8.95, W - 1.4, 0.4, 0.14, 'rear');
+  add(0, 1.0, -8.95, W - 2.0, 0.4, 0.16, 'glow');                // violetter Diffusor-Schein
+  // Diffusor + integrierter Entenbürzel + Lufteinlässe
+  add(0, 0.65, -8.6, W - 1.0, 0.5, 0.7, 'carbon');
+  add(0, 2.42, -7.9, W - 1.8, 0.24, 1.0, 'body');
+  for (const s of [-1, 1]) add(s * 2.2, 0.9, 8.5, 1.1, 0.5, 0.35, 'carbon');
+  return m;
+}
+
 function varenneModel() {
   const m = [], add = (...b) => m.push(b);
   const W = 8.0, X = W / 2, ZF = 12.0, ZR = -9.4, FA = 6.8, RA = -6.1;
@@ -2561,6 +2590,15 @@ export const GARAGE_CARS = {
       matt: 0x4a4e54, pane: 0x1b2733, glass: 0x1b2733, chrome: 0x9aa0aa, warn: 0xd6b23c, light: 0xeaf4ff, rear: 0xff2630 },
     model: grollgleiterModel(),
     wheels: { size: [1, 1, 1], positions: [] },
+  },
+
+  chronos: {
+    name: 'CHRONOS', tier: 'mythic', desc: 'Exklusiv: freigeschaltet nach 3 Stunden aktiver Spielzeit. Flacher Sportwagen in Violett-Schwarz mit leuchtenden Linien – ausgewogen schnell, wendig und griffig. Nicht kaufbar.',
+    vMax: 28, accel: 23, turnRate: 3.3, grip: 6.0, drag: 0.08, mass: 1.0, hp: 110, ...two(0.9, 1.15),
+    palette: { ...BASE_PAL, body: 0x17121f, carbon: 0x0d0a12, pane: 0x0a0810, glass: 0x0a0810,
+      glow: 0x9a3dff, light: 0xb060ff, drl: 0xb060ff, rear: 0xc040ff, rim: 0x2a2036, tire: 0x121018, plate: 0xe8e0f4 },
+    model: chronosModel(),
+    wheels: { ...wheels4(3.0, 6.0, -6.0, [1.4, 2.8, 2.8]), spokes: 10, slick: true },
   },
 
   goldstunde: {
