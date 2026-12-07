@@ -688,7 +688,7 @@ function render(alpha, dt) {
   worldView.update(pos.x, pos.z, 1);
   // Themenwelt: Himmel, Licht und Wetter weich überblenden
   const biome = world.biomeAt(pos.x, pos.z);
-  view.atmosphere(ATMOSPHERE[biome], Math.min(dt, 0.1));
+  view.atmosphere(ATMOSPHERE[biome] ?? ATMOSPHERE[0], Math.min(dt, 0.1));   // Fallback, falls ein Chunk noch keinen Biome-Wert hat
   if (!loop.paused) weather.update(Math.min(dt, 0.05), pos.x, pos.z, biome);
   adaptResolution(dt);
   // Minikarte nur auf der Stadtkarte (dort hilft sie bei der Orientierung)
