@@ -1969,6 +1969,134 @@ function varenneModel() {
   return m;
 }
 
+// ARGENT: Aero-Concept-Limousine in Flüssigsilber (eigener Entwurf, inspiriert von einer Aerodynamik-Studie,
+// keine Marke, kein Stern). ~5,7 m lang, 2,0 m breit, 1,6 m hoch. Tropfenform mit durchgehendem Dachbogen,
+// langem Fastback und senkrechtem Kammheck, das ringsum von einem roten LED-Band gefasst ist. Front mit ovaler
+// Lamellenmaske (blau beleuchtet) und schmalen, nach hinten gezogenen Scheinwerfern. Große geschlossene
+// Turbinenräder. Große Flächen als Querscheiben entlang der Seitenlinie top(z); Anbauteile sitzen außen auf.
+function argentModel() {
+  const m = [], W = 8.0, X = W / 2, add = (...b) => m.push(b);
+  const ZF = 11.4, ZR = -11.0, FA = 6.4, RA = -6.4, AXY = 1.5, AR = 1.9, BOT = 0.85, TH = 0.3;
+  const lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
+  const along = (pts, z) => {
+    if (z >= pts[0][0]) return pts[0][1];
+    for (let k = 1; k < pts.length; k++) if (z >= pts[k][0]) { const [za, ya] = pts[k - 1], [zb, yb] = pts[k]; return lerp(yb, ya, (z - zb) / (za - zb)); }
+    return pts[pts.length - 1][1];
+  };
+  const plate = (x, w, za, ya, zb, yb, key, th = TH) => {
+    const len = Math.hypot(za - zb, ya - yb), ang = Math.atan2(yb - ya, za - zb);
+    add(x, (ya + yb) / 2 - th, (za + zb) / 2, w, th, len + 0.12, key, ang);
+  };
+  const plates = (pts, x, w, key, th) => { for (let k = 0; k < pts.length - 1; k++) plate(x, w, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], key, th); };
+  const round = (x, y, z, r, key) => { add(x, y - r, z, r * 1.2, r * 2, 0.08, key); add(x, y - r * 0.6, z, r * 2, r * 1.2, 0.08, key); };
+  // ---- Seitenlinie (Mitte): flache Nase → lange Haube → Frontscheibe → langer Dachbogen → Fastback → Kammheck-Deck
+  const HOOD = [[ZF, 3.3], [9.6, 3.75], [3.2, 4.4]];
+  const WIND = [[3.2, 4.4], [0.2, 6.25]];
+  const ROOF = [[0.2, 6.25], [-2.4, 6.4], [-5.2, 6.15]];
+  const BACK = [[-5.2, 6.15], [-8.6, 5.3], [-9.9, 4.85]];
+  const DECK = [[-9.9, 4.85], [ZR, 4.65]];
+  const CENTER = [...HOOD, ...WIND.slice(1), ...ROOF.slice(1), ...BACK.slice(1), ...DECK.slice(1), [ZR, 4.65]];
+  const FEND = [[10.2, 3.45], [6.4, 4.05], [2.6, 4.0]];                 // Kotflügelkamm vorn, nur knapp über der Haube
+  const FX = 2.9, FW = 1.7;
+  const cap = z => along(CENTER, z) - TH;
+  const shoulder = z => lerp(4.25, 4.6, (3.2 - z) / 13) + 0.28 * Math.max(0, 1 - Math.abs(z - RA) / 3.0);  // Hüfte überm Hinterrad
+  const wid = z => W + 0.3 * Math.max(0, 1 - Math.abs(z - RA) / 3.0) - Math.max(0, z - 9.2) * 1.35 - Math.max(0, -9.4 - z) * 1.5;
+  const D = 0.45, dz = D * 1.5;
+  const z0 = ZR + D / 2, FZ = z0 + Math.ceil((ZF - z0) / D - 1) * D + dz / 2, RZ = z0 - dz / 2;
+  const surfF = x => Math.min(FZ, 9.2 + (W - 2 * Math.abs(x)) / 1.35 + dz / 2) + 0.06;
+  for (let z = z0; z < ZF; z += D) {
+    const c = cap(z), sh = shoulder(z), w = wid(z), body = Math.min(sh, c);
+    let arch = 0;
+    for (const a of [FA, RA]) { const d = Math.abs(z - a); if (d < AR) arch = Math.max(arch, AXY + Math.sqrt(AR * AR - d * d)); }
+    if (arch) {
+      add(0, BOT, z, 4.4, body - BOT, dz, 'skin');
+      const a = Math.min(arch, body - 0.1);
+      for (const s of [-1, 1]) add(s * (w / 2 - 0.85), a, z, 1.7, body - a, dz, 'skin');
+    } else {
+      add(0, BOT, z, w - 0.8, 0.45, dz, 'skin');                                              // unten eingezogen
+      add(0, BOT + 0.45, z, w, Math.max(0.1, body - BOT - 0.9), dz, 'skin');
+      add(0, body - 0.45, z, w - 0.45, 0.45, dz, 'skin');                                     // runde Schulter
+    }
+    // Kotflügel-Volumen vorn unter der Kammplatte
+    if (z < 10.2 && z > 2.6) { const f = along(FEND, z) - TH; if (f > body) for (const s of [-1, 1]) add(s * FX, body - 0.05, z, FW, f - body + 0.05, dz, 'skin'); }
+    // Glaskabine (Seiten)
+    if (z < 3.2 && z > -9.4 && c > body) {
+      const wg = lerp(6.9, 6.1, (c - 4.4) / 1.85), winTop = c - 0.22;
+      if (z > -7.8 && winTop > body + 0.15) {
+        const pillar = Math.abs(z + 6.2) < 0.3;                                               // C-Säule
+        add(0, body, z, wg, winTop - body, dz, pillar ? 'clad' : 'pane');
+        add(0, winTop, z, wg - 0.2, c - winTop + 0.02, dz, 'skin');                           // Dachkante
+      } else add(0, body, z, wg, c - body + 0.02, dz, 'skin');                                // Heckklappe in Wagenfarbe
+    }
+  }
+  // ---- durchgehende Platten oben (glatte Haube, Dach, Fastback, Deck – keine Stufen)
+  plates(HOOD, 0, W - 1.2, 'skin');
+  for (const s of [-1, 1]) plates(FEND, s * FX, FW + 0.1, 'skin');
+  plates(ROOF, 0, W - 2.4, 'skin');
+  plates(ROOF, 0, W - 3.6, 'pane', TH + 0.04);                                                // dunkles Glasdach
+  plates(BACK, 0, W - 2.6, 'skin');
+  plates(BACK, 0, W - 3.4, 'pane', TH + 0.04);                                                // Heckscheibe
+  plates(DECK, 0, W - 2.0, 'skin');
+  // ---- Frontscheibe (nach oben schmaler), silberne A-Säulen
+  const wsAt = z => lerp(W - 1.4, W - 2.6, (along(WIND, z) - 4.4) / 1.85);
+  for (let k = 0; k < 3; k++) {
+    const za = 3.2 - k * 1.0, zb = za - 1.0, ya = along(WIND, za), yb = along(WIND, zb), wm = wsAt((za + zb) / 2);
+    plate(0, wm - 0.3, za, ya, zb, yb, 'pane');
+    for (const s of [-1, 1]) plate(s * (wm / 2 - 0.12), 0.3, za, ya + 0.03, zb, yb + 0.03, 'skin');
+  }
+  // ---- Fenster-Chromrahmen (unten an der Schulter, oben am Dachbogen)
+  const wgAt = z => lerp(6.9, 6.1, (cap(z) - 4.4) / 1.85);
+  const BELT = [3.0, 0.0, -3.0, -6.2, -7.6].map(z => [z, shoulder(z) + 0.1]);
+  const WTOP = [0.4, -2.4, -5.2, -6.8, -7.6].map(z => [z, cap(z) - 0.12]);
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < BELT.length - 1; k++) { const zm = (BELT[k][0] + BELT[k + 1][0]) / 2; plate(s * (wgAt(zm) / 2 + 0.04), 0.1, BELT[k][0], BELT[k][1], BELT[k + 1][0], BELT[k + 1][1], 'chrome', 0.1); }
+    for (let k = 0; k < WTOP.length - 1; k++) { const zm = (WTOP[k][0] + WTOP[k + 1][0]) / 2; plate(s * (wgAt(zm) / 2 + 0.02), 0.1, WTOP[k][0], WTOP[k][1], WTOP[k + 1][0], WTOP[k + 1][1], 'chrome', 0.1); }
+  }
+  for (const s of [-1, 1]) plate(s * 1.4, 0.08, 9.2, along(HOOD, 9.2) + 0.03, 3.6, along(HOOD, 3.6) + 0.03, 'crease', 0.07);   // feine Haubenkanten
+  // ---- Front: ovale Lamellenmaske (blau beleuchtet), eigenes Chromring-Emblem, schmale Scheinwerfer, Splitter
+  add(0, 2.3, FZ + 0.02, 4.7, 2.0, 0.12, 'clad');                        // Maskenrahmen
+  add(0, 2.3, FZ + 0.03, 5.0, 1.5, 0.12, 'clad');
+  add(0, 2.3, FZ + 0.09, 4.4, 1.6, 0.08, 'grille');                      // dunkler Grund
+  add(0, 2.3, FZ + 0.09, 4.7, 1.2, 0.08, 'grille');
+  for (let j = 0; j < 6; j++) {                                          // waagerechte Lamellen mit blauem Schein
+    const yy = 1.55 + j * 0.3, taper = 4.3 - Math.abs(j - 2.5) * 0.35;
+    add(0, yy, FZ + 0.17, taper, 0.11, 0.05, 'chrome');
+    add(0, yy - 0.15, FZ + 0.14, taper - 0.2, 0.05, 0.05, 'glow');
+  }
+  round(0, 2.45, FZ + 0.2, 0.52, 'chrome');                              // Emblem: Chromring
+  round(0, 2.45, FZ + 0.24, 0.3, 'grille');
+  add(0, 2.45, FZ + 0.28, 0.16, 0.16, 0.05, 'glow');                     // blauer Kern
+  for (const s of [-1, 1]) {
+    add(s * 2.95, 3.55, surfF(s * 3.3) + 0.02, 1.7, 0.26, 0.08, 'light'); // schmaler Scheinwerfer
+    add(s * 2.95, 3.8, surfF(s * 3.3) + 0.0, 1.8, 0.1, 0.1, 'clad');      // Braue
+    add(s * 3.65, 3.5, surfF(s * 3.6) + 0.03, 0.55, 0.2, 0.06, 'light');  // Auslauf nach außen
+    add(s * 3.1, 1.2, surfF(s * 3.4) + 0.02, 0.9, 0.7, 0.1, 'grille');    // seitlicher Einlass
+  }
+  add(0, 1.05, FZ + 0.02, W - 1.4, 0.5, 0.14, 'grille');                 // unterer Einlass
+  add(0, 0.74, FZ - 0.08, W - 0.6, 0.35, 0.55, 'clad');                  // Frontsplitter
+  // ---- Seite: Lufteinlass vor dem Hinterrad, Türfugen, Aero-Spiegel, schwarzer Schweller
+  for (const s of [-1, 1]) {
+    add(s * (X + 0.02), 1.95, -2.2, 0.06, 0.7, 1.5, 'grille');           // Lufteinlass vor Hinterrad
+    for (const z of [2.6, -1.8, -5.4]) add(s * (X + 0.01), 1.4, z, 0.04, shoulder(z) - 1.7, 0.06, 'shut');  // Türfugen
+    add(s * 4.3, shoulder(2.2) + 0.12, 2.2, 0.5, 0.34, 0.7, 'skin');     // Aero-Spiegel
+    add(s * 3.95, shoulder(2.2) + 0.06, 2.2, 0.32, 0.12, 0.5, 'clad');
+    add(s * (X + 0.04), 0.78, 0, 0.26, 0.45, FA - RA - 3.0, 'clad');     // schwarzer Schweller
+  }
+  add(0, 0.6, 0, 6.4, 0.4, FZ - RZ - 1.6, 'clad');                       // Unterboden
+  // ---- Heck: Kammheck mit rotem LED-Rahmen ringsum, senkrechte Finnen, Diffusor
+  add(0, 2.8, RZ - 0.02, W - 1.1, 2.6, 0.12, 'clad');                    // Heckblende
+  add(0, 2.8, RZ - 0.08, W - 1.7, 2.2, 0.08, 'grille');                  // dunkles Feld
+  for (let k = -5; k <= 5; k++) add(k * 0.62, 2.8, RZ - 0.12, 0.08, 2.0, 0.05, 'chrome');  // senkrechte Finnen
+  const fw = W - 1.0, fh = 2.7, fy = 2.8;
+  add(0, fy + fh / 2, RZ - 0.15, fw, 0.24, 0.06, 'rear');                // Rahmen oben
+  add(0, fy - fh / 2, RZ - 0.15, fw, 0.24, 0.06, 'rear');                // Rahmen unten
+  for (const s of [-1, 1]) add(s * (fw / 2), fy, RZ - 0.15, 0.24, fh, 0.06, 'rear');  // Rahmen Seiten
+  add(0, 1.95, RZ - 0.2, 1.8, 0.4, 0.05, 'plate');                       // Kennzeichen
+  add(0, 0.9, RZ - 0.08, W - 1.4, 0.7, 0.5, 'clad');                     // Diffusor
+  for (let k = -3; k <= 3; k++) add(k * 0.55, 0.9, RZ - 0.22, 0.08, 0.6, 0.3, 'grille');
+  return m;
+}
+
 const wheels4 = (x, zf, zr = -zf, size = [1.4, 2.6, 2.6]) => ({ size, positions: [[-x, zf], [x, zf], [-x, zr], [x, zr]] });
 const two = (r = 0.9, d = 0.9) => ({ circles: [[0, d], [0, -d]], circleRadius: r });
 
@@ -2506,6 +2634,16 @@ export const GARAGE_CARS = {
       light: 0xf2f6ff, rim: 0x9aa0a8, tire: 0x17171a },
     model: barberModel(),
     wheels: { ...wheels4(3.25, 6.0, -6.0, [1.6, 3.4, 3.4]), spokes: 5, slick: true },
+  },
+
+  argent: {
+    name: 'ARGENT', tier: 'epic', desc: 'Aero-Concept-Limousine in Flüssigsilber: Tropfenform mit langem Fastback, senkrechtem Kammheck mit rotem LED-Rahmen und blau beleuchteter Lamellenmaske. Sehr windschnittig, schnell und laufruhig.',
+    vMax: 29, accel: 23, turnRate: 3.2, grip: 6.3, drag: 0.08, mass: 1.3, hp: 110, ...two(0.95, 1.35),
+    palette: { ...BASE_PAL, body: 0xccd2da, skin: 0xccd2da, tone: 0xaab0b8, crease: 0xb6bcc4, clad: 0x14161a,
+      pane: 0x0e131c, glass: 0x0e131c, grille: 0x0c0e12, chrome: 0xe0e5ec, glow: 0x2f6bff, light: 0xdff0ff,
+      rear: 0xff2630, badge: 0xdfe4ea, shut: 0x20242a, plate: 0xf0f0ea, rim: 0xbcc2ca, tire: 0x15151a },
+    model: argentModel(),
+    wheels: { ...wheels4(3.35, 6.4, -6.4, [1.6, 3.6, 3.6]), spokes: 5, slick: true },
   },
 
   bulle: {
