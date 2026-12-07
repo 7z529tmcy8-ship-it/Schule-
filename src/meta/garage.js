@@ -330,6 +330,32 @@ export function buyCyber(save, key) {
   return d;
 }
 
+// ---------------------------------------------------------------- Weihnachts-Festtagsmarkt
+// Läuft im Advent bis Weihnachten (1.–26. Dezember, Ortszeit). Edle, üppige Festtagsangebote –
+// bewusst teuer (Aufpreis statt Rabatt): etwas zum Angeben für volle Münzkonten.
+export const isXmasEvent = (now = Date.now()) => { const d = new Date(now); return d.getMonth() === 11 && d.getDate() <= 26; };
+export const msToXmasEnd = (now = Date.now()) => { const d = new Date(now); return new Date(d.getFullYear(), 11, 27).getTime() - now; };
+export const XMAS_PAINTS = [0xc4302f, 0x1f6330, 0xd4af37, 0xbfe6f5, 0x8a0f2a];   // Tannenrot, Tannengrün, Gold, Eisblau, Burgund
+export function xmasDeals(save, now = Date.now()) {
+  if (!isXmasEvent(now)) return [];
+  const boostFull = BOOSTERS.reduce((n, b) => n + b.price * 12, 0);
+  const deals = [
+    { key: 'xmasLux', title: 'Luxus-Goldkiste', crate: 'gold', crates: 1, price: GOLD_BOX_PRICE * 3 },           // Prunk-Einzelkiste
+    { key: 'xmasMega', title: 'Weihnachts-Goldberg', crate: 'gold', crates: 30, price: roundPrice(GOLD_BOX_PRICE * 30 * 1.6) },   // 30 Kisten mit saftigem Aufpreis
+    { key: 'xmasBoost', title: 'Festtags-Tresor', boost: 12, price: roundPrice(boostFull * 2) },                 // von jedem Booster 12, teuer
+  ];
+  if (XMAS_PAINTS.some(h => !save.paints.includes(h))) deals.push({ key: 'xmasPaint', title: 'Festtags-Lackset', paints: XMAS_PAINTS, price: 5000 });
+  return deals;
+}
+export function buyXmas(save, key) {
+  const d = xmasDeals(save).find(x => x.key === key);
+  if (!d || save.coins < d.price) return null;
+  save.coins -= d.price;
+  if (d.boost) for (const b of BOOSTERS) save.boosters[b.key] = Math.min(BOOSTER_MAX, (save.boosters[b.key] ?? 0) + d.boost);
+  if (d.paints) for (const h of d.paints) if (!save.paints.includes(h)) save.paints.push(h);
+  return d;
+}
+
 // Kiste aus einem Paket: schon bezahlt, daher kostenlos öffnen
 export function openPaidBox(save, kind) {
   save.coins += kind === 'gold' ? GOLD_BOX_PRICE : BOX_PRICE;

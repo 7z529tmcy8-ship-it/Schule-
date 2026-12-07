@@ -36,7 +36,7 @@ import { LANDMARKS, STREET_NAMES, streetAt } from './world/hannover.js';
 import { loadSave, writeSave } from './meta/save.js';
 import { GARAGE_ORDER, TIERS, ensureGarage, buyCar, openBox, priceOf, statBars, BOX_PRICE, BOX_REFUND,
   UPGRADES, UPGRADE_MAX, levelsOf, upgradeCost, buyUpgrade, tunedType,
-  GOLD_BOX_PRICE, GOLD_ODDS, BOX_ODDS, BOOSTERS, BOOSTER_MAX, buyBooster, PAINTS, buyPaint, dailyDeal, buyDeal, giftAvailable, openGifts, weeklyBundles, buyBundle, openPaidBox, msToNextWeek, dailyGiftReady, claimDailyGift, claimCoinGift, cyberDeals, buyCyber, msToMidnight, msToCyberEnd, cyberGiftReady, claimCyberGift, SCHEMES, setScheme, isDev, accountLogin, accountLogout, HOUR_REWARD, hourRewardReady, claimHourReward, CHRONOS, chronosReady, claimChronos } from './meta/garage.js';
+  GOLD_BOX_PRICE, GOLD_ODDS, BOX_ODDS, BOOSTERS, BOOSTER_MAX, buyBooster, PAINTS, buyPaint, dailyDeal, buyDeal, giftAvailable, openGifts, weeklyBundles, buyBundle, openPaidBox, msToNextWeek, dailyGiftReady, claimDailyGift, claimCoinGift, cyberDeals, buyCyber, msToMidnight, msToCyberEnd, cyberGiftReady, claimCyberGift, isXmasEvent, xmasDeals, buyXmas, msToXmasEnd, SCHEMES, setScheme, isDev, accountLogin, accountLogout, HOUR_REWARD, hourRewardReady, claimHourReward, CHRONOS, chronosReady, claimChronos } from './meta/garage.js';
 import { carThumb, crateThumb } from './ui/carThumb.js';
 
 hydrateIcons();
@@ -1000,7 +1000,7 @@ function countdown() {
   return d > 0 ? `${d} T ${h} Std` : `${h} Std ${m} Min`;
 }
 const section = (id, title, extra, body, cls = '') =>
-  `<section class="shop-sec${cls === 'cyber' ? ' cyber-sec' : ''}" data-sec="${id}"><h3>${title}${extra ? `<span>${extra}</span>` : ''}</h3><div class="tiles ${cls}">${body}</div></section>`;
+  `<section class="shop-sec${cls === 'cyber' ? ' cyber-sec' : cls === 'xmas' ? ' xmas-sec' : ''}" data-sec="${id}"><h3>${title}${extra ? `<span>${extra}</span>` : ''}</h3><div class="tiles ${cls}">${body}</div></section>`;
 
 // Kauf-Feedback: Münzen fliegen vom Konto zum Knopf, der Zähler läuft herunter, die Kachel springt
 let shopShownCoins = null;
@@ -1067,6 +1067,19 @@ function renderShop(animateCoins = false) {
     art: g.coins ? `${crateArt('gold')}<span class="coin-burst">${icon('coin')}${icon('coin')}${icon('coin')}</span>` : crateArt('legend'),
     buy: `<button class="tile-buy free" data-buy="${g.coins ? 'coingift' : 'gift'}" data-gift="${g.id}">Gratis</button>`,
   })).join('')));
+  // Weihnachts-Festtagsmarkt: edle, üppige Angebote – bewusst teuer (Advent bis Weihnachten)
+  const xmas = xmasDeals(save);
+  if (xmas.length) {
+    const left = msToXmasEnd(), dd = Math.floor(left / 86400000), h = Math.floor(left / 3600000) % 24;
+    parts.push(section('xmas', 'Weihnachts-Festtagsmarkt', `edel &amp; teuer · noch <b>${dd} T ${h} Std</b>`, xmas.map(d => {
+      if (d.boost) return tile({ id: 'xmas-boost', theme: 'xmas', tag: 'Festtags-Tresor', title: d.title, sub: `Von jedem Booster ${d.boost} Stück`, ribbon: 'Luxus',
+        art: iconArt('shield', 'magnet', 'coin2'), buy: priceBtn('xmas', d.price, `data-key="${d.key}"`) });
+      if (d.paints) return tile({ id: 'xmas-paint', theme: 'xmas', tag: `${d.paints.length} Festtags-Farben`, title: d.title, sub: 'Tannenrot, Tannengrün, Gold, Eisblau, Burgund', ribbon: 'Edel',
+        art: `<div class="paint-row">${d.paints.map(h => `<i style="background:#${h.toString(16).padStart(6, '0')}"></i>`).join('')}</div>`, buy: priceBtn('xmas', d.price, `data-key="${d.key}"`) });
+      return tile({ id: `xmas-${d.key}`, theme: 'xmas', tag: d.crates > 1 ? 'Prunkstück' : 'Luxus', title: d.title, sub: `${d.crates}× Goldkiste`, ribbon: d.crates > 1 ? 'Mega' : null,
+        art: crateArt('gold', Math.min(3, d.crates)), buy: priceBtn('xmas', d.price, `data-key="${d.key}"`) });
+    }).join(''), 'xmas'));
+  }
   // Cyber Week: große Angebote bis Sonntag (Countdown), dazu jeden Tag eine Goldkiste gratis
   const cyber = cyberDeals(save);
   if (cyber.length) {
@@ -1221,6 +1234,13 @@ $('shopBody').addEventListener('click', e => {
     sfx.unlock(); sfx.fanfare(2);
     if (got.rush) { renderShop(true); purchaseFx(tileId, rect); return; }
     crateQueue = got.crates - 1; openCrate('paid-gold'); return;
+  }
+  if (act === 'xmas') {
+    const got = buyXmas(save, b.dataset.key);
+    if (!got) return;
+    if (got.boost || got.paints) { writeSave(save); sfx.unlock(); sfx.fanfare(2); renderShop(true); purchaseFx(tileId, rect); return; }
+    writeSave(save); sfx.unlock(); sfx.fanfare(2);
+    crateQueue = (got.crates ?? 1) - 1; openCrate('paid-' + got.crate); return;
   }
   if (act === 'bundle') {
     const got = buyBundle(save, b.dataset.key);

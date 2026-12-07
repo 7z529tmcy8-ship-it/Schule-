@@ -697,6 +697,19 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 .t-cyber .tile-art::before { content: ''; position: absolute; inset: -60%; background: repeating-conic-gradient(rgba(255, 255, 255, .25) 0 8deg, transparent 8deg 20deg); animation: rays-spin 8s linear infinite; }
 .t-cyber .tile-art > * { position: relative; }
 .t-cyber .tile-tag { background: #ff2eaa; }
+/* Weihnachts-Festtagsmarkt: rot-grün-gold, festlich */
+.xmas-sec { position: relative; padding: 4px 14px 16px; margin-top: 12px; border-radius: 20px;
+  background: linear-gradient(120deg, rgba(196, 48, 47, .26), rgba(31, 99, 48, .24)); border: 3px solid rgba(212, 175, 55, .8);
+  box-shadow: 0 0 20px rgba(196, 48, 47, .4), inset 0 0 16px rgba(31, 99, 48, .25); }
+.xmas-sec h3 { color: #fff; text-shadow: 0 0 10px #c4302f, 0 3px 0 var(--ink); letter-spacing: 1px; text-transform: uppercase; }
+.xmas-sec h3 span b { color: #ffe14a; }
+.tiles.xmas { display: grid; }
+.t-xmas { border-color: #d4af37; }
+.t-xmas .tile-art { overflow: hidden; background: linear-gradient(135deg, #c4302f, #7a1512 55%, #1f6330); }
+.t-xmas .tile-art::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 20% 15%, rgba(255,255,255,.9) 0 1.5px, transparent 2px), radial-gradient(circle at 70% 40%, rgba(255,255,255,.8) 0 1.5px, transparent 2px), radial-gradient(circle at 45% 75%, rgba(255,255,255,.85) 0 1.5px, transparent 2px), radial-gradient(circle at 85% 80%, rgba(255,255,255,.75) 0 1.5px, transparent 2px); }
+.t-xmas .tile-art > * { position: relative; }
+.t-xmas .tile-tag { background: #1f6330; }
+.t-xmas .tile-ribbon { background: #d4af37; color: #3a2a00; }
 .rush-x5 { position: absolute; right: 12px; bottom: 8px; z-index: 2; font-size: 26px; font-weight: 900; color: #fff;
   text-shadow: 0 0 10px #ff2eaa, 0 3px 0 var(--ink); animation: coin-crate 1.2s ease-in-out infinite; }
 .rush-badge { display: inline-flex; align-items: center; gap: 2px; font-weight: 900; font-size: 14px; color: #fff;
