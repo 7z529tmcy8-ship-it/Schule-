@@ -21,7 +21,9 @@ const DEFAULTS = () => ({
   dailyGift: -1,         // Tag (lokal), an dem das tägliche Geschenk zuletzt abgeholt wurde
   bundles: {},           // Wochen-Pakete { week, list, bought }
   mapBest: {},           // Bestwert je Karte
-  mode: 'jagd',          // Spielmodus: jagd (Verfolgung) | kurier
+  mode: 'jagd',          // Spielmodus: jagd (Verfolgung) | kurier | team | standing
+  botCount: 2,           // Anzahl KI-Bots in den Bot-Modi (1–3)
+  botDiff: 1,            // Bot-Schwierigkeit (0 leicht, 1 mittel, 2 schwer)
   courierBest: 0,
   cyberGift: -1,         // Tag, an dem die Gratis-Goldkiste der Cyber Week zuletzt abgeholt wurde
   cyberBuys: {},         // Cyber-Week-Käufe heute { day, keys }        // meiste Lieferungen in einer Runde

@@ -857,6 +857,18 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 
 /* Modus-Wahl im Hauptmenü */
 .mode-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mode-pick.four { grid-template-columns: 1fr 1fr 1fr 1fr; }
+.mode-pick.four button span { font-size: 12px; }
+.bot-opts { display: flex; gap: 8px; margin-top: 8px; }
+.bot-opts[hidden] { display: none; }
+.bot-opt { flex: 1; display: flex; align-items: center; gap: 4px; background: #0d1422; border: 3px solid var(--ink); border-radius: 12px; padding: 4px 6px; }
+.bot-opt small { font-size: 11px; font-weight: 800; opacity: .75; margin-right: 2px; }
+.bot-opt button { flex: 1; border: 2px solid var(--ink); border-radius: 8px; background: #1b2740; color: #cfe0ff; font-weight: 800; font-size: 12px; padding: 5px 0; cursor: pointer; }
+.bot-opt button.on { background: var(--accent); color: #fff; }
+.bot-hud { position: absolute; left: 50%; top: 70px; transform: translateX(-50%); text-align: center; background: rgba(13,20,34,.82); border: 3px solid var(--ink); border-radius: 12px; padding: 5px 14px; color: #eaf2ff; pointer-events: none; z-index: 5; }
+.bot-hud b { display: block; font-size: 14px; font-weight: 900; }
+.bot-hud span { font-size: 12px; font-weight: 800; opacity: .85; }
+.bot-hud[hidden] { display: none; }
 .mode-pick button {
   display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px;
   font: inherit; font-weight: 800; font-size: 16px; color: var(--ink); cursor: pointer;

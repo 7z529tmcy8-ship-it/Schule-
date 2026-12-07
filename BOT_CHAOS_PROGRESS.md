@@ -13,8 +13,8 @@ Umsetzung des Skills `.claude/skills/blockjagd-bot-chaos/SKILL.md`. Bei Wiederau
 
 ## Status
 - [x] Phase 0: Skill installiert, Fortschrittsdatei angelegt.
-- [~] Phase 2: KI-Bots – Modul `src/modes/botAI.js` + `src/modes/bots.js` (fahren/fliehen, 3 Schwierigkeiten). (in Arbeit)
-- [ ] Phase 3: Bot-Modi (Team-Verfolgung, Last Car Standing) + Menü-Auswahl.
+- [x] Phase 2: KI-Bots – Modul `src/modes/botAI.js` + `src/modes/bots.js` (fahren/fliehen, 3 Schwierigkeiten). (in Arbeit)
+- [x] Phase 3: Bot-Modi (Team-Verfolgung + Last Car Standing, Menüauswahl Bots/Stärke, HUD, Platzierung, Sieg) – getestet (Team-Verfolgung, Last Car Standing) + Menü-Auswahl.
 - [ ] Phase 4: Jumppad-Überarbeitung.
 - [ ] Phase 5: Fahrphysik + Polizei.
 - [ ] Phase 6: Persönliche Rekorde pro Modus/Karte.
@@ -27,4 +27,5 @@ Umsetzung des Skills `.claude/skills/blockjagd-bot-chaos/SKILL.md`. Bei Wiederau
 - `src/modes/bots.js` – Bot-Manager (spawnen, steuern, Wracks, Ausscheiden, Darstellung).
 
 ## Offen/Blocker
-- Noch nichts getestet im Spiel; Integration in main.js + Menü steht aus.
+- Phase 2+3 fertig und getestet (Spawn, Fahren/Fliehen, Polizei jagt alle, Ausscheiden, HUD, Platzierung/Sieg, Team-Verbündete).
+- Als Nächstes: Phase 4 Jumppads, 5 Physik/Polizei, 6 Rekorde, 7 CHRONOS, 8 Tests.

@@ -14,6 +14,7 @@ import { createWorldRenderer } from './world/worldRender.js';
 import { collideVehicles, vehicleDamage } from './entities/vehicleCollision.js';
 import { createParticles } from './fx/particles.js';
 import { createGrolltitan } from './entities/grolltitan.js';
+import { createBots } from './modes/bots.js';
 import { createPolice } from './police/police.js';
 import { createWanted } from './police/wanted.js';
 import { createHeli } from './police/heli.js';
@@ -57,7 +58,7 @@ const ui = {
   pause: $('pause'), wrecked: $('wrecked'),
   courier: $('courier'), cArrow: $('cArrow'), cTask: $('cTask'), cTime: $('cTime'), cDist: $('cDist'), cCargo: $('cCargo'),
   btnFly: $('btnFly'), flyFill: $('flyFill'),
-  btnSummon: $('btnSummon'), summonFill: $('summonFill'), stunt: $('stunt'),
+  btnSummon: $('btnSummon'), summonFill: $('summonFill'), stunt: $('stunt'), botHud: $('botHud'),
 };
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
@@ -103,6 +104,7 @@ const minimap = createMinimap(document.getElementById('minimap'));
 const tumbleweeds = createTumbleweeds(view.scene, particles);
 const courier = createCourier(view.scene);
 const grolltitan = createGrolltitan(view.scene);
+const bots = createBots(view.scene);
 const iceFx = createIceFx(view.scene);
 const save = loadSave();
 ensureGarage(save);
@@ -118,6 +120,11 @@ let world, worldView, player;
 let state = 'menu';          // menu | play | wrecked
 let drivenTime = 0, runTime = 0, distance = 0, copsDestroyed = 0;
 let score = 0, runCoins = 0, combo = 0, lastKill = -99, bestCombo = 0;
+// Bot-Modi
+const BOT_MODES = ['team', 'standing'];
+let botMode = null;          // aktiver Bot-Modus ('team' | 'standing') oder null
+let botStartN = 0;           // Teilnehmer insgesamt zu Rundenbeginn (Spieler + Bots)
+let botOutOrder = [];        // ausgeschiedene Teilnehmer in Reihenfolge (für Platzierung)
 
 const newSeed = () => (params.get('seed') ? Number(params.get('seed')) : (Math.random() * 2 ** 31) | 0);
 
@@ -132,6 +139,7 @@ function newRun(seed = newSeed()) {
   iceFx.clear();
   courier.clear(); ui.courier.hidden = true;
   grolltitan.clear(); summonEnergy = 0.5;
+  bots.clear(); botMode = null; botStartN = 0; botOutOrder = [];
   jumping = false; jumpH = 0; jumpSpin = 0; rampCool = 0; ui.stunt?.classList.remove('on');
   showIceWarn(false);
   setPlayerMesh();
@@ -252,6 +260,7 @@ function copDestroyedScore(v) {
 // Fahrzeug explodiert: Partikel, Wackeln, Druckwelle (kann Kettenreaktionen auslösen)
 function destroyVehicle(v) {
   if (v.dead) return;
+  if (v.isBot) { botEliminated(v); return; }        // Bot scheidet aus (kein Polizei-Score/Fahndung)
   v.dead = true;
   v.hp = 0;
   const E = CFG.explosion;
@@ -361,6 +370,25 @@ function landJump() {
   if (jumpAir > 1.0 || spins >= 1) { loop.setTimeScale(0.4); setTimeout(() => { if (state === 'play') loop.setTimeScale(1); }, 240); }
 }
 
+// ---------- Bot-Modi (Team-Verfolgung, Last Car Standing) ----------
+function botEliminated(v) {
+  const b = bots.byVehicle(v); if (!b || b._counted) return;
+  b._counted = true;
+  bots.eliminate(v);
+  particles.explosion(v.x, v.z, [b.color, 0x333333, 0x555555]);
+  cam.addShake(Math.max(0, 0.9 - Math.hypot(v.x - player.x, v.z - player.z) / 30));
+  botOutOrder.push(b.name);
+  updateBotHud();
+  // Last Car Standing: alle Bots raus und Spieler lebt noch → gewonnen
+  if (botMode === 'standing' && bots.alive === 0 && !player.dead && state === 'play') wreck('Gewonnen · Platz 1', 'trophy');
+}
+function updateBotHud() {
+  if (!botMode) { ui.botHud.hidden = true; return; }
+  ui.botHud.hidden = false;
+  const left = bots.alive + (player.dead ? 0 : 1);
+  ui.botHud.innerHTML = `<b>${botMode === 'standing' ? 'Last Car Standing' : 'Team-Verfolgung'}</b><span>Übrig: ${left} / ${botStartN}</span>`;
+}
+
 // Grolltitan-Spezial (Marschgleiter): Leiste lädt langsam, bei voll ruft der Knopf das Kaiju.
 const SUMMON_CHARGE = 0.05;                     // Aufladung pro Sekunde (~20 s bis voll)
 let summonEnergy = 0.5;
@@ -436,7 +464,7 @@ function blastAt(x, z, E, source) {
   heli.blast(x, z, E.radius, E.damage);
 }
 
-function allVehicles() { return [player, ...police.list.map(c => c.v)]; }
+function allVehicles() { return [player, ...police.list.map(c => c.v), ...bots.list.map(b => b.v)]; }
 
 function hit(damage, impact) {
   cam.addShake(Math.min(1.2, impact * 0.06));
@@ -475,9 +503,19 @@ function wreck(title = 'Totalschaden!', ico = 'crash') {
   writeSave(save);
   setTimeout(maybeHourReward, 1400);                // 1 Stunde voll? → große Belohnungs-Show über dem Ergebnis
 
+  // Bot-Modus: Platzierung bzw. überlebte Team-Mitglieder
+  let botRow = '';
+  if (botMode) {
+    const won = title.startsWith('Gewonnen');
+    if (botMode === 'standing') { const place = won ? 1 : bots.alive + 1; botRow = `<div class="row"><span>${icon('trophy')} Platzierung</span><b>Platz ${place} von ${botStartN}${place === 1 ? '<span class="new">SIEG</span>' : ''}</b></div>`; }
+    else botRow = `<div class="row"><span>${icon('user')} Team</span><b>${bots.alive} von ${botStartN - 1} Bots überlebt</b></div>`;
+    ui.botHud.hidden = true;
+  }
+
   const t = Math.floor(runTime);
   ui.result.innerHTML = `
     <div class="row total"><span>Punkte</span><b>${fmt(final)}${record ? '<span class="new">NEU!</span>' : ''}</b></div>
+    ${botRow}
     <div class="row"><span>Bestwert</span><b>${fmt(save.best)}</b></div>
     <div class="row"><span>${icon('clock')} Zeit</span><b>${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</b></div>
     ${kurier ? `<div class="row"><span>${icon('parcel')} Lieferungen</span><b>${deliveries}${deliveries && deliveries >= save.courierBest ? '<span class="new">BESTWERT</span>' : ''}</b></div>` : ''}
@@ -545,7 +583,8 @@ function update(dt) {
     if (courier.active) courierEvent(courier.update(dt, player, world));
   }
 
-  police.update(dt, player, world, state === 'play', wanted.cfg);
+  police.update(dt, player, world, state === 'play', wanted.cfg, botMode ? [player, ...bots.list] : null);
+  if (botMode) bots.update(dt, police.list.map(c => c.v), world, state === 'play', botEliminated);
   heli.update(dt, player, state === 'play', wanted.cfg);
   shells.update(dt);
 
@@ -679,6 +718,7 @@ function render(alpha, dt) {
   if (!loop.paused) clock += dt;
   syncVehicleMesh(playerMesh, player, alpha);
   police.render(alpha);
+  bots.render(alpha);
   if (!loop.paused) heli.render(dt);
   if (!loop.paused) { particles.update(dt); burnEffects(dt); }
   const pos = playerMesh.group.position;
@@ -1198,7 +1238,15 @@ function showRecords() {
 // Modus-Wahl im Hauptmenü
 function renderModePick() {
   for (const b of document.querySelectorAll('#modePick button')) { const on = b.dataset.mode === save.mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }
+  const bot = BOT_MODES.includes(save.mode);
+  $('botOpts').hidden = !bot;
+  if (save.botCount == null) save.botCount = 2;
+  if (save.botDiff == null) save.botDiff = 1;
+  for (const b of document.querySelectorAll('#botCount button')) b.classList.toggle('on', +b.dataset.bots === save.botCount);
+  for (const b of document.querySelectorAll('#botDiff button')) b.classList.toggle('on', +b.dataset.diff === save.botDiff);
 }
+$('botCount').addEventListener('click', e => { const b = e.target.closest('button[data-bots]'); if (!b) return; sfx.click(); save.botCount = +b.dataset.bots; writeSave(save); renderModePick(); });
+$('botDiff').addEventListener('click', e => { const b = e.target.closest('button[data-diff]'); if (!b) return; sfx.click(); save.botDiff = +b.dataset.diff; writeSave(save); renderModePick(); });
 document.getElementById('modePick').addEventListener('click', e => {
   const b = e.target.closest('button[data-mode]');
   if (!b || b.dataset.mode === save.mode) return;
@@ -1355,6 +1403,11 @@ function startDriving() {
   state = 'play';
   showStartInfo();
   if (save.mode === 'kurier') { courier.start(world, player); ui.courier.hidden = false; lastCargo = -1; }
+  if (BOT_MODES.includes(save.mode)) {
+    bots.spawn(world, player, Math.max(1, Math.min(3, save.botCount ?? 2)), save.botDiff ?? 1, player.type);
+    botMode = save.mode; botStartN = bots.list.length + 1; botOutOrder = [];
+    updateBotHud();
+  }
 }
 
 // ---------- Kurier-Modus ----------
@@ -1481,7 +1534,8 @@ window.__bj = {
   get copsDestroyed() { return copsDestroyed; },
   get score() { return score; },
   get runCoins() { return runCoins; },
-  save, coins, courier, grolltitan,
+  save, coins, courier, grolltitan, bots,
   summon() { summonEnergy = 1; summonMonster(); },
+  botOut() { const b = bots.list.find(b => !b.out); if (b) botEliminated(b.v); },   // Test: einen Bot ausscheiden lassen
   teleport(x, z, yaw = 0) { Object.assign(player, { x, z, yaw, prevX: x, prevZ: z, prevYaw: yaw, vx: 0, vz: 0 }); cam.snap(player); },
 };

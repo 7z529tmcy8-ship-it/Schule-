@@ -97,7 +97,14 @@ export function createPolice(scene, hooks) {
     get list() { return cops; },
     get alive() { return cops.filter(c => !c.v.dead).length; },
 
-    update(dt, player, world, active, level) {
+    update(dt, player, world, active, level, targets = null) {
+      // In Bot-Modi jagt jede Streife ihr nächstes lebendes Ziel (Spieler oder Bot)
+      const pickTarget = v => {
+        if (!targets || !targets.length) return player;
+        let best = player, bd = Infinity;
+        for (const t of targets) { if (t.dead || t.out) continue; const tv = t.v ?? t; const d = (tv.x - v.x) ** 2 + (tv.z - v.z) ** 2; if (d < bd) { bd = d; best = tv; } }
+        return best;
+      };
       // Neue Verfolger je nach Fahndungsstufe
       if (active) {
         const alive = cops.filter(c => !c.v.dead).length;
@@ -138,7 +145,7 @@ export function createPolice(scene, hooks) {
           const passed = dx * player.vx + dz * player.vz < 0;
           if (!active || Math.hypot(dx, dz) < W.roadblockRelease || passed) v.parked = false;
         } else if (active) {
-          thinkCop(v, player, world, dt);
+          thinkCop(v, pickTarget(v), world, dt);
           if (v.type.cannon) {
             v.cannonT = (v.cannonT ?? 2) - dt;
             const d = Math.hypot(player.x - v.x, player.z - v.z);

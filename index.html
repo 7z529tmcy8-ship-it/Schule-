@@ -37,6 +37,7 @@
     <div class="pill fps" id="fps" hidden></div>
     <div class="hint" id="hint"></div>
     <div class="stunt" id="stunt"></div>
+    <div class="bot-hud" id="botHud" hidden></div>
     <div class="start-info" id="startInfo"></div>
     <canvas class="minimap" id="minimap" width="240" height="240" aria-hidden="true"></canvas>
     <div class="street-name" id="streetName"></div>
@@ -64,9 +65,21 @@
     <div class="main-card">
       <div class="records" id="records"></div>
       <button class="map-pick" id="btnMap"><span class="map-swatch" id="mapSwatch"></span><span class="map-label"><small>Karte</small><b id="mapName"></b></span><i data-icon="right"></i></button>
-      <div class="mode-pick" id="modePick" role="radiogroup" aria-label="Modus">
+      <div class="mode-pick four" id="modePick" role="radiogroup" aria-label="Modus">
         <button data-mode="jagd" role="radio"><i data-icon="siren"></i><span>Verfolgung</span></button>
         <button data-mode="kurier" role="radio"><i data-icon="parcel"></i><span>Kurier</span></button>
+        <button data-mode="team" role="radio"><i data-icon="user"></i><span>Team-Jagd</span></button>
+        <button data-mode="standing" role="radio"><i data-icon="trophy"></i><span>Last Car</span></button>
+      </div>
+      <div class="bot-opts" id="botOpts" hidden>
+        <div class="bot-opt" id="botCount" role="radiogroup" aria-label="Bots">
+          <small>Bots</small>
+          <button data-bots="1">1</button><button data-bots="2">2</button><button data-bots="3">3</button>
+        </div>
+        <div class="bot-opt" id="botDiff" role="radiogroup" aria-label="Schwierigkeit">
+          <small>Stärke</small>
+          <button data-diff="0">Leicht</button><button data-diff="1">Mittel</button><button data-diff="2">Schwer</button>
+        </div>
       </div>
       <button class="big play" id="btnPlay">
         <span><i data-icon="play"></i> Spielen</span>
