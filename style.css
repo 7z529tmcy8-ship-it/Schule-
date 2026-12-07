@@ -1023,4 +1023,7 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 .summon-btn.ready { color: #d6ffb0; box-shadow: 0 0 18px #7CFF4A, 0 5px 0 var(--ink); animation: summonPulse 1s ease-in-out infinite; }
 .summon-btn.on { background: #3a6a22; color: #eaffd6; box-shadow: 0 0 22px #9CFF57, 0 5px 0 var(--ink); }
 .summon-btn:not(.ready):not(.on) { filter: grayscale(.5); opacity: .7; }
+.jump-btn { background: #26323f; color: #ffd36b; }
+.jump-btn.on { background: #ffb02a; color: #2a1c00; box-shadow: 0 0 18px #ffc93c, 0 5px 0 var(--ink); }
+.jump-btn.cool { filter: grayscale(.6); opacity: .55; }
 @keyframes summonPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }

@@ -1976,7 +1976,7 @@ function varenneModel() {
 // Turbinenräder. Große Flächen als Querscheiben entlang der Seitenlinie top(z); Anbauteile sitzen außen auf.
 function argentModel() {
   const m = [], W = 8.0, X = W / 2, add = (...b) => m.push(b);
-  const ZF = 11.4, ZR = -11.0, FA = 6.4, RA = -6.4, AXY = 1.5, AR = 1.9, BOT = 0.85, TH = 0.3;
+  const ZF = 11.4, ZR = -11.0, FA = 6.4, RA = -6.4, AXY = 1.4, AR = 1.9, BOT = 0.45, TH = 0.3;
   const lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
   const along = (pts, z) => {
     if (z >= pts[0][0]) return pts[0][1];
@@ -2072,17 +2072,17 @@ function argentModel() {
     add(s * 3.65, 3.5, surfF(s * 3.6) + 0.03, 0.55, 0.2, 0.06, 'light');  // Auslauf nach außen
     add(s * 3.1, 1.2, surfF(s * 3.4) + 0.02, 0.9, 0.7, 0.1, 'grille');    // seitlicher Einlass
   }
-  add(0, 1.05, FZ + 0.02, W - 1.4, 0.5, 0.14, 'grille');                 // unterer Einlass
-  add(0, 0.74, FZ - 0.08, W - 0.6, 0.35, 0.55, 'clad');                  // Frontsplitter
+  add(0, 0.85, FZ + 0.02, W - 1.4, 0.5, 0.14, 'grille');                 // unterer Einlass
+  add(0, 0.42, FZ - 0.08, W - 0.6, 0.32, 0.55, 'clad');                  // flacher Frontsplitter
   // ---- Seite: Lufteinlass vor dem Hinterrad, Türfugen, Aero-Spiegel, schwarzer Schweller
   for (const s of [-1, 1]) {
     add(s * (X + 0.02), 1.95, -2.2, 0.06, 0.7, 1.5, 'grille');           // Lufteinlass vor Hinterrad
     for (const z of [2.6, -1.8, -5.4]) add(s * (X + 0.01), 1.4, z, 0.04, shoulder(z) - 1.7, 0.06, 'shut');  // Türfugen
     add(s * 4.3, shoulder(2.2) + 0.12, 2.2, 0.5, 0.34, 0.7, 'skin');     // Aero-Spiegel
     add(s * 3.95, shoulder(2.2) + 0.06, 2.2, 0.32, 0.12, 0.5, 'clad');
-    add(s * (X + 0.04), 0.78, 0, 0.26, 0.45, FA - RA - 3.0, 'clad');     // schwarzer Schweller
+    add(s * (X + 0.04), 0.5, 0, 0.26, 0.42, FA - RA - 3.0, 'clad');      // tiefer schwarzer Schweller
   }
-  add(0, 0.6, 0, 6.4, 0.4, FZ - RZ - 1.6, 'clad');                       // Unterboden
+  add(0, 0.3, 0, 6.4, 0.35, FZ - RZ - 1.6, 'clad');                      // Unterboden
   // ---- Heck: Kammheck mit rotem LED-Rahmen ringsum, senkrechte Finnen, Diffusor
   add(0, 2.8, RZ - 0.02, W - 1.1, 2.6, 0.12, 'clad');                    // Heckblende
   add(0, 2.8, RZ - 0.08, W - 1.7, 2.2, 0.08, 'grille');                  // dunkles Feld
@@ -2092,8 +2092,8 @@ function argentModel() {
   add(0, fy - fh / 2, RZ - 0.15, fw, 0.24, 0.06, 'rear');                // Rahmen unten
   for (const s of [-1, 1]) add(s * (fw / 2), fy, RZ - 0.15, 0.24, fh, 0.06, 'rear');  // Rahmen Seiten
   add(0, 1.95, RZ - 0.2, 1.8, 0.4, 0.05, 'plate');                       // Kennzeichen
-  add(0, 0.9, RZ - 0.08, W - 1.4, 0.7, 0.5, 'clad');                     // Diffusor
-  for (let k = -3; k <= 3; k++) add(k * 0.55, 0.9, RZ - 0.22, 0.08, 0.6, 0.3, 'grille');
+  add(0, 0.55, RZ - 0.08, W - 1.4, 0.7, 0.5, 'clad');                    // tiefer Diffusor
+  for (let k = -3; k <= 3; k++) add(k * 0.55, 0.55, RZ - 0.22, 0.08, 0.6, 0.3, 'grille');
   return m;
 }
 

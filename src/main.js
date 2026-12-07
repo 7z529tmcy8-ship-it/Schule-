@@ -58,7 +58,7 @@ const ui = {
   pause: $('pause'), wrecked: $('wrecked'),
   courier: $('courier'), cArrow: $('cArrow'), cTask: $('cTask'), cTime: $('cTime'), cDist: $('cDist'), cCargo: $('cCargo'),
   btnFly: $('btnFly'), flyFill: $('flyFill'),
-  btnSummon: $('btnSummon'), summonFill: $('summonFill'), stunt: $('stunt'), botHud: $('botHud'),
+  btnSummon: $('btnSummon'), summonFill: $('summonFill'), stunt: $('stunt'), botHud: $('botHud'), btnJump: $('btnJump'),
 };
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
@@ -321,7 +321,10 @@ function updateFlight(dt) {
 
 // Stunt-Sprung über Rampen: ballistischer Bogen, in der Luft drehen (Spin), Bonus bei der Landung.
 const JUMP_GRAV = 24;                                   // Fallbeschleunigung des Sprungbogens (m/s^2)
-let jumping = false, jumpVy = 0, jumpH = 0, jumpAir = 0, jumpSpin = 0, rampCool = 0;
+let jumping = false, jumpVy = 0, jumpH = 0, jumpAir = 0, jumpSpin = 0, rampCool = 0, jumpRequested = false;
+// Sprung-Knopf: jede normale (nicht fliegende) Kutsche kann auf Knopfdruck hüpfen
+function canJumpNow() { return state === 'play' && !player.dead && !player.airborne && !jumping && rampCool <= 0 && !player.type.canFly && !player.type.hover; }
+function requestJump() { if (canJumpNow()) jumpRequested = true; }
 let stuntTimer = null;
 function showStunt(html, kind) {
   ui.stunt.innerHTML = html;
@@ -333,7 +336,7 @@ function updateJump(dt) {
   rampCool = Math.max(0, rampCool - dt);
   if (!jumping) {
     player.jumpH = 0; player.jumpSpin = 0;
-    // Absprung: schnell genug, auf einer Rampe, nicht schon in der Luft oder fliegend
+    // Absprung über Rampe: schnell genug, auf einer Rampe, nicht schon in der Luft oder fliegend
     if (rampCool <= 0 && !player.airborne && !player.dead && Math.abs(player.speed) > 9 && !(player.type.canFly && flying) && world.rampAt(player.x, player.z)) {
       jumping = true; jumpH = 0.001; jumpAir = 0; jumpSpin = 0;
       jumpVy = Math.min(15, 6.5 + Math.abs(player.speed) * 0.42);     // mehr Tempo = höher/weiter
@@ -342,9 +345,20 @@ function updateJump(dt) {
       player.airborne = true; player.jumpH = jumpH;
       sfx.whoosh?.(); cam.addShake(0.25);
       showStunt('<b>ABHEBEN!</b>', 'air');
+    } else if (jumpRequested && rampCool <= 0 && !player.airborne && !player.dead && !(player.type.canFly && flying) && !player.type.hover) {
+      // Sprung auf Knopfdruck: auch aus dem Stand, mit Tempo höher
+      jumping = true; jumpH = 0.001; jumpAir = 0; jumpSpin = 0;
+      jumpVy = 8.5 + Math.min(5.5, Math.abs(player.speed) * 0.25);
+      const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
+      player.vx += fx * 2; player.vz += fz * 2;
+      player.airborne = true; player.jumpH = jumpH;
+      sfx.whoosh?.(); cam.addShake(0.2);
+      showStunt('<b>SPRUNG!</b>', 'air');
     }
+    jumpRequested = false;
     return;
   }
+  jumpRequested = false;
   jumpAir += dt;
   jumpVy -= JUMP_GRAV * dt;
   jumpH = Math.max(0, jumpH + jumpVy * dt);
@@ -752,6 +766,9 @@ function render(alpha, dt) {
   ui.minimap.hidden = !cityMap;
   ui.btnFly.hidden = !(state === 'play' && !loop.paused && player.type.canFly);
   ui.btnSummon.hidden = !(state === 'play' && !loop.paused && player.type.canSummon);
+  ui.btnJump.hidden = !(state === 'play' && !loop.paused && !player.type.canFly && !player.type.hover);
+  ui.btnJump.classList.toggle('cool', !canJumpNow());
+  ui.btnJump.classList.toggle('on', player.airborne);
   if (cityMap && state === 'play' && !loop.paused) minimap.update(dt, world, player, police.list.map(c => c.v), LANDMARKS, STREET_NAMES, ui.street.classList.contains('on') ? ui.street.textContent : null);
   // Navi-Anzeige: auf welcher Straße fährt man gerade?
   streetTimer -= dt;
@@ -1561,6 +1578,7 @@ $('btnMenu').addEventListener('click', toMenu);
 $('btnPause').addEventListener('click', () => setPaused(true));
 $('btnFly').addEventListener('click', e => { e.preventDefault(); toggleFly(); });
 $('btnSummon').addEventListener('click', e => { e.preventDefault(); summonMonster(); });
+$('btnJump').addEventListener('click', e => { e.preventDefault(); requestJump(); });
 $('btnResume').addEventListener('click', () => setPaused(false));
 $('btnEndRun').addEventListener('click', () => endRun());
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
@@ -1585,6 +1603,8 @@ window.__bj = {
   get runCoins() { return runCoins; },
   save, coins, courier, grolltitan, bots,
   summon() { summonEnergy = 1; summonMonster(); },
+  jump: () => requestJump(),
+  get airborne() { return player.airborne; },
   botOut() { const b = bots.list.find(b => !b.out); if (b) botEliminated(b.v); },   // Test: einen Bot ausscheiden lassen
   teleport(x, z, yaw = 0) { Object.assign(player, { x, z, yaw, prevX: x, prevZ: z, prevYaw: yaw, vx: 0, vz: 0 }); cam.snap(player); },
 };
