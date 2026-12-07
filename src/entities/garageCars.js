@@ -2741,7 +2741,7 @@ export const GARAGE_CARS = {
 
   goldstunde: {
     name: 'Goldene Stunde', tier: 'mythic', desc: 'Belohnung für eine Stunde Blockjagd: silberner Sechsrad-Geländewagen – riesige Räder, unaufhaltsam im Gelände, rammt alles weg, zieht Münzen an und bringt +25 % Münzen.',
-    vMax: 29, accel: 24, turnRate: 3.4, grip: 7.0, drag: 0.08, mass: 2.8, hp: 320, ramPower: 1.9, offroad: true, magnet: 4, coinMul: 1.25,   // 3-Achs-Lenkung: wendiger
+    vMax: 29, accel: 24, turnRate: 3.4, grip: 7.0, drag: 0.08, mass: 2.8, hp: 320, ramPower: 1.9, offroad: true, magnet: 4, coinMul: 1.25, canJump: true,   // 3-Achs-Lenkung: wendiger; Sprung-Knopf
     circles: [[0, 2.3], [0, 0.8], [0, -0.8], [0, -2.3]], circleRadius: 1.2,
     palette: { ...BASE_PAL, body: 0xc9cdd3, skin: 0xc9cdd3, chassis: 0x1c1d20, clad: 0x1a1b1e, pane: 0x1c2530, glass: 0x1c2530,
       grille: 0x15171a, chrome: 0xe4e8ee, badge: 0xf2f4f6, shut: 0x8d9198, bed: 0x2a2b2e, blink: 0xffa02a, drl: 0xf4f8ff,

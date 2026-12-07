@@ -323,7 +323,7 @@ function updateFlight(dt) {
 const JUMP_GRAV = 24;                                   // Fallbeschleunigung des Sprungbogens (m/s^2)
 let jumping = false, jumpVy = 0, jumpH = 0, jumpAir = 0, jumpSpin = 0, rampCool = 0, jumpRequested = false;
 // Sprung-Knopf: jede normale (nicht fliegende) Kutsche kann auf Knopfdruck hüpfen
-function canJumpNow() { return state === 'play' && !player.dead && !player.airborne && !jumping && rampCool <= 0 && !player.type.canFly && !player.type.hover; }
+function canJumpNow() { return state === 'play' && !player.dead && !player.airborne && !jumping && rampCool <= 0 && !!player.type.canJump; }
 function requestJump() { if (canJumpNow()) jumpRequested = true; }
 let stuntTimer = null;
 function showStunt(html, kind) {
@@ -345,7 +345,7 @@ function updateJump(dt) {
       player.airborne = true; player.jumpH = jumpH;
       sfx.whoosh?.(); cam.addShake(0.25);
       showStunt('<b>ABHEBEN!</b>', 'air');
-    } else if (jumpRequested && rampCool <= 0 && !player.airborne && !player.dead && !(player.type.canFly && flying) && !player.type.hover) {
+    } else if (jumpRequested && rampCool <= 0 && !player.airborne && !player.dead && player.type.canJump) {
       // Sprung auf Knopfdruck: auch aus dem Stand, mit Tempo höher
       jumping = true; jumpH = 0.001; jumpAir = 0; jumpSpin = 0;
       jumpVy = 8.5 + Math.min(5.5, Math.abs(player.speed) * 0.25);
@@ -766,7 +766,7 @@ function render(alpha, dt) {
   ui.minimap.hidden = !cityMap;
   ui.btnFly.hidden = !(state === 'play' && !loop.paused && player.type.canFly);
   ui.btnSummon.hidden = !(state === 'play' && !loop.paused && player.type.canSummon);
-  ui.btnJump.hidden = !(state === 'play' && !loop.paused && !player.type.canFly && !player.type.hover);
+  ui.btnJump.hidden = !(state === 'play' && !loop.paused && player.type.canJump);
   ui.btnJump.classList.toggle('cool', !canJumpNow());
   ui.btnJump.classList.toggle('on', player.airborne);
   if (cityMap && state === 'play' && !loop.paused) minimap.update(dt, world, player, police.list.map(c => c.v), LANDMARKS, STREET_NAMES, ui.street.classList.contains('on') ? ui.street.textContent : null);
