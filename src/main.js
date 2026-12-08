@@ -36,7 +36,7 @@ import { LANDMARKS, STREET_NAMES, streetAt } from './world/hannover.js';
 import { loadSave, writeSave } from './meta/save.js';
 import { GARAGE_ORDER, TIERS, ensureGarage, buyCar, openBox, priceOf, statBars, BOX_PRICE, BOX_REFUND,
   UPGRADES, UPGRADE_MAX, levelsOf, upgradeCost, buyUpgrade, tunedType,
-  GOLD_BOX_PRICE, GOLD_ODDS, BOX_ODDS, BOOSTERS, BOOSTER_MAX, buyBooster, PAINTS, buyPaint, dailyDeal, buyDeal, giftAvailable, openGifts, weeklyBundles, buyBundle, openPaidBox, msToNextWeek, dailyGiftReady, claimDailyGift, claimCoinGift, cyberDeals, buyCyber, msToMidnight, msToCyberEnd, cyberGiftReady, claimCyberGift, isXmasEvent, xmasDeals, buyXmas, msToXmasEnd, SCHEMES, setScheme, isDev, accountLogin, accountLogout, HOUR_REWARD, hourRewardReady, claimHourReward, CHRONOS, chronosReady, claimChronos } from './meta/garage.js';
+  GOLD_BOX_PRICE, GOLD_ODDS, BOX_ODDS, BOOSTERS, BOOSTER_MAX, buyBooster, PAINTS, buyPaint, dailyDeal, buyDeal, giftAvailable, openGifts, weeklyBundles, buyBundle, openPaidBox, msToNextWeek, dailyGiftReady, claimDailyGift, claimCoinGift, cyberDeals, buyCyber, msToMidnight, msToCyberEnd, cyberGiftReady, claimCyberGift, isXmasEvent, xmasDeals, buyXmas, msToXmasEnd, isAdvent, ADVENT_REWARDS, adventToday, adventOpened, claimAdvent, msToAdventEnd, SCHEMES, setScheme, isDev, accountLogin, accountLogout, HOUR_REWARD, hourRewardReady, claimHourReward, CHRONOS, chronosReady, claimChronos } from './meta/garage.js';
 import { carThumb, crateThumb } from './ui/carThumb.js';
 
 hydrateIcons();
@@ -1017,7 +1017,40 @@ function countdown() {
   return d > 0 ? `${d} T ${h} Std` : `${h} Std ${m} Min`;
 }
 const section = (id, title, extra, body, cls = '') =>
-  `<section class="shop-sec${cls === 'cyber' ? ' cyber-sec' : cls === 'xmas' ? ' xmas-sec' : ''}" data-sec="${id}"><h3>${title}${extra ? `<span>${extra}</span>` : ''}</h3><div class="tiles ${cls}">${body}</div></section>`;
+  `<section class="shop-sec${cls === 'cyber' ? ' cyber-sec' : cls === 'xmas' ? ' xmas-sec' : cls === 'advent' ? ' advent-sec' : ''}" data-sec="${id}"><h3>${title}${extra ? `<span>${extra}</span>` : ''}</h3>${cls === 'advent' ? body : `<div class="tiles ${cls}">${body}</div>`}</section>`;
+
+// ---------- Adventskalender: 24 Türchen mit Design und Aufklapp-Animation ----------
+let adventJustOpened = 0;                 // Tag, der gerade geöffnet wurde (spielt die Animation einmal)
+const adventArt = r =>
+  r.crate ? crateArt('gold', Math.min(3, r.crates ?? 1))
+  : r.paints ? `<div class="advent-paints">${r.paints.slice(0, 5).map(h => `<i style="background:${hexCss(h)}"></i>`).join('')}</div>`
+  : r.paint != null ? `<i class="advent-swatch" style="background:${hexCss(r.paint)}"></i>`
+  : r.boost ? `<span class="advent-ic">${icon(boosterOf(r.boost).icon)}</span>`
+  : `<span class="advent-ic advent-coinic">${icon('coin')}</span>`;
+const adventLabel = r =>
+  r.crate && r.coins ? `${fmt(r.coins)} + ${r.crates}× Kiste`
+  : r.crate ? `${r.crates ?? 1}× Goldkiste`
+  : r.paints ? 'Alle Festtags-Farben'
+  : r.paint != null ? (paintName(r.paint) || 'Lack')
+  : r.boost ? `${r.n}× ${boosterOf(r.boost).name}`
+  : `${fmt(r.coins)} Münzen`;
+function adventSection() {
+  const opened = adventOpened(save), today = adventToday();
+  const left = msToAdventEnd(), dd = Math.max(0, Math.floor(left / 86400000)), hh = Math.max(0, Math.floor(left / 3600000) % 24);
+  const doors = [];
+  for (let day = 1; day <= 24; day++) {
+    const r = ADVENT_REWARDS[day - 1], done = opened.includes(day), ready = !done && day <= today, locked = day > today;
+    const cls = `advent-door${done ? ' done' : ''}${ready ? ' ready' : ''}${locked ? ' locked' : ''}${day === adventJustOpened ? ' just' : ''}${day === 24 ? ' finale' : ''}`;
+    const attr = ready ? `data-buy="advent" data-day="${day}"` : 'disabled';
+    doors.push(`<button class="${cls}" ${attr} aria-label="Türchen ${day}">
+      <span class="door-reward">${adventArt(r)}<small>${adventLabel(r)}</small></span>
+      <span class="door-flap"><b>${day}</b>${ready ? '<span class="door-cta">Öffnen</span>' : locked ? '<i class="door-lock"></i>' : ''}</span>
+      <span class="door-spark"></span>
+    </button>`);
+  }
+  const todayNote = today >= 1 && today <= 24 && !opened.includes(today) ? 'Heutiges Türchen ist frei' : `noch <b>${dd} T ${hh} Std</b>`;
+  return section('advent', 'Adventskalender', todayNote, `<div class="advent-grid">${doors.join('')}</div>`, 'advent');
+}
 
 // Kauf-Feedback: Münzen fliegen vom Konto zum Knopf, der Zähler läuft herunter, die Kachel springt
 let shopShownCoins = null;
@@ -1084,6 +1117,8 @@ function renderShop(animateCoins = false) {
     art: g.coins ? `${crateArt('gold')}<span class="coin-burst">${icon('coin')}${icon('coin')}${icon('coin')}</span>` : crateArt('legend'),
     buy: `<button class="tile-buy free" data-buy="${g.coins ? 'coingift' : 'gift'}" data-gift="${g.id}">Gratis</button>`,
   })).join('')));
+  // Adventskalender: jeden Tag ein Türchen (1.–24. Dezember)
+  if (isAdvent()) parts.push(adventSection());
   // Weihnachts-Festtagsmarkt: edle, üppige Angebote – bewusst teuer (Advent bis Weihnachten)
   const xmas = xmasDeals(save);
   if (xmas.length) {
@@ -1251,6 +1286,18 @@ $('shopBody').addEventListener('click', e => {
     sfx.unlock(); sfx.fanfare(2);
     if (got.rush) { renderShop(true); purchaseFx(tileId, rect); return; }
     crateQueue = got.crates - 1; openCrate('paid-gold'); return;
+  }
+  if (act === 'advent') {
+    const day = Number(b.dataset.day);
+    const got = claimAdvent(save, day);
+    if (!got) return;
+    writeSave(save);
+    sfx.unlock(); sfx.fanfare(got.crate ? 3 : 2);
+    adventJustOpened = day;
+    renderShop(true);                                  // Türchen klappt auf (Animation über .just)
+    adventJustOpened = 0;
+    if (got.crate) { crateQueue = (got.crates ?? 1) - 1; setTimeout(() => openCrate('paid-gold'), 820); }   // Kiste(n) nach der Aufklapp-Animation
+    return;
   }
   if (act === 'xmas') {
     const got = buyXmas(save, b.dataset.key);

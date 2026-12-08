@@ -356,6 +356,57 @@ export function buyXmas(save, key) {
   return d;
 }
 
+// ---------- Adventskalender (1.–24. Dezember): jeden Tag ein Türchen mit einer Belohnung ----------
+export const isAdvent = (now = Date.now()) => { const d = new Date(now); return d.getMonth() === 11 && d.getDate() <= 24; };
+// Belohnung je Tag (Index 0 = Tag 1). Mischung aus Münzen, Boostern, Goldkisten und Festtagsfarben; Tag 24 ist das große Finale.
+export const ADVENT_REWARDS = [
+  { coins: 150 },                      // 1
+  { boost: 'magnet', n: 2 },           // 2
+  { coins: 250 },                      // 3
+  { boost: 'shield', n: 2 },           // 4
+  { coins: 300 },                      // 5
+  { crate: 'gold', crates: 1 },        // 6
+  { boost: 'double', n: 2 },           // 7
+  { coins: 400 },                      // 8
+  { paint: XMAS_PAINTS[0] },           // 9  Tannenrot
+  { boost: 'magnet', n: 3 },           // 10
+  { crate: 'gold', crates: 1 },        // 11
+  { coins: 500 },                      // 12
+  { boost: 'shield', n: 3 },           // 13
+  { paint: XMAS_PAINTS[1] },           // 14 Tannengrün
+  { coins: 600 },                      // 15
+  { crate: 'gold', crates: 2 },        // 16
+  { boost: 'double', n: 3 },           // 17
+  { coins: 700 },                      // 18
+  { paint: XMAS_PAINTS[3] },           // 19 Eisblau
+  { crate: 'gold', crates: 2 },        // 20
+  { coins: 900 },                      // 21
+  { boost: 'shield', n: 4 },           // 22
+  { coins: 1200 },                     // 23
+  { coins: 2500, crate: 'gold', crates: 3, paints: XMAS_PAINTS },   // 24 Finale
+];
+// aktueller Advents-Tag (0 außerhalb des Dezembers, sonst 1–24)
+export const adventToday = (now = Date.now()) => { const d = new Date(now); return d.getMonth() === 11 ? Math.min(24, d.getDate()) : 0; };
+export const msToAdventEnd = (now = Date.now()) => new Date(new Date(now).getFullYear(), 11, 25).getTime() - now;
+function adventEnsure(save, now = Date.now()) {
+  const y = new Date(now).getFullYear();
+  if (!save.advent || typeof save.advent !== 'object' || save.advent.year !== y || !Array.isArray(save.advent.days)) save.advent = { year: y, days: [] };
+  return save.advent;
+}
+export const adventOpened = (save, now = Date.now()) => adventEnsure(save, now).days;
+// Türchen öffnen: nur wenn der Tag schon dran und noch nicht geöffnet ist. Gibt die Belohnung zurück (oder null).
+export function claimAdvent(save, day, now = Date.now()) {
+  const a = adventEnsure(save, now), today = adventToday(now);
+  if (day < 1 || day > 24 || day > today || a.days.includes(day)) return null;
+  const r = ADVENT_REWARDS[day - 1];
+  a.days.push(day);
+  if (r.coins) save.coins += r.coins;
+  if (r.boost) save.boosters[r.boost] = Math.min(BOOSTER_MAX, (save.boosters[r.boost] ?? 0) + r.n);
+  if (r.paint != null && !save.paints.includes(r.paint)) save.paints.push(r.paint);
+  if (r.paints) for (const h of r.paints) if (!save.paints.includes(h)) save.paints.push(h);
+  return { ...r, day };
+}
+
 // Kiste aus einem Paket: schon bezahlt, daher kostenlos öffnen
 export function openPaidBox(save, kind) {
   save.coins += kind === 'gold' ? GOLD_BOX_PRICE : BOX_PRICE;
