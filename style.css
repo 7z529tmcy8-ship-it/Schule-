@@ -1023,6 +1023,12 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 .mode-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .mode-pick.four { grid-template-columns: 1fr 1fr; }   /* 4 Modi als 2x2-Raster, passt auch auf schmale Handys */
 .mode-pick.four button span { font-size: 14px; }
+/* 5 Modi: obere Reihe 3, untere Reihe 2 (zentriert) */
+.mode-pick.five { grid-template-columns: repeat(6, 1fr); }
+.mode-pick.five button { grid-column: span 2; }
+.mode-pick.five button:nth-child(4) { grid-column: 2 / span 2; }
+.mode-pick.five button:nth-child(5) { grid-column: 4 / span 2; }
+.mode-pick.five button span { font-size: 13px; }
 .bot-opts { display: flex; flex-direction: column; gap: 6px; margin-top: -2px; }
 .bot-opts[hidden] { display: none; }
 .bot-opt { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; background: #0d1422; border: 3px solid var(--ink); border-radius: 12px; padding: 4px 6px; }
@@ -1067,6 +1073,11 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 @keyframes c-pop { 40% { transform: translateX(-50%) scale(1.15); } }
 @media (max-width: 700px) { .courier { top: calc(max(12px, env(safe-area-inset-top)) + 96px); } }
 .courier[hidden] { display: none; }
+/* Renn-HUD: nutzt dasselbe Layout wie der Kurier, nur mit Kombo-Anzeige */
+.courier.race .c-arrow { background: #ffd23c40; }
+.r-combo { font-size: 13px; font-weight: 900; color: #fff; background: #ff8c1a; border: 2px solid var(--ink); border-radius: 10px;
+  padding: 2px 8px; opacity: 0; transform: scale(.8); transition: opacity .15s, transform .15s; }
+.r-combo.show { opacity: 1; transform: scale(1); }
 
 /* Cyber Week: Farbrausch-Kachel zeigt die Farben als Kleckse */
 .paint-row { display: grid; grid-template-columns: repeat(3, 26px); gap: 6px; }

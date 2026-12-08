@@ -46,6 +46,11 @@
       <div class="c-info"><small id="cTask">Paket abholen</small><b id="cTime">0:00</b><span id="cDist"></span></div>
       <div class="c-cargo" id="cCargo"></div>
     </div>
+    <div class="courier race" id="race" hidden>
+      <div class="c-arrow" id="rArrow"><i data-icon="arrow"></i></div>
+      <div class="c-info"><small id="rTask">Tor 1/8 · Runde 1</small><b id="rTime">0:00</b><span id="rDist"></span></div>
+      <div class="r-combo" id="rCombo"></div>
+    </div>
     <div class="repair" id="repair"><b id="repairText"></b><div class="repair-bar"><i id="repairFill"></i></div></div>
     <div class="ice-warn" id="iceWarn"><b>Das Eis knackt!</b><small>Schnell runter vom Eis</small></div>
     <button class="fly-btn" id="btnFly" hidden aria-label="Abheben"><i data-icon="drone"></i><span class="fly-bar"><i id="flyFill"></i></span></button>
@@ -66,9 +71,10 @@
     <div class="main-card">
       <div class="records" id="records"></div>
       <button class="map-pick" id="btnMap"><span class="map-swatch" id="mapSwatch"></span><span class="map-label"><small>Karte</small><b id="mapName"></b></span><i data-icon="right"></i></button>
-      <div class="mode-pick four" id="modePick" role="radiogroup" aria-label="Modus">
+      <div class="mode-pick five" id="modePick" role="radiogroup" aria-label="Modus">
         <button data-mode="jagd" role="radio"><i data-icon="siren"></i><span>Verfolgung</span></button>
         <button data-mode="kurier" role="radio"><i data-icon="parcel"></i><span>Kurier</span></button>
+        <button data-mode="rennen" role="radio"><i data-icon="flag"></i><span>Rennen</span></button>
         <button data-mode="team" role="radio"><i data-icon="user"></i><span>Team-Jagd</span></button>
         <button data-mode="standing" role="radio"><i data-icon="trophy"></i><span>Last Car</span></button>
       </div>
