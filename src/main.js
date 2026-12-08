@@ -1625,6 +1625,7 @@ function startDriving() {
 // Zustände: 'build' = bauen (Vogelperspektive, Ziehen = Karte verschieben, Tippen = setzen/wählen), 'play' = fahren (mit Polizei).
 let sandboxPiece = 'rampM', sandboxRot = 0, leavingSandbox = false;
 let sbSel = null;                                   // aktuell ausgewähltes Teil (oder null)
+let sbPen = false;                                  // Stift-Modus: Straße zeichnen statt bauen
 const elSbUi = $('sandboxUi'), elBtnBuild = $('btnBuild');
 // Bau-Kamera: Blickpunkt (verschiebbar) + Höhe (Zoom)
 const sbCam = { tx: 0, tz: 0, h: 150 };
@@ -1643,11 +1644,15 @@ function sbSelect(p) { sbSel = p; sandbox.highlight(p); sfx.click?.(); sbRefresh
 function sbDeselect() { if (!sbSel) return; sbSel = null; sandbox.highlight(null); sbRefresh(); }
 
 function sbRefresh() {
-  for (const b of document.querySelectorAll('#sbPieces [data-piece]')) b.classList.toggle('on', !sbSel && b.dataset.piece === sandboxPiece);
+  for (const b of document.querySelectorAll('#sbPieces [data-piece]')) b.classList.toggle('on', !sbPen && !sbSel && b.dataset.piece === sandboxPiece);
   elSbUi.classList.toggle('has-sel', !!sbSel);
-  $('sbHint').innerHTML = sbSel
-    ? 'Teil gewählt – <b>Drehen</b>/<b>Löschen</b> oder auf ein freies Feld tippen zum Verschieben'
-    : `Teil wählen und auf die Fläche tippen · <b>${sandbox.count()}</b> Teile · Ziehen = Karte bewegen`;
+  elSbUi.classList.toggle('pen-on', sbPen);
+  const bp = $('sbPen'); if (bp) bp.classList.toggle('on', sbPen);
+  $('sbHint').innerHTML = sbPen
+    ? `<b>Stift an</b> – mit dem Finger eine Straße ziehen · auf eine Straße tippen = löschen · <b>${sandbox.roadCount()}</b> Straßen`
+    : sbSel
+      ? 'Teil gewählt – <b>Drehen</b>/<b>Löschen</b> oder auf ein freies Feld tippen zum Verschieben'
+      : `Teil wählen und auf die Fläche tippen · <b>${sandbox.count()}</b> Teile · Ziehen = Karte bewegen`;
 }
 
 function enterBuild() {
@@ -1659,6 +1664,7 @@ function enterBuild() {
   playerMesh.group.visible = false;
   sbCam.tx = 0; sbCam.tz = 0; sbCam.h = 150;
   sbSel = null; sandbox.highlight(null);
+  sbPen = false; sandbox.clearPreview();
   buildCamera();
   sbRefresh();
 }
@@ -1678,7 +1684,7 @@ function placePlayerAtStart() {
 
 function exitBuildToDrive() {
   sandbox.store(save); writeSave(save);
-  sbSel = null; sandbox.setBuildView(false);
+  sbSel = null; sbPen = false; sandbox.clearPreview(); sandbox.setBuildView(false);
   elSbUi.hidden = true;
   ui.hud.hidden = false;
   placePlayerAtStart();
@@ -1723,25 +1729,42 @@ function onBuildTap(cx, cz) {
   if (sandbox.place(sandboxPiece, cx, cz, sandboxRot)) { sfx.click?.(); sbRefresh(); }   // sonst neu bauen
 }
 
-// Zeigegesten im Baumodus: kurzes Tippen = bauen/wählen, Ziehen = Karte verschieben
+// Zeigegesten im Baumodus: kurzes Tippen = bauen/wählen, Ziehen = Karte verschieben.
+// Im Stift-Modus: Ziehen = Straße zeichnen, Tippen = Straße löschen.
 let sbGesture = null;
 function sbPointerDown(e) {
   if (state !== 'build') return;
-  sbGesture = { id: e.pointerId, x0: e.clientX, y0: e.clientY, g0: groundPoint(e), moved: false };
+  sbGesture = { id: e.pointerId, x0: e.clientX, y0: e.clientY, g0: groundPoint(e), moved: false, stroke: [] };
+  if (sbPen && sbGesture.g0) sbGesture.stroke.push({ x: sbGesture.g0.x, z: sbGesture.g0.z });
 }
 function sbPointerMove(e) {
   if (state !== 'build' || !sbGesture || e.pointerId !== sbGesture.id) return;
   if (!sbGesture.moved && Math.hypot(e.clientX - sbGesture.x0, e.clientY - sbGesture.y0) > 9) sbGesture.moved = true;
-  if (sbGesture.moved && sbGesture.g0) {
-    const g = groundPoint(e);
-    if (g) { sbCam.tx = sbClamp(sbCam.tx + sbGesture.g0.x - g.x); sbCam.tz = sbClamp(sbCam.tz + sbGesture.g0.z - g.z); buildCamera(); }
+  if (!sbGesture.moved) return;
+  const g = groundPoint(e);
+  if (!g) return;
+  if (sbPen) {                                       // Straße zeichnen: Punkte sammeln + Vorschau zeigen
+    const last = sbGesture.stroke[sbGesture.stroke.length - 1];
+    if (!last || Math.hypot(g.x - last.x, g.z - last.z) > 1.2) { sbGesture.stroke.push({ x: g.x, z: g.z }); sandbox.setPreview(sbGesture.stroke); }
+  } else if (sbGesture.g0) {                          // Karte verschieben
+    sbCam.tx = sbClamp(sbCam.tx + sbGesture.g0.x - g.x); sbCam.tz = sbClamp(sbCam.tz + sbGesture.g0.z - g.z); buildCamera();
   }
 }
 function sbPointerUp(e) {
   if (!sbGesture || e.pointerId !== sbGesture.id) return;
-  if (state === 'build' && !sbGesture.moved) {
-    const g = groundPoint({ clientX: sbGesture.x0, clientY: sbGesture.y0 });
-    if (g) { const { cx, cz } = sandbox.cellAt(g.x, g.z); if (sandbox.inArena(cx, cz)) onBuildTap(cx, cz); }
+  if (state === 'build') {
+    if (sbPen) {
+      sandbox.clearPreview();
+      if (sbGesture.moved && sbGesture.stroke.length >= 2) {      // gezogen → Straße bauen
+        if (sandbox.addRoad(sbGesture.stroke)) { sandbox.store(save); writeSave(save); sfx.click?.(); sbRefresh(); }
+      } else {                                                    // getippt → Straße darunter löschen
+        const g = groundPoint({ clientX: sbGesture.x0, clientY: sbGesture.y0 });
+        if (g && sandbox.removeRoadAt(g.x, g.z)) { sandbox.store(save); writeSave(save); sfx.thud?.(); sbRefresh(); }
+      }
+    } else if (!sbGesture.moved) {
+      const g = groundPoint({ clientX: sbGesture.x0, clientY: sbGesture.y0 });
+      if (g) { const { cx, cz } = sandbox.cellAt(g.x, g.z); if (sandbox.inArena(cx, cz)) onBuildTap(cx, cz); }
+    }
   }
   sbGesture = null;
 }
@@ -1870,8 +1893,10 @@ sbCanvas.addEventListener('pointermove', sbPointerMove);
 sbCanvas.addEventListener('pointerup', sbPointerUp);
 sbCanvas.addEventListener('pointercancel', () => { sbGesture = null; });
 for (const b of document.querySelectorAll('#sbPieces [data-piece]')) {
-  b.addEventListener('click', () => { sandboxPiece = b.dataset.piece; sbDeselect(); sfx.click(); sbRefresh(); });
+  b.addEventListener('click', () => { sandboxPiece = b.dataset.piece; sbPen = false; sandbox.clearPreview(); sbDeselect(); sfx.click(); sbRefresh(); });
 }
+// Stift-Modus: Straße zeichnen an/aus
+$('sbPen').addEventListener('click', () => { sbPen = !sbPen; if (sbPen) sbDeselect(); else sandbox.clearPreview(); sfx.click(); sbRefresh(); });
 // Drehen/Löschen wirken auf das gewählte Teil, sonst auf das nächste gesetzte Teil
 $('sbRotate').addEventListener('click', () => { if (sbSel) sandbox.rotatePiece(sbSel); else sandboxRot = (sandboxRot + 1) % 4; sfx.click(); });
 $('sbErase').addEventListener('click', () => { if (sbSel) { sandbox.removePiece(sbSel); sbSel = null; sfx.thud(); sbRefresh(); } });
@@ -1917,4 +1942,7 @@ window.__bj = {
   sbTap: (cx, cz) => onBuildTap(cx, cz),
   sbCam,
   get sbSel() { return !!sbSel; },
+  sbDrawRoad(pts) { sandbox.addRoad(pts); sandbox.store(save); writeSave(save); sbRefresh(); },   // Test: Straße bauen
+  get sbRoads() { return sandbox.roadCount(); },
+  get sbPen() { return sbPen; },
 };

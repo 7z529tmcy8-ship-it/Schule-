@@ -1235,6 +1235,14 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 .sb-del { opacity: .45; }
 #sandboxUi.has-sel .sb-del { opacity: 1; background: var(--accent); color: #fff; }
 #sandboxUi.has-sel #sbRotate { box-shadow: 0 0 0 3px #ffb02a, 0 3px 0 var(--ink); }
+/* Stift-Werkzeug: Straße zeichnen */
+.sb-pen-ico { position: relative; width: 20px; height: 20px; }
+.sb-pen-ico::before { content: ''; position: absolute; left: 1px; bottom: 1px; width: 16px; height: 4px; border-radius: 2px;
+  background: repeating-linear-gradient(90deg, #4a515c 0 4px, #ffd21f 4px 7px); transform: rotate(-20deg); transform-origin: left bottom; }
+.sb-pen-ico::after { content: ''; position: absolute; right: 1px; top: 0; width: 0; height: 0;
+  border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 9px solid #ffb02a; transform: rotate(52deg); }
+#sandboxUi.pen-on .sb-pen { box-shadow: 0 0 0 3px #ffb02a, 0 3px 0 var(--ink); }
+#sandboxUi.pen-on .sb-pieces { opacity: .5; }
 .sb-water .sb-ico { background: #2aa6d6; border: 2px solid #1b6f9e; }
 
 /* Spielplatz: hübschere Palette mit SVG-Symbolen + feinere Bau-Leiste */

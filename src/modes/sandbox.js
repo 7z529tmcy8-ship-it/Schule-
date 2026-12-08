@@ -130,6 +130,44 @@ function buildMesh(type) {
   return { group: g, anim };
 }
 
+// Gezeichnete Straße: glattes Band entlang der Punkte, mit Mittellinie.
+const ROAD_W = 6;
+function buildRoad(pts, w = ROAD_W) {
+  const g = new THREE.Group(), half = w / 2, pos = [], idx = [];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+    let dx = b.x - a.x, dz = b.z - a.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
+    const px = -dz, pz = dx;   // Querrichtung
+    pos.push(pts[i].x + px * half, 0.07, pts[i].z + pz * half, pts[i].x - px * half, 0.07, pts[i].z - pz * half);
+  }
+  for (let i = 0; i < pts.length - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+  const road = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x3b4049, side: THREE.DoubleSide }));
+  road.receiveShadow = true; g.add(road);
+  // gelbe Mittellinien-Striche in regelmäßigem Abstand
+  let acc = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1]; let dx = b.x - a.x, dz = b.z - a.z; const d = Math.hypot(dx, dz) || 1;
+    acc += d;
+    if (acc >= 3.5) {
+      acc = 0;
+      const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
+      const dash = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.26, 1.8), new THREE.MeshBasicMaterial({ color: 0xffd21f }));
+      dash.position.set(mx, 0.12, mz); dash.rotation.y = Math.atan2(dx, dz); g.add(dash);
+    }
+  }
+  return g;
+}
+
+// Abstand^2 von Punkt (x,z) zur Strecke a-b
+function segDist2(x, z, a, b) {
+  const dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz || 1;
+  let t = ((x - a.x) * dx + (z - a.z) * dz) / L2; t = Math.max(0, Math.min(1, t));
+  const px = a.x + t * dx, pz = a.z + t * dz;
+  return (x - px) ** 2 + (z - pz) ** 2;
+}
+
 function chevron(w) {
   const m = new THREE.MeshBasicMaterial({ color: 0x3df0ff, transparent: true, opacity: 1 });
   const g = new THREE.Group();
@@ -150,9 +188,12 @@ export function createSandbox(scene) {
   group.visible = false;
 
   let pieces = [];                                   // { type, cx, cz, rot, mesh }
+  let roads = [];                                    // gezeichnete Straßen: { pts:[{x,z}], mesh }
   const cells = new Map();                           // "cx,cz" -> piece
   let animParts = [];                                // { mesh, kind, base, off, owner, phase }
-  const physics = { ramps: [], boosts: [], solids: [], bumpers: [], waters: [] };
+  const roadsLayer = new THREE.Group();              // unter den Teilen
+  group.add(roadsLayer);
+  const physics = { ramps: [], boosts: [], solids: [], bumpers: [], waters: [], roads: [] };
 
   // Begrenzungsmauer (Mesh + Physik) – mit rot-weißem Rand
   const wallMat = new THREE.MeshLambertMaterial({ color: 0x4a5560 });
@@ -196,6 +237,19 @@ export function createSandbox(scene) {
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.14; ring.visible = false;
   buildLayer.add(ring);
 
+  // Stift-Vorschau beim Zeichnen
+  const preview = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffd21f }));
+  preview.visible = false; buildLayer.add(preview);
+  const ce = v => Math.max(-EDGE + 1, Math.min(EDGE - 1, v));
+
+  function rebuildRoads() {
+    roadsLayer.clear(); physics.roads.length = 0;
+    for (const r of roads) {
+      r.mesh = buildRoad(r.pts); roadsLayer.add(r.mesh);
+      for (let i = 0; i < r.pts.length - 1; i++) { const a = r.pts[i], b = r.pts[i + 1]; physics.roads.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z, w: ROAD_W }); }
+    }
+  }
+
   const keyOf = (cx, cz) => `${cx},${cz}`;
   const inArena = (cx, cz) => cx >= -AR && cx <= AR && cz >= -AR && cz <= AR;
 
@@ -228,7 +282,7 @@ export function createSandbox(scene) {
   function rebuildAll() {
     piecesLayer.clear(); cells.clear(); animParts = [];
     for (const p of pieces) addMesh(p);
-    rebuildPhysics();
+    rebuildPhysics(); rebuildRoads();
   }
 
   function moveRing(p) {
@@ -244,9 +298,16 @@ export function createSandbox(scene) {
     load(save) {
       const data = save.sandbox && Array.isArray(save.sandbox.pieces) ? save.sandbox.pieces : null;
       pieces = (data ?? defaultLayout()).filter(p => PIECES[p.type] && inArena(p.cx, p.cz)).map(p => ({ type: p.type, cx: p.cx | 0, cz: p.cz | 0, rot: (p.rot | 0) % 4 }));
+      const rd = save.sandbox && Array.isArray(save.sandbox.roads) ? save.sandbox.roads : [];
+      roads = rd.map(r => ({ pts: (r.pts || []).map(q => ({ x: ce(q[0]), z: ce(q[1]) })) })).filter(r => r.pts.length >= 2);
       rebuildAll();
     },
-    store(save) { save.sandbox = { pieces: pieces.map(p => ({ type: p.type, cx: p.cx, cz: p.cz, rot: p.rot })) }; },
+    store(save) {
+      save.sandbox = {
+        pieces: pieces.map(p => ({ type: p.type, cx: p.cx, cz: p.cz, rot: p.rot })),
+        roads: roads.map(r => ({ pts: r.pts.map(q => [Math.round(q.x * 10) / 10, Math.round(q.z * 10) / 10]) })),
+      };
+    },
     show() { group.visible = true; },
     hide() { group.visible = false; },
     setBuildView(on) { buildLayer.visible = on; if (!on) ring.visible = false; },
@@ -274,8 +335,39 @@ export function createSandbox(scene) {
       rebuildPhysics(); ring.visible = false;
     },
     highlight(p) { moveRing(p); },
-    clearAll() { pieces = []; rebuildAll(); ring.visible = false; },
+    clearAll() { pieces = []; roads = []; rebuildAll(); ring.visible = false; },
     count() { return pieces.length; },
+    roadCount() { return roads.length; },
+    // Stift: gezeichnete Straße hinzufügen (Rohpunkte in Weltmetern)
+    addRoad(rawPts) {
+      const pts = [];
+      for (const p of rawPts) {
+        const q = { x: ce(p.x), z: ce(p.z) }, last = pts[pts.length - 1];
+        if (!last || Math.hypot(q.x - last.x, q.z - last.z) > 1.4) pts.push(q);
+      }
+      if (pts.length < 2) return false;
+      const r = { pts }; roads.push(r);
+      r.mesh = buildRoad(pts); roadsLayer.add(r.mesh);
+      for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; physics.roads.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z, w: ROAD_W }); }
+      return true;
+    },
+    // Straße unter dem Punkt entfernen
+    removeRoadAt(x, z) {
+      for (let k = roads.length - 1; k >= 0; k--) {
+        const r = roads[k];
+        for (let i = 0; i < r.pts.length - 1; i++) {
+          if (segDist2(x, z, r.pts[i], r.pts[i + 1]) < (ROAD_W / 2 + 1.5) ** 2) { roadsLayer.remove(r.mesh); roads.splice(k, 1); rebuildRoads(); return true; }
+        }
+      }
+      return false;
+    },
+    setPreview(pts) {
+      if (!pts || pts.length < 2) { preview.visible = false; return; }
+      const a = []; for (const p of pts) a.push(p.x, 0.25, p.z);
+      preview.geometry.setAttribute('position', new THREE.Float32BufferAttribute(a, 3));
+      preview.visible = true;
+    },
+    clearPreview() { preview.visible = false; },
     render(t) {
       for (const a of animParts) {
         const s = Math.sin(t * 3 + a.phase + (a.off ?? 0));

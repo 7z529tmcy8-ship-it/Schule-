@@ -25,6 +25,17 @@ export function createWorld(seed, mapId = 'world', extras = null) {
   const exSolids = () => extras?.solids ?? [];
   const exBumpers = () => extras?.bumpers ?? [];
   const exWaters = () => extras?.waters ?? [];
+  const exRoads = () => extras?.roads ?? [];
+  // Liegt (x,z) auf einer gezeichneten Straße? (Abstand zur Mittellinie < halbe Breite)
+  function onDrawnRoad(x, z) {
+    for (const r of exRoads()) {
+      const dx = r.bx - r.ax, dz = r.bz - r.az, L2 = dx * dx + dz * dz || 1;
+      let t = ((x - r.ax) * dx + (z - r.az) * dz) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const px = r.ax + t * dx, pz = r.az + t * dz;
+      if ((x - px) ** 2 + (z - pz) ** 2 < (r.w / 2) ** 2) return true;
+    }
+    return false;
+  }
 
   function chunk(cx, cz) {
     const k = key(cx, cz);
@@ -56,6 +67,7 @@ export function createWorld(seed, mapId = 'world', extras = null) {
     chunk,
     tileAt: (x, z) => tileInfo(x, z).type,
     groundAt(x, z) {
+      if (extras && onDrawnRoad(x, z)) return GROUND[T.ROAD];   // Spielplatz: gezeichnete Straße = glatte Fahrbahn
       const t = tileInfo(x, z);
       if (t.type === T.ROAD && t.biome === BIOME.ICE) return ICE_ROAD;
       if (t.type === T.GRASS && t.biome === BIOME.JUNGLE) return JUNGLE_GROUND;
