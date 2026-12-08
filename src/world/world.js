@@ -14,10 +14,15 @@ import { T, TILE, CHUNK, CHUNK_M, GROUND, ICE_ROAD, JUNGLE_GROUND, PRAIRIE_GROUN
 
 // Welt-Daten: erzeugt Chunks bei Bedarf und beantwortet Fragen wie
 // "Welche Kachel liegt hier?" oder "Welche Hindernisse sind in der Nähe?"
-export function createWorld(seed, mapId = 'world') {
+export function createWorld(seed, mapId = 'world', extras = null) {
   const map = mapById(mapId);
   const cache = new Map();
   const key = (cx, cz) => `${cx},${cz}`;
+  // extras: live-Arrays aus dem Bau-Editor (Spielplatz) – { ramps, boosts, solids }. Werden an Ort
+  // und Stelle verändert, deshalb immer frisch lesen statt kopieren.
+  const exRamps = () => extras?.ramps ?? [];
+  const exBoosts = () => extras?.boosts ?? [];
+  const exSolids = () => extras?.solids ?? [];
 
   function chunk(cx, cz) {
     const k = key(cx, cz);
@@ -69,12 +74,14 @@ export function createWorld(seed, mapId = 'world') {
     boostAt(x, z) {
       const c = chunk(Math.floor(x / CHUNK_M), Math.floor(z / CHUNK_M));
       for (const b of c.boosts ?? []) if (Math.abs(b.x - x) < 2.2 && Math.abs(b.z - z) < 2.2) return b;
+      for (const b of exBoosts()) if (Math.abs(b.x - x) < 2.6 && Math.abs(b.z - z) < 2.6) return b;
       return null;
     },
     // Steht hier eine Stunt-Rampe? (Rückgabe: die Rampe oder null)
     rampAt(x, z) {
       const c = chunk(Math.floor(x / CHUNK_M), Math.floor(z / CHUNK_M));
       for (const r of c.ramps ?? []) if (Math.abs(r.x - x) < 2.6 && Math.abs(r.z - z) < 2.6) return r;
+      for (const r of exRamps()) if (Math.abs(r.x - x) < 3 && Math.abs(r.z - z) < 3) return r;
       return null;
     },
     // Steht man in der Reparatur-Zone einer Tankstelle? (Rückgabe: die Tankstelle oder null)
@@ -92,6 +99,7 @@ export function createWorld(seed, mapId = 'world') {
 
     // Liegt dieser Punkt in einem festen Hindernis? (für KI-Fühler)
     blockedAt(x, z) {
+      for (const s of exSolids()) if (x > s.minX && x < s.maxX && z > s.minZ && z < s.maxZ) return true;
       const t = tileInfo(x, z);
       if (t.solid < 0) return false;
       const s = t.c.solids[t.solid];
@@ -101,6 +109,8 @@ export function createWorld(seed, mapId = 'world') {
     // Kann hier ein Fahrzeug erscheinen? (Straße, Gehweg oder Platz, nichts Festes in der Nähe)
     spawnable(x, z) {
       const t = tileInfo(x, z);
+      // Spielplatz: freie Wiese, Autos (auch Polizei) dürfen überall erscheinen, nur nicht in einem Teil.
+      if (map.kind === 'sandbox') return this.solidsNear(x, z, 2.5).length === 0;
       if (t.type !== T.ROAD && t.type !== T.WALK && t.type !== T.PLAZA) return false;
       if (t.c.ped?.[t.idx]) return false;                     // Fußgängerzone: dort tauchen keine Autos auf
       return this.solidsNear(x, z, 2.5).length === 0;
@@ -119,6 +129,8 @@ export function createWorld(seed, mapId = 'world') {
           if (!seen.has(s)) { seen.add(s); out.push(s); }
         }
       }
+      // Bau-Editor-Hindernisse (Blöcke, Wände, Begrenzungsmauer), deren Rechteck den Kreis berührt
+      for (const s of exSolids()) if (s.maxX > x - r && s.minX < x + r && s.maxZ > z - r && s.minZ < z + r) out.push(s);
       return out;
     },
 
@@ -134,6 +146,7 @@ export function createWorld(seed, mapId = 'world') {
       if (map.kind === 'night') return neonStart(seed);
       if (map.kind === 'military') return militaryStart(seed);
       if (map.kind === 'xmas') return xmasStart(seed);
+      if (map.kind === 'sandbox') return { x: 0, z: 0, yaw: 0 };
       if (map.kind === 'island') { const s = islandStart(seed); return { x: s.x * TILE, z: s.z * TILE, yaw: s.yaw }; }
       const s = mapStart(seed, map);
       return { x: (s.x - 0.5) * TILE, z: s.z * TILE, yaw: 0 };    // rechte Spur der Nord-Süd-Piste

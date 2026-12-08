@@ -25,6 +25,7 @@ import { icon, hydrateIcons } from './ui/icons.js';
 import { createBoxShow } from './ui/boxShow.js';
 import { createHourShow } from './ui/hourShow.js';
 import { createCourier } from './modes/courier.js';
+import { createSandbox, PIECES, PIECE_ORDER } from './modes/sandbox.js';
 import { sfx } from './audio/sfx.js';
 import { createWeather } from './fx/weather.js';
 import { createTumbleweeds } from './fx/tumbleweeds.js';
@@ -103,6 +104,7 @@ const weather = createWeather(view.scene);
 const minimap = createMinimap(document.getElementById('minimap'));
 const tumbleweeds = createTumbleweeds(view.scene, particles);
 const courier = createCourier(view.scene);
+const sandbox = createSandbox(view.scene);
 const grolltitan = createGrolltitan(view.scene);
 const bots = createBots(view.scene);
 const iceFx = createIceFx(view.scene);
@@ -143,7 +145,10 @@ function newRun(seed = newSeed()) {
   jumping = false; jumpH = 0; jumpSpin = 0; rampCool = 0; ui.stunt?.classList.remove('on');
   showIceWarn(false);
   setPlayerMesh();
-  world = createWorld(seed, save.map);
+  let sandboxExtras = null;
+  if (save.map === 'sandbox') { sandbox.load(save); sandboxExtras = sandbox.physics; sandbox.show(); sandbox.setBuildView(false); }
+  else sandbox.hide();
+  world = createWorld(seed, save.map, sandboxExtras);
   police.setLivery(world.map.police);
   worldView = createWorldRenderer(view.scene, world, CFG.world.viewRadius);
   const s = world.startPoint();
@@ -337,11 +342,13 @@ function updateJump(dt) {
   if (!jumping) {
     player.jumpH = 0; player.jumpSpin = 0;
     // Absprung über Rampe: schnell genug, auf einer Rampe, nicht schon in der Luft oder fliegend
-    if (rampCool <= 0 && !player.airborne && !player.dead && Math.abs(player.speed) > 9 && !(player.type.canFly && flying) && world.rampAt(player.x, player.z)) {
+    let ramp;
+    if (rampCool <= 0 && !player.airborne && !player.dead && Math.abs(player.speed) > 9 && !(player.type.canFly && flying) && (ramp = world.rampAt(player.x, player.z))) {
+      const pw = ramp.power ?? 1;                                     // Spielplatz-Schanzen: Mega hebt höher ab
       jumping = true; jumpH = 0.001; jumpAir = 0; jumpSpin = 0;
-      jumpVy = Math.min(15, 6.5 + Math.abs(player.speed) * 0.42);     // mehr Tempo = höher/weiter
+      jumpVy = Math.min(15 * pw, (6.5 + Math.abs(player.speed) * 0.42) * pw);   // mehr Tempo = höher/weiter
       const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
-      player.vx += fx * 4; player.vz += fz * 4;                       // Schub nach vorn
+      player.vx += fx * 4 * pw; player.vz += fz * 4 * pw;             // Schub nach vorn
       player.airborne = true; player.jumpH = jumpH;
       sfx.whoosh?.(); cam.addShake(0.25);
       showStunt('<b>ABHEBEN!</b>', 'air');
@@ -481,6 +488,7 @@ function blastAt(x, z, E, source) {
 function allVehicles() { return [player, ...police.list.map(c => c.v), ...bots.list.map(b => b.v)]; }
 
 function hit(damage, impact) {
+  if (player.spawnProtect > 0) return;                 // kurz nach dem Respawn (Spielplatz) unverwundbar
   cam.addShake(Math.min(1.2, impact * 0.06));
   if (courier.active) courierEvent(courier.bump(impact, world, player));
   if (damage <= 0) return;
@@ -492,6 +500,7 @@ function hit(damage, impact) {
 }
 
 function wreck(title = 'Totalschaden!', ico = 'crash') {
+  if (save.map === 'sandbox' && !leavingSandbox) { respawnSandbox(); return; }   // Spielplatz: kein Game-Over, neu in der Mitte
   state = 'wrecked';
   grolltitan.clear();
   $('wreckTitle').innerHTML = `${title} ${icon(ico)}`;
@@ -580,7 +589,8 @@ function stickSteer(st) {
 
 // ---------- Spielschleife ----------
 function update(dt) {
-  if (state === 'menu') return;
+  if (state === 'menu' || state === 'build') return;
+  if (state === 'play' && player.spawnProtect > 0) player.spawnProtect -= dt;
   if (state === 'play') {
     const input = readInput();
     const stick = input.stick && stickSteer(input.stick);
@@ -751,8 +761,10 @@ function render(alpha, dt) {
   bots.render(alpha);
   if (!loop.paused) heli.render(dt);
   if (!loop.paused) { particles.update(dt); burnEffects(dt); }
+  playerMesh.group.visible = state !== 'build';
   const pos = playerMesh.group.position;
   if (state === 'menu') cam.orbit(player, clock);
+  else if (state === 'build') buildCamera();
   else { camProbe.x = pos.x; camProbe.z = pos.z; camProbe.vx = player.vx; camProbe.vz = player.vz; camProbe.type = player.type; camProbe.camY = player.camY || 0; cam.update(camProbe, dt); }
   view.followSun(pos.x, pos.z);
   worldView.update(pos.x, pos.z, 1);
@@ -769,6 +781,7 @@ function render(alpha, dt) {
   ui.btnJump.hidden = !(state === 'play' && !loop.paused && player.type.canJump);
   ui.btnJump.classList.toggle('cool', !canJumpNow());
   ui.btnJump.classList.toggle('on', player.airborne);
+  elBtnBuild.hidden = !(save.map === 'sandbox' && state === 'play' && !loop.paused);
   if (cityMap && state === 'play' && !loop.paused) minimap.update(dt, world, player, police.list.map(c => c.v), LANDMARKS, STREET_NAMES, ui.street.classList.contains('on') ? ui.street.textContent : null);
   // Navi-Anzeige: auf welcher Straße fährt man gerade?
   streetTimer -= dt;
@@ -1564,6 +1577,7 @@ function startDriving() {
   useBoosters();
   ui.mainMenu.hidden = ui.garage.hidden = ui.settings.hidden = ui.shop.hidden = ui.maps.hidden = ui.account.hidden = true;
   ui.wrecked.hidden = true;
+  if (save.map === 'sandbox') { enterBuild(); return; }   // Spielplatz: erst bauen, dann fahren
   ui.hud.hidden = false;
   state = 'play';
   showStartInfo();
@@ -1573,6 +1587,91 @@ function startDriving() {
     botMode = save.mode; botStartN = bots.list.length + 1; botOutOrder = [];
     updateBotHud();
   }
+}
+
+// ---------- Spielplatz (Sandbox-Baumodus) ----------
+// Zustände: 'build' = bauen (Vogelperspektive, Tippen setzt/entfernt Teile), 'play' = fahren wie sonst (mit Polizei).
+let sandboxPiece = 'rampM', sandboxRot = 0, sandboxErase = false, leavingSandbox = false;
+const elSbUi = $('sandboxUi'), elBtnBuild = $('btnBuild');
+
+function buildCamera() {
+  view.camera.up.set(0, 1, 0);
+  view.camera.position.set(0, 158, 96);
+  view.camera.lookAt(0, 0, 0);
+  view.camera.updateMatrixWorld();
+}
+
+function sbRefresh() {
+  for (const b of document.querySelectorAll('#sbPieces [data-piece]')) b.classList.toggle('on', !sandboxErase && b.dataset.piece === sandboxPiece);
+  $('sbErase').classList.toggle('on', sandboxErase);
+  $('sbCount').textContent = sandbox.count();
+}
+
+function enterBuild() {
+  state = 'build';
+  ui.hud.hidden = true;
+  elSbUi.hidden = false;
+  elBtnBuild.hidden = true;
+  sandbox.show(); sandbox.setBuildView(true);
+  playerMesh.group.visible = false;
+  buildCamera();
+  sbRefresh();
+}
+
+// Spieler frisch in die Mitte der Arena stellen (voll repariert, kurz unverwundbar)
+function placePlayerAtStart() {
+  setPlayerMesh();
+  const s = world.startPoint();
+  player = createVehicle(type, s.x, s.z, s.yaw);
+  player.hp = runMaxHp(); player.spawnProtect = 1.2;
+  jumping = false; jumpH = 0; jumpSpin = 0; rampCool = 0; player.airborne = false;
+  police.clear(); heli?.clear(); shells?.clear(); wanted.reset(); updateBusted();
+  cam.snap(player); playerMesh.group.visible = true;
+  updateHp();
+  if (window.__bj) Object.assign(window.__bj, { player, world });
+}
+
+function exitBuildToDrive() {
+  sandbox.store(save); writeSave(save);
+  sandbox.setBuildView(false);
+  elSbUi.hidden = true;
+  ui.hud.hidden = false;
+  placePlayerAtStart();
+  state = 'play';
+  showStartInfo();
+}
+
+function respawnSandbox() {
+  placePlayerAtStart();
+  state = 'play';
+}
+
+function driveBackToBuild() {
+  setPaused(false);
+  enterBuild();
+}
+
+// Bildschirm-Tipp (Baumodus) → Bodenpunkt auf der y=0-Ebene
+const _ray = new Vector3();
+function groundPoint(e) {
+  const r = view.renderer.domElement.getBoundingClientRect();
+  const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
+  const ny = -(((e.clientY - r.top) / r.height) * 2 - 1);
+  _ray.set(nx, ny, 0.5).unproject(view.camera);
+  const dx = _ray.x - view.camera.position.x, dy = _ray.y - view.camera.position.y, dz = _ray.z - view.camera.position.z;
+  if (Math.abs(dy) < 1e-4) return null;
+  const t = -view.camera.position.y / dy;
+  if (t < 0) return null;
+  return { x: view.camera.position.x + dx * t, z: view.camera.position.z + dz * t };
+}
+
+function onBuildTap(e) {
+  if (state !== 'build') return;
+  const g = groundPoint(e);
+  if (!g) return;
+  const { cx, cz } = sandbox.cellAt(g.x, g.z);
+  if (sandboxErase) { if (sandbox.removeCell(cx, cz)) { sfx.thud?.(); sbRefresh(); } return; }
+  if (sandbox.place(sandboxPiece, cx, cz, sandboxRot)) { sfx.click?.(); sbRefresh(); }
 }
 
 // ---------- Kurier-Modus ----------
@@ -1668,6 +1767,7 @@ function setPaused(p) {
 function endRun() {
   if (state !== 'play') return;
   setPaused(false);
+  if (save.map === 'sandbox') { driveBackToBuild(); return; }   // Spielplatz: zurück zum Bauen statt Game-Over
   wreck('Runde beendet', 'trophy');
 }
 
@@ -1679,6 +1779,23 @@ $('btnFly').addEventListener('click', e => { e.preventDefault(); toggleFly(); })
 $('btnSummon').addEventListener('click', e => { e.preventDefault(); summonMonster(); });
 $('btnJump').addEventListener('click', e => { e.preventDefault(); requestJump(); });
 $('btnResume').addEventListener('click', () => setPaused(false));
+
+// Spielplatz: Bau-Leiste und Tippen auf die Arena
+$('sbPieces').innerHTML = PIECE_ORDER.map(k => `<button data-piece="${k}" class="sb-piece sb-${PIECES[k].kind}"><i class="sb-ico"></i><span>${PIECES[k].label}</span></button>`).join('');
+view.renderer.domElement.addEventListener('pointerdown', onBuildTap);
+for (const b of document.querySelectorAll('#sbPieces [data-piece]')) {
+  b.addEventListener('click', () => { sandboxPiece = b.dataset.piece; sandboxErase = false; sfx.click(); sbRefresh(); });
+}
+$('sbRotate').addEventListener('click', () => { sandboxRot = (sandboxRot + 1) % 4; sfx.click(); });
+$('sbErase').addEventListener('click', () => { sandboxErase = !sandboxErase; sfx.click(); sbRefresh(); });
+$('sbClear').addEventListener('click', e => {
+  const b = e.currentTarget;
+  if (!b.dataset.armed) { b.dataset.armed = '1'; b.classList.add('armed'); setTimeout(() => { b.dataset.armed = ''; b.classList.remove('armed'); }, 2500); return; }
+  b.dataset.armed = ''; b.classList.remove('armed');
+  sandbox.clearAll(); sandbox.store(save); writeSave(save); sfx.thud(); sbRefresh();
+});
+$('sbDrive').addEventListener('click', () => { sfx.unlock(); sfx.click(); exitBuildToDrive(); });
+$('btnBuild').addEventListener('click', () => { sfx.click(); driveBackToBuild(); });
 $('btnEndRun').addEventListener('click', () => endRun());
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
 window.addEventListener('keydown', e => {

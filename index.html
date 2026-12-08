@@ -56,6 +56,21 @@
     <div class="stick" id="stick"><i id="stickKnob"></i></div>
   </div>
 
+  <!-- Spielplatz: Bau-Leiste (Baumodus) und Umschalt-Knopf (Fahrmodus) -->
+  <div id="sandboxUi" hidden>
+    <div class="sb-count">Tippe auf die Fläche zum Bauen · <b id="sbCount">0</b> Teile</div>
+    <div class="sb-bar">
+      <div class="sb-pieces" id="sbPieces"></div>
+      <div class="sb-tools">
+        <button id="sbRotate" class="sb-tool"><i data-icon="again"></i><span>Drehen</span></button>
+        <button id="sbErase" class="sb-tool"><i data-icon="crash"></i><span>Löschen</span></button>
+        <button id="sbClear" class="sb-tool"><span>Alles weg</span></button>
+        <button id="sbDrive" class="sb-go"><i data-icon="play"></i><span>Fahren</span></button>
+      </div>
+    </div>
+  </div>
+  <button id="btnBuild" class="build-btn" hidden><i data-icon="wrench"></i><span>Bauen</span></button>
+
   <!-- Startmenü -->
   <div class="screen menu" id="mainMenu">
     <div class="menu-top">

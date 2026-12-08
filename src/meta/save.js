@@ -32,6 +32,7 @@ const DEFAULTS = () => ({
   cyberBuys: {},         // Cyber-Week-Käufe heute { day, keys }        // meiste Lieferungen in einer Runde
   hourReward: false,     // Belohnung für 1 Stunde Spielzeit abgeholt
   advent: {},            // Adventskalender: { year, days: [geöffnete Tage] } (freie Tabelle)
+  sandbox: {},           // Spielplatz-Layout: { pieces: [{type,cx,cz,rot}] } (freie Tabelle)
   devPrev: null,         // Entwickler-Account aktiv: eigene Autos vor dem Einloggen (zum Wiederherstellen beim Abmelden)
   stats: { runs: 0, copsDestroyed: 0, timePlayed: 0, coinsCollected: 0 },
   settings: { sound: true, shake: true, stick: true },

@@ -228,6 +228,20 @@ function pickWeighted(list, r) {
   return list[0][0];
 }
 
+// Spielplatz: flache, leere Graswiese. Alle Teile (Schanzen, Boost-Pads, Hindernisse) kommen aus dem
+// Bau-Editor (src/modes/sandbox.js) als Welt-"extras", nicht aus dem Generator. Als Biom zählt die
+// Prärie (offenes Grasland, kein Wasser) – so passen Boden, Stimmung und Minimap ohne Extra-Code.
+function generateSandboxChunk(cx, cz) {
+  const N = CHUNK * CHUNK;
+  const tiles = new Uint8Array(N).fill(T.GRASS);
+  const tileBiome = new Uint8Array(N).fill(BIOME.PRAIRIE);
+  const tileBiome2 = new Uint8Array(N).fill(BIOME.PRAIRIE);
+  const tileMix = new Float32Array(N);
+  const solidAt = new Int16Array(N).fill(-1);
+  return { cx, cz, biome: BIOME.PRAIRIE, tiles, tileBiome, tileBiome2, tileMix, solidAt,
+    solids: [], buildings: [], trees: [], props: [], decor: [], coins: [], boosts: [], ramps: [], vLines: [], hLines: [] };
+}
+
 export function generateChunk(seed, cx, cz, map = null) {
   if (map?.kind === 'hannover') return generateHannoverChunk(seed, cx, cz);
   if (map?.kind === 'costa') return generateCostaChunk(seed, cx, cz);
@@ -238,6 +252,7 @@ export function generateChunk(seed, cx, cz, map = null) {
   if (map?.kind === 'night') return generateNeonChunk(seed, cx, cz);
   if (map?.kind === 'military') return generateMilitaryChunk(seed, cx, cz);
   if (map?.kind === 'xmas') return generateXmasChunk(seed, cx, cz);
+  if (map?.kind === 'sandbox') return generateSandboxChunk(cx, cz);
   const N = CHUNK * CHUNK;
   const tiles = new Uint8Array(N);
   const tileBiome = new Uint8Array(N);
