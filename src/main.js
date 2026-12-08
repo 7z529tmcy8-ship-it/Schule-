@@ -25,7 +25,6 @@ import { icon, hydrateIcons } from './ui/icons.js';
 import { createBoxShow } from './ui/boxShow.js';
 import { createHourShow } from './ui/hourShow.js';
 import { createCourier } from './modes/courier.js';
-import { createRace } from './modes/race.js';
 import { sfx } from './audio/sfx.js';
 import { createWeather } from './fx/weather.js';
 import { createTumbleweeds } from './fx/tumbleweeds.js';
@@ -58,7 +57,6 @@ const ui = {
   sideL: $('sideL'), sideR: $('sideR'), minimap: $('minimap'), street: $('streetName'), iceWarn: $('iceWarn'), repair: $('repair'), repairText: $('repairText'), repairFill: $('repairFill'), stick: $('stick'), stickKnob: $('stickKnob'),
   pause: $('pause'), wrecked: $('wrecked'),
   courier: $('courier'), cArrow: $('cArrow'), cTask: $('cTask'), cTime: $('cTime'), cDist: $('cDist'), cCargo: $('cCargo'),
-  race: $('race'), rArrow: $('rArrow'), rTask: $('rTask'), rTime: $('rTime'), rDist: $('rDist'), rCombo: $('rCombo'),
   btnFly: $('btnFly'), flyFill: $('flyFill'),
   btnSummon: $('btnSummon'), summonFill: $('summonFill'), stunt: $('stunt'), botHud: $('botHud'), btnJump: $('btnJump'),
 };
@@ -105,7 +103,6 @@ const weather = createWeather(view.scene);
 const minimap = createMinimap(document.getElementById('minimap'));
 const tumbleweeds = createTumbleweeds(view.scene, particles);
 const courier = createCourier(view.scene);
-const race = createRace(view.scene);
 const grolltitan = createGrolltitan(view.scene);
 const bots = createBots(view.scene);
 const iceFx = createIceFx(view.scene);
@@ -141,7 +138,6 @@ function newRun(seed = newSeed()) {
   particles.clear();
   iceFx.clear();
   courier.clear(); ui.courier.hidden = true;
-  race.clear(); ui.race.hidden = true;
   grolltitan.clear(); summonEnergy = 0.5;
   bots.clear(); botMode = null; botStartN = 0; botOutOrder = [];
   jumping = false; jumpH = 0; jumpSpin = 0; rampCool = 0; ui.stunt?.classList.remove('on');
@@ -503,9 +499,7 @@ function wreck(title = 'Totalschaden!', ico = 'crash') {
 
   // Ergebnis berechnen und speichern
   const deliveries = courier.state.deliveries, kurier = save.mode === 'kurier';
-  const rennen = save.mode === 'rennen', raceLaps = race.state.lap - 1, raceBestLap = race.state.bestLap;
   courier.stop(); ui.courier.hidden = true;
-  race.stop(); ui.race.hidden = true;
   if (kurier) save.courierBest = Math.max(save.courierBest, deliveries);
   const final = Math.floor(score);
   const bonus = Math.floor(final / CFG.score.pointsPerBonusCoin);
@@ -529,7 +523,6 @@ function wreck(title = 'Totalschaden!', ico = 'crash') {
     if (final > (r.score || 0)) { r.score = final; if (key === save.mode) recScore = true; }
     if (tSec > (r.time || 0)) { r.time = tSec; if (key === save.mode) recTime = true; }
     if (wonStanding) r.wins = (r.wins || 0) + 1;
-    if (rennen && raceBestLap > 0 && (!r.lap || raceBestLap < r.lap)) r.lap = raceBestLap;   // beste Rundenzeit (klein = besser)
   }
   writeSave(save);
   setTimeout(maybeHourReward, 1400);                // 1 Stunde voll? → große Belohnungs-Show über dem Ergebnis
@@ -543,12 +536,11 @@ function wreck(title = 'Totalschaden!', ico = 'crash') {
     ui.botHud.hidden = true;
   }
   // Rekordzeile dieses Modus (längste Zeit + ggf. Bot-Siege)
-  const MODE_NAME = { jagd: 'Verfolgung', kurier: 'Kurier', team: 'Team-Jagd', standing: 'Last Car', rennen: 'Rennen' };
+  const MODE_NAME = { jagd: 'Verfolgung', kurier: 'Kurier', team: 'Team-Jagd', standing: 'Last Car' };
   const mr = save.records[save.mode] ?? { time: 0, score: 0, wins: 0 };
   let recRow = `<div class="row"><span>${icon('clock')} Beste Zeit · ${MODE_NAME[save.mode] ?? save.mode}</span><b>${Math.floor(mr.time / 60)}:${String(mr.time % 60).padStart(2, '0')}${recTime ? '<span class="new">NEU!</span>' : ''}</b></div>`;
   if (recScore && !record) recRow += `<div class="row"><span>${icon('trophy')} Bester Modus-Wert</span><b>${fmt(mr.score)}<span class="new">NEU!</span></b></div>`;
   if (botMode === 'standing') recRow += `<div class="row"><span>${icon('trophy')} Bot-Siege</span><b>${mr.wins || 0}</b></div>`;
-  if (rennen && mr.lap > 0) { const bl = `${Math.floor(mr.lap / 60)}:${String(Math.floor(mr.lap % 60)).padStart(2, '0')}`; recRow += `<div class="row"><span>${icon('clock')} Beste Runde</span><b>${bl}${raceBestLap > 0 && raceBestLap <= mr.lap ? '<span class="new">NEU!</span>' : ''}</b></div>`; }
 
   const t = Math.floor(runTime);
   ui.result.innerHTML = `
@@ -619,7 +611,6 @@ function update(dt) {
     }
     distance += Math.hypot(player.x - px, player.z - pz);
     if (courier.active) courierEvent(courier.update(dt, player, world));
-    if (race.active) raceEvent(race.update(dt, player));
   }
 
   police.update(dt, player, world, state === 'play', wanted.cfg, botMode ? [player, ...bots.list] : null);
@@ -789,10 +780,8 @@ function render(alpha, dt) {
   }
   coins.render(pos.x, pos.z, clock);
   courier.render(clock);
-  race.render(clock);
   grolltitan.render(clock);
   if (courier.active && state === 'play') updateCourierHud();
-  if (race.active && state === 'play') updateRaceHud();
   props.render(pos.x, pos.z);
   view.render();
 
@@ -1390,7 +1379,6 @@ function showRecords() {
   ui.records.innerHTML = (save.mode === 'kurier' && save.courierBest > 0 ? `<span class="pill">${icon('parcel')} ${save.courierBest}</span>` : '') +
     (save.mode === 'standing' && mrec?.wins > 0 ? `<span class="pill">${icon('trophy')} ${mrec.wins} Siege</span>` : '') +
     (BOT_MODES.includes(save.mode) && mrec?.time > 0 ? `<span class="pill">${icon('clock')} ${Math.floor(mrec.time / 60)}:${String(mrec.time % 60).padStart(2, '0')}</span>` : '') +
-    (save.mode === 'rennen' && mrec?.lap > 0 ? `<span class="pill">${icon('flag')} ${Math.floor(mrec.lap / 60)}:${String(Math.floor(mrec.lap % 60)).padStart(2, '0')}</span>` : '') +
     (save.best > 0 ? `<span class="pill">${icon('trophy')} ${fmt(save.best)}</span>` : '') +
     `<span class="pill">${icon('coin')} ${fmt(save.coins)}</span>` +
     (save.bestLevel > 1 ? `<span class="pill">${icon('siren')} Stufe ${save.bestLevel}</span>` : '');
@@ -1580,7 +1568,6 @@ function startDriving() {
   state = 'play';
   showStartInfo();
   if (save.mode === 'kurier') { courier.start(world, player); ui.courier.hidden = false; lastCargo = -1; }
-  if (save.mode === 'rennen') { race.start(world, player); ui.race.hidden = false; lastCombo = -1; raceInfo('Rennen', 'Fahr der Reihe nach durch die Tore!'); }
   if (BOT_MODES.includes(save.mode)) {
     bots.spawn(world, player, Math.max(1, Math.min(3, save.botCount ?? 2)), save.botDiff ?? 1, player.type);
     botMode = save.mode; botStartN = bots.list.length + 1; botOutOrder = [];
@@ -1591,7 +1578,7 @@ function startDriving() {
 // ---------- Kurier-Modus ----------
 const _t = new Vector3(), _p = new Vector3(), _q = new Vector3();
 const _camInv = new Matrix4();
-let lastCargo = -1, lastCombo = -1, courierInfoTimer = 0;
+let lastCargo = -1, courierInfoTimer = 0;
 function courierInfo(small, big) {
   const el = $('startInfo');
   el.innerHTML = `<small>${small}</small><b>${big}</b>`;
@@ -1648,51 +1635,6 @@ function updateCourierHud() {
     lastCargo = cargo;
     ui.cCargo.innerHTML = cargo ? Array.from({ length: courier.FRAGILE_HP }, (_, i) => `<i class="${i < cargo ? '' : 'gone'}"></i>`).join('') : '';
   }
-}
-
-// ---------- Checkpoint-Rennen ----------
-const raceInfo = courierInfo;                                  // gleiche Einblendung wie beim Kurier
-function racePop() { ui.race.classList.remove('pop'); void ui.race.offsetWidth; ui.race.classList.add('pop'); }
-function raceEvent(ev) {
-  if (!ev) return;
-  if (ev.type === 'gate') {
-    score += CFG.score.perCop * 2.2 * (wanted.level + 1) * ev.combo;
-    runCoins += 2 * ev.combo * (boost.double ? 2 : 1);
-    sfx.coin(); cam.addShake(0.12); racePop();
-    particles.sparks(player.x, player.z, 5);
-  } else if (ev.type === 'lap') {
-    score += CFG.score.perCop * 20 * (wanted.level + 1);
-    runCoins += 40 * (boost.double ? 2 : 1);
-    sfx.fanfare(2); cam.addShake(0.3); racePop();
-    for (let k = 0; k < 4; k++) particles.sparks(player.x + (Math.random() - 0.5) * 4, player.z + (Math.random() - 0.5) * 4, 6);
-    const lt = `${Math.floor(ev.lapTime / 60)}:${String(Math.floor(ev.lapTime % 60)).padStart(2, '0')}`;
-    raceInfo(`Runde ${ev.lap} geschafft`, ev.newBest ? `Neue Bestzeit ${lt}!` : `Zeit ${lt}`);
-  } else if (ev.type === 'timeout') {
-    ui.race.hidden = true;
-    wreck('Zeit abgelaufen!', 'clock');
-  }
-}
-function updateRaceHud() {
-  const S = race.state, t = Math.ceil(S.time), g = race.target;
-  ui.rTime.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
-  ui.rTask.textContent = `Tor ${S.idx + 1}/${race.GATES} · Runde ${S.lap}`;
-  ui.rDist.textContent = g ? `${Math.round(Math.hypot(g.x - player.x, g.z - player.z))} m` : '';
-  ui.race.classList.toggle('hurry', S.time < 8);
-  if (S.combo !== lastCombo) {
-    lastCombo = S.combo;
-    ui.rCombo.textContent = S.combo > 1 ? `Kombo ×${S.combo}` : '';
-    ui.rCombo.classList.toggle('show', S.combo > 1);
-  }
-  // Pfeil zum nächsten Tor (gleiche Projektion wie beim Kurier)
-  if (!g) return;
-  view.camera.updateMatrixWorld();
-  _camInv.copy(view.camera.matrixWorld).invert();
-  _t.set(g.x, 0, g.z).applyMatrix4(_camInv);
-  _p.set(g.x, 0, g.z).project(view.camera);
-  _q.set(player.x, 0, player.z).project(view.camera);
-  let dx = (_p.x - _q.x) * innerWidth, dy = (_p.y - _q.y) * innerHeight;
-  if (_t.z > 0) { dx = -dx; dy = -dy; }
-  ui.rArrow.firstElementChild.style.transform = `rotate(${Math.atan2(dx, dy)}rad)`;
 }
 
 // Münzrausch-Start: kurze Einblendung
@@ -1758,7 +1700,7 @@ window.__bj = {
   get copsDestroyed() { return copsDestroyed; },
   get score() { return score; },
   get runCoins() { return runCoins; },
-  save, coins, courier, race, grolltitan, bots,
+  save, coins, courier, grolltitan, bots,
   summon() { summonEnergy = 1; summonMonster(); },
   jump: () => requestJump(),
   get airborne() { return player.airborne; },
