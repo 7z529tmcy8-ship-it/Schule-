@@ -119,7 +119,8 @@ setHint();
 const fmt = n => Math.floor(n).toLocaleString('de-DE');
 
 let world, worldView, player;
-let state = 'menu';          // menu | play | wrecked
+let state = 'menu';          // menu | play | wrecked | build
+let sandboxDrown = false;    // Spielplatz: Spieler ist ins Wasser gefallen → am Ende des Frames zurücksetzen
 let drivenTime = 0, runTime = 0, distance = 0, copsDestroyed = 0;
 let score = 0, runCoins = 0, combo = 0, lastKill = -99, bestCombo = 0;
 // Bot-Modi
@@ -705,6 +706,13 @@ function update(dt) {
         if (v === player && state === 'play') { sfx.boost?.(); cam.addShake(0.35); }
       }
     }
+    // Lagune/Fluss (Spielplatz): wer reinfällt, bremst stark, spritzt und wird zurückgesetzt
+    if (world.waterZoneAt(v.x, v.z)) {
+      v.vx *= 0.8; v.vz *= 0.8;
+      v.splashT = (v.splashT ?? 0) - dt * 2;
+      if (v.splashT <= 0) { v.splashT = 0.14; particles.splash(v.x, v.z, 4); }
+      if (v === player && state === 'play') { v.waterT = (v.waterT ?? 0) + dt; if (v.waterT > 0.5) sandboxDrown = true; }
+    } else if (v === player) v.waterT = 0;
   }
   if (player.onBridge && Math.abs(player.speed) > 3 && state === 'play') {
     plankT -= dt * Math.abs(player.speed) / 4;                     // Bohlen klappern im Takt der Geschwindigkeit
@@ -744,6 +752,9 @@ function update(dt) {
     skids.update(v);
     if (v !== player && !v.dead && Math.abs(v.x - player.x) < 5 && Math.abs(v.z - player.z) < 5) v.closeT = runTime;
   }
+
+  // Spielplatz: ins Wasser gefallen → zurück in die Mitte (am Frame-Ende, nach allen Schleifen)
+  if (sandboxDrown) { sandboxDrown = false; sfx.splash?.(); showStunt('<b>PLATSCH!</b>', 'air'); respawnSandbox(); }
 }
 
 // Rauch und Flammen: Wracks brennen, beschädigter Spieler qualmt

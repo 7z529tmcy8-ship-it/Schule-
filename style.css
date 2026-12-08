@@ -1235,3 +1235,4 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 .sb-del { opacity: .45; }
 #sandboxUi.has-sel .sb-del { opacity: 1; background: var(--accent); color: #fff; }
 #sandboxUi.has-sel #sbRotate { box-shadow: 0 0 0 3px #ffb02a, 0 3px 0 var(--ink); }
+.sb-water .sb-ico { background: #2aa6d6; border: 2px solid #1b6f9e; }

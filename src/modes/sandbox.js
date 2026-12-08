@@ -16,14 +16,17 @@ export const PIECES = {
   rampS: { kind: 'ramp', label: 'Schanze', power: 0.9, w: 6, len: 7, h: 2.2 },
   rampM: { kind: 'ramp', label: 'Schanze+', power: 1.15, w: 6.5, len: 9, h: 3.4 },
   rampL: { kind: 'ramp', label: 'Mega', power: 1.5, w: 7, len: 12, h: 5.2 },
+  rampXL: { kind: 'ramp', label: 'Super', power: 2.1, w: 7.5, len: 16, h: 7.6 },
   katapult: { kind: 'launch', label: 'Katapult', power: 1.4, w: 6, len: 6 },
   boost: { kind: 'boost', label: 'Boost', w: 4, len: 7 },
   gate: { kind: 'gate', label: 'Boost-Tor', w: 8, len: 4, h: 5.4 },
   bumper: { kind: 'bumper', label: 'Prellbock', r: 2.8 },
+  lagune: { kind: 'water', label: 'Lagune', w: 8, d: 8 },
+  fluss: { kind: 'water', label: 'Fluss', w: 24, d: 8 },
   block: { kind: 'solid', label: 'Block', w: 6, d: 6, h: 3 },
   wall: { kind: 'solid', label: 'Wand', w: 11, d: 1.4, h: 3 },
 };
-export const PIECE_ORDER = ['rampS', 'rampM', 'rampL', 'katapult', 'boost', 'gate', 'bumper', 'block', 'wall'];
+export const PIECE_ORDER = ['rampS', 'rampM', 'rampL', 'rampXL', 'katapult', 'boost', 'gate', 'bumper', 'lagune', 'fluss', 'block', 'wall'];
 
 // Dreiecks-Prisma als Rampe: steigt in +z von 0 auf H (vor dem Drehen). Breite W, Länge L.
 function rampPrism(W, L, H) {
@@ -99,6 +102,15 @@ function buildMesh(type) {
     band.position.y = 1.0; g.add(band);
     const dome = new THREE.Mesh(new THREE.SphereGeometry(P.r - 0.4, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xffd21f }));
     dome.position.y = 1.6; g.add(dome);
+  } else if (P.kind === 'water') {
+    // Lagune / Fluss: flaches Wasser zum Drüberspringen (blockiert nicht, aber reinfallen = Reset)
+    const water = new THREE.Mesh(new THREE.BoxGeometry(P.w, 0.5, P.d), new THREE.MeshLambertMaterial({ color: 0x2aa6d6 }));
+    water.position.y = 0.05; g.add(water);
+    const deep = new THREE.Mesh(new THREE.BoxGeometry(P.w - 1.4, 0.54, P.d - 1.4), new THREE.MeshLambertMaterial({ color: 0x1b6f9e }));
+    deep.position.y = 0.06; g.add(deep);
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(P.w + 0.6, 0.3, P.d + 0.6), new THREE.MeshLambertMaterial({ color: 0xe6dcc0 }));
+    rim.position.y = 0.02; g.add(rim);
+    water.renderOrder = 1; deep.renderOrder = 2;
   } else {   // solid: Block oder Wand
     const col = type === 'wall' ? 0xca6a32 : 0x9aa3ad;
     const box = new THREE.Mesh(new THREE.BoxGeometry(P.w, P.h, P.d), new THREE.MeshLambertMaterial({ color: col }));
@@ -119,7 +131,7 @@ export function createSandbox(scene) {
 
   let pieces = [];                                   // { type, cx, cz, rot, mesh }
   const cells = new Map();                           // "cx,cz" -> piece
-  const physics = { ramps: [], boosts: [], solids: [], bumpers: [] };
+  const physics = { ramps: [], boosts: [], solids: [], bumpers: [], waters: [] };
 
   // Begrenzungsmauer (Mesh + Physik)
   const wallMat = new THREE.MeshLambertMaterial({ color: 0x4a5560 });
@@ -163,7 +175,7 @@ export function createSandbox(scene) {
 
   // Physik-Arrays neu aufbauen; Begrenzungsmauer bleibt immer dabei.
   function rebuildPhysics() {
-    physics.ramps.length = 0; physics.boosts.length = 0; physics.solids.length = 0; physics.bumpers.length = 0;
+    physics.ramps.length = 0; physics.boosts.length = 0; physics.solids.length = 0; physics.bumpers.length = 0; physics.waters.length = 0;
     for (const s of boundSolids) physics.solids.push(s);
     for (const p of pieces) {
       const P = PIECES[p.type], x = p.cx * CELL, z = p.cz * CELL, yaw = p.rot * Math.PI / 2;
@@ -171,7 +183,10 @@ export function createSandbox(scene) {
       else if (P.kind === 'launch') physics.ramps.push({ x, z, yaw, power: P.power, launch: true });
       else if (P.kind === 'boost' || P.kind === 'gate') physics.boosts.push({ x, z, yaw });
       else if (P.kind === 'bumper') physics.bumpers.push({ x, z, r: P.r });
-      else {
+      else if (P.kind === 'water') {
+        const horiz = p.rot % 2 === 0, w = (horiz ? P.w : P.d) / 2, d = (horiz ? P.d : P.w) / 2;
+        physics.waters.push({ minX: x - w, maxX: x + w, minZ: z - d, maxZ: z + d });
+      } else {
         const horiz = p.rot % 2 === 0, w = (horiz ? P.w : P.d) / 2, d = (horiz ? P.d : P.w) / 2;
         physics.solids.push({ minX: x - w, maxX: x + w, minZ: z - d, maxZ: z + d });
       }
@@ -238,13 +253,14 @@ export function createSandbox(scene) {
 // Kleine Beispiel-Strecke beim allerersten Mal (zeigt die neuen Teile).
 function defaultLayout() {
   return [
-    { type: 'boost', cx: 0, cz: -5, rot: 0 },
-    { type: 'rampL', cx: 0, cz: -2, rot: 0 },
-    { type: 'bumper', cx: 3, cz: 2, rot: 0 },
-    { type: 'bumper', cx: -3, cz: 2, rot: 0 },
-    { type: 'gate', cx: 0, cz: 4, rot: 0 },
-    { type: 'katapult', cx: 0, cz: 7, rot: 0 },
-    { type: 'wall', cx: 6, cz: 0, rot: 1 },
-    { type: 'wall', cx: -6, cz: 0, rot: 1 },
+    { type: 'boost', cx: 0, cz: -6, rot: 0 },
+    { type: 'rampXL', cx: 0, cz: -3, rot: 0 },
+    { type: 'fluss', cx: 0, cz: 1, rot: 0 },
+    { type: 'bumper', cx: 4, cz: 3, rot: 0 },
+    { type: 'bumper', cx: -4, cz: 3, rot: 0 },
+    { type: 'gate', cx: 0, cz: 5, rot: 0 },
+    { type: 'katapult', cx: 0, cz: 8, rot: 0 },
+    { type: 'wall', cx: 7, cz: 0, rot: 1 },
+    { type: 'wall', cx: -7, cz: 0, rot: 1 },
   ];
 }

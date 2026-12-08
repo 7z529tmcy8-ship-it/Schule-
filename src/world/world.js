@@ -24,6 +24,7 @@ export function createWorld(seed, mapId = 'world', extras = null) {
   const exBoosts = () => extras?.boosts ?? [];
   const exSolids = () => extras?.solids ?? [];
   const exBumpers = () => extras?.bumpers ?? [];
+  const exWaters = () => extras?.waters ?? [];
 
   function chunk(cx, cz) {
     const k = key(cx, cz);
@@ -89,6 +90,11 @@ export function createWorld(seed, mapId = 'world', extras = null) {
     bumperAt(x, z) {
       for (const b of exBumpers()) if (Math.hypot(b.x - x, b.z - z) < b.r + 1.7) return b;
       return null;
+    },
+    // Liegt dieser Punkt in einer Spielplatz-Lagune/einem Fluss?
+    waterZoneAt(x, z) {
+      for (const w of exWaters()) if (x > w.minX && x < w.maxX && z > w.minZ && z < w.maxZ) return true;
+      return false;
     },
     // Steht man in der Reparatur-Zone einer Tankstelle? (Rückgabe: die Tankstelle oder null)
     stationAt(x, z) {
