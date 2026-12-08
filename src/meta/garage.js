@@ -331,8 +331,8 @@ export function buyCyber(save, key) {
 }
 
 // ---------------------------------------------------------------- Weihnachts-Festtagsmarkt
-// Läuft im Advent bis Weihnachten (1.–26. Dezember, Ortszeit). Edle, üppige Festtagsangebote –
-// bewusst teuer (Aufpreis statt Rabatt): etwas zum Angeben für volle Münzkonten.
+// Läuft im Advent bis Weihnachten (1.–26. Dezember, Ortszeit). Mega-Festtagsrabatte:
+// jedes Angebot ist gegenüber dem normalen Preis (full) stark heruntergesetzt – das Geschenk-Event des Jahres.
 export const isXmasEvent = (now = Date.now()) => { const d = new Date(now); return d.getMonth() === 11 && d.getDate() <= 26; };
 export const msToXmasEnd = (now = Date.now()) => { const d = new Date(now); return new Date(d.getFullYear(), 11, 27).getTime() - now; };
 export const XMAS_PAINTS = [0xc4302f, 0x1f6330, 0xd4af37, 0xbfe6f5, 0x8a0f2a];   // Tannenrot, Tannengrün, Gold, Eisblau, Burgund
@@ -340,11 +340,11 @@ export function xmasDeals(save, now = Date.now()) {
   if (!isXmasEvent(now)) return [];
   const boostFull = BOOSTERS.reduce((n, b) => n + b.price * 12, 0);
   const deals = [
-    { key: 'xmasLux', title: 'Luxus-Goldkiste', crate: 'gold', crates: 1, price: GOLD_BOX_PRICE * 3 },           // Prunk-Einzelkiste
-    { key: 'xmasMega', title: 'Weihnachts-Goldberg', crate: 'gold', crates: 30, price: roundPrice(GOLD_BOX_PRICE * 30 * 1.6) },   // 30 Kisten mit saftigem Aufpreis
-    { key: 'xmasBoost', title: 'Festtags-Tresor', boost: 12, price: roundPrice(boostFull * 2) },                 // von jedem Booster 12, teuer
+    { key: 'xmasLux', title: 'Weihnachts-Goldkiste', crate: 'gold', crates: 3, full: GOLD_BOX_PRICE * 3, price: roundPrice(GOLD_BOX_PRICE * 3 * 0.2) },        // 3 Goldkisten, ~80 % günstiger
+    { key: 'xmasMega', title: 'Weihnachts-Goldberg', crate: 'gold', crates: 30, full: GOLD_BOX_PRICE * 30, price: roundPrice(GOLD_BOX_PRICE * 30 * 0.17) },     // 30 Goldkisten zum Mini-Preis
+    { key: 'xmasBoost', title: 'Festtags-Tresor', boost: 12, full: boostFull, price: roundPrice(boostFull * 0.18) },                                            // von jedem Booster 12, fast geschenkt
   ];
-  if (XMAS_PAINTS.some(h => !save.paints.includes(h))) deals.push({ key: 'xmasPaint', title: 'Festtags-Lackset', paints: XMAS_PAINTS, price: 5000 });
+  if (XMAS_PAINTS.some(h => !save.paints.includes(h))) deals.push({ key: 'xmasPaint', title: 'Festtags-Lackset', paints: XMAS_PAINTS, full: 5000, price: 790 });
   return deals;
 }
 export function buyXmas(save, key) {
@@ -360,30 +360,30 @@ export function buyXmas(save, key) {
 export const isAdvent = (now = Date.now()) => { const d = new Date(now); return d.getMonth() === 11 && d.getDate() <= 24; };
 // Belohnung je Tag (Index 0 = Tag 1). Mischung aus Münzen, Boostern, Goldkisten und Festtagsfarben; Tag 24 ist das große Finale.
 export const ADVENT_REWARDS = [
-  { coins: 150 },                      // 1
-  { boost: 'magnet', n: 2 },           // 2
-  { coins: 250 },                      // 3
-  { boost: 'shield', n: 2 },           // 4
-  { coins: 300 },                      // 5
-  { crate: 'gold', crates: 1 },        // 6
-  { boost: 'double', n: 2 },           // 7
-  { coins: 400 },                      // 8
-  { paint: XMAS_PAINTS[0] },           // 9  Tannenrot
-  { boost: 'magnet', n: 3 },           // 10
-  { crate: 'gold', crates: 1 },        // 11
-  { coins: 500 },                      // 12
-  { boost: 'shield', n: 3 },           // 13
-  { paint: XMAS_PAINTS[1] },           // 14 Tannengrün
-  { coins: 600 },                      // 15
-  { crate: 'gold', crates: 2 },        // 16
-  { boost: 'double', n: 3 },           // 17
-  { coins: 700 },                      // 18
-  { paint: XMAS_PAINTS[3] },           // 19 Eisblau
-  { crate: 'gold', crates: 2 },        // 20
-  { coins: 900 },                      // 21
-  { boost: 'shield', n: 4 },           // 22
-  { coins: 1200 },                     // 23
-  { coins: 2500, crate: 'gold', crates: 3, paints: XMAS_PAINTS },   // 24 Finale
+  { coins: 500 },                                      // 1
+  { boost: 'magnet', n: 3 },                           // 2
+  { coins: 800 },                                      // 3
+  { crate: 'gold', crates: 2 },                        // 4
+  { boost: 'shield', n: 3 },                           // 5
+  { coins: 1200 },                                     // 6
+  { crate: 'gold', crates: 2 },                        // 7
+  { boost: 'double', n: 3 },                           // 8
+  { paint: XMAS_PAINTS[0], coins: 600 },               // 9  Tannenrot + Münzen
+  { coins: 1800 },                                     // 10
+  { crate: 'gold', crates: 3 },                        // 11
+  { boost: 'magnet', n: 5 },                           // 12
+  { coins: 2000, crate: 'gold', crates: 1 },           // 13 Münzen + Kiste
+  { paint: XMAS_PAINTS[1], coins: 900 },               // 14 Tannengrün + Münzen
+  { crate: 'gold', crates: 3 },                        // 15
+  { boost: 'shield', n: 6 },                           // 16
+  { coins: 2800 },                                     // 17
+  { crate: 'gold', crates: 4 },                        // 18
+  { paint: XMAS_PAINTS[3], coins: 1500 },              // 19 Eisblau + Münzen
+  { boost: 'double', n: 6, coins: 1500 },              // 20 Booster + Münzen
+  { coins: 4000 },                                     // 21
+  { crate: 'gold', crates: 5 },                        // 22
+  { coins: 5000, crate: 'gold', crates: 2 },           // 23 Münzen + Kisten
+  { coins: 15000, crate: 'gold', crates: 10, paints: XMAS_PAINTS, boostAll: true },   // 24 großes Finale
 ];
 // aktueller Advents-Tag (0 außerhalb des Dezembers, sonst 1–24)
 export const adventToday = (now = Date.now()) => { const d = new Date(now); return d.getMonth() === 11 ? Math.min(24, d.getDate()) : 0; };
@@ -402,6 +402,7 @@ export function claimAdvent(save, day, now = Date.now()) {
   a.days.push(day);
   if (r.coins) save.coins += r.coins;
   if (r.boost) save.boosters[r.boost] = Math.min(BOOSTER_MAX, (save.boosters[r.boost] ?? 0) + r.n);
+  if (r.boostAll) for (const b of BOOSTERS) save.boosters[b.key] = BOOSTER_MAX;
   if (r.paint != null && !save.paints.includes(r.paint)) save.paints.push(r.paint);
   if (r.paints) for (const h of r.paints) if (!save.paints.includes(h)) save.paints.push(h);
   return { ...r, day };

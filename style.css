@@ -777,6 +777,90 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
   0%, 100% { box-shadow: inset 0 0 0 3px rgba(255,255,255,.12), 0 0 0 rgba(255,216,74,0), 0 4px 0 rgba(0,0,0,.35); }
   50% { box-shadow: inset 0 0 0 3px rgba(255,255,255,.22), 0 0 16px rgba(255,216,74,.85), 0 4px 0 rgba(0,0,0,.35); }
 }
+
+/* ---------- Adventskalender: große Vollbild-Öffnungsanimation ---------- */
+.advent-reveal { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; overflow: hidden;
+  background: radial-gradient(130% 100% at 50% 42%, rgba(18,46,32,.45), rgba(4,8,14,.93) 72%);
+  opacity: 0; transition: opacity .25s ease; -webkit-tap-highlight-color: transparent; cursor: pointer; touch-action: manipulation; }
+.advent-reveal.play { opacity: 1; }
+.advent-reveal.out { opacity: 0; }
+
+.ar-rays { position: absolute; left: 50%; top: 46%; width: 220vmax; height: 220vmax; opacity: 0;
+  transform: translate(-50%,-50%) scale(.2) rotate(0deg);
+  background: repeating-conic-gradient(from 0deg, rgba(255,228,120,.15) 0 7deg, transparent 7deg 20deg); }
+/* Einblenden und Drehen in EINER Animation, damit translate(-50%,-50%) erhalten bleibt (Zentrum mittig) */
+.advent-reveal.play .ar-rays { animation: ar-rays 17s linear infinite; }
+@keyframes ar-rays {
+  0% { opacity: 0; transform: translate(-50%,-50%) scale(.2) rotate(0deg); }
+  6% { opacity: .7; transform: translate(-50%,-50%) scale(1) rotate(16deg); }
+  100% { opacity: .7; transform: translate(-50%,-50%) scale(1) rotate(360deg); }
+}
+
+.ar-glow { position: absolute; left: 50%; top: 46%; width: 62vmin; height: 62vmin; border-radius: 50%; opacity: 0; filter: blur(2px);
+  transform: translate(-50%,-50%) scale(.3);
+  background: radial-gradient(circle, rgba(255,236,150,.9) 0%, rgba(255,150,60,.34) 38%, transparent 68%); }
+.advent-reveal.play .ar-glow { animation: ar-glow-in .5s ease-out forwards, ar-glow-puls 2s .5s ease-in-out infinite; }
+@keyframes ar-glow-in { to { opacity: 1; transform: translate(-50%,-50%) scale(1); } }
+@keyframes ar-glow-puls { 50% { opacity: .72; transform: translate(-50%,-50%) scale(1.08); } }
+
+.ar-core { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 0 20px;
+  transform: scale(.2); opacity: 0; }
+.advent-reveal.play .ar-core { animation: ar-core-pop .7s cubic-bezier(.3,1.5,.5,1) forwards; }
+@keyframes ar-core-pop { 0% { transform: scale(.2); opacity: 0; } 60% { opacity: 1; } 72% { transform: scale(1.08); } 100% { transform: scale(1); opacity: 1; } }
+
+.ar-day { font-size: 15px; font-weight: 900; letter-spacing: 3px; text-transform: uppercase; color: #ffe14a;
+  text-shadow: 0 0 12px rgba(255,180,40,.85), 0 2px 0 rgba(0,0,0,.5); }
+
+.ar-art { position: relative; width: 150px; height: 150px; display: grid; place-items: center; }
+.ar-art img.tile-crate { width: 100%; filter: drop-shadow(0 6px 14px rgba(0,0,0,.5)); }
+.ar-art .advent-ic { width: 120px; height: 120px; display: grid; place-items: center; }
+.ar-art .advent-ic .ic { width: 112px; height: 112px; filter: drop-shadow(0 0 16px rgba(255,210,70,.9)); }
+.ar-art .advent-coinic .ic { color: #ffd23c; }
+.ar-art .advent-swatch { width: 100px; height: 100px; border-radius: 20px; border: 4px solid rgba(255,255,255,.85); box-shadow: 0 0 24px rgba(255,255,255,.5); }
+.ar-art .advent-paints { display: grid; grid-template-columns: repeat(3,1fr); gap: 7px; }
+.ar-art .advent-paints i { width: 42px; height: 42px; border-radius: 11px; border: 3px solid rgba(255,255,255,.82); }
+.advent-reveal.play .ar-art { animation: ar-art-spin .8s .05s cubic-bezier(.3,1.4,.5,1) both; }
+@keyframes ar-art-spin { 0% { transform: rotate(-28deg) scale(.3); } 65% { transform: rotate(6deg) scale(1.12); } 100% { transform: rotate(0) scale(1); } }
+
+.ar-ring { position: absolute; left: 50%; top: 44%; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%;
+  border: 4px solid rgba(255,235,150,.9); opacity: 0; pointer-events: none; }
+.advent-reveal.play .ar-ring { animation: ar-ring 1s .1s ease-out both; }
+@keyframes ar-ring { 0% { opacity: .9; transform: scale(.3); } 100% { opacity: 0; transform: scale(2.5); } }
+
+.ar-sparks { position: absolute; left: 50%; top: 44%; width: 0; height: 0; pointer-events: none; }
+.ar-sparks i { position: absolute; width: 9px; height: 9px; margin: -4px; border-radius: 50%; background: #fff5c8; box-shadow: 0 0 8px #ffdf80; opacity: 0; }
+.advent-reveal.play .ar-sparks i { animation: ar-spark .9s var(--sd) ease-out both; }
+@keyframes ar-spark { 0% { opacity: 1; transform: rotate(var(--a)) translateX(12px) scale(1); } 100% { opacity: 0; transform: rotate(var(--a)) translateX(150px) scale(.3); } }
+
+.ar-label { font-size: 21px; font-weight: 900; color: #fff; max-width: 320px; opacity: 0;
+  text-shadow: 0 2px 0 rgba(0,0,0,.5), 0 0 16px rgba(120,220,160,.6); }
+.advent-reveal.play .ar-label { animation: ar-fade-up .5s .55s ease both; }
+.ar-sub { font-size: 15px; font-weight: 800; letter-spacing: 1px; color: #ffe14a; opacity: 0; }
+.advent-reveal.play .ar-sub { animation: ar-fade-up .5s .78s ease both; }
+@keyframes ar-fade-up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+
+.ar-hint { position: absolute; bottom: 30px; left: 0; right: 0; text-align: center; opacity: 0;
+  font-size: 11px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: rgba(255,255,255,.6); }
+.advent-reveal.play .ar-hint { animation: ar-hint-in .5s 1.1s ease forwards; }
+@keyframes ar-hint-in { to { opacity: 1; } }
+
+.ar-conf { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.ar-conf i { position: absolute; left: 50%; top: 42%; width: var(--w); height: calc(var(--w) * 1.6); border-radius: 2px; opacity: 0;
+  transform: translate(-50%,-50%) rotate(var(--r)); }
+.advent-reveal.play .ar-conf i { animation: ar-conf-fly 1.5s var(--d) cubic-bezier(.2,.7,.4,1) both; }
+@keyframes ar-conf-fly {
+  0% { opacity: 1; transform: translate(-50%,-50%) rotate(var(--r)) scale(.5); }
+  12% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--x) * 46vmin), calc(-50% + 72vh)) rotate(calc(var(--r) + 540deg)) scale(var(--s)); }
+}
+
+.advent-reveal.finale { background: radial-gradient(130% 100% at 50% 42%, rgba(66,46,0,.5), rgba(4,6,12,.95) 72%); }
+.advent-reveal.finale .ar-glow { background: radial-gradient(circle, rgba(255,240,170,.95) 0%, rgba(255,190,60,.5) 40%, transparent 70%); }
+.advent-reveal.finale .ar-day { font-size: 18px; }
+.advent-reveal.finale .ar-label { font-size: 25px; }
+@media (prefers-reduced-motion: reduce) {
+  .advent-reveal *, .advent-reveal.play * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+}
 .rush-x5 { position: absolute; right: 12px; bottom: 8px; z-index: 2; font-size: 26px; font-weight: 900; color: #fff;
   text-shadow: 0 0 10px #ff2eaa, 0 3px 0 var(--ink); animation: coin-crate 1.2s ease-in-out infinite; }
 .rush-badge { display: inline-flex; align-items: center; gap: 2px; font-weight: 900; font-size: 14px; color: #fff;

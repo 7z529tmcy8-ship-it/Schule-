@@ -1027,13 +1027,16 @@ const adventArt = r =>
   : r.paint != null ? `<i class="advent-swatch" style="background:${hexCss(r.paint)}"></i>`
   : r.boost ? `<span class="advent-ic">${icon(boosterOf(r.boost).icon)}</span>`
   : `<span class="advent-ic advent-coinic">${icon('coin')}</span>`;
-const adventLabel = r =>
-  r.crate && r.coins ? `${fmt(r.coins)} + ${r.crates}× Kiste`
-  : r.crate ? `${r.crates ?? 1}× Goldkiste`
-  : r.paints ? 'Alle Festtags-Farben'
-  : r.paint != null ? (paintName(r.paint) || 'Lack')
-  : r.boost ? `${r.n}× ${boosterOf(r.boost).name}`
-  : `${fmt(r.coins)} Münzen`;
+const adventLabel = r => {
+  const p = [];
+  if (r.coins) p.push(`${fmt(r.coins)} Münzen`);
+  if (r.crate) p.push(`${r.crates ?? 1}× Goldkiste`);
+  if (r.boost) p.push(`${r.n}× ${boosterOf(r.boost).name}`);
+  if (r.boostAll) p.push('alle Booster voll');
+  if (r.paints) p.push('alle Festtags-Farben');
+  else if (r.paint != null) p.push(paintName(r.paint) || 'Lack');
+  return p.join(' + ');
+};
 function adventSection() {
   const opened = adventOpened(save), today = adventToday();
   const left = msToAdventEnd(), dd = Math.max(0, Math.floor(left / 86400000)), hh = Math.max(0, Math.floor(left / 3600000) % 24);
@@ -1050,6 +1053,53 @@ function adventSection() {
   }
   const todayNote = today >= 1 && today <= 24 && !opened.includes(today) ? 'Heutiges Türchen ist frei' : `noch <b>${dd} T ${hh} Std</b>`;
   return section('advent', 'Adventskalender', todayNote, `<div class="advent-grid">${doors.join('')}</div>`, 'advent');
+}
+
+// Große Vollbild-Animation beim Öffnen eines Türchens: Lichtstrahlen, Konfetti, Belohnung ploppt heraus.
+let adventRevealEl = null, adventRevealTimer = 0;
+function adventReveal(r, day, onDone) {
+  closeAdventReveal(true);                                   // evtl. altes Overlay hart entfernen
+  const finale = day === 24;
+  const cols = ['#e8c24a', '#c4302f', '#1f6330', '#eaf3ff', '#d4af37', '#ff5a4d', '#7fd4a0'];
+  const nConf = finale ? 72 : 46, nSpark = finale ? 20 : 12;
+  const conf = Array.from({ length: nConf }, () => {
+    const x = (Math.random() * 2 - 1).toFixed(2), d = (Math.random() * 0.45).toFixed(2), s = (0.85 + Math.random() * 0.9).toFixed(2);
+    const rot = (Math.random() * 360) | 0, w = (5 + Math.random() * 7) | 0, c = cols[(Math.random() * cols.length) | 0];
+    return `<i style="--x:${x};--d:${d}s;--s:${s};--r:${rot}deg;--w:${w}px;background:${c}"></i>`;
+  }).join('');
+  const sparks = Array.from({ length: nSpark }, (_, i) =>
+    `<i style="--a:${Math.round(360 / nSpark * i)}deg;--sd:${(Math.random() * 0.3).toFixed(2)}s"></i>`).join('');
+  const el = document.createElement('div');
+  el.className = 'advent-reveal' + (finale ? ' finale' : '');
+  el.innerHTML = `<div class="ar-rays"></div><div class="ar-glow"></div><div class="ar-conf">${conf}</div>
+    <div class="ar-core">
+      <span class="ar-day">Türchen ${day}</span>
+      <span class="ar-ring"></span><span class="ar-sparks">${sparks}</span>
+      <span class="ar-art">${adventArt(r)}</span>
+      <span class="ar-label">${adventLabel(r)}</span>
+      ${finale ? '<span class="ar-sub">Frohe Weihnachten!</span>' : ''}
+    </div><span class="ar-hint">weiter</span>`;
+  document.body.appendChild(el);
+  adventRevealEl = el;
+  requestAnimationFrame(() => el.classList.add('play'));
+  // Ton: Aufziehen, Knall, Fanfare, Münzregen
+  sfx.unlock(); sfx.whoosh();
+  setTimeout(() => sfx.burst(), 120);
+  setTimeout(() => sfx.fanfare(finale ? 3 : 2), 260);
+  if (r.coins) for (let k = 0; k < (finale ? 12 : 6); k++) setTimeout(() => sfx.coin(), 420 + k * 80);
+  let finished = false;
+  const done = () => { if (finished) return; finished = true; closeAdventReveal(); onDone && onDone(); };
+  el.addEventListener('click', done);
+  adventRevealTimer = setTimeout(done, finale ? 3700 : 2600);
+}
+function closeAdventReveal(silent) {
+  clearTimeout(adventRevealTimer);
+  const el = adventRevealEl;
+  if (!el) return;
+  adventRevealEl = null;
+  if (silent) { el.remove(); return; }
+  el.classList.add('out');
+  setTimeout(() => el.remove(), 320);
 }
 
 // Kauf-Feedback: Münzen fliegen vom Konto zum Knopf, der Zähler läuft herunter, die Kachel springt
@@ -1119,16 +1169,17 @@ function renderShop(animateCoins = false) {
   })).join('')));
   // Adventskalender: jeden Tag ein Türchen (1.–24. Dezember)
   if (isAdvent()) parts.push(adventSection());
-  // Weihnachts-Festtagsmarkt: edle, üppige Angebote – bewusst teuer (Advent bis Weihnachten)
+  // Weihnachts-Festtagsmarkt: große Festtagsrabatte (Advent bis Weihnachten)
   const xmas = xmasDeals(save);
   if (xmas.length) {
     const left = msToXmasEnd(), dd = Math.floor(left / 86400000), h = Math.floor(left / 3600000) % 24;
-    parts.push(section('xmas', 'Weihnachts-Festtagsmarkt', `edel &amp; teuer · noch <b>${dd} T ${h} Std</b>`, xmas.map(d => {
-      if (d.boost) return tile({ id: 'xmas-boost', theme: 'xmas', tag: 'Festtags-Tresor', title: d.title, sub: `Von jedem Booster ${d.boost} Stück`, ribbon: 'Luxus',
+    parts.push(section('xmas', 'Weihnachts-Festtagsmarkt', `Mega-Rabatte · noch <b>${dd} T ${h} Std</b>`, xmas.map(d => {
+      const off = d.full ? Math.round((1 - d.price / d.full) * 100) : 0, saved = d.full ? d.full - d.price : 0;
+      if (d.boost) return tile({ id: 'xmas-boost', theme: 'xmas', tag: 'Festtags-Tresor', title: d.title, sub: `Von jedem Booster ${d.boost} Stück · <s>${fmt(d.full)}</s>`, off, save: saved,
         art: iconArt('shield', 'magnet', 'coin2'), buy: priceBtn('xmas', d.price, `data-key="${d.key}"`) });
-      if (d.paints) return tile({ id: 'xmas-paint', theme: 'xmas', tag: `${d.paints.length} Festtags-Farben`, title: d.title, sub: 'Tannenrot, Tannengrün, Gold, Eisblau, Burgund', ribbon: 'Edel',
+      if (d.paints) return tile({ id: 'xmas-paint', theme: 'xmas', tag: `${d.paints.length} Festtags-Farben`, title: d.title, sub: `Tannenrot, Tannengrün, Gold, Eisblau, Burgund · <s>${fmt(d.full)}</s>`, off, save: saved,
         art: `<div class="paint-row">${d.paints.map(h => `<i style="background:#${h.toString(16).padStart(6, '0')}"></i>`).join('')}</div>`, buy: priceBtn('xmas', d.price, `data-key="${d.key}"`) });
-      return tile({ id: `xmas-${d.key}`, theme: 'xmas', tag: d.crates > 1 ? 'Prunkstück' : 'Luxus', title: d.title, sub: `${d.crates}× Goldkiste`, ribbon: d.crates > 1 ? 'Mega' : null,
+      return tile({ id: `xmas-${d.key}`, theme: 'xmas', tag: d.crates > 1 ? 'Prunkstück' : 'Luxus', title: d.title, sub: `${d.crates}× Goldkiste · <s>${fmt(d.full)}</s>`, ribbon: d.crates >= 30 ? 'Mega' : null, off, save: saved,
         art: crateArt('gold', Math.min(3, d.crates)), buy: priceBtn('xmas', d.price, `data-key="${d.key}"`) });
     }).join(''), 'xmas'));
   }
@@ -1291,12 +1342,13 @@ $('shopBody').addEventListener('click', e => {
     const day = Number(b.dataset.day);
     const got = claimAdvent(save, day);
     if (!got) return;
-    writeSave(save);
-    sfx.unlock(); sfx.fanfare(got.crate ? 3 : 2);
+    writeSave(save); sfx.unlock();
     adventJustOpened = day;
-    renderShop(true);                                  // Türchen klappt auf (Animation über .just)
+    renderShop(true);                                  // Türchen klappt im Gitter auf (Animation über .just)
     adventJustOpened = 0;
-    if (got.crate) { crateQueue = (got.crates ?? 1) - 1; setTimeout(() => openCrate('paid-gold'), 820); }   // Kiste(n) nach der Aufklapp-Animation
+    adventReveal(got, day, () => {                      // große Vollbild-Animation; danach ggf. Goldkisten öffnen
+      if (got.crate) { crateQueue = (got.crates ?? 1) - 1; openCrate('paid-gold'); }
+    });
     return;
   }
   if (act === 'xmas') {
