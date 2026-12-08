@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 // Spielplatz-Baumodus: eigene kleine Karte auf begrenzter Fläche bauen.
 // Teile liegen auf einem Raster (ein Teil pro Zelle), werden als Mesh dargestellt und als Physik
-// (Rampen, Boost-Pads, Prellböcke, feste Hindernisse) exportiert. Das Layout wird im Spielstand gespeichert.
+// (Rampen, Boost-Pads, Prellböcke, Wasser, feste Hindernisse) exportiert. Layout wird gespeichert.
 // Teile lassen sich antippen (auswählen), einzeln drehen, verschieben und löschen.
 
 const CELL = 8;                 // Rastergröße in Metern
@@ -10,8 +10,8 @@ const AR = 9;                   // Arena: Zellen von -AR..AR (hier 19×19 Zellen
 const EDGE = (AR + 0.5) * CELL; // innerer Rand der Begrenzungsmauer
 const WALL_T = 3, WALL_H = 4;   // Begrenzungsmauer
 
-// Teile-Katalog. kind: 'ramp' (Schanze), 'launch' (Katapult, senkrecht), 'boost' (Pad),
-// 'gate' (Boost-Tor zum Durchfahren), 'bumper' (Prellbock), 'solid' (festes Hindernis).
+// kind: 'ramp' (Schanze), 'launch' (Katapult), 'boost' (Pad), 'gate' (Boost-Tor),
+// 'bumper' (Prellbock), 'water' (Lagune/Fluss), 'solid' (Block/Wand).
 export const PIECES = {
   rampS: { kind: 'ramp', label: 'Schanze', power: 0.9, w: 6, len: 7, h: 2.2 },
   rampM: { kind: 'ramp', label: 'Schanze+', power: 1.15, w: 6.5, len: 9, h: 3.4 },
@@ -28,112 +28,133 @@ export const PIECES = {
 };
 export const PIECE_ORDER = ['rampS', 'rampM', 'rampL', 'rampXL', 'katapult', 'boost', 'gate', 'bumper', 'lagune', 'fluss', 'block', 'wall'];
 
-// Dreiecks-Prisma als Rampe: steigt in +z von 0 auf H (vor dem Drehen). Breite W, Länge L.
+// Dreiecks-Prisma als Rampe: steigt in +z von 0 auf H. Breite W, Länge L.
 function rampPrism(W, L, H) {
   const x = W / 2, z = L / 2;
-  const v = [
-    -x, 0, -z, x, 0, -z, x, 0, z, -x, 0, z,   // 0-3 Boden
-    -x, H, z, x, H, z,                          // 4-5 Abriss-Oberkante (bei +z)
-  ];
-  const f = [
-    0, 1, 5, 0, 5, 4,     // Fahrfläche (schräg)
-    3, 2, 1, 3, 1, 0,     // Boden
-    4, 5, 2, 4, 2, 3,     // Rückwand (senkrecht, bei +z)
-    0, 4, 3,              // linke Dreiecksseite
-    1, 2, 5,              // rechte Dreiecksseite
-  ];
+  const v = [-x, 0, -z, x, 0, -z, x, 0, z, -x, 0, z, -x, H, z, x, H, z];
+  const f = [0, 1, 5, 0, 5, 4, 3, 2, 1, 3, 1, 0, 4, 5, 2, 4, 2, 3, 0, 4, 3, 1, 2, 5];
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
-  g.setIndex(f);
-  g.computeVertexNormals();
+  g.setIndex(f); g.computeVertexNormals();
   return g;
 }
 
+// Baut ein Teil-Mesh und sammelt animierbare Teile (anim: {mesh, kind, base}).
 function buildMesh(type) {
-  const P = PIECES[type], g = new THREE.Group();
+  const P = PIECES[type], g = new THREE.Group(), anim = [];
   if (P.kind === 'ramp') {
-    const body = new THREE.Mesh(rampPrism(P.w, P.len, P.h), new THREE.MeshLambertMaterial({ color: 0xf2b42a }));
-    body.castShadow = true; body.receiveShadow = true;
-    g.add(body);
-    for (let i = -1; i <= 1; i++) {   // schwarze Warnstreifen auf der Abriss-Oberkante
-      const s = new THREE.Mesh(new THREE.BoxGeometry(P.w / 3.4, 0.12, 0.7), new THREE.MeshLambertMaterial({ color: 0x1a1a1a }));
-      s.position.set(i * P.w / 3.2, P.h + 0.02, P.len / 2 - 0.5);
-      g.add(s);
+    const body = new THREE.Mesh(rampPrism(P.w, P.len, P.h), new THREE.MeshLambertMaterial({ color: 0xf6c33a }));
+    body.castShadow = true; body.receiveShadow = true; g.add(body);
+    // helle Pfeile die Rampe hinauf
+    const n = Math.max(2, Math.round(P.len / 3));
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) / n, y = t * P.h + 0.12, z = -P.len / 2 + t * P.len;
+      const ar = new THREE.Mesh(new THREE.ConeGeometry(P.w * 0.18, 1.1, 4), new THREE.MeshBasicMaterial({ color: 0xfff3c4 }));
+      ar.position.set(0, y, z); ar.rotation.set(-Math.atan2(P.h, P.len) + Math.PI / 2, Math.PI / 4, 0);
+      g.add(ar);
     }
+    for (let i = -1; i <= 1; i++) {   // schwarze Warnstreifen auf der Abriss-Oberkante
+      const s = new THREE.Mesh(new THREE.BoxGeometry(P.w / 3.4, 0.14, 0.7), new THREE.MeshLambertMaterial({ color: 0x1a1a1a }));
+      s.position.set(i * P.w / 3.2, P.h + 0.03, P.len / 2 - 0.5); g.add(s);
+    }
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(P.w + 0.3, 0.4, 0.5), new THREE.MeshLambertMaterial({ color: 0xd98a16 }));
+    lip.position.set(0, P.h - 0.2, P.len / 2); g.add(lip);
   } else if (P.kind === 'launch') {
-    // Katapult: dunkle Platte mit rot-weißem Rand und großem Pfeil nach oben (senkrechter Absprung)
-    const base = new THREE.Mesh(new THREE.BoxGeometry(P.w, 0.5, P.len), new THREE.MeshLambertMaterial({ color: 0x24262b }));
-    base.position.y = 0.25; base.receiveShadow = true; g.add(base);
-    const ring = new THREE.Mesh(new THREE.BoxGeometry(P.w - 0.8, 0.54, P.len - 0.8), new THREE.MeshBasicMaterial({ color: 0xff3b30 }));
-    ring.position.y = 0.26; g.add(ring);
-    const inner = new THREE.Mesh(new THREE.BoxGeometry(P.w - 2, 0.58, P.len - 2), new THREE.MeshBasicMaterial({ color: 0x24262b }));
-    inner.position.y = 0.27; g.add(inner);
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(1.5, 3, 4), new THREE.MeshBasicMaterial({ color: 0xffd21f }));
-    cone.position.y = 2.1; cone.rotation.y = Math.PI / 4; g.add(cone);
-    const stem = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.4, 1.1), new THREE.MeshBasicMaterial({ color: 0xffd21f }));
-    stem.position.y = 0.9; g.add(stem);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(P.w / 2, P.w / 2 + 0.4, 0.7, 24), new THREE.MeshLambertMaterial({ color: 0x24262b }));
+    base.position.y = 0.35; base.receiveShadow = true; g.add(base);
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(P.w / 2 - 0.3, P.w / 2 - 0.1, 0.74, 24), new THREE.MeshBasicMaterial({ color: 0xff3b30 }));
+    ring.position.y = 0.37; g.add(ring);
+    const inner = new THREE.Mesh(new THREE.CylinderGeometry(P.w / 2 - 1.2, P.w / 2 - 1.2, 0.78, 24), new THREE.MeshLambertMaterial({ color: 0x15161a }));
+    inner.position.y = 0.39; g.add(inner);
+    const spring = new THREE.Group();
+    const stem = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.5, 1.2), new THREE.MeshLambertMaterial({ color: 0xffb02a }));
+    stem.position.y = 1.0; spring.add(stem);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(1.7, 3, 4), new THREE.MeshBasicMaterial({ color: 0xffd21f }));
+    cone.position.y = 2.6; cone.rotation.y = Math.PI / 4; spring.add(cone);
+    g.add(spring); anim.push({ mesh: spring, kind: 'bob', base: 0.1 });
   } else if (P.kind === 'boost') {
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(P.w, 0.3, P.len), new THREE.MeshBasicMaterial({ color: 0x14202e }));
-    pad.position.y = 0.15; g.add(pad);
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(P.w, 0.3, P.len), new THREE.MeshLambertMaterial({ color: 0x0f2230 }));
+    pad.position.y = 0.15; pad.receiveShadow = true; g.add(pad);
     for (let i = 0; i < 3; i++) {
-      const ch = new THREE.Mesh(new THREE.BoxGeometry(P.w * 0.7, 0.34, 1), new THREE.MeshBasicMaterial({ color: 0x29e0ff }));
-      ch.position.set(0, 0.17, -P.len / 2 + 1.2 + i * 2.2); g.add(ch);
+      const ch = chevron(P.w * 0.72);
+      ch.position.set(0, 0.2, -P.len / 2 + 1.2 + i * 2.2);
+      g.add(ch); anim.push({ mesh: ch, kind: 'chev', base: 0.2, off: i * 0.4 });
     }
   } else if (P.kind === 'gate') {
-    // Boost-Tor: Bogen zum Durchfahren (nur Optik, blockiert nicht) über einem Turbo-Pad
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(P.w - 1.5, 0.3, P.len), new THREE.MeshBasicMaterial({ color: 0x14202e }));
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(P.w - 1.5, 0.3, P.len), new THREE.MeshLambertMaterial({ color: 0x0f2230 }));
     pad.position.y = 0.15; g.add(pad);
     for (let i = 0; i < 2; i++) {
-      const ch = new THREE.Mesh(new THREE.BoxGeometry(P.w - 3, 0.34, 1), new THREE.MeshBasicMaterial({ color: 0x29e0ff }));
-      ch.position.set(0, 0.17, -P.len / 2 + 1.1 + i * 1.8); g.add(ch);
+      const ch = chevron(P.w - 3); ch.position.set(0, 0.2, -P.len / 2 + 1.1 + i * 1.8);
+      g.add(ch); anim.push({ mesh: ch, kind: 'chev', base: 0.2, off: i * 0.5 });
     }
     const postMat = new THREE.MeshLambertMaterial({ color: 0x1f6f8b });
     for (const sx of [-1, 1]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.8, P.h, 0.8), postMat);
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.9, P.h, 0.9), postMat);
       post.position.set(sx * (P.w / 2 - 0.4), P.h / 2, 0); post.castShadow = true; g.add(post);
     }
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(P.w, 0.8, 0.8), new THREE.MeshBasicMaterial({ color: 0x29e0ff }));
-    bar.position.y = P.h; g.add(bar);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(P.w, 0.9, 0.9), new THREE.MeshBasicMaterial({ color: 0x29e0ff, transparent: true, opacity: 1 }));
+    bar.position.y = P.h; g.add(bar); anim.push({ mesh: bar, kind: 'glow', base: 1 });
   } else if (P.kind === 'bumper') {
-    // Prellbock: Pinball-Bumper (rot-weiß), schleudert das Auto weg
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(P.r, P.r + 0.3, 1.6, 16), new THREE.MeshLambertMaterial({ color: 0xff3b30 }));
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(P.r, P.r + 0.3, 1.6, 20), new THREE.MeshLambertMaterial({ color: 0xff3b30 }));
     body.position.y = 0.8; body.castShadow = true; g.add(body);
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(P.r + 0.05, P.r + 0.05, 0.5, 16), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    band.position.y = 1.0; g.add(band);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(P.r - 0.4, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xffd21f }));
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(P.r + 0.06, P.r + 0.06, 0.5, 20), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    band.position.y = 1.02; g.add(band);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(P.r - 0.35, 18, 9, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xffd21f }));
     dome.position.y = 1.6; g.add(dome);
+    const star = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    star.position.y = 2.1; g.add(star); anim.push({ mesh: star, kind: 'glow2', base: 1 });
   } else if (P.kind === 'water') {
-    // Lagune / Fluss: flaches Wasser zum Drüberspringen (blockiert nicht, aber reinfallen = Reset)
-    const water = new THREE.Mesh(new THREE.BoxGeometry(P.w, 0.5, P.d), new THREE.MeshLambertMaterial({ color: 0x2aa6d6 }));
-    water.position.y = 0.05; g.add(water);
-    const deep = new THREE.Mesh(new THREE.BoxGeometry(P.w - 1.4, 0.54, P.d - 1.4), new THREE.MeshLambertMaterial({ color: 0x1b6f9e }));
-    deep.position.y = 0.06; g.add(deep);
-    const rim = new THREE.Mesh(new THREE.BoxGeometry(P.w + 0.6, 0.3, P.d + 0.6), new THREE.MeshLambertMaterial({ color: 0xe6dcc0 }));
-    rim.position.y = 0.02; g.add(rim);
-    water.renderOrder = 1; deep.renderOrder = 2;
-  } else {   // solid: Block oder Wand
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(P.w + 0.8, 0.34, P.d + 0.8), new THREE.MeshLambertMaterial({ color: 0xe6dcc0 }));
+    rim.position.y = 0.04; g.add(rim);
+    const deep = new THREE.Mesh(new THREE.BoxGeometry(P.w, 0.3, P.d), new THREE.MeshLambertMaterial({ color: 0x155a85 }));
+    deep.position.y = 0.08; g.add(deep);
+    const surf = new THREE.Mesh(new THREE.BoxGeometry(P.w - 0.6, 0.3, P.d - 0.6), new THREE.MeshLambertMaterial({ color: 0x33b0e0, transparent: true, opacity: 0.86 }));
+    surf.position.y = 0.16; g.add(surf); anim.push({ mesh: surf, kind: 'water', base: 0.16 });
+    // ein paar Glitzerpunkte
+    for (let i = 0; i < 3; i++) {
+      const sp = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.32, 0.8), new THREE.MeshBasicMaterial({ color: 0xcdeefc, transparent: true, opacity: 0.8 }));
+      sp.position.set((Math.random() - 0.5) * (P.w - 2), 0.18, (Math.random() - 0.5) * (P.d - 2));
+      g.add(sp); anim.push({ mesh: sp, kind: 'glow', base: 0.8, off: i * 0.8 });
+    }
+  } else {   // solid: Block / Wand
     const col = type === 'wall' ? 0xca6a32 : 0x9aa3ad;
     const box = new THREE.Mesh(new THREE.BoxGeometry(P.w, P.h, P.d), new THREE.MeshLambertMaterial({ color: col }));
     box.position.y = P.h / 2; box.castShadow = true; box.receiveShadow = true; g.add(box);
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(P.w + 0.2, 0.3, P.d + 0.2), new THREE.MeshLambertMaterial({ color: 0x3a3f46 }));
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(P.w + 0.3, 0.35, P.d + 0.3), new THREE.MeshLambertMaterial({ color: type === 'wall' ? 0x7a3d18 : 0x3a3f46 }));
     cap.position.y = P.h; g.add(cap);
+    if (type === 'wall') for (let i = -1; i <= 1; i += 2) {   // Reflektoren
+      const r = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.8, P.d + 0.35), new THREE.MeshBasicMaterial({ color: 0xffd21f }));
+      r.position.set(i * P.w * 0.28, P.h * 0.6, 0); g.add(r);
+    }
   }
+  return { group: g, anim };
+}
+
+function chevron(w) {
+  const m = new THREE.MeshBasicMaterial({ color: 0x3df0ff, transparent: true, opacity: 1 });
+  const g = new THREE.Group();
+  for (const s of [-1, 1]) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(w * 0.56, 0.34, 0.9), m);
+    bar.position.set(s * w * 0.22, 0, 0); bar.rotation.y = s * 0.6; g.add(bar);
+  }
+  g.userData.mat = m;    // gemeinsames Material (Gruppe hat selbst keins)
   return g;
 }
 
 export function createSandbox(scene) {
   const group = new THREE.Group();
   const piecesLayer = new THREE.Group();
-  const buildLayer = new THREE.Group();             // Raster + Auswahl-Ring, nur im Baumodus sichtbar
+  const buildLayer = new THREE.Group();             // Raster + Umriss + Auswahl-Ring, nur im Baumodus
   group.add(piecesLayer, buildLayer);
   scene.add(group);
   group.visible = false;
 
   let pieces = [];                                   // { type, cx, cz, rot, mesh }
   const cells = new Map();                           // "cx,cz" -> piece
+  let animParts = [];                                // { mesh, kind, base, off, owner, phase }
   const physics = { ramps: [], boosts: [], solids: [], bumpers: [], waters: [] };
 
-  // Begrenzungsmauer (Mesh + Physik)
+  // Begrenzungsmauer (Mesh + Physik) – mit rot-weißem Rand
   const wallMat = new THREE.MeshLambertMaterial({ color: 0x4a5560 });
   const boundSolids = [
     { minX: -EDGE - WALL_T, maxX: -EDGE, minZ: -EDGE - WALL_T, maxZ: EDGE + WALL_T },
@@ -145,9 +166,19 @@ export function createSandbox(scene) {
     const w = new THREE.Mesh(new THREE.BoxGeometry(s.maxX - s.minX, WALL_H, s.maxZ - s.minZ), wallMat);
     w.position.set((s.minX + s.maxX) / 2, WALL_H / 2, (s.minZ + s.maxZ) / 2);
     w.receiveShadow = true; group.add(w);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(s.maxX - s.minX + 0.4, 0.6, s.maxZ - s.minZ + 0.4), new THREE.MeshLambertMaterial({ color: 0xd8dde3 }));
+    cap.position.set((s.minX + s.maxX) / 2, WALL_H, (s.minZ + s.maxZ) / 2); group.add(cap);
+  }
+  // farbiger Randstreifen (Curb) innen an der Mauer
+  const curbMat = new THREE.MeshLambertMaterial({ color: 0xf2b42a });
+  const curb = new THREE.Mesh(new THREE.BoxGeometry(2 * EDGE, 0.4, 2 * EDGE), curbMat);
+  // nur als dünner Rahmen: vier flache Leisten
+  for (const [w, d, x, z] of [[2 * EDGE, 1.2, 0, -EDGE + 0.6], [2 * EDGE, 1.2, 0, EDGE - 0.6], [1.2, 2 * EDGE, -EDGE + 0.6, 0], [1.2, 2 * EDGE, EDGE - 0.6, 0]]) {
+    const leiste = new THREE.Mesh(new THREE.BoxGeometry(w, 0.4, d), curbMat);
+    leiste.position.set(x, 0.2, z); group.add(leiste);
   }
 
-  // Bau-Raster (dünne Linien)
+  // Bau-Raster + heller Arena-Umriss
   const gridMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.16 });
   const gpts = [];
   for (let i = -AR; i <= AR + 1; i++) {
@@ -155,25 +186,28 @@ export function createSandbox(scene) {
     gpts.push(a, 0.05, -EDGE, a, 0.05, EDGE, -EDGE, 0.05, a, EDGE, 0.05, a);
   }
   buildLayer.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(gpts, 3)), gridMat));
+  const outlineMat = new THREE.LineBasicMaterial({ color: 0x9ad1ff, transparent: true, opacity: 0.6 });
+  const o = EDGE;
+  buildLayer.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-o, 0.06, -o, o, 0.06, -o, o, 0.06, -o, o, 0.06, o, o, 0.06, o, -o, 0.06, o, -o, 0.06, o, -o, 0.06, -o], 3)), outlineMat));
 
-  // Auswahl-Ring (liegt flach, leuchtet)
-  const ring = new THREE.Mesh(new THREE.RingGeometry(CELL * 0.46, CELL * 0.6, 24), new THREE.MeshBasicMaterial({ color: 0xffd21f, transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
-  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.12; ring.visible = false;
+  // Auswahl-Ring (pulsiert)
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd21f, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(CELL * 0.46, CELL * 0.62, 28), ringMat);
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.14; ring.visible = false;
   buildLayer.add(ring);
 
   const keyOf = (cx, cz) => `${cx},${cz}`;
   const inArena = (cx, cz) => cx >= -AR && cx <= AR && cz >= -AR && cz <= AR;
 
   function addMesh(p) {
-    const m = buildMesh(p.type);
+    const { group: m, anim } = buildMesh(p.type);
     m.position.set(p.cx * CELL, 0, p.cz * CELL);
     m.rotation.y = p.rot * Math.PI / 2;
-    piecesLayer.add(m);
-    p.mesh = m;
+    piecesLayer.add(m); p.mesh = m;
     cells.set(keyOf(p.cx, p.cz), p);
+    for (const a of anim) animParts.push({ ...a, owner: p, phase: Math.random() * 6.283 });
   }
 
-  // Physik-Arrays neu aufbauen; Begrenzungsmauer bleibt immer dabei.
   function rebuildPhysics() {
     physics.ramps.length = 0; physics.boosts.length = 0; physics.solids.length = 0; physics.bumpers.length = 0; physics.waters.length = 0;
     for (const s of boundSolids) physics.solids.push(s);
@@ -183,25 +217,23 @@ export function createSandbox(scene) {
       else if (P.kind === 'launch') physics.ramps.push({ x, z, yaw, power: P.power, launch: true });
       else if (P.kind === 'boost' || P.kind === 'gate') physics.boosts.push({ x, z, yaw });
       else if (P.kind === 'bumper') physics.bumpers.push({ x, z, r: P.r });
-      else if (P.kind === 'water') {
+      else {
         const horiz = p.rot % 2 === 0, w = (horiz ? P.w : P.d) / 2, d = (horiz ? P.d : P.w) / 2;
-        physics.waters.push({ minX: x - w, maxX: x + w, minZ: z - d, maxZ: z + d });
-      } else {
-        const horiz = p.rot % 2 === 0, w = (horiz ? P.w : P.d) / 2, d = (horiz ? P.d : P.w) / 2;
-        physics.solids.push({ minX: x - w, maxX: x + w, minZ: z - d, maxZ: z + d });
+        const rect = { minX: x - w, maxX: x + w, minZ: z - d, maxZ: z + d };
+        (P.kind === 'water' ? physics.waters : physics.solids).push(rect);
       }
     }
   }
 
   function rebuildAll() {
-    piecesLayer.clear(); cells.clear();
+    piecesLayer.clear(); cells.clear(); animParts = [];
     for (const p of pieces) addMesh(p);
     rebuildPhysics();
   }
 
   function moveRing(p) {
     if (!p) { ring.visible = false; return; }
-    ring.position.set(p.cx * CELL, 0.12, p.cz * CELL); ring.visible = true;
+    ring.position.set(p.cx * CELL, 0.14, p.cz * CELL); ring.visible = true;
   }
 
   return {
@@ -220,7 +252,6 @@ export function createSandbox(scene) {
     setBuildView(on) { buildLayer.visible = on; if (!on) ring.visible = false; },
     pieceAt(cx, cz) { return cells.get(keyOf(cx, cz)) ?? null; },
     cellFree(cx, cz) { return inArena(cx, cz) && !cells.has(keyOf(cx, cz)); },
-    // Teil setzen (freie Zelle). Gibt das Teil zurück oder null.
     place(type, cx, cz, rot) {
       if (!PIECES[type] || !this.cellFree(cx, cz)) return null;
       const p = { type, cx, cz, rot: (rot | 0) % 4 };
@@ -228,12 +259,10 @@ export function createSandbox(scene) {
       return p;
     },
     rotatePiece(p) { p.rot = (p.rot + 1) % 4; p.mesh.rotation.y = p.rot * Math.PI / 2; rebuildPhysics(); },
-    // Teil auf eine freie Zelle verschieben. true bei Erfolg.
     movePiece(p, cx, cz) {
       if (!this.cellFree(cx, cz)) return false;
       cells.delete(keyOf(p.cx, p.cz));
-      p.cx = cx; p.cz = cz;
-      p.mesh.position.set(cx * CELL, 0, cz * CELL);
+      p.cx = cx; p.cz = cz; p.mesh.position.set(cx * CELL, 0, cz * CELL);
       cells.set(keyOf(cx, cz), p);
       rebuildPhysics(); moveRing(p);
       return true;
@@ -241,12 +270,23 @@ export function createSandbox(scene) {
     removePiece(p) {
       piecesLayer.remove(p.mesh); cells.delete(keyOf(p.cx, p.cz));
       pieces = pieces.filter(q => q !== p);
+      animParts = animParts.filter(a => a.owner !== p);
       rebuildPhysics(); ring.visible = false;
     },
     highlight(p) { moveRing(p); },
     clearAll() { pieces = []; rebuildAll(); ring.visible = false; },
     count() { return pieces.length; },
-    render() {},
+    render(t) {
+      for (const a of animParts) {
+        const s = Math.sin(t * 3 + a.phase + (a.off ?? 0));
+        if (a.kind === 'chev') { a.mesh.userData.mat.opacity = 0.5 + 0.5 * (0.5 + 0.5 * s); a.mesh.position.y = a.base + 0.06 * (0.5 + 0.5 * s); }
+        else if (a.kind === 'glow') a.mesh.material.opacity = 0.45 + 0.55 * (0.5 + 0.5 * s);
+        else if (a.kind === 'glow2') { a.mesh.material.opacity = 0.5 + 0.5 * (0.5 + 0.5 * s); a.mesh.scale.setScalar(0.8 + 0.4 * (0.5 + 0.5 * s)); }
+        else if (a.kind === 'bob') a.mesh.position.y = a.base + 0.25 * (0.5 + 0.5 * s);
+        else if (a.kind === 'water') { a.mesh.position.y = a.base + 0.05 * s; a.mesh.material.opacity = 0.78 + 0.1 * (0.5 + 0.5 * s); }
+      }
+      if (ring.visible) { ring.material.opacity = 0.6 + 0.4 * (0.5 + 0.5 * Math.sin(t * 5)); ring.rotation.z = t * 0.8; }
+    },
   };
 }
 
