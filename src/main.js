@@ -342,16 +342,22 @@ function updateJump(dt) {
   if (!jumping) {
     player.jumpH = 0; player.jumpSpin = 0;
     // Absprung über Rampe: schnell genug, auf einer Rampe, nicht schon in der Luft oder fliegend
-    let ramp;
-    if (rampCool <= 0 && !player.airborne && !player.dead && Math.abs(player.speed) > 9 && !(player.type.canFly && flying) && (ramp = world.rampAt(player.x, player.z))) {
+    const ramp = (rampCool <= 0 && !player.airborne && !player.dead && !(player.type.canFly && flying)) ? world.rampAt(player.x, player.z) : null;
+    if (ramp && Math.abs(player.speed) > (ramp.launch ? 4 : 9)) {
       const pw = ramp.power ?? 1;                                     // Spielplatz-Schanzen: Mega hebt höher ab
       jumping = true; jumpH = 0.001; jumpAir = 0; jumpSpin = 0;
-      jumpVy = Math.min(15 * pw, (6.5 + Math.abs(player.speed) * 0.42) * pw);   // mehr Tempo = höher/weiter
       const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
-      player.vx += fx * 4 * pw; player.vz += fz * 4 * pw;             // Schub nach vorn
+      if (ramp.launch) {                                             // Katapult: senkrecht hoch, kaum Vortrieb
+        jumpVy = 17 * pw;
+        player.vx += fx * 2; player.vz += fz * 2;
+        cam.addShake(0.4); showStunt('<b>KATAPULT!</b>', 'air');
+      } else {
+        jumpVy = Math.min(15 * pw, (6.5 + Math.abs(player.speed) * 0.42) * pw);   // mehr Tempo = höher/weiter
+        player.vx += fx * 4 * pw; player.vz += fz * 4 * pw;          // Schub nach vorn
+        cam.addShake(0.25); showStunt('<b>ABHEBEN!</b>', 'air');
+      }
       player.airborne = true; player.jumpH = jumpH;
-      sfx.whoosh?.(); cam.addShake(0.25);
-      showStunt('<b>ABHEBEN!</b>', 'air');
+      sfx.whoosh?.();
     } else if (jumpRequested && rampCool <= 0 && !player.airborne && !player.dead && player.type.canJump) {
       // Sprung auf Knopfdruck: auch aus dem Stand, mit Tempo höher
       jumping = true; jumpH = 0.001; jumpAir = 0; jumpSpin = 0;
@@ -684,6 +690,20 @@ function update(dt) {
       v.vx += fx * kick; v.vz += fz * kick;
       particles.flame(v.x - fx * 2, v.z - fz * 2);
       if (v === player && state === 'play') { sfx.boost(); cam.addShake(0.3); }
+    }
+    // Prellbock (Spielplatz): schleudert das Fahrzeug radial weg (Pinball)
+    v.bumpCool = Math.max(0, (v.bumpCool ?? 0) - dt);
+    if (v.bumpCool <= 0) {
+      const bp = world.bumperAt(v.x, v.z);
+      if (bp) {
+        let nx = v.x - bp.x, nz = v.z - bp.z, d = Math.hypot(nx, nz);
+        if (d < 0.1) { const sp = Math.hypot(v.vx, v.vz) || 1; nx = -v.vx / sp; nz = -v.vz / sp; d = 1; }
+        nx /= d; nz /= d;
+        const kick = 15;
+        v.vx = nx * kick; v.vz = nz * kick; v.bumpCool = 0.5;
+        particles.sparks(bp.x + nx * bp.r, bp.z + nz * bp.r, 6);
+        if (v === player && state === 'play') { sfx.boost?.(); cam.addShake(0.35); }
+      }
     }
   }
   if (player.onBridge && Math.abs(player.speed) > 3 && state === 'play') {
@@ -1590,21 +1610,32 @@ function startDriving() {
 }
 
 // ---------- Spielplatz (Sandbox-Baumodus) ----------
-// Zustände: 'build' = bauen (Vogelperspektive, Tippen setzt/entfernt Teile), 'play' = fahren wie sonst (mit Polizei).
-let sandboxPiece = 'rampM', sandboxRot = 0, sandboxErase = false, leavingSandbox = false;
+// Zustände: 'build' = bauen (Vogelperspektive, Ziehen = Karte verschieben, Tippen = setzen/wählen), 'play' = fahren (mit Polizei).
+let sandboxPiece = 'rampM', sandboxRot = 0, leavingSandbox = false;
+let sbSel = null;                                   // aktuell ausgewähltes Teil (oder null)
 const elSbUi = $('sandboxUi'), elBtnBuild = $('btnBuild');
+// Bau-Kamera: Blickpunkt (verschiebbar) + Höhe (Zoom)
+const sbCam = { tx: 0, tz: 0, h: 150 };
+const SB_MINH = 70, SB_MAXH = 240;
+const sbClamp = v => Math.max(-sandbox.EDGE, Math.min(sandbox.EDGE, v));
 
 function buildCamera() {
   view.camera.up.set(0, 1, 0);
-  view.camera.position.set(0, 158, 96);
-  view.camera.lookAt(0, 0, 0);
+  view.camera.position.set(sbCam.tx, sbCam.h, sbCam.tz + sbCam.h * 0.6);
+  view.camera.lookAt(sbCam.tx, 0, sbCam.tz);
   view.camera.updateMatrixWorld();
 }
+function sbZoom(d) { sbCam.h = Math.max(SB_MINH, Math.min(SB_MAXH, sbCam.h + d)); buildCamera(); }
+
+function sbSelect(p) { sbSel = p; sandbox.highlight(p); sfx.click?.(); sbRefresh(); }
+function sbDeselect() { if (!sbSel) return; sbSel = null; sandbox.highlight(null); sbRefresh(); }
 
 function sbRefresh() {
-  for (const b of document.querySelectorAll('#sbPieces [data-piece]')) b.classList.toggle('on', !sandboxErase && b.dataset.piece === sandboxPiece);
-  $('sbErase').classList.toggle('on', sandboxErase);
-  $('sbCount').textContent = sandbox.count();
+  for (const b of document.querySelectorAll('#sbPieces [data-piece]')) b.classList.toggle('on', !sbSel && b.dataset.piece === sandboxPiece);
+  elSbUi.classList.toggle('has-sel', !!sbSel);
+  $('sbHint').innerHTML = sbSel
+    ? 'Teil gewählt – <b>Drehen</b>/<b>Löschen</b> oder auf ein freies Feld tippen zum Verschieben'
+    : `Teil wählen und auf die Fläche tippen · <b>${sandbox.count()}</b> Teile · Ziehen = Karte bewegen`;
 }
 
 function enterBuild() {
@@ -1614,6 +1645,8 @@ function enterBuild() {
   elBtnBuild.hidden = true;
   sandbox.show(); sandbox.setBuildView(true);
   playerMesh.group.visible = false;
+  sbCam.tx = 0; sbCam.tz = 0; sbCam.h = 150;
+  sbSel = null; sandbox.highlight(null);
   buildCamera();
   sbRefresh();
 }
@@ -1633,7 +1666,7 @@ function placePlayerAtStart() {
 
 function exitBuildToDrive() {
   sandbox.store(save); writeSave(save);
-  sandbox.setBuildView(false);
+  sbSel = null; sandbox.setBuildView(false);
   elSbUi.hidden = true;
   ui.hud.hidden = false;
   placePlayerAtStart();
@@ -1665,13 +1698,40 @@ function groundPoint(e) {
   return { x: view.camera.position.x + dx * t, z: view.camera.position.z + dz * t };
 }
 
-function onBuildTap(e) {
+function onBuildTap(cx, cz) {
+  const hit = sandbox.pieceAt(cx, cz);
+  if (hit) {                                         // auf ein Teil getippt → auswählen / abwählen
+    if (hit === sbSel) sbDeselect(); else sbSelect(hit);
+    return;
+  }
+  if (sbSel) {                                       // freies Feld, Teil gewählt → dorthin verschieben
+    if (sandbox.movePiece(sbSel, cx, cz)) { sfx.click?.(); sbRefresh(); }
+    return;
+  }
+  if (sandbox.place(sandboxPiece, cx, cz, sandboxRot)) { sfx.click?.(); sbRefresh(); }   // sonst neu bauen
+}
+
+// Zeigegesten im Baumodus: kurzes Tippen = bauen/wählen, Ziehen = Karte verschieben
+let sbGesture = null;
+function sbPointerDown(e) {
   if (state !== 'build') return;
-  const g = groundPoint(e);
-  if (!g) return;
-  const { cx, cz } = sandbox.cellAt(g.x, g.z);
-  if (sandboxErase) { if (sandbox.removeCell(cx, cz)) { sfx.thud?.(); sbRefresh(); } return; }
-  if (sandbox.place(sandboxPiece, cx, cz, sandboxRot)) { sfx.click?.(); sbRefresh(); }
+  sbGesture = { id: e.pointerId, x0: e.clientX, y0: e.clientY, g0: groundPoint(e), moved: false };
+}
+function sbPointerMove(e) {
+  if (state !== 'build' || !sbGesture || e.pointerId !== sbGesture.id) return;
+  if (!sbGesture.moved && Math.hypot(e.clientX - sbGesture.x0, e.clientY - sbGesture.y0) > 9) sbGesture.moved = true;
+  if (sbGesture.moved && sbGesture.g0) {
+    const g = groundPoint(e);
+    if (g) { sbCam.tx = sbClamp(sbCam.tx + sbGesture.g0.x - g.x); sbCam.tz = sbClamp(sbCam.tz + sbGesture.g0.z - g.z); buildCamera(); }
+  }
+}
+function sbPointerUp(e) {
+  if (!sbGesture || e.pointerId !== sbGesture.id) return;
+  if (state === 'build' && !sbGesture.moved) {
+    const g = groundPoint({ clientX: sbGesture.x0, clientY: sbGesture.y0 });
+    if (g) { const { cx, cz } = sandbox.cellAt(g.x, g.z); if (sandbox.inArena(cx, cz)) onBuildTap(cx, cz); }
+  }
+  sbGesture = null;
 }
 
 // ---------- Kurier-Modus ----------
@@ -1780,19 +1840,26 @@ $('btnSummon').addEventListener('click', e => { e.preventDefault(); summonMonste
 $('btnJump').addEventListener('click', e => { e.preventDefault(); requestJump(); });
 $('btnResume').addEventListener('click', () => setPaused(false));
 
-// Spielplatz: Bau-Leiste und Tippen auf die Arena
+// Spielplatz: Bau-Leiste, Zeigegesten (Bauen/Wählen/Verschieben der Karte)
 $('sbPieces').innerHTML = PIECE_ORDER.map(k => `<button data-piece="${k}" class="sb-piece sb-${PIECES[k].kind}"><i class="sb-ico"></i><span>${PIECES[k].label}</span></button>`).join('');
-view.renderer.domElement.addEventListener('pointerdown', onBuildTap);
+const sbCanvas = view.renderer.domElement;
+sbCanvas.addEventListener('pointerdown', sbPointerDown);
+sbCanvas.addEventListener('pointermove', sbPointerMove);
+sbCanvas.addEventListener('pointerup', sbPointerUp);
+sbCanvas.addEventListener('pointercancel', () => { sbGesture = null; });
 for (const b of document.querySelectorAll('#sbPieces [data-piece]')) {
-  b.addEventListener('click', () => { sandboxPiece = b.dataset.piece; sandboxErase = false; sfx.click(); sbRefresh(); });
+  b.addEventListener('click', () => { sandboxPiece = b.dataset.piece; sbDeselect(); sfx.click(); sbRefresh(); });
 }
-$('sbRotate').addEventListener('click', () => { sandboxRot = (sandboxRot + 1) % 4; sfx.click(); });
-$('sbErase').addEventListener('click', () => { sandboxErase = !sandboxErase; sfx.click(); sbRefresh(); });
+// Drehen/Löschen wirken auf das gewählte Teil, sonst auf das nächste gesetzte Teil
+$('sbRotate').addEventListener('click', () => { if (sbSel) sandbox.rotatePiece(sbSel); else sandboxRot = (sandboxRot + 1) % 4; sfx.click(); });
+$('sbErase').addEventListener('click', () => { if (sbSel) { sandbox.removePiece(sbSel); sbSel = null; sfx.thud(); sbRefresh(); } });
+$('sbZoomIn').addEventListener('click', () => { sbZoom(-26); sfx.click(); });
+$('sbZoomOut').addEventListener('click', () => { sbZoom(26); sfx.click(); });
 $('sbClear').addEventListener('click', e => {
   const b = e.currentTarget;
   if (!b.dataset.armed) { b.dataset.armed = '1'; b.classList.add('armed'); setTimeout(() => { b.dataset.armed = ''; b.classList.remove('armed'); }, 2500); return; }
   b.dataset.armed = ''; b.classList.remove('armed');
-  sandbox.clearAll(); sandbox.store(save); writeSave(save); sfx.thud(); sbRefresh();
+  sandbox.clearAll(); sbSel = null; sandbox.store(save); writeSave(save); sfx.thud(); sbRefresh();
 });
 $('sbDrive').addEventListener('click', () => { sfx.unlock(); sfx.click(); exitBuildToDrive(); });
 $('btnBuild').addEventListener('click', () => { sfx.click(); driveBackToBuild(); });
@@ -1823,4 +1890,9 @@ window.__bj = {
   get airborne() { return player.airborne; },
   botOut() { const b = bots.list.find(b => !b.out); if (b) botEliminated(b.v); },   // Test: einen Bot ausscheiden lassen
   teleport(x, z, yaw = 0) { Object.assign(player, { x, z, yaw, prevX: x, prevZ: z, prevYaw: yaw, vx: 0, vz: 0 }); cam.snap(player); },
+  // Spielplatz-Testhaken
+  sandbox,
+  sbTap: (cx, cz) => onBuildTap(cx, cz),
+  sbCam,
+  get sbSel() { return !!sbSel; },
 };

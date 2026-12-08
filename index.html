@@ -58,12 +58,14 @@
 
   <!-- Spielplatz: Bau-Leiste (Baumodus) und Umschalt-Knopf (Fahrmodus) -->
   <div id="sandboxUi" hidden>
-    <div class="sb-count">Tippe auf die Fläche zum Bauen · <b id="sbCount">0</b> Teile</div>
+    <div class="sb-count" id="sbHint">Teil wählen und auf die Fläche tippen</div>
     <div class="sb-bar">
       <div class="sb-pieces" id="sbPieces"></div>
       <div class="sb-tools">
         <button id="sbRotate" class="sb-tool"><i data-icon="again"></i><span>Drehen</span></button>
-        <button id="sbErase" class="sb-tool"><i data-icon="crash"></i><span>Löschen</span></button>
+        <button id="sbErase" class="sb-tool sb-del"><i data-icon="crash"></i><span>Löschen</span></button>
+        <button id="sbZoomOut" class="sb-tool" aria-label="Rauszoomen"><span class="sb-zi">−</span></button>
+        <button id="sbZoomIn" class="sb-tool" aria-label="Reinzoomen"><span class="sb-zi">+</span></button>
         <button id="sbClear" class="sb-tool"><span>Alles weg</span></button>
         <button id="sbDrive" class="sb-go"><i data-icon="play"></i><span>Fahren</span></button>
       </div>

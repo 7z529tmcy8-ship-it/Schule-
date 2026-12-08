@@ -1226,3 +1226,12 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 .build-btn i { width: 20px; height: 20px; }
 .build-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
 #sandboxUi[hidden], .build-btn[hidden] { display: none; }
+
+/* Spielplatz: neue Teile-Farben, Auswahl-Werkzeuge, Zoom */
+.sb-launch .sb-ico { background: #ff5a1f; }
+.sb-gate .sb-ico { background: #29e0ff; border-radius: 7px 7px 2px 2px; }
+.sb-bumper .sb-ico { background: #ff3b30; border-radius: 50%; width: 16px; height: 16px; }
+.sb-zi { font-size: 22px; font-weight: 900; line-height: 20px; }
+.sb-del { opacity: .45; }
+#sandboxUi.has-sel .sb-del { opacity: 1; background: var(--accent); color: #fff; }
+#sandboxUi.has-sel #sbRotate { box-shadow: 0 0 0 3px #ffb02a, 0 3px 0 var(--ink); }

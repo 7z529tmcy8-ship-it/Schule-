@@ -23,6 +23,7 @@ export function createWorld(seed, mapId = 'world', extras = null) {
   const exRamps = () => extras?.ramps ?? [];
   const exBoosts = () => extras?.boosts ?? [];
   const exSolids = () => extras?.solids ?? [];
+  const exBumpers = () => extras?.bumpers ?? [];
 
   function chunk(cx, cz) {
     const k = key(cx, cz);
@@ -82,6 +83,11 @@ export function createWorld(seed, mapId = 'world', extras = null) {
       const c = chunk(Math.floor(x / CHUNK_M), Math.floor(z / CHUNK_M));
       for (const r of c.ramps ?? []) if (Math.abs(r.x - x) < 2.6 && Math.abs(r.z - z) < 2.6) return r;
       for (const r of exRamps()) if (Math.abs(r.x - x) < 3 && Math.abs(r.z - z) < 3) return r;
+      return null;
+    },
+    // Steht hier ein Prellbock? (Spielplatz; Rückgabe: der Bock oder null)
+    bumperAt(x, z) {
+      for (const b of exBumpers()) if (Math.hypot(b.x - x, b.z - z) < b.r + 1.7) return b;
       return null;
     },
     // Steht man in der Reparatur-Zone einer Tankstelle? (Rückgabe: die Tankstelle oder null)
