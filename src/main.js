@@ -135,6 +135,7 @@ let botOutOrder = [];        // ausgeschiedene Teilnehmer in Reihenfolge (für P
 // Zu Fuss (Smashy-Road-Stil): aussteigen, laufen, in geparkte Autos einsteigen – nur auf Stadtkarten
 let onFoot = false, walkerMesh = null, parkedT = 0, drivingType = null;
 const FOOT_MAPS = new Set(['hannover', 'rione', 'night', 'mix']);   // 'mix' = Weltreise (All World)
+const FOOT_DRAIN = 3.5;   // Leben pro Sekunde zu Fuss (wenig, aber kein unendliches Farmen)
 const footAllowed = () => FOOT_MAPS.has(world?.map?.kind);
 const STREET_IDS = GARAGE_ORDER.filter(id => {
   const t = VEHICLES[id];
@@ -777,7 +778,8 @@ function update(dt) {
     if (impact > 0) hit(impactDamage(impact), impact);
     if (impact > 8) particles.sparks(player.x, player.z, 5);
     runTime += dt;
-    if (type.regen && player.hp < runMaxHp()) { player.hp = Math.min(runMaxHp(), player.hp + type.regen * dt); updateHp(); }
+    if (onFoot) { player.hp -= FOOT_DRAIN * dt; updateHp(); if (player.hp <= 0) destroyVehicle(player); }   // zu Fuss langsam Leben verlieren (kein Dauer-Farmen)
+    else if (type.regen && player.hp < runMaxHp()) { player.hp = Math.min(runMaxHp(), player.hp + type.regen * dt); updateHp(); }
     score += CFG.score.perSecond * (wanted.level + 1) * dt;
     wanted.update(dt);
     for (const c of coins.collect(player)) {
