@@ -1627,15 +1627,16 @@ function startDriving() {
 let sandboxPiece = 'rampM', sandboxRot = 0, leavingSandbox = false;
 let sbSel = null;                                   // aktuell ausgewähltes Teil (oder null)
 let sbPen = false;                                  // Stift-Modus: Straße zeichnen statt bauen
+let sbMirror = false;                               // Achsenspiegelung: alles zusätzlich links/rechts gespiegelt bauen
 const elSbUi = $('sandboxUi'), elBtnBuild = $('btnBuild');
 // Bau-Kamera: Blickpunkt (verschiebbar) + Höhe (Zoom)
 const sbCam = { tx: 0, tz: 0, h: 150 };
-const SB_MINH = 48, SB_MAXH = 260;
+const SB_MINH = 48, SB_MAXH = Math.round(sandbox.EDGE * 3.4);   // ganze Arena passt rein
 const sbClamp = v => Math.max(-sandbox.EDGE, Math.min(sandbox.EDGE, v));
 
 function buildCamera() {
   view.camera.up.set(0, 1, 0);
-  view.camera.position.set(sbCam.tx, sbCam.h, sbCam.tz + sbCam.h * 0.6);
+  view.camera.position.set(sbCam.tx, sbCam.h, sbCam.tz + sbCam.h * 0.42);   // stärker von oben: mehr Bau-Fläche, weniger Himmel
   view.camera.lookAt(sbCam.tx, 0, sbCam.tz);
   view.camera.updateMatrixWorld();
 }
@@ -1650,6 +1651,7 @@ function sbRefresh() {
   elSbUi.classList.toggle('has-sel', !!sbSel);
   elSbUi.classList.toggle('pen-on', sbPen);
   const bp = $('sbPen'); if (bp) bp.classList.toggle('on', sbPen);
+  const bm = $('sbMirror'); if (bm) bm.classList.toggle('on', sbMirror);
   $('sbHint').innerHTML = sbPen
     ? `<b>Stift an</b> – mit dem Finger eine Straße ziehen · auf eine Straße tippen = löschen · <b>${sandbox.roadCount()}</b> Straßen`
     : sbSel
@@ -1664,9 +1666,10 @@ function enterBuild() {
   elBtnBuild.hidden = true;
   sandbox.show(); sandbox.setBuildView(true);
   playerMesh.group.visible = false;
-  sbCam.tx = 0; sbCam.tz = 0; sbCam.h = 150;
+  sbCam.tx = 0; sbCam.tz = 0; sbCam.h = Math.min(SB_MAXH, Math.round(sandbox.EDGE * 1.7));   // Überblick über die ganze Arena
   sbSel = null; sandbox.highlight(null);
   sbPen = false; sandbox.clearPreview();
+  sbMirror = false; sandbox.showAxis(false);
   sbPtrs.clear(); sbPinch = null; sbGesture = null;
   buildCamera();
   sbRefresh();
@@ -1739,7 +1742,10 @@ function onBuildTap(cx, cz) {
     if (sandbox.movePiece(sbSel, cx, cz)) { sfx.click?.(); sbRefresh(); }
     return;
   }
-  if (sandbox.place(sandboxPiece, cx, cz, sandboxRot)) { sfx.click?.(); sbRefresh(); }   // sonst neu bauen
+  if (sandbox.place(sandboxPiece, cx, cz, sandboxRot)) {                    // sonst neu bauen
+    if (sbMirror && cx !== 0) sandbox.place(sandboxPiece, -cx, cz, (4 - sandboxRot) % 4);   // links/rechts gespiegeltes Gegenstück
+    sfx.click?.(); sbRefresh();
+  }
 }
 
 // Zeigegesten im Baumodus: ein Finger = Tippen (bauen/wählen) oder Ziehen (Karte verschieben /
@@ -1792,7 +1798,9 @@ function sbPointerUp(e) {
     if (sbPen) {
       sandbox.clearPreview();
       if (sbGesture.moved && sbGesture.stroke.length >= 2) {      // gezogen → Straße bauen
-        if (sandbox.addRoad(sbGesture.stroke)) { sandbox.store(save); writeSave(save); sfx.click?.(); sbRefresh(); }
+        let built = sandbox.addRoad(sbGesture.stroke);
+        if (sbMirror) built = sandbox.addRoad(sbGesture.stroke.map(q => ({ x: -q.x, z: q.z }))) || built;   // gespiegelte Straße
+        if (built) { sandbox.store(save); writeSave(save); sfx.click?.(); sbRefresh(); }
       } else {                                                    // getippt → Straße darunter löschen
         const g = groundPoint({ clientX: sbGesture.x0, clientY: sbGesture.y0 });
         if (g && sandbox.removeRoadAt(g.x, g.z)) { sandbox.store(save); writeSave(save); sfx.thud?.(); sbRefresh(); }
@@ -1933,6 +1941,8 @@ for (const b of document.querySelectorAll('#sbPieces [data-piece]')) {
 }
 // Stift-Modus: Straße zeichnen an/aus
 $('sbPen').addEventListener('click', () => { sbPen = !sbPen; if (sbPen) sbDeselect(); else sandbox.clearPreview(); sfx.click(); sbRefresh(); });
+// Achsenspiegelung: alles links/rechts gespiegelt bauen
+$('sbMirror').addEventListener('click', () => { sbMirror = !sbMirror; sandbox.showAxis(sbMirror); sfx.click(); sbRefresh(); });
 // Drehen/Löschen wirken auf das gewählte Teil, sonst auf das nächste gesetzte Teil
 $('sbRotate').addEventListener('click', () => { if (sbSel) sandbox.rotatePiece(sbSel); else sandboxRot = (sandboxRot + 1) % 4; sfx.click(); });
 $('sbErase').addEventListener('click', () => { if (sbSel) { sandbox.removePiece(sbSel); sbSel = null; sfx.thud(); sbRefresh(); } });
@@ -1981,4 +1991,6 @@ window.__bj = {
   sbDrawRoad(pts) { sandbox.addRoad(pts); sandbox.store(save); writeSave(save); sbRefresh(); },   // Test: Straße bauen
   get sbRoads() { return sandbox.roadCount(); },
   get sbPen() { return sbPen; },
+  get sbMirror() { return sbMirror; },
+  set sbMirror(v) { sbMirror = !!v; sandbox.showAxis(sbMirror); sbRefresh(); },
 };

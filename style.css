@@ -1264,3 +1264,21 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 }
 .sb-count b { color: #ffd21f; }
 .sb-go { background: linear-gradient(180deg, #37b357, #2f9d4a); }
+
+/* Spiegel-Werkzeug */
+.sb-mirror-ico { display: flex; align-items: center; justify-content: center; }
+.sb-mirror-ico svg { width: 24px; height: 18px; display: block; }
+#sandboxUi.has-sel .sb-mirror, #sandboxUi.pen-on .sb-mirror { opacity: 1; }
+
+/* Kompaktere Auswahl, dafür mehr Sicht auf die Bau-Fläche */
+.sb-bar { padding: 6px; gap: 6px; }
+.sb-pieces { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; max-width: min(72vw, 560px);
+  -webkit-overflow-scrolling: touch; scrollbar-width: thin; padding-bottom: 2px; }
+.sb-pieces::-webkit-scrollbar { height: 5px; }
+.sb-pieces::-webkit-scrollbar-thumb { background: rgba(29,36,51,.35); border-radius: 3px; }
+.sb-piece, .sb-tool, .sb-go { min-width: 46px; padding: 4px 6px; font-size: 10.5px; border-width: 2px; box-shadow: 0 2px 0 var(--ink); }
+.sb-piece { flex: 0 0 auto; }
+.sb-piece .sb-ico svg { width: 24px; height: 17px; }
+.sb-tool i, .sb-go i { width: 17px; height: 17px; }
+.sb-go { min-width: 70px; }
+.sb-zi { font-size: 18px; line-height: 17px; }

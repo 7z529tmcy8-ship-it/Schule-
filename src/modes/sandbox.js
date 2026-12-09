@@ -6,7 +6,7 @@ import * as THREE from 'three';
 // Teile lassen sich antippen (auswählen), einzeln drehen, verschieben und löschen.
 
 const CELL = 8;                 // Rastergröße in Metern
-const AR = 9;                   // Arena: Zellen von -AR..AR (hier 19×19 Zellen ≈ 152 m)
+const AR = 13;                  // Arena: Zellen von -AR..AR (hier 27×27 Zellen ≈ 216 m)
 const EDGE = (AR + 0.5) * CELL; // innerer Rand der Begrenzungsmauer
 const WALL_T = 3, WALL_H = 7;   // Begrenzungsmauer (hoch genug, dass man sieht, woran man abprallt)
 
@@ -240,6 +240,12 @@ export function createSandbox(scene) {
   // Stift-Vorschau beim Zeichnen
   const preview = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffd21f }));
   preview.visible = false; buildLayer.add(preview);
+
+  // Spiegel-Mittelachse (x = 0), nur sichtbar wenn Achsenspiegelung an ist
+  const axisMat = new THREE.LineBasicMaterial({ color: 0xff57b4, transparent: true, opacity: 0.85 });
+  const axis = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',
+    new THREE.Float32BufferAttribute([0, 0.12, -EDGE, 0, 0.12, EDGE], 3)), axisMat);
+  axis.visible = false; buildLayer.add(axis);
   const ce = v => Math.max(-EDGE + 1, Math.min(EDGE - 1, v));
 
   function rebuildRoads() {
@@ -310,7 +316,8 @@ export function createSandbox(scene) {
     },
     show() { group.visible = true; },
     hide() { group.visible = false; },
-    setBuildView(on) { buildLayer.visible = on; if (!on) ring.visible = false; },
+    setBuildView(on) { buildLayer.visible = on; if (!on) { ring.visible = false; axis.visible = false; } },
+    showAxis(on) { axis.visible = !!on; },
     pieceAt(cx, cz) { return cells.get(keyOf(cx, cz)) ?? null; },
     cellFree(cx, cz) { return inArena(cx, cz) && !cells.has(keyOf(cx, cz)); },
     place(type, cx, cz, rot) {
