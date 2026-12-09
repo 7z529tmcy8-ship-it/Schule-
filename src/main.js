@@ -1993,4 +1993,5 @@ window.__bj = {
   get sbPen() { return sbPen; },
   get sbMirror() { return sbMirror; },
   set sbMirror(v) { sbMirror = !!v; sandbox.showAxis(sbMirror); sbRefresh(); },
+  openCrate: (kind = 'wood', gift = null) => openCrate(kind, gift),   // Test: Kiste öffnen
 };

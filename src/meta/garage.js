@@ -22,7 +22,7 @@ export const TIERS = {
 };
 
 export const BOX_PRICE = 100;
-export const BOX_REFUND = 50;          // für ein doppeltes Auto
+export const BOX_REFUND = 100;         // für ein doppeltes Auto
 export const BOX_ODDS = [['common', 0.60], ['rare', 0.28], ['epic', 0.10], ['legendary', 0.02]];
 const PITY_AFTER = 9;                   // spätestens jede 10. Kiste mindestens episch
 

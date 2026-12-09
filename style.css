@@ -401,6 +401,10 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 @keyframes stamp { from { transform: rotate(-30deg) scale(3.5); opacity: 0; } }
 .bx-dupe { font-size: 17px; font-weight: 700; }
 .bx-dupe b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.bx-ayri { display: block; font-size: 26px; font-weight: 900; color: #ff3b30;
+  letter-spacing: .5px; margin-bottom: 4px; transform: rotate(-3deg);
+  text-shadow: 2px 2px 0 var(--ink); animation: ayriPop .5s ease-out; }
+@keyframes ayriPop { 0% { transform: rotate(-3deg) scale(0); } 70% { transform: rotate(-3deg) scale(1.25); } 100% { transform: rotate(-3deg) scale(1); } }
 .bx-card .btn-row { margin-top: 2px; }
 .bx-card .big { font-size: 19px; padding: 9px 20px; }
 

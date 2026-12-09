@@ -425,7 +425,7 @@ export function createBoxShow(root, { onPreview, onFinish, shake }) {
       <div class="bx-ribbon" style="background:${res.color}">${res.tierName}</div>
       <div class="bx-name ${res.tier}">${res.name.split('').map((ch, i) => `<span style="animation-delay:${0.25 + i * 0.035}s">${ch === ' ' ? '&nbsp;' : ch}</span>`).join('')}</div>
       ${res.duplicate
-        ? `<div class="bx-dupe">Hast du schon – <b class="bx-count">0</b> ${icon('coin')} zurück</div>`
+        ? `<div class="bx-dupe"><span class="bx-ayri">Du Ayri!!</span>Hast du schon – <b class="bx-count">0</b> ${icon('coin')} zurück</div>`
         : `<div class="bx-stamp">NEU!</div>`}
       <div class="btn-row">
         ${res.remaining > 0
