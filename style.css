@@ -1188,6 +1188,18 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 .jump-btn.on { background: #ffb02a; color: #2a1c00; box-shadow: 0 0 18px #ffc93c, 0 5px 0 var(--ink); }
 .jump-btn.cool { filter: grayscale(.6); opacity: .55; }
 @keyframes summonPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+/* Aussteigen/Einsteigen-Knopf (zu Fuss) – unten links, als Pille mit Beschriftung */
+.exit-btn {
+  position: absolute; left: max(16px, env(safe-area-inset-left)); bottom: max(150px, 22vh);
+  display: inline-flex; align-items: center; gap: 8px; padding: 0 16px 0 12px; height: 56px;
+  border: 4px solid var(--ink); border-radius: 30px; background: #2a2340; color: #e9c6ff;
+  box-shadow: 0 5px 0 var(--ink); cursor: pointer; pointer-events: auto;
+  font-weight: 900; font-size: 17px; letter-spacing: .3px;
+}
+.exit-btn .ic { width: 28px; height: 28px; }
+.exit-btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
+.exit-btn.cool { filter: grayscale(.6); opacity: .5; }
+.exit-btn[hidden] { display: none; }
 
 /* ---------- Spielplatz: Bau-Leiste ---------- */
 #sandboxUi {

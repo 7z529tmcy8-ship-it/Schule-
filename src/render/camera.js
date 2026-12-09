@@ -34,7 +34,7 @@ export function createFollowCamera(camera) {
         target.z = damp(target.z, tz, C.follow, dt);
         target.y = damp(target.y, v.camY || 0, 2.5, dt);
         const speedFrac = Math.min(1, Math.hypot(v.vx, v.vz) / v.type.vMax);
-        dist = damp(dist, C.distance * (1 + C.zoomBySpeed * speedFrac), 2, dt);
+        dist = damp(dist, C.distance * (v.camDistMul || 1) * (1 + C.zoomBySpeed * speedFrac), 2, dt);
         shake = Math.max(0, shake - dt * 4);
       } else {
         target.set(tx, 0, tz);

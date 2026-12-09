@@ -8,6 +8,8 @@ import { buildVehicleMesh, syncVehicleMesh, wreckVehicleMesh } from './render/vo
 import { createSkidmarks } from './render/skidmarks.js';
 import { VEHICLES } from './entities/vehicleTypes.js';
 import { createVehicle, stepVehicle } from './entities/vehicle.js';
+import { buildWalkerMesh, syncWalkerMesh, stepWalker, WALKER_TYPE } from './entities/walker.js';
+import { createParked } from './world/parked.js';
 import { collideWithWorld, impactDamage } from './entities/collision.js';
 import { createWorld } from './world/world.js';
 import { createWorldRenderer } from './world/worldRender.js';
@@ -60,6 +62,7 @@ const ui = {
   courier: $('courier'), cArrow: $('cArrow'), cTask: $('cTask'), cTime: $('cTime'), cDist: $('cDist'), cCargo: $('cCargo'),
   btnFly: $('btnFly'), flyFill: $('flyFill'),
   btnSummon: $('btnSummon'), summonFill: $('summonFill'), stunt: $('stunt'), botHud: $('botHud'), btnJump: $('btnJump'),
+  btnExit: $('btnExit'), exitLabel: $('exitLabel'),
 };
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
@@ -108,6 +111,7 @@ const sandbox = createSandbox(view.scene);
 const grolltitan = createGrolltitan(view.scene);
 const bots = createBots(view.scene);
 const iceFx = createIceFx(view.scene);
+const parked = createParked(view.scene);
 const save = loadSave();
 ensureGarage(save);
 if (!mapOpen(save.map, isDev(save))) save.map = 'world';          // Karte der letzten Woche ist zu → zurück zur Weltreise
@@ -128,10 +132,20 @@ const BOT_MODES = ['team', 'standing'];
 let botMode = null;          // aktiver Bot-Modus ('team' | 'standing') oder null
 let botStartN = 0;           // Teilnehmer insgesamt zu Rundenbeginn (Spieler + Bots)
 let botOutOrder = [];        // ausgeschiedene Teilnehmer in Reihenfolge (für Platzierung)
+// Zu Fuss (Smashy-Road-Stil): aussteigen, laufen, in geparkte Autos einsteigen – nur auf Stadtkarten
+let onFoot = false, walkerMesh = null, parkedT = 0, drivingType = null;
+const FOOT_MAPS = new Set(['hannover', 'rione', 'night']);
+const footAllowed = () => FOOT_MAPS.has(world?.map?.kind);
+const STREET_IDS = GARAGE_ORDER.filter(id => {
+  const t = VEHICLES[id];
+  return t && !t.canFly && !t.canJump && !t.canSummon && !t.isBoss && !t.isAlien && !t.isYeti && !t.hover && !t.glide && !t.big && !t.cannon;
+});
+const pickStreetType = () => VEHICLES[STREET_IDS[(Math.random() * STREET_IDS.length) | 0] ?? GARAGE_ORDER[0]];
 
 const newSeed = () => (params.get('seed') ? Number(params.get('seed')) : (Math.random() * 2 ** 31) | 0);
 
 function newRun(seed = newSeed()) {
+  type = tunedType(save.selected, save);   // immer mit dem gewählten Auto starten (auch nach geliehenem Auto zu Fuss)
   worldView?.clear();
   police.clear();
   heli?.clear();
@@ -158,6 +172,7 @@ function newRun(seed = newSeed()) {
   score = 0; runCoins = 0; combo = 0; lastKill = -99; bestCombo = 0;
   coins.reset(); coins.setRush(false); boost.rush = false; props.reset(); tumbleweeds.clear(); updateScoreHud(true);
   clearChaseCrates(); runCrates = 0; crateSpawnT = 4; updateCrateHud();
+  parked.clear(); setOnFoot(false); parkedT = 0;   // zu Fuss zuruecksetzen
   cam.snap(player);
   worldView.update(player.x, player.z, 99);   // Startbereich komplett bauen
   warmup = 3;
@@ -538,6 +553,55 @@ function emitBossTrails(dt) {
   }
 }
 
+// ---------- Zu Fuss: aussteigen, laufen, einsteigen (nur Stadtkarten) ----------
+function ensureWalker() {
+  if (walkerMesh) return;
+  walkerMesh = buildWalkerMesh();
+  walkerMesh.group.visible = false;
+  view.scene.add(walkerMesh.group);
+}
+function setOnFoot(v) {
+  onFoot = v;
+  if (v) { ensureWalker(); walkerMesh.group.visible = true; playerMesh.group.visible = false; }
+  else if (walkerMesh) walkerMesh.group.visible = false;
+}
+function canExitNow() {
+  return footAllowed() && state === 'play' && !loop.paused && !onFoot && !player.airborne && Math.abs(player.speed) < 10;
+}
+function exitCar() {
+  if (!canExitNow()) return;
+  drivingType = player.type;
+  parked.spawnAt(drivingType, player.x, player.z, player.yaw, player.hp, true);   // Auto bleibt mit aktuellem Schaden stehen
+  const rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw);                     // rechts vom Auto aussteigen
+  player.type = WALKER_TYPE;
+  player.x += rx * 2.4; player.z += rz * 2.4;
+  player.vx = player.vz = 0; player.wkSpeed = 0; player.walkPhase = 0; player.speed = 0;
+  player.flatT = 0; player.boostT = 0; player.iceT = 0; player.iceWarned = false;
+  setOnFoot(true);
+  sfx.click?.();
+}
+function enterCar(entry) {
+  if (!onFoot || !entry) return;
+  type = entry.type; drivingType = entry.type;
+  player.type = entry.type;
+  player.x = entry.x; player.z = entry.z; player.yaw = entry.yaw;
+  player.vx = player.vz = 0; player.wkSpeed = 0; player.speed = 0;
+  setPlayerMesh();
+  player.hp = entry.own ? Math.min(entry.hp, runMaxHp()) : runMaxHp();   // fremdes Auto frisch, eigenes mit seinem Schaden
+  coins.setMagnet(Math.max(boost.magnet ? 4 : 0, type.magnet ?? 0, CFG.coins.magnet));
+  parked.remove(entry);
+  setOnFoot(false);
+  playerMesh.group.visible = true;
+  updateHp();
+  cam.snap(player);
+  sfx.click?.();
+}
+function updateParked(dt) {
+  if (!footAllowed()) { if (parked.list.length) parked.clear(); return; }
+  parkedT -= dt;
+  if (parkedT <= 0) { parkedT = 0.5; parked.refill(player.x, player.z, world, pickStreetType); parked.cull(player.x, player.z); }
+}
+
 // Druckwelle: schubst und beschädigt Fahrzeuge (und den Hubschrauber) im Umkreis
 function blastAt(x, z, E, source) {
   for (const u of allVehicles()) {
@@ -558,6 +622,7 @@ function blastAt(x, z, E, source) {
 function allVehicles() { return [player, ...police.list.map(c => c.v), ...bots.list.map(b => b.v)]; }
 
 function hit(damage, impact) {
+  if (onFoot) return;                                  // zu Fuss: die Polizei kann einen nicht rammen
   if (player.spawnProtect > 0) return;                 // kurz nach dem Respawn (Spielplatz) unverwundbar
   cam.addShake(Math.min(1.2, impact * 0.06));
   if (courier.active) courierEvent(courier.bump(impact, world, player));
@@ -572,6 +637,7 @@ function hit(damage, impact) {
 function wreck(title = 'Totalschaden!', ico = 'crash') {
   if (save.map === 'sandbox' && !leavingSandbox) { respawnSandbox(); return; }   // Spielplatz: kein Game-Over, neu in der Mitte
   state = 'wrecked';
+  setOnFoot(false); parked.clear();
   grolltitan.clear();
   $('wreckTitle').innerHTML = `${title} ${icon(ico)}`;
   loop.setTimeScale(0.25);                      // kurze Zeitlupe
@@ -676,11 +742,12 @@ function update(dt) {
   } else {
     player.steerInput = 0; player.brake = true;   // Wrack rollt aus
   }
-  if (state === 'play') updateFlight(dt);
-  if (state === 'play') updateSummon(dt);
-  if (state === 'play') updateJump(dt);
+  if (state === 'play' && !onFoot) updateFlight(dt);
+  if (state === 'play' && !onFoot) updateSummon(dt);
+  if (state === 'play' && !onFoot) updateJump(dt);
   const px = player.x, pz = player.z;
-  stepVehicle(player, dt, player.airborne ? FLY_GROUND : world.groundAt(player.x, player.z));
+  if (onFoot) stepWalker(player, dt, player.steerInput, player.brake);
+  else stepVehicle(player, dt, player.airborne ? FLY_GROUND : world.groundAt(player.x, player.z));
   if (player.dead) { player.vx *= 0.96; player.vz *= 0.96; }
   if (save.map === 'sandbox') clampToArena(player);           // Spielplatz: nie über die Außenmauer – auch im Flug
 
@@ -704,7 +771,7 @@ function update(dt) {
   if (botMode) bots.update(dt, police.list.map(c => c.v), world, state === 'play', botEliminated);
   heli.update(dt, player, state === 'play', wanted.cfg);
   shells.update(dt);
-  if (state === 'play') { updateChaseCrates(dt); emitBossTrails(dt); }
+  if (state === 'play') { updateChaseCrates(dt); emitBossTrails(dt); updateParked(dt); }
 
   // Fahrzeug gegen Fahrzeug (jedes Paar einmal)
   const all = allVehicles();
@@ -713,6 +780,7 @@ function update(dt) {
       const a = all[i], b = all[j];
       if (a.sinkT != null || b.sinkT != null) continue;        // versinkt im Eisloch
       if (player.airborne && (a === player || b === player)) continue;   // fliegt über die Polizei hinweg
+      if (onFoot && (a === player || b === player)) continue;            // zu Fuss: die Polizei rammt einen nicht
       const imp = collideVehicles(a, b);
       if (imp <= 0) continue;
       if (imp > 7) particles.sparks((a.x + b.x) / 2, (a.z + b.z) / 2, 6);
@@ -734,13 +802,13 @@ function update(dt) {
   });
 
   // Tankstelle: unter dem Dach 3 Sekunden stehen bleiben → Auto wieder voll repariert
-  if (state === 'play') updateStation(dt);
+  if (state === 'play' && !onFoot) updateStation(dt);
 
   // Turbo-Streifen, Hängebrücken und dünnes Eis (Spieler und Polizei)
   for (const v of all) {
     if (v.sinkT != null) { v.sinkT += dt; v.vx *= 0.9; v.vz *= 0.9; continue; }
     if (v.dead) continue;
-    if (v === player && v.airborne) continue;                     // in der Luft: kein Eis/Turbo/Brücke
+    if (v === player && (v.airborne || onFoot)) continue;         // in der Luft / zu Fuss: kein Eis/Turbo/Brücke
     // Eis: wer zu lange auf dem Eis bleibt (langsam noch schneller), bricht ein
     const onIce = world.tileAt(v.x, v.z) === world.T.ICE;
     v.iceT = onIce ? (v.iceT ?? 0) + dt * (Math.abs(v.speed) < 6 ? 1.7 : 1) : Math.max(0, (v.iceT ?? 0) - dt * 2);
@@ -842,7 +910,7 @@ function burnEffects(dt) {
 
 // Flüssige Bildrate: Wenn das Gerät länger als 2 s unter ~50 Bildern pro Sekunde bleibt,
 // wird die Auflösung schrittweise gesenkt (bis auf 1×). Mit ?hd abschaltbar.
-const camProbe = { x: 0, z: 0, vx: 0, vz: 0, type: null, camY: 0 };
+const camProbe = { x: 0, z: 0, vx: 0, vz: 0, type: null, camY: 0, camDistMul: 1 };
 let ftAvg = 1 / 60, slowTime = 0, warmup = 3;
 function adaptResolution(dt) {
   if (params.has('hd') || state !== 'play' || loop.paused || dt <= 0) return;
@@ -858,16 +926,23 @@ function adaptResolution(dt) {
 let clock = 0;
 function render(alpha, dt) {
   if (!loop.paused) clock += dt;
-  syncVehicleMesh(playerMesh, player, alpha);
+  if (onFoot && walkerMesh) {
+    syncWalkerMesh(walkerMesh, player, alpha);
+    walkerMesh.group.visible = true;
+    playerMesh.group.visible = false;
+  } else {
+    syncVehicleMesh(playerMesh, player, alpha);
+    playerMesh.group.visible = state !== 'build';
+    if (walkerMesh) walkerMesh.group.visible = false;
+  }
   police.render(alpha);
   bots.render(alpha);
   if (!loop.paused) heli.render(dt);
   if (!loop.paused) { particles.update(dt); burnEffects(dt); }
-  playerMesh.group.visible = state !== 'build';
-  const pos = playerMesh.group.position;
+  const pos = (onFoot && walkerMesh ? walkerMesh : playerMesh).group.position;
   if (state === 'menu') cam.orbit(player, clock);
   else if (state === 'build') buildCamera();
-  else { camProbe.x = pos.x; camProbe.z = pos.z; camProbe.vx = player.vx; camProbe.vz = player.vz; camProbe.type = player.type; camProbe.camY = player.camY || 0; cam.update(camProbe, dt); }
+  else { camProbe.x = pos.x; camProbe.z = pos.z; camProbe.vx = player.vx; camProbe.vz = player.vz; camProbe.type = player.type; camProbe.camY = player.camY || 0; camProbe.camDistMul = onFoot ? 0.5 : 1; cam.update(camProbe, dt); }
   view.followSun(pos.x, pos.z);
   worldView.update(pos.x, pos.z, 1);
   // Themenwelt: Himmel, Licht und Wetter weich überblenden
@@ -884,6 +959,19 @@ function render(alpha, dt) {
   ui.btnJump.classList.toggle('cool', !canJumpNow());
   ui.btnJump.classList.toggle('on', player.airborne);
   elBtnBuild.hidden = !(save.map === 'sandbox' && state === 'play' && !loop.paused);
+  // Aussteigen/Einsteigen (zu Fuss) – nur auf Stadtkarten
+  const footUi = footAllowed() && state === 'play' && !loop.paused;
+  ui.btnExit.hidden = !footUi;
+  if (footUi) {
+    if (onFoot) {
+      const near = !!parked.nearest(player.x, player.z, 5.5);
+      ui.btnExit.classList.toggle('cool', !near);
+      ui.exitLabel.textContent = near ? 'Einsteigen' : 'Lauf zum Auto';
+    } else {
+      ui.btnExit.classList.toggle('cool', !canExitNow());
+      ui.exitLabel.textContent = 'Aussteigen';
+    }
+  }
   if (cityMap && state === 'play' && !loop.paused) minimap.update(dt, world, player, police.list.map(c => c.v), LANDMARKS, STREET_NAMES, ui.street.classList.contains('on') ? ui.street.textContent : null);
   // Navi-Anzeige: auf welcher Straße fährt man gerade?
   streetTimer -= dt;
@@ -1999,6 +2087,11 @@ $('btnPause').addEventListener('click', () => setPaused(true));
 $('btnFly').addEventListener('click', e => { e.preventDefault(); toggleFly(); });
 $('btnSummon').addEventListener('click', e => { e.preventDefault(); summonMonster(); });
 $('btnJump').addEventListener('click', e => { e.preventDefault(); requestJump(); });
+$('btnExit').addEventListener('click', e => {
+  e.preventDefault();
+  if (onFoot) enterCar(parked.nearest(player.x, player.z, 5.5));
+  else exitCar();
+});
 $('btnResume').addEventListener('click', () => setPaused(false));
 
 // Spielplatz: Bau-Leiste, Zeigegesten (Bauen/Wählen/Verschieben der Karte)
@@ -2082,4 +2175,9 @@ window.__bj = {
   get crateList() { return chaseCrates.map(c => ({ x: c.x, z: c.z })); },
   get runCrates() { return runCrates; },
   forceCrate() { spawnChaseCrate(); },                               // Test: Kiste sofort setzen
+  get onFoot() { return onFoot; },                                   // zu Fuss?
+  get parkedCars() { return parked.list.map(e => ({ x: e.x, z: e.z, name: e.type.name, own: e.own })); },
+  exitCar: () => exitCar(),                                          // Test: aussteigen
+  enterNearest() { enterCar(parked.nearest(player.x, player.z, 6)); },
+  spawnParked() { parked.spawnAt(pickStreetType(), player.x + 4, player.z, 0, undefined, false); },
 };
