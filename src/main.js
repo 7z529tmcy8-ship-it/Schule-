@@ -927,7 +927,7 @@ function burnEffects(dt) {
   fxTimer = 0;
   for (const v of allVehicles()) {
     if (v.dead) { particles.smoke(v.x, v.z, true); if (Math.random() < 0.6) particles.flame(v.x, v.z); }
-    else if (v.hp < v.type.hp * 0.4 && Math.random() < 0.5) particles.smoke(v.x, v.z, v.hp < v.type.hp * 0.2);
+    else if (v.hp < v.type.hp * 0.55 && Math.random() < 0.6) particles.smoke(v.x, v.z, v.hp < v.type.hp * 0.25);   // Schaden nur am Auto sichtbar: raucht frueher
   }
 }
 

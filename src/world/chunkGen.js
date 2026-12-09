@@ -321,6 +321,9 @@ export function generateChunk(seed, cx, cz, map = null) {
       else if (d < 2.05 && land[k] > 0) tiles[k] = T.WALK;
     }
   } else {
+    // Weltreise (kind 'mix'): deutlich breitere Straßen als sonst
+    const roadHalf = map?.kind === 'mix' ? 2.1 : 1.05;   // ≈17 m breit statt ≈8 m (gut doppelt so breit)
+    const walkHalf = map?.kind === 'mix' ? 2.8 : 2.05;
     for (let f = cx - 1; f <= cx + 1; f++) vLines.push([f, Array.from({ length: CHUNK }, (_, j) => vCenter(seed, f, oz + j + 0.5))]);
     for (let f = cz - 1; f <= cz + 1; f++) hLines.push([f, Array.from({ length: CHUNK }, (_, i) => hCenter(seed, f, ox + i + 0.5))]);
     for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
@@ -334,8 +337,8 @@ export function generateChunk(seed, cx, cz, map = null) {
         const hd = highwayDist(seed, ox + i + 0.5, oz + j + 0.5);
         if (hd < d) { d = hd; if (hd < 0.3 && (ox + i + oz + j) % 3 === 0) decor.push({ kind: 'dash', x: (ox + i + 0.5) * TILE, z: (oz + j + 0.5) * TILE, c: 0 }); }
       }
-      if (d < 1.05) tiles[k] = T.ROAD;
-      else if (d < 2.05) tiles[k] = T.WALK;
+      if (d < roadHalf) tiles[k] = T.ROAD;
+      else if (d < walkHalf) tiles[k] = T.WALK;
       if (canyon && tileMix[k] <= 0.25) {                       // Interstate mit Kleeblatt-Anschlüssen
         const it = interstateTile(seed, ox + i + 0.5, oz + j + 0.5);
         if (it & 1) tiles[k] = T.ROAD; else if (it & 2 && tiles[k] !== T.ROAD) tiles[k] = T.WALK;

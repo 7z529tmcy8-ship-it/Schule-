@@ -1188,6 +1188,8 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 .jump-btn.on { background: #ffb02a; color: #2a1c00; box-shadow: 0 0 18px #ffc93c, 0 5px 0 var(--ink); }
 .jump-btn.cool { filter: grayscale(.6); opacity: .55; }
 @keyframes summonPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+/* Lebensanzeige ausblenden – das Leben sieht man nur noch am Auto (Rauch/Schaden) */
+.hpbar { display: none !important; }
 
 /* Parodie-Startbildschirm (erscheint zuerst, 5x tippen zum Fortfahren) */
 #introGate {
