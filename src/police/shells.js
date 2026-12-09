@@ -14,7 +14,7 @@ export function createShells(scene, particles, onImpact) {
   const list = [];
 
   return {
-    fire(fromX, fromZ, toX, toZ) {
+    fire(fromX, fromZ, toX, toZ, owner = null) {
       const warnMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.8, depthWrite: false });
       const fillMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.12, depthWrite: false });
       const ring = new THREE.Mesh(ringGeo, warnMat), fill = new THREE.Mesh(fillGeo, fillMat);
@@ -23,7 +23,7 @@ export function createShells(scene, particles, onImpact) {
       const shell = new THREE.Mesh(shellGeo, shellMat);
       shell.castShadow = true;
       scene.add(ring, fill, shell);
-      list.push({ fromX, fromZ, toX, toZ, t: 0, dur: CFG.tank.flight, ring, fill, shell, warnMat, fillMat });
+      list.push({ fromX, fromZ, toX, toZ, owner, t: 0, dur: CFG.tank.flight, ring, fill, shell, warnMat, fillMat });
       particles.smoke(fromX, fromZ, false);
       particles.sparks(fromX, fromZ, 4);
     },
@@ -46,7 +46,7 @@ export function createShells(scene, particles, onImpact) {
           s.ring.removeFromParent(); s.fill.removeFromParent(); s.shell.removeFromParent();
           s.warnMat.dispose(); s.fillMat.dispose();
           list.splice(list.indexOf(s), 1);
-          onImpact(s.toX, s.toZ);
+          onImpact(s.toX, s.toZ, s.owner);
         }
       }
     },

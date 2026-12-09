@@ -94,10 +94,10 @@ const heli = createHeli(view.scene, particles, {
     if (state === 'play') bigKill();
   },
 });
-const shells = createShells(view.scene, particles, (x, z) => {
+const shells = createShells(view.scene, particles, (x, z, owner = null) => {
   particles.explosion(x, z, [0x5a5a5a, 0x3a3a3a, 0x8a7a5c]);
   shakeFrom(x, z, 1.3);
-  blastAt(x, z, CFG.tank.blast, null);
+  blastAt(x, z, CFG.tank.blast, owner);   // eigene Granate verschont den Spieler
 });
 
 const wanted = createWanted(level => showLevelUp(level));
@@ -173,6 +173,7 @@ function newRun(seed = newSeed()) {
   coins.reset(); coins.setRush(false); boost.rush = false; props.reset(); tumbleweeds.clear(); updateScoreHud(true);
   clearChaseCrates(); runCrates = 0; crateSpawnT = 4; updateCrateHud();
   parked.clear(); setOnFoot(false); parkedT = 0;   // zu Fuss zuruecksetzen
+  playerCannonT = 0;
   cam.snap(player);
   worldView.update(player.x, player.z, 99);   // Startbereich komplett bauen
   warmup = 3;
@@ -553,6 +554,26 @@ function emitBossTrails(dt) {
   }
 }
 
+// Mini-Panzer des Spielers: ab Fahndungsstufe 5 schießt er von selbst Granaten auf die nächste Polizei
+let playerCannonT = 0;
+function updatePlayerCannon(dt) {
+  if (onFoot || player.dead || !player.type.playerCannon) return;
+  if (wanted.level < 4) return;                         // Anzeige-Stufe 5 (level ist 0-basiert)
+  playerCannonT -= dt;
+  if (playerCannonT > 0) return;
+  let best = null, bd = CFG.tank.range;
+  for (const c of police.list) {
+    if (c.v.dead) continue;
+    const d = Math.hypot(c.v.x - player.x, c.v.z - player.z);
+    if (d > 7 && d < bd) { bd = d; best = c.v; }
+  }
+  if (!best) return;
+  playerCannonT = CFG.tank.fireEvery;
+  const t = CFG.tank.flight;
+  shells.fire(player.x, player.z, best.x + best.vx * t, best.z + best.vz * t, player);   // Granate, die den Spieler verschont
+  sfx.burst?.(); cam.addShake(0.3);
+}
+
 // ---------- Zu Fuss: aussteigen, laufen, einsteigen (nur Stadtkarten) ----------
 function ensureWalker() {
   if (walkerMesh) return;
@@ -771,7 +792,7 @@ function update(dt) {
   if (botMode) bots.update(dt, police.list.map(c => c.v), world, state === 'play', botEliminated);
   heli.update(dt, player, state === 'play', wanted.cfg);
   shells.update(dt);
-  if (state === 'play') { updateChaseCrates(dt); emitBossTrails(dt); updateParked(dt); }
+  if (state === 'play') { updateChaseCrates(dt); emitBossTrails(dt); updateParked(dt); updatePlayerCannon(dt); }
 
   // Fahrzeug gegen Fahrzeug (jedes Paar einmal)
   const all = allVehicles();

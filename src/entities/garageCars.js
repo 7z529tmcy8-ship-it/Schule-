@@ -2437,8 +2437,8 @@ export const GARAGE_CARS = {
   },
 
   minipanzer: {
-    name: 'Mini-Panzer', tier: 'legendary', desc: 'Fast unzerstörbar und rammt alles platt – dafür sehr langsam.',
-    vMax: 17, accel: 12, turnRate: 2.6, grip: 9, drag: 0.08, mass: 4, hp: 300, ramPower: 3, offroad: true,
+    name: 'Mini-Panzer', tier: 'legendary', desc: 'Fast unzerstörbar und rammt alles platt. Ab Fahndungsstufe 5 schießt er Granaten auf die Polizei.',
+    vMax: 17, accel: 12, turnRate: 2.6, grip: 9, drag: 0.08, mass: 4, hp: 300, ramPower: 3, offroad: true, playerCannon: true,
     ...two(1.25, 0.9),
     palette: { ...BASE_PAL, body: 0x6b7b3a, track: 0x2a2a26, barrel: 0x4c5a2a, hatch: 0x55632c },
     model: [
