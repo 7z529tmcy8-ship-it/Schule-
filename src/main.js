@@ -613,6 +613,7 @@ function update(dt) {
   const px = player.x, pz = player.z;
   stepVehicle(player, dt, player.airborne ? FLY_GROUND : world.groundAt(player.x, player.z));
   if (player.dead) { player.vx *= 0.96; player.vz *= 0.96; }
+  if (save.map === 'sandbox') clampToArena(player);           // Spielplatz: nie über die Außenmauer – auch im Flug
 
   const impact = player.airborne ? 0 : collideWithWorld(player, world);
   if (state === 'play') {
@@ -1629,7 +1630,7 @@ let sbPen = false;                                  // Stift-Modus: Straße zeic
 const elSbUi = $('sandboxUi'), elBtnBuild = $('btnBuild');
 // Bau-Kamera: Blickpunkt (verschiebbar) + Höhe (Zoom)
 const sbCam = { tx: 0, tz: 0, h: 150 };
-const SB_MINH = 70, SB_MAXH = 240;
+const SB_MINH = 48, SB_MAXH = 260;
 const sbClamp = v => Math.max(-sandbox.EDGE, Math.min(sandbox.EDGE, v));
 
 function buildCamera() {
@@ -1639,6 +1640,7 @@ function buildCamera() {
   view.camera.updateMatrixWorld();
 }
 function sbZoom(d) { sbCam.h = Math.max(SB_MINH, Math.min(SB_MAXH, sbCam.h + d)); buildCamera(); }
+function sbZoom2(h) { sbCam.h = Math.max(SB_MINH, Math.min(SB_MAXH, h)); buildCamera(); }   // absolute Höhe (Pinch)
 
 function sbSelect(p) { sbSel = p; sandbox.highlight(p); sfx.click?.(); sbRefresh(); }
 function sbDeselect() { if (!sbSel) return; sbSel = null; sandbox.highlight(null); sbRefresh(); }
@@ -1652,7 +1654,7 @@ function sbRefresh() {
     ? `<b>Stift an</b> – mit dem Finger eine Straße ziehen · auf eine Straße tippen = löschen · <b>${sandbox.roadCount()}</b> Straßen`
     : sbSel
       ? 'Teil gewählt – <b>Drehen</b>/<b>Löschen</b> oder auf ein freies Feld tippen zum Verschieben'
-      : `Teil wählen und auf die Fläche tippen · <b>${sandbox.count()}</b> Teile · Ziehen = Karte bewegen`;
+      : `Teil wählen und auf die Fläche tippen · <b>${sandbox.count()}</b> Teile · Ziehen = Karte bewegen · zwei Finger = zoomen`;
 }
 
 function enterBuild() {
@@ -1665,6 +1667,7 @@ function enterBuild() {
   sbCam.tx = 0; sbCam.tz = 0; sbCam.h = 150;
   sbSel = null; sandbox.highlight(null);
   sbPen = false; sandbox.clearPreview();
+  sbPtrs.clear(); sbPinch = null; sbGesture = null;
   buildCamera();
   sbRefresh();
 }
@@ -1695,6 +1698,16 @@ function exitBuildToDrive() {
 function respawnSandbox() {
   placePlayerAtStart();
   state = 'play';
+}
+
+// Spielplatz: Fahrzeug hart in der Arena halten – auch in der Luft. Am Rand wird
+// das nach außen gerichtete Tempo gekappt, es prallt also an der Mauer ab.
+function clampToArena(v) {
+  const lim = sandbox.EDGE - 2.2;                 // Puffer für die Fahrzeugbreite
+  if (v.x < -lim) { v.x = -lim; if (v.vx < 0) v.vx = 0; }
+  else if (v.x > lim) { v.x = lim; if (v.vx > 0) v.vx = 0; }
+  if (v.z < -lim) { v.z = -lim; if (v.vz < 0) v.vz = 0; }
+  else if (v.z > lim) { v.z = lim; if (v.vz > 0) v.vz = 0; }
 }
 
 function driveBackToBuild() {
@@ -1729,16 +1742,34 @@ function onBuildTap(cx, cz) {
   if (sandbox.place(sandboxPiece, cx, cz, sandboxRot)) { sfx.click?.(); sbRefresh(); }   // sonst neu bauen
 }
 
-// Zeigegesten im Baumodus: kurzes Tippen = bauen/wählen, Ziehen = Karte verschieben.
-// Im Stift-Modus: Ziehen = Straße zeichnen, Tippen = Straße löschen.
+// Zeigegesten im Baumodus: ein Finger = Tippen (bauen/wählen) oder Ziehen (Karte verschieben /
+// im Stift-Modus Straße zeichnen); zwei Finger = Pinch-Zoom.
 let sbGesture = null;
+const sbPtrs = new Map();                            // aktive Finger: id -> {x,y}
+let sbPinch = null;                                  // {d0, h0} beim Zoomen mit zwei Fingern
+const sbPtrDist = () => { const v = [...sbPtrs.values()]; return v.length < 2 ? 0 : Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y); };
+
 function sbPointerDown(e) {
   if (state !== 'build') return;
+  sbPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (sbPtrs.size >= 2) {                            // zweiter Finger → Pinch starten, Einzelgeste verwerfen
+    if (sbPen) sandbox.clearPreview();
+    sbGesture = null;
+    sbPinch = { d0: sbPtrDist() || 1, h0: sbCam.h };
+    return;
+  }
   sbGesture = { id: e.pointerId, x0: e.clientX, y0: e.clientY, g0: groundPoint(e), moved: false, stroke: [] };
   if (sbPen && sbGesture.g0) sbGesture.stroke.push({ x: sbGesture.g0.x, z: sbGesture.g0.z });
 }
 function sbPointerMove(e) {
-  if (state !== 'build' || !sbGesture || e.pointerId !== sbGesture.id) return;
+  if (state !== 'build') return;
+  if (sbPtrs.has(e.pointerId)) sbPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (sbPinch && sbPtrs.size >= 2) {                 // Pinch: Finger auseinander = näher ran
+    const d = sbPtrDist();
+    if (d > 0) sbZoom2(sbPinch.h0 * sbPinch.d0 / d);
+    return;
+  }
+  if (!sbGesture || e.pointerId !== sbGesture.id) return;
   if (!sbGesture.moved && Math.hypot(e.clientX - sbGesture.x0, e.clientY - sbGesture.y0) > 9) sbGesture.moved = true;
   if (!sbGesture.moved) return;
   const g = groundPoint(e);
@@ -1751,6 +1782,11 @@ function sbPointerMove(e) {
   }
 }
 function sbPointerUp(e) {
+  sbPtrs.delete(e.pointerId);
+  if (sbPinch) {                                     // Pinch läuft noch, bis alle Finger weg sind
+    if (sbPtrs.size < 2) { sbPinch = null; if (sbPtrs.size === 0) sbGesture = null; }
+    return;
+  }
   if (!sbGesture || e.pointerId !== sbGesture.id) return;
   if (state === 'build') {
     if (sbPen) {
@@ -1891,7 +1927,7 @@ const sbCanvas = view.renderer.domElement;
 sbCanvas.addEventListener('pointerdown', sbPointerDown);
 sbCanvas.addEventListener('pointermove', sbPointerMove);
 sbCanvas.addEventListener('pointerup', sbPointerUp);
-sbCanvas.addEventListener('pointercancel', () => { sbGesture = null; });
+sbCanvas.addEventListener('pointercancel', e => { sbPtrs.delete(e.pointerId); if (sbPtrs.size < 2) sbPinch = null; sbGesture = null; sandbox.clearPreview(); });
 for (const b of document.querySelectorAll('#sbPieces [data-piece]')) {
   b.addEventListener('click', () => { sandboxPiece = b.dataset.piece; sbPen = false; sandbox.clearPreview(); sbDeselect(); sfx.click(); sbRefresh(); });
 }

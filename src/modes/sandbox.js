@@ -8,7 +8,7 @@ import * as THREE from 'three';
 const CELL = 8;                 // Rastergröße in Metern
 const AR = 9;                   // Arena: Zellen von -AR..AR (hier 19×19 Zellen ≈ 152 m)
 const EDGE = (AR + 0.5) * CELL; // innerer Rand der Begrenzungsmauer
-const WALL_T = 3, WALL_H = 4;   // Begrenzungsmauer
+const WALL_T = 3, WALL_H = 7;   // Begrenzungsmauer (hoch genug, dass man sieht, woran man abprallt)
 
 // kind: 'ramp' (Schanze), 'launch' (Katapult), 'boost' (Pad), 'gate' (Boost-Tor),
 // 'bumper' (Prellbock), 'water' (Lagune/Fluss), 'solid' (Block/Wand).
