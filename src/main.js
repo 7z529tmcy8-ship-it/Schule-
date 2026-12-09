@@ -134,7 +134,7 @@ let botStartN = 0;           // Teilnehmer insgesamt zu Rundenbeginn (Spieler + 
 let botOutOrder = [];        // ausgeschiedene Teilnehmer in Reihenfolge (für Platzierung)
 // Zu Fuss (Smashy-Road-Stil): aussteigen, laufen, in geparkte Autos einsteigen – nur auf Stadtkarten
 let onFoot = false, walkerMesh = null, parkedT = 0, drivingType = null;
-const FOOT_MAPS = new Set(['hannover', 'rione', 'night']);
+const FOOT_MAPS = new Set(['hannover', 'rione', 'night', 'mix']);   // 'mix' = Weltreise (All World)
 const footAllowed = () => FOOT_MAPS.has(world?.map?.kind);
 const STREET_IDS = GARAGE_ORDER.filter(id => {
   const t = VEHICLES[id];
