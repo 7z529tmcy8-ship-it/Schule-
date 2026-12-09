@@ -12,8 +12,8 @@ export const WALKER_TYPE = {
   model: [],                               // kein Fahrzeugmodell (manche Anzeigen lesen type.model)
 };
 
-const WALK_SPEED = 6.4;     // m/s zu Fuss
-const TURN_RATE = 2.9;      // Lenkgeschwindigkeit zu Fuss
+const WALK_SPEED = 9.6;     // m/s zu Fuss (flott)
+const TURN_RATE = 3.1;      // Lenkgeschwindigkeit zu Fuss
 
 const matFor = (() => {
   const cache = new Map();

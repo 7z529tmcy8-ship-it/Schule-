@@ -935,6 +935,7 @@ function render(alpha, dt) {
     playerMesh.group.visible = state !== 'build';
     if (walkerMesh) walkerMesh.group.visible = false;
   }
+  if (onFoot) parked.showGuides(player.x, player.z); else parked.hideGuides();
   police.render(alpha);
   bots.render(alpha);
   if (!loop.paused) heli.render(dt);
@@ -942,7 +943,7 @@ function render(alpha, dt) {
   const pos = (onFoot && walkerMesh ? walkerMesh : playerMesh).group.position;
   if (state === 'menu') cam.orbit(player, clock);
   else if (state === 'build') buildCamera();
-  else { camProbe.x = pos.x; camProbe.z = pos.z; camProbe.vx = player.vx; camProbe.vz = player.vz; camProbe.type = player.type; camProbe.camY = player.camY || 0; camProbe.camDistMul = onFoot ? 0.5 : 1; cam.update(camProbe, dt); }
+  else { camProbe.x = pos.x; camProbe.z = pos.z; camProbe.vx = player.vx; camProbe.vz = player.vz; camProbe.type = player.type; camProbe.camY = player.camY || 0; camProbe.camDistMul = onFoot ? 0.74 : 1; cam.update(camProbe, dt); }
   view.followSun(pos.x, pos.z);
   worldView.update(pos.x, pos.z, 1);
   // Themenwelt: Himmel, Licht und Wetter weich überblenden

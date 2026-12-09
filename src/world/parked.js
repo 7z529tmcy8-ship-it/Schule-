@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { buildVehicleMesh, disposeVehicleMesh } from '../render/voxelModels.js';
 
 // Geparkte Autos auf der Karte (Smashy-Road-Stil): stehen am Strassenrand/auf Plaetzen,
@@ -46,6 +47,31 @@ export function createParked(scene) {
     }
   }
 
+  // Gestrichelte Wegweiser-Linien zu den naechsten einsteigbaren Autos (nur zu Fuss)
+  const guides = [];                 // Pool von Linien
+  const GUIDE_N = 3;
+  function makeGuide() {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0], 3));
+    const mat = new THREE.LineDashedMaterial({ color: 0xffe14a, dashSize: 1.3, gapSize: 0.9, transparent: true, opacity: 0.85, depthTest: false });
+    const line = new THREE.Line(geo, mat);
+    line.renderOrder = 5; line.visible = false; line.frustumCulled = false;
+    scene.add(line); guides.push(line); return line;
+  }
+  function showGuides(x, z) {
+    const near = [...list].sort((a, b) => ((a.x - x) ** 2 + (a.z - z) ** 2) - ((b.x - x) ** 2 + (b.z - z) ** 2)).slice(0, GUIDE_N);
+    for (let i = 0; i < GUIDE_N; i++) {
+      const line = guides[i] || makeGuide();
+      const e = near[i];
+      if (!e) { line.visible = false; continue; }
+      const pos = line.geometry.attributes.position;
+      pos.setXYZ(0, x, 0.3, z); pos.setXYZ(1, e.x, 0.3, e.z); pos.needsUpdate = true;
+      line.computeLineDistances();
+      line.visible = true;
+    }
+  }
+  function hideGuides() { for (const g of guides) g.visible = false; }
+
   function nearest(x, z, maxD = 4.5) {
     let best = null, bd = maxD;
     for (const e of list) {
@@ -69,6 +95,6 @@ export function createParked(scene) {
 
   return {
     get list() { return list; },
-    spawnAt, refill, cull, nearest, remove, clear,
+    spawnAt, refill, cull, nearest, remove, clear, showGuides, hideGuides,
   };
 }
