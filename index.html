@@ -31,7 +31,7 @@
           </div>
           <button class="pill btn-pause" id="btnPause" aria-label="Pause"><i data-icon="pause"></i></button>
         </div>
-        <div class="hud-row"><div class="pill small" id="coins"></div><div class="pill small" id="busted"></div></div>
+        <div class="hud-row"><div class="pill small" id="coins"></div><div class="pill small" id="busted"></div><div class="pill small crate-hud" id="crateHud" hidden></div></div>
       </div>
     </div>
     <div class="pill fps" id="fps" hidden></div>
@@ -221,6 +221,7 @@
   <div class="screen" id="wrecked" hidden>
     <h2 id="wreckTitle"></h2>
     <div class="result" id="result"></div>
+    <button class="big crate-open" id="btnOpenCrates" hidden><i data-icon="gift"></i> <span id="crateOpenLabel">Kisten öffnen</span></button>
     <div class="btn-row">
       <button class="big" id="btnAgain"><i data-icon="again"></i> Nochmal</button>
       <button class="big ghost" id="btnMenu">Menü</button>

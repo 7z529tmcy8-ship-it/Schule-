@@ -215,4 +215,51 @@ VEHICLES.yeti = {
   wheels: { size: [2.5, 4.8, 4.8], positions: [[-4.3, 4.6], [4.3, 4.6], [-4.3, -5.0], [4.3, -5.0]] },
 };
 
+// Babyöl-Boss (Stufe 7): eine riesige Flasche auf Reifen, die den Spieler jagt und eine weiße Spur legt (ohne Schaden)
+VEHICLES.babyoel = {
+  name: 'Öl-Boss',
+  vMax: 22, accel: 16, turnRate: 2.2, grip: 6, drag: 0.08,
+  mass: 3.5, hp: 180, ramPower: 2.6, offroad: true, big: true, isBoss: true, oilTrail: true, meshScale: 1.1,
+  circles: [[0, 1.5], [0, -1.5]], circleRadius: 1.6,
+  palette: { body: 0xf6efe2, cap: 0x3aa0e6, label: 0xffffff, accent: 0xff8fc4, eye: 0x23262c, shine: 0xffffff, tire: 0x1b1b1f, rim: 0x8a9aa6 },
+  model: [
+    [0, 2.2, 0, 7, 3.6, 7, 'body'],                         // bauchiger Flaschenkörper
+    [0, 5.0, 0, 6.4, 2.6, 6.4, 'body'],
+    [0, 6.8, 0, 4.6, 1.4, 4.6, 'body'],                     // Schulter
+    [0, 8.0, 0, 2.6, 1.4, 2.6, 'body'],                     // Hals
+    [0, 9.1, 0, 3.2, 1.0, 3.2, 'cap'], [0, 9.9, 0, 3.0, 0.9, 3.0, 'cap'],   // blauer Deckel
+    [0, 3.8, 3.55, 5.2, 3.8, 0.25, 'label'],                // Etikett vorne
+    [0, 5.4, 3.63, 5.2, 0.8, 0.12, 'accent'], [0, 2.5, 3.63, 5.2, 0.6, 0.12, 'accent'],
+    [0, 3.9, 3.7, 1.1, 1.5, 0.1, 'accent'],                 // Tropfen-Symbol
+    [-1.5, 6.5, 3.3, 0.8, 1.0, 0.3, 'eye'], [1.5, 6.5, 3.3, 0.8, 1.0, 0.3, 'eye'],   // Augen
+    [-1.3, 6.7, 3.45, 0.3, 0.3, 0.15, 'shine'], [1.7, 6.7, 3.45, 0.3, 0.3, 0.15, 'shine'],
+    [0, 5.95, 3.35, 1.8, 0.3, 0.2, 'eye'],                  // Mund
+  ],
+  wheels: { size: [1.5, 3.0, 3.0], positions: [[-3.6, 2.8], [3.6, 2.8], [-3.6, -2.8], [3.6, -2.8]] },
+};
+
+// Aliens (Stufe 8): zähes, schweres, nass glänzendes Monster-Fahrzeug mit großen Glotzaugen
+VEHICLES.alien = {
+  name: 'Alien',
+  vMax: 19, accel: 14, turnRate: 2.3, grip: 7.5, drag: 0.08,
+  mass: 5, hp: 300, ramPower: 3.4, offroad: true, big: true, isAlien: true, meshScale: 1.2,
+  circles: [[0, 1.3], [0, -1.3]], circleRadius: 1.5,
+  palette: { body: 0x4fae5c, skin: 0x6fd08a, wet: 0x9affc0, dark: 0x14201a, eye: 0xdcff6a, eye2: 0x141018, tentacle: 0x3a8a58, tire: 0x1a1a1e, rim: 0x5a6a60, rear: 0xff3b3b },
+  model: [
+    [0, 3.0, -0.3, 9, 3.4, 13, 'body'],
+    [0, 6.0, -1.0, 8, 3.4, 8.5, 'body'],                    // Kuppelkopf
+    [-2.4, 8.0, -2.0, 2.2, 1.0, 2.2, 'skin'], [2.4, 8.2, -2.6, 2.0, 1.0, 2.0, 'skin'], [0, 8.4, -3.8, 2.2, 1.0, 2.0, 'wet'],
+    [-4.4, 4.6, -0.5, 1.0, 3.0, 11, 'wet'], [4.4, 4.6, -0.5, 1.0, 3.0, 11, 'wet'],   // nasse Flanken
+    [-2.3, 6.6, 5.4, 2.2, 2.6, 0.5, 'eye', 0.35], [2.3, 6.6, 5.4, 2.2, 2.6, 0.5, 'eye', -0.35],   // große Glotzaugen
+    [-2.3, 6.4, 5.75, 0.9, 1.2, 0.2, 'eye2'], [2.3, 6.4, 5.75, 0.9, 1.2, 0.2, 'eye2'],
+    [0, 8.6, 3.6, 1.4, 1.6, 0.4, 'eye'], [0, 8.5, 3.85, 0.6, 0.7, 0.2, 'eye2'],       // drittes Auge
+    [0, 3.4, 6.1, 6.6, 1.8, 0.5, 'dark'],                   // Maul
+    [-1.8, 3.1, 6.35, 0.7, 1.4, 0.3, 'wet'], [0, 3.1, 6.4, 0.7, 1.6, 0.3, 'wet'], [1.8, 3.1, 6.35, 0.7, 1.4, 0.3, 'wet'],
+    [0, 1.9, 7.4, 9, 1.8, 0.9, 'tentacle'],                 // vordere Fangarme / Rammbügel
+    [-3.3, 1.2, 8.1, 0.8, 2.0, 0.8, 'tentacle'], [0, 1.2, 8.3, 0.8, 2.0, 0.8, 'tentacle'], [3.3, 1.2, 8.1, 0.8, 2.0, 0.8, 'tentacle'],
+    [-3.0, 3.4, -7.0, 1.2, 0.9, 0.2, 'rear'], [3.0, 3.4, -7.0, 1.2, 0.9, 0.2, 'rear'],
+  ],
+  wheels: { size: [2.4, 4.6, 4.6], positions: [[-4.3, 4.6], [4.3, 4.6], [-4.3, -5.0], [4.3, -5.0]] },
+};
+
 addGarageCars(VEHICLES);

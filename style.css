@@ -67,6 +67,12 @@ html, body {
 .hud-right { flex-direction: column; align-items: flex-end; }
 .pill.score { font-size: 26px; padding: 2px 14px; min-width: 90px; }
 .pill.small { font-size: 14px; padding: 2px 9px; }
+.crate-hud { background: rgba(182,131,63,.92); color: #fff2cf; }
+.crate-hud[hidden] { display: none; }
+/* „Kisten öffnen"-Knopf im Wrack-Screen */
+.big.crate-open { background: linear-gradient(180deg, #ffcf4d, #f2a81f); color: #3a2a06; margin: 0 auto 10px; animation: cratePulse 1.2s ease-in-out infinite; }
+.big.crate-open[hidden] { display: none; }
+@keyframes cratePulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.04); } }
 
 
 .records { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }

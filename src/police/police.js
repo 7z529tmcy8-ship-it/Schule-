@@ -11,7 +11,7 @@ export function createPolice(scene, hooks) {
   const cops = [];
   let spawnTimer = P.firstSpawn;
   let roadblockTimer = nextRoadblock();
-  let tankTimer = 2, yetiTimer = 8;
+  let tankTimer = 2, yetiTimer = 8, bossTimer = 6, alienTimer = 5;
 
   function nextRoadblock() { return W.roadblockEvery[0] + Math.random() * (W.roadblockEvery[1] - W.roadblockEvery[0]); }
 
@@ -124,6 +124,16 @@ export function createPolice(scene, hooks) {
           yetiTimer -= dt;
           if (yetiTimer <= 0) { yetiTimer = 12; trySpawn(player, world, { yeti: 1 }); }
         }
+        const bosses = cops.filter(c => !c.v.dead && c.v.type.isBoss).length;
+        if ((level.boss ?? 0) > bosses) {
+          bossTimer -= dt;
+          if (bossTimer <= 0) { bossTimer = 16; trySpawn(player, world, { babyoel: 1 }); }
+        }
+        const aliens = cops.filter(c => !c.v.dead && c.v.type.isAlien).length;
+        if ((level.aliens ?? 0) > aliens) {
+          alienTimer -= dt;
+          if (alienTimer <= 0) { alienTimer = 10; trySpawn(player, world, { alien: 1 }); }
+        }
         if (level.roadblocks) {
           roadblockTimer -= dt;
           if (roadblockTimer <= 0) {
@@ -173,6 +183,8 @@ export function createPolice(scene, hooks) {
       if (level.roadblocks) roadblockTimer = Math.min(roadblockTimer, 4);
       if (level.tanks) tankTimer = Math.min(tankTimer, 3);
       if (level.yeti) yetiTimer = Math.min(yetiTimer, 4);
+      if (level.boss) bossTimer = Math.min(bossTimer, 3);
+      if (level.aliens) alienTimer = Math.min(alienTimer, 3);
     },
 
     // Ein Verfolger wurde zerstört (egal wodurch)
@@ -201,7 +213,7 @@ export function createPolice(scene, hooks) {
       for (const c of [...cops]) remove(c);
       spawnTimer = P.firstSpawn;
       roadblockTimer = nextRoadblock();
-      tankTimer = 2; yetiTimer = 8;
+      tankTimer = 2; yetiTimer = 8; bossTimer = 6; alienTimer = 5;
     },
   };
 }

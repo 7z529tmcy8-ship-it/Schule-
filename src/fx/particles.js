@@ -74,6 +74,10 @@ export function createParticles(scene, max) {
           pick([0xffffff, 0xcfeaff, 0x8cc6f0]));
       }
     },
+    // weiße Öl-Spur (rein optisch, kein Schaden): flache, langsam verblassende Kleckse am Boden
+    trail(x, z, hex = 0xf4f8ff) {
+      spawn(x + rnd(-0.6, 0.6), 0.15, z + rnd(-0.6, 0.6), rnd(-0.2, 0.2), 0, rnd(-0.2, 0.2), rnd(1.4, 2.2), rnd(0.8, 1.3), 0.5, 0, hex);
+    },
     sparks(x, z, n = 6) {
       for (let k = 0; k < n; k++) {
         const a = Math.random() * Math.PI * 2, s = rnd(3, 8);

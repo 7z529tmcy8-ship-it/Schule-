@@ -1,7 +1,7 @@
 import { CFG } from './config.js';
 import { createLoop } from './core/loop.js';
 import { initInput, readInput, setInputOverride, setControlMode } from './core/input.js';
-import { Vector3, Matrix4 } from 'three';
+import { Vector3, Matrix4, Group, BoxGeometry, MeshLambertMaterial, Mesh } from 'three';
 import { createScene } from './render/scene.js';
 import { createFollowCamera } from './render/camera.js';
 import { buildVehicleMesh, syncVehicleMesh, wreckVehicleMesh } from './render/voxelModels.js';
@@ -51,7 +51,7 @@ function setHint() {
 }
 const $ = id => document.getElementById(id);
 const ui = {
-  hud: $('hud'), fps: $('fps'), hint: $('hint'), score: $('score'), coins: $('coins'),
+  hud: $('hud'), fps: $('fps'), hint: $('hint'), score: $('score'), coins: $('coins'), crateHud: $('crateHud'),
   records: $('records'), result: $('result'), mainMenu: $('mainMenu'), garage: $('garage'), settings: $('settings'), shop: $('shop'), maps: $('maps'), account: $('account'),
   boosts: $('boosts'),
   busted: $('busted'), sirens: $('sirens'), heatfill: $('heatfill'), banner: $('banner'), hpbar: $('hpbar'), hpfill: $('hpfill'), hptext: $('hptext'), hitFlash: $('hitFlash'),
@@ -157,6 +157,7 @@ function newRun(seed = newSeed()) {
   runTime = 0; distance = 0; copsDestroyed = 0; lastRepair = -999; flying = false; flyT = 0; flyH = 0; flyEnergy = 1; updateBusted();
   score = 0; runCoins = 0; combo = 0; lastKill = -99; bestCombo = 0;
   coins.reset(); coins.setRush(false); boost.rush = false; props.reset(); tumbleweeds.clear(); updateScoreHud(true);
+  clearChaseCrates(); runCrates = 0; crateSpawnT = 4; updateCrateHud();
   cam.snap(player);
   worldView.update(player.x, player.z, 99);   // Startbereich komplett bauen
   warmup = 3;
@@ -454,12 +455,13 @@ function updateStation(dt) {
   const hurt = player.hp < runMaxHp() - 0.5;
   ui.repair.classList.add('on');
   if (!hurt) { ui.repairText.textContent = 'Auto ist heil'; ui.repairFill.style.width = '100%'; stationT = 0; return; }
+  const repTime = wanted.cfg?.fastRepair ? 1 : REPAIR_TIME;          // ab Stufe 6: Express-Reparatur in 1 s
   const cd = REPAIR_COOLDOWN - (runTime - lastRepair);
   if (cd > 0) { ui.repairText.textContent = `Pumpe lädt … ${Math.ceil(cd)}s`; ui.repairFill.style.width = `${(1 - cd / REPAIR_COOLDOWN) * 100}%`; stationT = 0; return; }
   if (!still) { stationT = Math.max(0, stationT - dt * 2); ui.repairText.textContent = 'Bremsen zum Anhalten'; }
-  else { stationT += dt; ui.repairText.textContent = `Reparatur … ${Math.ceil(REPAIR_TIME - stationT)}`; }
-  ui.repairFill.style.width = `${Math.min(100, stationT / REPAIR_TIME * 100)}%`;
-  if (stationT >= REPAIR_TIME) {
+  else { stationT += dt; ui.repairText.textContent = `Reparatur … ${Math.ceil(repTime - stationT)}`; }
+  ui.repairFill.style.width = `${Math.min(100, stationT / repTime * 100)}%`;
+  if (stationT >= repTime) {
     player.hp = runMaxHp(); updateHp();
     stationUsed = st; stationT = 0; lastRepair = runTime;
     ui.repairText.textContent = 'Repariert!';
@@ -473,6 +475,67 @@ function updateStation(dt) {
 function shakeFrom(x, z, strength) {
   const d = Math.hypot(x - player.x, z - player.z);
   cam.addShake(Math.max(0, strength - d / 30));
+}
+
+// ---------- Jagd-Kisten (ab Stufe 6): kleine Kisten auf der Map, durch die man durchfährt und einsammelt ----------
+let chaseCrates = [], runCrates = 0, crateSpawnT = 4;
+function makeCrateMesh() {
+  const g = new Group();
+  const wood = new MeshLambertMaterial({ color: 0xb6833f }), trim = new MeshLambertMaterial({ color: 0x6f4a22 });
+  const glow = new MeshLambertMaterial({ color: 0xffd24a, emissive: 0xffb02a, emissiveIntensity: 0.9 });
+  const box = new Mesh(new BoxGeometry(2.6, 2.6, 2.6), wood); box.position.y = 1.5; g.add(box);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {        // Kanten
+    const e = new Mesh(new BoxGeometry(0.4, 2.8, 0.4), trim); e.position.set(sx * 1.2, 1.5, sz * 1.2); g.add(e);
+  }
+  const band = new Mesh(new BoxGeometry(2.8, 0.5, 2.8), glow); band.position.y = 1.5; g.add(band);   // leuchtendes Band
+  const top = new Mesh(new BoxGeometry(1.1, 1.1, 1.1), glow); top.position.y = 3.2; top.rotation.y = 0.6; g.add(top);   // schwebender Edelstein
+  g.userData = { box, top, band };
+  return g;
+}
+function spawnChaseCrate() {
+  const heading = Math.atan2(player.vx, player.vz) || player.yaw;
+  for (let a = 0; a < 10; a++) {
+    const ang = heading + (Math.random() - 0.5) * 1.8;        // meist vor dem Spieler
+    const r = 40 + Math.random() * 60;
+    const x = player.x + Math.sin(ang) * r, z = player.z + Math.cos(ang) * r;
+    if (!world.spawnable(x, z)) continue;
+    const mesh = makeCrateMesh(); mesh.position.set(x, 0, z); view.scene.add(mesh);
+    chaseCrates.push({ x, z, mesh, t: 0, life: 26 });          // verschwindet nach einer Weile, wenn nicht geholt
+    return;
+  }
+}
+function clearChaseCrates() { for (const c of chaseCrates) view.scene.remove(c.mesh); chaseCrates = []; }
+function updateChaseCrates(dt) {
+  if (wanted.cfg?.crates) {
+    crateSpawnT -= dt;
+    if (crateSpawnT <= 0 && chaseCrates.length < 4) { spawnChaseCrate(); crateSpawnT = 6 + Math.random() * 5; }
+  }
+  for (let i = chaseCrates.length - 1; i >= 0; i--) {
+    const c = chaseCrates[i];
+    c.t += dt;
+    c.mesh.userData.top.rotation.y += dt * 2;
+    c.mesh.userData.top.position.y = 3.2 + Math.sin(c.t * 3) * 0.2;   // schwebt
+    if (!player.airborne && Math.hypot(c.x - player.x, c.z - player.z) < 3.2) {   // durchgefahren → eingesammelt
+      runCrates++; updateCrateHud();
+      particles.sparks(c.x, c.z, 10); sfx.coin?.(); showStunt('<b>KISTE!</b>', 'air');
+      view.scene.remove(c.mesh); chaseCrates.splice(i, 1); continue;
+    }
+    if (c.t > c.life) { view.scene.remove(c.mesh); chaseCrates.splice(i, 1); }   // nicht geholt → weg
+  }
+}
+function updateCrateHud() {
+  const el = ui.crateHud; if (!el) return;
+  el.hidden = runCrates <= 0;
+  if (runCrates > 0) el.innerHTML = `${icon('gift')} ${runCrates}`;
+}
+
+// Babyöl-Boss hinterlässt eine weiße Spur (rein optisch, kein Schaden)
+function emitBossTrails(dt) {
+  for (const c of police.list) {
+    if (c.v.dead || !c.v.type.oilTrail) continue;
+    if (Math.hypot(c.v.vx, c.v.vz) < 2) continue;
+    if (Math.random() < dt * 22) particles.trail(c.v.x, c.v.z);
+  }
 }
 
 // Druckwelle: schubst und beschädigt Fahrzeuge (und den Hubschrauber) im Umkreis
@@ -570,6 +633,12 @@ function wreck(title = 'Totalschaden!', ico = 'crash') {
     <div class="row"><span>${icon('coin')} Münzen</span><b>+${runCoins} <small>(+${bonus} Bonus${mulExtra ? `, +${mulExtra} ${type.name}` : ''})</small></b></div>
     <div class="row"><span>${icon('coin')} Kontostand</span><b>${fmt(save.coins)}</b></div>`;
 
+  // Unterwegs gesammelte Kisten: nach der Runde öffnen
+  clearChaseCrates();
+  const openBtn = $('btnOpenCrates');
+  if (runCrates > 0) { openBtn.hidden = false; $('crateOpenLabel').textContent = `${runCrates} ${runCrates === 1 ? 'Kiste' : 'Kisten'} öffnen`; }
+  else openBtn.hidden = true;
+
   ui.hint.classList.add('gone');
   setTimeout(() => {
     loop.setTimeScale(1);
@@ -635,6 +704,7 @@ function update(dt) {
   if (botMode) bots.update(dt, police.list.map(c => c.v), world, state === 'play', botEliminated);
   heli.update(dt, player, state === 'play', wanted.cfg);
   shells.update(dt);
+  if (state === 'play') { updateChaseCrates(dt); emitBossTrails(dt); }
 
   // Fahrzeug gegen Fahrzeug (jedes Paar einmal)
   const all = allVehicles();
@@ -980,6 +1050,7 @@ let streetTimer = 0;                    // Navi-Anzeige nur ein paar Mal pro Sek
 let plankT = 0;                         // Takt für das Bohlen-Klappern auf Hängebrücken
 let boxOrigin = 'garage';
 let crateQueue = 0;                     // weitere, schon bezahlte Kisten (Mega-Paket): werden direkt danach geöffnet
+let crateQueueKind = 'paid-gold';       // welche Kistenart die Warteschlange nacheinander öffnet
 function openCrate(kind, giftId = null) {
   sfx.unlock();
   const r = kind === 'daily' ? claimDailyGift(save)
@@ -996,7 +1067,7 @@ const boxShow = createBoxShow($('boxShow'), {
   onPreview: id => { gIdx = GARAGE_ORDER.indexOf(id); previewCar(id); },
   shake: a => cam.addShake(a),
   onFinish(r, act) {
-    if (crateQueue > 0) { crateQueue--; openCrate('paid-gold'); return; }   // nächste Kiste aus dem Paket
+    if (crateQueue > 0) { crateQueue--; openCrate(crateQueueKind); return; }   // nächste Kiste aus dem Paket
     gIdx = GARAGE_ORDER.indexOf(r.id);
     selectIfOwned();
     previewCar(r.id);
@@ -1372,7 +1443,7 @@ $('shopBody').addEventListener('click', e => {
   if (act === 'cybergift') {
     if (!claimCyberGift(save)) return;
     writeSave(save); sfx.fanfare(2);
-    crateQueue = 0; openCrate('paid-gold'); return;
+    crateQueueKind = 'paid-gold'; crateQueue = 0; openCrate('paid-gold'); return;
   }
   if (act === 'cyber') {
     const got = buyCyber(save, b.dataset.key);
@@ -1382,7 +1453,7 @@ $('shopBody').addEventListener('click', e => {
     writeSave(save);
     sfx.unlock(); sfx.fanfare(2);
     if (got.rush) { renderShop(true); purchaseFx(tileId, rect); return; }
-    crateQueue = got.crates - 1; openCrate('paid-gold'); return;
+    crateQueueKind = 'paid-gold'; crateQueue = got.crates - 1; openCrate('paid-gold'); return;
   }
   if (act === 'advent') {
     const day = Number(b.dataset.day);
@@ -1393,7 +1464,7 @@ $('shopBody').addEventListener('click', e => {
     renderShop(true);                                  // Türchen klappt im Gitter auf (Animation über .just)
     adventJustOpened = 0;
     adventReveal(got, day, () => {                      // große Vollbild-Animation; danach ggf. Goldkisten öffnen
-      if (got.crate) { crateQueue = (got.crates ?? 1) - 1; openCrate('paid-gold'); }
+      if (got.crate) { crateQueueKind = 'paid-gold'; crateQueue = (got.crates ?? 1) - 1; openCrate('paid-gold'); }
     });
     return;
   }
@@ -1402,7 +1473,7 @@ $('shopBody').addEventListener('click', e => {
     if (!got) return;
     if (got.boost || got.paints) { writeSave(save); sfx.unlock(); sfx.fanfare(2); renderShop(true); purchaseFx(tileId, rect); return; }
     writeSave(save); sfx.unlock(); sfx.fanfare(2);
-    crateQueue = (got.crates ?? 1) - 1; openCrate('paid-' + got.crate); return;
+    crateQueueKind = 'paid-' + got.crate; crateQueue = (got.crates ?? 1) - 1; openCrate('paid-' + got.crate); return;
   }
   if (act === 'bundle') {
     const got = buyBundle(save, b.dataset.key);
@@ -1410,7 +1481,7 @@ $('shopBody').addEventListener('click', e => {
     if (got.car) save.selected = got.car;
     writeSave(save);
     sfx.unlock(); sfx.fanfare(got.car ? 2 : 1);
-    if (got.crate) { crateQueue = (got.crates ?? 1) - 1; openCrate('paid-' + got.crate); return; }
+    if (got.crate) { crateQueueKind = 'paid-' + got.crate; crateQueue = (got.crates ?? 1) - 1; openCrate('paid-' + got.crate); return; }
   }
   if (act === 'boost' && buyBooster(save, b.dataset.key)) { writeSave(save); sfx.unlock(); sfx.coin(); }
   renderShop(true);
@@ -1913,6 +1984,17 @@ function endRun() {
 $('btnGo').addEventListener('click', startDriving);
 $('btnAgain').addEventListener('click', startDriving);
 $('btnMenu').addEventListener('click', toMenu);
+// Gesammelte Jagd-Kisten nach der Runde öffnen (gratis, nacheinander)
+$('btnOpenCrates').addEventListener('click', () => {
+  if (runCrates <= 0) return;
+  sfx.click();
+  ui.wrecked.hidden = true;
+  $('btnOpenCrates').hidden = true;
+  crateQueueKind = 'paid-wood';
+  crateQueue = runCrates - 1;
+  runCrates = 0; updateCrateHud();
+  openCrate('paid-wood');
+});
 $('btnPause').addEventListener('click', () => setPaused(true));
 $('btnFly').addEventListener('click', e => { e.preventDefault(); toggleFly(); });
 $('btnSummon').addEventListener('click', e => { e.preventDefault(); summonMonster(); });
@@ -1994,4 +2076,10 @@ window.__bj = {
   get sbMirror() { return sbMirror; },
   set sbMirror(v) { sbMirror = !!v; sandbox.showAxis(sbMirror); sbRefresh(); },
   openCrate: (kind = 'wood', gift = null) => openCrate(kind, gift),   // Test: Kiste öffnen
+  get wantedLevel() { return wanted.level + 1; },                     // Anzeige-Stufe
+  get copTypes() { return police.list.filter(c => !c.v.dead).map(c => c.v.type.name); },
+  get chaseCrates() { return chaseCrates.length; },
+  get crateList() { return chaseCrates.map(c => ({ x: c.x, z: c.z })); },
+  get runCrates() { return runCrates; },
+  forceCrate() { spawnChaseCrate(); },                               // Test: Kiste sofort setzen
 };
