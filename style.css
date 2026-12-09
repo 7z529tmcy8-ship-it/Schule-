@@ -1188,6 +1188,44 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 .jump-btn.on { background: #ffb02a; color: #2a1c00; box-shadow: 0 0 18px #ffc93c, 0 5px 0 var(--ink); }
 .jump-btn.cool { filter: grayscale(.6); opacity: .55; }
 @keyframes summonPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+
+/* Parodie-Startbildschirm (erscheint zuerst, 5x tippen zum Fortfahren) */
+#introGate {
+  position: fixed; inset: 0; z-index: 99999; overflow-y: auto; overflow-x: hidden;
+  color: #eef3fb; -webkit-tap-highlight-color: transparent; cursor: pointer;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  transition: opacity .42s ease;
+}
+#introGate.ig-gone { opacity: 0; pointer-events: none; }
+.ig-sky {
+  position: fixed; inset: 0; z-index: -1;
+  background:
+    radial-gradient(130% 55% at 50% -5%, #32456610 0%, #1a2a4600 60%),
+    radial-gradient(120% 70% at 50% 120%, #2c4a6e 0%, #112138 45%, #0a1322 80%),
+    linear-gradient(#0a1322, #0e1d33 55%, #15314d);
+}
+.ig-inner {
+  position: relative; width: min(92vw, 560px); margin: 0 auto; min-height: 100%;
+  display: flex; flex-direction: column; justify-content: center; text-align: center;
+  padding: 34px 0 44px; box-sizing: border-box;
+}
+.ig-banner {
+  background: linear-gradient(90deg, #350c11 0%, #7d1620 48%, #8a1a24 52%, #350c11 100%);
+  color: #fff; font-weight: 900; letter-spacing: 1px; text-transform: uppercase;
+  font-size: clamp(22px, 6.4vw, 36px); line-height: 1.08; padding: 16px 12px; margin: 8px 0 16px;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, .55); text-shadow: 0 2px 6px rgba(0, 0, 0, .6);
+}
+.ig-text { font-size: clamp(15px, 4vw, 20px); line-height: 1.5; color: #dde7f3; font-weight: 500; margin: 0 auto 4px; }
+.ig-div { width: 120px; height: 2px; background: #5b6b80; opacity: .55; margin: 20px auto; }
+.ig-domains { font-size: clamp(18px, 5.2vw, 27px); font-weight: 800; letter-spacing: .5px; color: #fff; margin: 14px 0 6px; }
+.ig-seals { display: flex; gap: clamp(8px, 3vw, 16px); justify-content: center; align-items: center; margin: 20px 0 8px; }
+.ig-seals svg { width: clamp(42px, 12.5vw, 60px); height: auto; opacity: .9; }
+.ig-foot { letter-spacing: 2px; font-size: 12px; color: #9fb0c4; margin-top: 24px; }
+.ig-tap { margin-top: 16px; font-size: 16px; font-weight: 600; color: #d4e4f6; animation: igHint 1.4s ease-in-out infinite; }
+.ig-tap b { color: #ffd86b; }
+.ig-pulse .ig-inner { animation: igTap .18s ease; }
+@keyframes igHint { 0%, 100% { opacity: .5; } 50% { opacity: 1; } }
+@keyframes igTap { 0% { transform: scale(1); } 45% { transform: scale(.985); } 100% { transform: scale(1); } }
 /* Aussteigen/Einsteigen-Knopf (zu Fuss) – unten links, als Pille mit Beschriftung */
 .exit-btn {
   position: absolute; left: max(16px, env(safe-area-inset-left)); bottom: max(150px, 22vh);
