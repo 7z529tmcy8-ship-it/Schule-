@@ -2097,6 +2097,77 @@ function argentModel() {
   return m;
 }
 
+// 234 (Marke Gamos & Benza): gepanzerte Luxus-Limousine, Tribut an den Musiker 234. Eigenes Modell, kein 1:1-Nachbau.
+// Zweifarbig: unten Weiß, oben Dunkelblau mit Chrom-Zierleiste an der Trennkante, getönte Scheiben, Chrom um die Fenster,
+// dicker Chromgrill, erfundenes Emblem und ein Rammbock (Brecher) vorne. ~5,2 m lang, 2,1 m breit, 1,8 m hoch; +z = vorne.
+function zdvModel() {
+  const m = [], W = 8.4, X = W / 2, add = (...b) => m.push(b);
+  const FA = 6.4, RA = -6.2, ZF = 10.2, ZR = -10.0, SPLIT = 3.3;
+  // ---- Unterbau + weiße Seitenwände mit Radläufen
+  add(0, 1.0, 0, 6.8, 2.2, ZF - ZR - 0.6, 'under');
+  const side = (z0, z1, y0) => { for (const s of [-1, 1]) add(s * (X - 0.4), y0, (z0 + z1) / 2, 0.8, SPLIT - y0, z1 - z0, 'lower'); };
+  side(FA + 2.0, ZF - 0.3, 1.1); side(RA + 2.0, FA - 2.0, 1.1); side(ZR + 0.3, RA - 2.0, 1.1);
+  for (const c of [FA, RA]) { side(c - 2.0, c - 1.45, 2.2); side(c + 1.45, c + 2.0, 2.2); side(c - 1.45, c + 1.45, 2.9); }
+  add(0, 2.2, 0, 6.6, SPLIT - 2.2, ZF - ZR - 0.6, 'lower');        // weißes Mittelteil schließt die Fläche
+  add(0, 1.1, ZF - 0.15, W - 0.4, SPLIT - 1.1, 0.3, 'lower');       // Frontschürze weiß
+  add(0, 1.1, ZR + 0.15, W - 0.4, SPLIT - 1.1, 0.3, 'lower');       // Heckschürze weiß
+  // ---- dunkelblaue Oberseite: Schulter, flache Haube, Kofferraumdeckel
+  add(0, SPLIT, -0.1, W, 0.55, ZF - ZR - 0.5, 'body');
+  add(0, SPLIT + 0.4, 6.7, W - 0.4, 0.2, 7.2, 'body');             // lange Haube
+  add(0, SPLIT + 0.4, -9.0, W - 0.5, 0.18, 2.4, 'body');          // Kofferraumdeckel
+  for (const s of [-1, 1]) add(s * (X + 0.02), SPLIT - 0.02, -0.1, 0.06, 0.1, ZF - ZR - 1.0, 'chrome');   // Chromleiste an der Farbgrenze
+  // ---- Fahrgastraum: getönte Scheiben in Stufen (Front steiler, Heck fast senkrecht), Chrom-Fensterrahmen
+  const N = 7;
+  for (let k = 0; k < N; k++) {
+    const t = k / (N - 1), y = SPLIT + 0.4 + k * 0.28;
+    const zf = 4.0 - t * 1.9, zr = -8.6 + t * 1.1, w = 7.4 - t * 0.5;
+    add(0, y, (zf + zr) / 2, w, 0.28, zf - zr, 'glass');
+    for (const s of [-1, 1]) {
+      add(s * (w / 2 + 0.01), y, zf - 0.3, 0.06, 0.28, 0.6, 'body');       // A-Säule
+      add(s * (w / 2 + 0.01), y, zr + 0.8, 0.06, 0.28, 1.6, 'body');       // breite C-Säule
+      add(s * (w / 2 + 0.02), y, -1.4, 0.06, 0.28, 0.5, 'body');           // B-Säule
+      add(s * (w / 2 + 0.05), y, -1.4, 0.05, 0.28, 0.12, 'chrome');        // Chromkante B-Säule
+    }
+  }
+  add(0, SPLIT + 0.4 + N * 0.28, -2.0, 7.0, 0.28, 7.6, 'roof');            // Dach (gepanzert, flach)
+  for (const s of [-1, 1]) {
+    add(s * 3.74, SPLIT + 0.42, -2.0, 0.07, 0.1, 12.2, 'chrome');          // Chrom unter den Fenstern
+    add(s * 3.5, SPLIT + 0.4 + N * 0.28, -2.0, 0.07, 0.1, 7.4, 'chrome');  // Chrom am Dachrand
+    add(s * 4.35, SPLIT + 0.7, 3.4, 0.6, 0.5, 0.85, 'body');              // Außenspiegel
+    add(s * 4.66, SPLIT + 0.75, 3.55, 0.04, 0.3, 0.4, 'blink');            // Blinker im Spiegel
+    for (const z of [3.8, -1.4, -5.6]) add(s * (X + 0.02), 1.2, z, 0.04, SPLIT - 1.3, 0.07, 'shut');  // Türfugen
+    for (const z of [1.6, -3.6]) add(s * (X + 0.03), 2.9, z, 0.05, 0.16, 0.85, 'chrome');             // Türgriffe
+    add(s * (X + 0.02), 1.1, -0.1, 0.05, 0.14, ZF - ZR - 1.4, 'chrome');  // Chromleiste unten
+  }
+  // ---- Front: dicker Chromgrill mit vielen Stäben, Emblem, gepanzerte Scheinwerfer
+  add(0, 1.4, ZF + 0.05, 4.4, 2.5, 0.3, 'chrome');                         // Chromrahmen Grill
+  add(0, 1.55, ZF + 0.18, 3.9, 2.2, 0.1, 'grille');                        // dunkles Gitterfeld
+  for (let i = -7; i <= 7; i++) add(i * 0.26, 1.6, ZF + 0.24, i === 0 ? 0.22 : 0.09, 2.1, 0.06, 'chrome');  // senkrechte Stäbe
+  add(0, 4.0, ZF - 0.05, 2.4, 0.12, 0.35, 'chrome');                       // Chromleiste über dem Grill
+  add(0, 4.15, ZF - 0.1, 0.5, 0.5, 0.08, 'badge');                         // erfundenes Emblem (G&B)
+  for (const s of [-1, 1]) {
+    add(s * 3.1, 2.95, ZF - 0.02, 1.5, 0.5, 0.22, 'grille');               // gepanzertes Scheinwerfergehäuse
+    add(s * 3.1, 3.0, ZF + 0.08, 1.25, 0.3, 0.06, 'light');                // Lichtband
+    for (const dx of [2.7, 3.1, 3.5]) add(s * dx, 2.9, ZF + 0.12, 0.1, 0.1, 0.04, 'drl');  // Leuchtpunkte
+  }
+  add(0, 0.8, ZF + 0.08, 6.6, 0.16, 0.16, 'chrome');                       // Chromlippe unten
+  add(0, 0.95, ZF + 0.22, 2.3, 0.5, 0.06, 'plate');                        // Nummernschild vorne
+  // ---- Rammbock (Brecher): dicker Chrom-Querbalken mit senkrechten Streben, fest an der Front
+  add(0, 1.6, ZF + 0.55, W + 0.6, 0.55, 0.5, 'chrome');                    // oberer Querbalken
+  add(0, 0.7, ZF + 0.55, W + 0.6, 0.5, 0.5, 'chrome');                     // unterer Querbalken
+  for (const sx of [-2.6, 0, 2.6]) add(sx, 0.7, ZF + 0.55, 0.5, 1.5, 0.5, 'chrome');        // senkrechte Streben
+  for (const s of [-1, 1]) add(s * (X + 0.25), 0.7, ZF + 0.1, 0.4, 1.5, 0.9, 'chrome');     // Anbindung an die Front
+  // ---- Heck: breite Rückleuchten, Chromspange, Nummernschild, Endrohre
+  for (const s of [-1, 1]) {
+    add(s * 2.7, 3.0, ZR - 0.05, 2.0, 0.5, 0.18, 'rear');
+    add(s * (X + 0.02), 3.0, ZR + 0.5, 0.06, 0.5, 1.0, 'rear');
+    add(s * 2.1, 0.75, ZR - 0.06, 1.3, 0.4, 0.14, 'chrome');               // Endrohre
+  }
+  add(0, 3.2, ZR - 0.07, 2.6, 0.1, 0.1, 'chrome');                         // Chromspange zwischen den Leuchten
+  add(0, 1.55, ZR - 0.08, 2.3, 0.5, 0.06, 'plate');
+  return m;
+}
+
 const wheels4 = (x, zf, zr = -zf, size = [1.4, 2.6, 2.6]) => ({ size, positions: [[-x, zf], [x, zf], [-x, zr], [x, zr]] });
 const two = (r = 0.9, d = 0.9) => ({ circles: [[0, d], [0, -d]], circleRadius: r });
 
@@ -2821,6 +2892,18 @@ export const GARAGE_CARS = {
       bumper: 0xf4f5f7, grille: 0x15181c, shut: 0xa9aeb5, drl: 0xffffff, blink: 0xffa02a, glass: 0x2e3b47 },
     model: maibaxModel(),
     wheels: { ...wheels4(3.85, 6.9 * 1.18, -6.7 * 1.18, [1.5, 2.9, 2.9]), spokes: 9, slick: true },   // viele feine Speichen, glatte Straßenreifen
+  },
+
+  zdv: {
+    name: '234', tier: 'common', desc: 'Gepanzerte Luxus-Limousine von Gamos & Benza: sehr schwer und zäh, schiebt mit dem Rammbock alles aus dem Weg. Günstig, aber kaum kaputtzukriegen – dafür kein Tempobolzen.',
+    vMax: 18, accel: 11, turnRate: 2.5, grip: 8.5, drag: 0.08, mass: 5, hp: 280, ramPower: 2.6, offroad: true,
+    circles: [[0, 2.2], [0, 0.7], [0, -0.7], [0, -2.2]], circleRadius: 1.15,
+    // Zweifarbig: unten Weiß, oben Dunkelblau, Chrom-Zierleiste an der Trennkante, getönte Scheiben
+    palette: { ...BASE_PAL, body: 0x1c2b4a, lower: 0xfafbfd, roof: 0x16243f, rim: 0x6a7686, chrome: 0xe4e8ee,
+      bumper: 0xfafbfd, grille: 0x14171d, glass: 0x1a2436, shut: 0xc6ccd4, drl: 0xeaf4ff, light: 0xfff4c8,
+      blink: 0xffa02a, badge: 0xd8dde6 },
+    model: zdvModel(),
+    wheels: { ...wheels4(3.85, 6.4, -6.2, [1.6, 3.0, 3.0]), spokes: 6, slick: true },
   },
 };
 

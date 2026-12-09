@@ -3,7 +3,7 @@ import { VEHICLES } from '../entities/vehicleTypes.js';
 // Reihenfolge in der Garage
 export const GARAGE_ORDER = [
   'knubbel',
-  'buggy', 'pickup', 'taxi', 'quad', 'tuktuk',
+  'buggy', 'pickup', 'taxi', 'quad', 'tuktuk', 'zdv',
   'rallye', 'sportwagen', 'neon', 'cabrio', 'abschlepp', 'stahlkeil', 'avanti', 'polar', 'safari', 'rettungswagen', 'schulbus', 'camper', 'hotrod',
   'muscle', 'trophy', 'macho', 'anik', 'stadtbahn', 'monstertruck', 'feuerwehr', 'schneepflug', 'polizeiklau', 'bulle', 'expedition', 'hovercraft', 'formel',
   'minipanzer', 'ufo', 'hyper', 'lowrider', 'maibax', 'taktik', 'aurelis', 'expeditiongt', 'aurelisv8', 'varenne', 'hydra', 'grollgleiter', 'kullinator', 'barber', 'bonnie', 'argent', 'toro', 'chronos', 'goldstunde', 'rakete',
