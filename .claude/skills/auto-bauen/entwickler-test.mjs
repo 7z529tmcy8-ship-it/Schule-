@@ -19,7 +19,7 @@ await p.click('#btnAccountClose');
 await p.click('#btnGarage'); await p.waitForTimeout(300);
 const idx = await p.evaluate(async id => (await import('/src/meta/garage.js')).GARAGE_ORDER.indexOf(id), id);
 if (idx < 0) { console.log('Fahrzeug nicht in der Garage gefunden:', id); await b.close(); process.exit(1); }
-await p.click(`.g-dot[data-car="${idx}"]`, { force: true }); await p.waitForTimeout(1500);
+await p.evaluate(i => { const t = document.querySelector(`.g-tile[data-i="${i}"]`); t?.scrollIntoView({ block: 'center' }); t?.click(); }, idx); await p.waitForTimeout(1500);
 await p.screenshot({ path: `${dir}/${id}-garage.png` });
 const owned = await p.evaluate(id => __bj.save.owned.includes(id), id);
 // 3. Fahren

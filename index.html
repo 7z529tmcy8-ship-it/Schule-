@@ -165,28 +165,29 @@
       <span class="pill" id="gCoins"></span>
     </div>
     <div class="garage-card">
-      <div class="g-nav">
-        <button class="g-arrow" id="gPrev" aria-label="Vorheriges Auto"><i data-icon="left"></i></button>
-        <div class="g-title">
+      <div class="g-grid" id="gGrid" aria-label="Autos"></div>
+      <div class="g-bar" id="gBar">
+        <div class="g-bar-info">
           <span class="tier" id="gTier"></span>
           <b id="gName"></b>
           <small id="gCount"></small>
         </div>
-        <button class="g-arrow" id="gNext" aria-label="Nächstes Auto"><i data-icon="right"></i></button>
+        <div class="g-bar-btns">
+          <button class="g-mini-btn" id="btnTune"><i data-icon="wrench"></i> Tuning</button>
+          <button class="big" id="btnGo"><i data-icon="play"></i> Losfahren</button>
+          <button class="big buy" id="btnBuy" hidden></button>
+        </div>
       </div>
-      <div class="g-dots" id="gDots" aria-label="Sammlung"></div>
-      <div class="g-tabs" id="gTabs">
-        <button class="g-tab on" data-tab="info">Werte</button>
-        <button class="g-tab" data-tab="tune">Tuning</button>
-      </div>
-      <div class="g-panel" id="gInfo">
-        <p class="g-desc" id="gDesc"></p>
+    </div>
+    <!-- Tuning-Sheet (schiebt von unten herein) -->
+    <div class="g-sheet" id="gTuneSheet" hidden>
+      <div class="g-sheet-card">
+        <div class="g-sheet-top">
+          <b id="gTuneTitle">Tuning</b>
+          <button class="pill" id="gTuneClose"><i data-icon="left"></i> Fertig</button>
+        </div>
         <div class="g-stats" id="gStats"></div>
-      </div>
-      <div class="g-panel" id="gTune" hidden></div>
-      <div class="btn-row">
-        <button class="big" id="btnGo"><i data-icon="play"></i> Losfahren</button>
-        <button class="big buy" id="btnBuy" hidden></button>
+        <div class="g-panel" id="gTune"></div>
       </div>
     </div>
   </div>

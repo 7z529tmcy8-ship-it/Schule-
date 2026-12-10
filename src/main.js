@@ -1040,10 +1040,9 @@ loop.start();
 let gIdx = Math.max(0, GARAGE_ORDER.indexOf(save.selected));
 let previewId = save.selected;
 let menuView = 'main';          // main | garage | settings
-let gTab = 'info';
 const gEl = {
-  name: $('gName'), tier: $('gTier'), count: $('gCount'), desc: $('gDesc'), stats: $('gStats'), coins: $('gCoins'),
-  go: $('btnGo'), buy: $('btnBuy'), info: $('gInfo'), tune: $('gTune'),
+  name: $('gName'), tier: $('gTier'), count: $('gCount'), stats: $('gStats'), coins: $('gCoins'),
+  go: $('btnGo'), buy: $('btnBuy'), tune: $('gTune'),
 };
 
 function previewCar(id) {
@@ -1078,20 +1077,32 @@ function tuneHtml(id) {
   }).join('');
 }
 
+// Eine Kachel im Galerie-Raster: Bild, Name, Seltenheitsrahmen, Mini-Werte, Schloss/Haken
+function carTile(id, k) {
+  const t = VEHICLES[id], tier = TIERS[t.tier], owned = save.owned.includes(id), sel = id === save.selected;
+  const paint = owned ? (save.carPaint[id] ?? null) : null;
+  const mini = statBars(t).map(([n, v]) =>
+    `<i style="height:${Math.round(Math.max(0.12, Math.min(1, v)) * 100)}%" title="${n}"></i>`).join('');
+  const mark = !owned ? `<span class="g-mark lock">${icon('lock')}</span>`
+    : sel ? `<span class="g-mark sel">${icon('play')}</span>` : '';
+  return `<button class="g-tile${owned ? '' : ' locked'}${sel ? ' sel' : ''}${k === gIdx ? ' focus' : ''}" data-i="${k}" style="--c:${tier.color}">
+    <span class="g-tile-top"><span class="tier" style="background:${tier.color}">${tier.name}</span>${mark}</span>
+    <img class="g-tile-car" alt="" src="${carThumb(t, paint)}">
+    <span class="g-tile-name">${t.name}</span>
+    <span class="g-mini">${mini}</span>
+  </button>`;
+}
+
 function renderGarage() {
-  const id = GARAGE_ORDER[gIdx], t = VEHICLES[id], tier = TIERS[t.tier];
-  const owned = save.owned.includes(id);
+  gEl.coins.innerHTML = `${icon('coin')} ${fmt(save.coins)}`;
+  $('gGrid').innerHTML = GARAGE_ORDER.map((id, k) => carTile(id, k)).join('');
+  const id = GARAGE_ORDER[gIdx], t = VEHICLES[id], tier = TIERS[t.tier], owned = save.owned.includes(id);
   gEl.name.innerHTML = owned ? t.name : `${icon('lock')} ${t.name}`;
   gEl.tier.textContent = tier.name;
   gEl.tier.style.background = tier.color;
-  gEl.count.textContent = `${gIdx + 1} / ${GARAGE_ORDER.length} · ${save.owned.length} freigeschaltet`;
-  gEl.desc.textContent = t.desc;
-  gEl.stats.innerHTML = statsHtml(id);
-  gEl.tune.innerHTML = tuneHtml(id);
-  gEl.info.hidden = gTab !== 'info';
-  gEl.tune.hidden = gTab !== 'tune';
-  for (const b of document.querySelectorAll('.g-tab')) b.classList.toggle('on', b.dataset.tab === gTab);
+  gEl.count.textContent = `${save.owned.length} / ${GARAGE_ORDER.length} Autos`;
   gEl.go.hidden = !owned;
+  $('btnTune').hidden = !owned;
   gEl.buy.hidden = owned;
   if (!owned && tier.exclusive) {                    // mythisch: nur als Belohnung (Fortschritt anzeigen)
     const mins = Math.floor(save.stats.timePlayed / 60);
@@ -1103,16 +1114,15 @@ function renderGarage() {
     gEl.buy.innerHTML = `Kaufen · ${fmt(price)} ${icon('coin')}`;
     gEl.buy.disabled = save.coins < price;
   }
-  gEl.coins.innerHTML = `${icon('coin')} ${fmt(save.coins)}`;
-  // Sammlungs-Leiste: ein Kästchen pro Auto (Farbe = Seltenheit, gefüllt = freigeschaltet)
-  $('gDots').innerHTML = GARAGE_ORDER.map((cid, k) =>
-    `<button class="g-dot${save.owned.includes(cid) ? ' owned' : ''}${k === gIdx ? ' cur' : ''}" data-car="${k}" style="--c:${TIERS[VEHICLES[cid].tier].color}" aria-label="${VEHICLES[cid].name}"></button>`).join('');
   if (previewId !== id) previewCar(id);
+  if (!$('gTuneSheet').hidden) renderTuneSheet();
 }
 
-function browse(step) {
-  gIdx = (gIdx + step + GARAGE_ORDER.length) % GARAGE_ORDER.length;
-  renderGarage();
+function renderTuneSheet() {
+  const id = GARAGE_ORDER[gIdx];
+  $('gTuneTitle').textContent = VEHICLES[id].name;
+  gEl.stats.innerHTML = statsHtml(id);
+  gEl.tune.innerHTML = tuneHtml(id);
 }
 
 function selectIfOwned() {
@@ -1123,22 +1133,30 @@ function selectIfOwned() {
   return true;
 }
 
-$('gPrev').addEventListener('click', () => browse(-1));
-$('gDots').addEventListener('click', e => {
-  const d = e.target.closest('[data-car]');
-  if (!d) return;
-  gIdx = Number(d.dataset.car);
-  sfx.click();
+// Mit Pfeiltasten durch das Raster: Auswahl verschieben, eigenes Auto dabei direkt wählen
+function browse(step) {
+  gIdx = (gIdx + step + GARAGE_ORDER.length) % GARAGE_ORDER.length;
+  const id = GARAGE_ORDER[gIdx];
+  if (save.owned.includes(id)) { save.selected = id; writeSave(save); }
   renderGarage();
-});
-$('gNext').addEventListener('click', () => browse(1));
-$('gTabs').addEventListener('click', e => {
-  const b = e.target.closest('[data-tab]');
+  document.querySelector('.g-tile.focus')?.scrollIntoView({ block: 'nearest' });
+}
+
+// Kachel antippen: eigenes Auto = sofort auswählen, gesperrtes = in die Leiste holen (zum Kaufen)
+$('gGrid').addEventListener('click', e => {
+  const b = e.target.closest('[data-i]');
   if (!b) return;
-  gTab = b.dataset.tab;
+  gIdx = Number(b.dataset.i);
+  const id = GARAGE_ORDER[gIdx];
+  if (save.owned.includes(id)) { save.selected = id; writeSave(save); }
   sfx.click();
   renderGarage();
+  b.scrollIntoView({ block: 'nearest' });
 });
+
+// Tuning-Sheet öffnen/schließen
+$('btnTune').addEventListener('click', () => { sfx.click(); $('gTuneSheet').hidden = false; renderTuneSheet(); });
+$('gTuneClose').addEventListener('click', () => { sfx.click(); $('gTuneSheet').hidden = true; });
 gEl.tune.addEventListener('click', e => {
   const b = e.target.closest('[data-up]');
   if (!b || b.disabled) return;
