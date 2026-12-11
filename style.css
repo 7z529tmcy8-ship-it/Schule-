@@ -1022,6 +1022,9 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 .map-label b { font-size: 17px; }
 .map-swatch { width: 38px; height: 38px; border-radius: 10px; border: 2px solid var(--ink); }
 .pill-spacer { width: 80px; }
+.reise-modes { width: min(100%, 460px); display: flex; flex-direction: column; gap: 8px; }
+.maps-hint { font-size: 13px; font-weight: 700; opacity: .85; margin: 2px 0 0; }
+#maps .maps-card { max-height: 56vh; }
 .maps-card {
   width: min(100%, 460px); max-height: 74vh; overflow: auto;
   background: var(--paper); color: var(--ink);
@@ -1384,11 +1387,6 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 .station-btn .ic { width: 26px; height: 26px; }
 .station-btn:active { transform: translateX(-50%) translateY(4px); box-shadow: 0 1px 0 var(--ink); animation: none; }
 .station-btn[hidden] { display: none; }
-.big.base-btn {
-  display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 19px; padding: 11px 8px;
-  background: linear-gradient(180deg, #46b06a, #2f8f52); margin-top: -2px;
-}
-.big.base-btn i { width: 22px; height: 22px; }
 
 /* Spielplatz: neue Teile-Farben, Auswahl-Werkzeuge, Zoom */
 .sb-launch .sb-ico { background: #ff5a1f; }

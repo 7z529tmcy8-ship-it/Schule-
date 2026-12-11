@@ -1236,6 +1236,7 @@ const swatchCss = m => m.colors.length > 1
   : m.colors[0];
 
 function renderMaps() {
+  renderModePick();                 // Modus-Wahl (Verfolgung/Kurier/Team/Last Car) sitzt jetzt im Reise-Tor
   const card = m => {
     const best = save.mapBest[m.id];
     return `<button class="map-card${m.id === save.map ? ' cur' : ''}${m.kind !== 'single' ? ' wide' : ''}" data-map="${m.id}">
@@ -1706,13 +1707,10 @@ function showScreen(name) {
 }
 
 function toMenu() {
-  newRun();
+  // Nach jeder Runde geht es zurück auf die Insel (das einzige Zuhause).
   previewId = save.selected;
-  state = 'menu';
-  ui.wrecked.hidden = true;
-  ui.hud.hidden = true;
   gIdx = Math.max(0, GARAGE_ORDER.indexOf(save.selected));
-  showScreen('main');
+  enterBase();
 }
 
 // Optionen
@@ -1728,6 +1726,7 @@ function renderSettings() {
     ['Autos', `${save.owned.length} / ${GARAGE_ORDER.length}`],
     ...(save.hourReward ? [['Titel', HOUR_REWARD.title]] : []),
   ].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+  $('kontoLabel').textContent = isDev(save) ? 'Konto (Entwickler)' : 'Konto';
   $('btnReset').textContent = 'Spielstand löschen';
   $('btnReset').dataset.armed = '';
 }
@@ -1781,11 +1780,9 @@ function renderAccount() {
   $('accName').value = ''; $('accCode').value = '';
 }
 $('btnAccount').addEventListener('click', () => { sfx.unlock(); sfx.click(); showScreen('account'); });
-$('btnAccountClose').addEventListener('click', () => {
-  sfx.click(); $('accName').blur(); $('accCode').blur();
-  // Beim allerersten Schließen (nach dem Login) ins Zuhause/die Basis, später zurück ins Menü
-  if (firstEntry) enterHome(); else if (baseMenuOpen) closeBaseMenu(); else showScreen('main');
-});
+$('btnAccountClose').addEventListener('click', () => { sfx.click(); $('accName').blur(); $('accCode').blur(); leaveAccount(); });
+// Konto-Bildschirm schließen: beim Start landet man auf der Insel, aus dem Steckbrief zurück aufs Gelände
+function leaveAccount() { if (baseMenuOpen) closeBaseMenu(); else enterMenu(); }
 // Vela.ID ist nur Optik: jede Eingabe wird angenommen, keine echte Anmeldung, nichts wird verschickt oder gespeichert.
 // Nur der versteckte Entwickler-Code (in einem der Felder) schaltet den Entwickler-Account frei.
 $('accForm').addEventListener('submit', e => {
@@ -1801,14 +1798,14 @@ $('accForm').addEventListener('submit', e => {
     if (accountLogin(save, code) || accountLogin(save, name)) {   // versteckter Entwickler-Code
       writeSave(save); sfx.fanfare(0);
       renderAccount(); renderAccountChip();
-    } else {                                                      // normaler Gast: einfach ins Menü (optisch verbunden)
+    } else {                                                      // normaler Gast: einfach auf die Insel (optisch verbunden)
       sfx.click();
       renderAccount();
-      enterHome();
+      leaveAccount();
     }
   }, 700);
 });
-$('btnContinue').addEventListener('click', () => { sfx.click(); enterHome(); });
+$('btnContinue').addEventListener('click', () => { sfx.click(); leaveAccount(); });
 $('btnLogout').addEventListener('click', () => {
   sfx.click();
   accountLogout(save);
@@ -1821,19 +1818,14 @@ renderAccountChip();
 $('btnPlay').addEventListener('click', () => { sfx.unlock(); sfx.click(); startDriving(); });
 $('btnGarage').addEventListener('click', () => { sfx.unlock(); sfx.click(); gIdx = GARAGE_ORDER.indexOf(save.selected); showScreen('garage'); });
 $('btnSettings').addEventListener('click', () => { sfx.unlock(); sfx.click(); showScreen('settings'); });
+$('btnKonto').addEventListener('click', () => { sfx.click(); showScreen('account'); });
 $('btnBack').addEventListener('click', () => { sfx.click(); if (baseMenuOpen) return closeBaseMenu(); showScreen('main'); });
 
 // Beim Start kommt immer der Vela.ID-Anmeldebildschirm; die 1-Stunden-Belohnung erst beim Betreten des Menüs
 let launched = false;
+// "Zuhause" ist jetzt die Insel-Basis – es gibt kein getrenntes Textmenü mehr.
 function enterMenu() {
-  showScreen('main');
   if (!launched) { launched = true; setTimeout(maybeHourReward, 700); }
-}
-// Nach dem Login direkt ins Zuhause: die Basis. Das klassische Menü bleibt über den "Menü"-Knopf erreichbar.
-let firstEntry = true;
-function enterHome() {
-  firstEntry = false;
-  if (!launched) { launched = true; setTimeout(maybeHourReward, 900); }
   enterBase();
 }
 showScreen('account');
@@ -2272,8 +2264,6 @@ $('btnStation').addEventListener('click', e => {
   sfx.unlock(); sfx.click();
   openBaseMenu(baseStation.screen);
 });
-$('btnBaseMenu').addEventListener('click', () => { sfx.click(); leaveBaseToMenu(); });
-$('btnBase').addEventListener('click', () => { sfx.unlock(); sfx.click(); enterBase(); });
 
 // Spielplatz: Bau-Leiste, Zeigegesten (Bauen/Wählen/Verschieben der Karte)
 const sbPieceIcon = k => {

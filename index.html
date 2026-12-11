@@ -97,7 +97,6 @@
     <button class="exit-btn" id="btnExit" hidden aria-label="Aussteigen"><i data-icon="user"></i><span id="exitLabel">Aussteigen</span></button>
     <!-- Deine Basis: Leiste (Menü + Münzen) und Stations-Knopf -->
     <div class="base-bar" id="baseBar">
-      <button class="pill back" id="btnBaseMenu"><i data-icon="left"></i> Menü</button>
       <span class="pill" id="baseCoins"></span>
     </div>
     <button class="station-btn" id="btnStation" hidden><i data-icon="right"></i><span id="stationLabel">Öffnen</span></button>
@@ -135,27 +134,10 @@
     <div class="main-card">
       <div class="records" id="records"></div>
       <button class="map-pick" id="btnMap"><span class="map-swatch" id="mapSwatch"></span><span class="map-label"><small>Karte</small><b id="mapName"></b></span><i data-icon="right"></i></button>
-      <div class="mode-pick four" id="modePick" role="radiogroup" aria-label="Modus">
-        <button data-mode="jagd" role="radio"><i data-icon="siren"></i><span>Verfolgung</span></button>
-        <button data-mode="kurier" role="radio"><i data-icon="parcel"></i><span>Kurier</span></button>
-        <button data-mode="team" role="radio"><i data-icon="user"></i><span>Team-Jagd</span></button>
-        <button data-mode="standing" role="radio"><i data-icon="trophy"></i><span>Last Car</span></button>
-      </div>
-      <div class="bot-opts" id="botOpts" hidden>
-        <div class="bot-opt" id="botCount" role="radiogroup" aria-label="Bots">
-          <small>Bots</small>
-          <button data-bots="1">1</button><button data-bots="2">2</button><button data-bots="3">3</button>
-        </div>
-        <div class="bot-opt" id="botDiff" role="radiogroup" aria-label="Schwierigkeit">
-          <small>Stärke</small>
-          <button data-diff="0">Leicht</button><button data-diff="1">Mittel</button><button data-diff="2">Schwer</button>
-        </div>
-      </div>
       <button class="big play" id="btnPlay">
         <span><i data-icon="play"></i> Spielen</span>
         <small id="playCar"></small>
       </button>
-      <button class="big base-btn" id="btnBase"><i data-icon="star"></i><span>Deine Basis</span></button>
       <div class="menu-row three">
         <button class="big ghost" id="btnGarage"><i data-icon="wrench"></i><span>Garage</span></button>
         <button class="big ghost shop-btn" id="btnShop"><i data-icon="bag"></i><span>Shop</span><b class="badge" id="shopBadge" hidden></b></button>
@@ -167,7 +149,7 @@
   <!-- Garage -->
   <div class="screen menu" id="garage" hidden>
     <div class="menu-top garage-top">
-      <button class="pill back" id="btnBack"><i data-icon="left"></i> Menü</button>
+      <button class="pill back" id="btnBack"><i data-icon="left"></i> Zurück</button>
       <h2 class="screen-title">Garage</h2>
       <span class="pill" id="gCoins"></span>
     </div>
@@ -202,9 +184,28 @@
   <!-- Kartenwahl -->
   <div class="screen menu" id="maps" hidden>
     <div class="menu-top garage-top">
-      <button class="pill back" id="btnMapsBack"><i data-icon="left"></i> Menü</button>
-      <h2 class="screen-title">Karten</h2>
+      <button class="pill back" id="btnMapsBack"><i data-icon="left"></i> Zurück</button>
+      <h2 class="screen-title">Reise</h2>
       <span class="pill-spacer"></span>
+    </div>
+    <div class="reise-modes">
+      <div class="mode-pick four" id="modePick" role="radiogroup" aria-label="Modus">
+        <button data-mode="jagd" role="radio"><i data-icon="siren"></i><span>Verfolgung</span></button>
+        <button data-mode="kurier" role="radio"><i data-icon="parcel"></i><span>Kurier</span></button>
+        <button data-mode="team" role="radio"><i data-icon="user"></i><span>Team-Jagd</span></button>
+        <button data-mode="standing" role="radio"><i data-icon="trophy"></i><span>Last Car</span></button>
+      </div>
+      <div class="bot-opts" id="botOpts" hidden>
+        <div class="bot-opt" id="botCount" role="radiogroup" aria-label="Bots">
+          <small>Bots</small>
+          <button data-bots="1">1</button><button data-bots="2">2</button><button data-bots="3">3</button>
+        </div>
+        <div class="bot-opt" id="botDiff" role="radiogroup" aria-label="Schwierigkeit">
+          <small>Stärke</small>
+          <button data-diff="0">Leicht</button><button data-diff="1">Mittel</button><button data-diff="2">Schwer</button>
+        </div>
+      </div>
+      <p class="maps-hint">Modus wählen, dann eine Karte antippen zum Starten.</p>
     </div>
     <div class="maps-card" id="mapList"></div>
   </div>
@@ -212,7 +213,7 @@
   <!-- Shop (eigenes Vollbild-Menü) -->
   <div class="screen shop-full" id="shop" hidden>
     <div class="shop-top">
-      <button class="pill back" id="btnShopBack"><i data-icon="left"></i> Menü</button>
+      <button class="pill back" id="btnShopBack"><i data-icon="left"></i> Zurück</button>
       <h2 class="screen-title">Shop</h2>
       <span class="pill" id="shopCoins"></span>
     </div>
@@ -234,6 +235,7 @@
       <label class="toggle"><span>Bildschirm wackeln</span><input type="checkbox" id="optShake"><i></i></label>
       <h3>Statistik</h3>
       <div class="stats-list" id="statsList"></div>
+      <button class="big ghost" id="btnKonto"><i data-icon="user"></i><span id="kontoLabel">Konto</span></button>
       <button class="danger" id="btnReset">Spielstand löschen</button>
       <button class="big" id="btnSettingsClose">Fertig</button>
     </div>
