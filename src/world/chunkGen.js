@@ -253,7 +253,6 @@ export function generateChunk(seed, cx, cz, map = null) {
   if (map?.kind === 'military') return generateMilitaryChunk(seed, cx, cz);
   if (map?.kind === 'xmas') return generateXmasChunk(seed, cx, cz);
   if (map?.kind === 'sandbox') return generateSandboxChunk(cx, cz);
-  if (map?.kind === 'base') return generateSandboxChunk(cx, cz);
   const N = CHUNK * CHUNK;
   const tiles = new Uint8Array(N);
   const tileBiome = new Uint8Array(N);

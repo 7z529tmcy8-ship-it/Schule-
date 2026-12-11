@@ -95,11 +95,6 @@
     <button class="fly-btn summon-btn" id="btnSummon" hidden aria-label="Grolltitan rufen"><i data-icon="monster"></i><span class="fly-bar"><i id="summonFill"></i></span></button>
     <button class="fly-btn jump-btn" id="btnJump" hidden aria-label="Springen"><i data-icon="arrow"></i></button>
     <button class="exit-btn" id="btnExit" hidden aria-label="Aussteigen"><i data-icon="user"></i><span id="exitLabel">Aussteigen</span></button>
-    <!-- Deine Basis: Leiste (Menü + Münzen) und Stations-Knopf -->
-    <div class="base-bar" id="baseBar">
-      <span class="pill" id="baseCoins"></span>
-    </div>
-    <button class="station-btn" id="btnStation" hidden><i data-icon="right"></i><span id="stationLabel">Öffnen</span></button>
     <div class="touch-side left" id="sideL"></div>
     <div class="touch-side right" id="sideR"></div>
     <div class="stick" id="stick"><i id="stickKnob"></i></div>
@@ -124,24 +119,31 @@
   </div>
   <button id="btnBuild" class="build-btn" hidden><i data-icon="wrench"></i><span>Bauen</span></button>
 
-  <!-- Startmenü -->
-  <div class="screen menu" id="mainMenu">
-    <div class="menu-top">
-      <h1>BLOCK<span>JAGD</span></h1>
-      <p class="tagline">Die Verfolgungsjagd</p>
-      <button class="account-chip" id="btnAccount"><i data-icon="user"></i><span id="accountLabel">Anmelden</span></button>
-    </div>
-    <div class="main-card">
+  <!-- Startmenü (FIFA-Stil: Kopfzeile + große Modus-Kacheln, das Auto dreht sich im Hintergrund) -->
+  <div class="screen menu fifa" id="mainMenu">
+    <header class="fifa-top">
+      <div class="fifa-brand">BLOCK<span>JAGD</span></div>
+      <div class="fifa-top-right">
+        <span class="pill coins-pill" id="menuCoins"></span>
+        <button class="account-chip" id="btnAccount"><i data-icon="user"></i><span id="accountLabel">Anmelden</span></button>
+        <button class="fifa-gear" id="btnSettings" aria-label="Optionen"><i data-icon="gear"></i></button>
+      </div>
+    </header>
+    <div class="fifa-body">
       <div class="records" id="records"></div>
-      <button class="map-pick" id="btnMap"><span class="map-swatch" id="mapSwatch"></span><span class="map-label"><small>Karte</small><b id="mapName"></b></span><i data-icon="right"></i></button>
-      <button class="big play" id="btnPlay">
-        <span><i data-icon="play"></i> Spielen</span>
-        <small id="playCar"></small>
-      </button>
-      <div class="menu-row three">
-        <button class="big ghost" id="btnGarage"><i data-icon="wrench"></i><span>Garage</span></button>
-        <button class="big ghost shop-btn" id="btnShop"><i data-icon="bag"></i><span>Shop</span><b class="badge" id="shopBadge" hidden></b></button>
-        <button class="big ghost" id="btnSettings"><i data-icon="gear"></i><span>Optionen</span></button>
+      <div class="fifa-tiles">
+        <button class="fifa-tile hero" id="btnPlay">
+          <span class="ft-kicker">Schnellstart</span>
+          <span class="ft-title">SPIELEN</span>
+          <span class="ft-sub" id="playCar"></span>
+          <span class="ft-map"><span class="map-swatch" id="mapSwatch"></span><b id="mapName"></b></span>
+          <span class="ft-go"><i data-icon="play"></i></span>
+        </button>
+        <div class="fifa-row">
+          <button class="fifa-tile" id="btnMap"><span class="ft-ico"><i data-icon="siren"></i></span><span class="ft-name">Reise</span><small>Karte &amp; Modus</small></button>
+          <button class="fifa-tile" id="btnGarage"><span class="ft-ico"><i data-icon="wrench"></i></span><span class="ft-name">Garage</span><small>Autos &amp; Tuning</small></button>
+          <button class="fifa-tile shop-btn" id="btnShop"><span class="ft-ico"><i data-icon="bag"></i></span><span class="ft-name">Shop</span><small>Kisten &amp; Lack</small><b class="badge" id="shopBadge" hidden></b></button>
+        </div>
       </div>
     </div>
   </div>

@@ -527,27 +527,73 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 .account-chip.crowned { border-color: #b07a10; box-shadow: 0 3px 0 #b07a10; }
 .acc-crown .ic { width: 16px; height: 16px; vertical-align: -3px; }
 
-/* ---------- Startmenü ---------- */
-.tagline { margin: -4px 0 0; font-size: 16px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; color: #fff; text-shadow: 0 2px 0 var(--ink); }
-.main-card {
-  width: min(100%, 380px);
-  display: flex; flex-direction: column; gap: 12px; align-items: stretch;
-  background: rgba(255, 248, 236, .94); color: var(--ink);
-  border: 4px solid var(--ink); border-radius: 22px; box-shadow: 0 6px 0 var(--ink);
-  padding: 14px;
+/* ---------- Startmenü (FIFA-Stil) ---------- */
+.screen.menu.fifa {
+  justify-content: space-between;
+  background: linear-gradient(180deg, rgba(10, 14, 24, .55) 0%, rgba(10, 14, 24, .12) 24%, transparent 44%, rgba(10, 14, 24, .62) 78%, rgba(10, 14, 24, .86) 100%);
+  padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
-.main-card .records { justify-content: center; }
-.main-card .records .pill { font-size: 15px; }
-.big.play {
-  display: flex; flex-direction: column; align-items: center; gap: 0;
-  font-size: 30px; padding: 12px 18px 8px;
-  background: linear-gradient(180deg, #ff6d4f, #e8432a);
-  animation: play-pulse 2s ease-in-out infinite;
+.fifa-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; }
+.fifa-brand { font-size: clamp(22px, 5.5vw, 34px); font-weight: 900; letter-spacing: 1px; color: #fff; text-shadow: 0 3px 0 var(--ink), 0 6px 14px rgba(0, 0, 0, .4); }
+.fifa-brand span { color: var(--accent); }
+.fifa-top-right { display: flex; align-items: center; gap: 8px; }
+.coins-pill { color: var(--ink); font-size: 15px; }
+.coins-pill .ic { width: 16px; height: 16px; vertical-align: -3px; }
+.fifa-gear {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px; border-radius: 12px; cursor: pointer; flex: none;
+  background: rgba(255, 255, 255, .14); border: 2px solid rgba(255, 255, 255, .32); color: #fff;
 }
-.big.play small { font-size: 13px; font-weight: 700; opacity: .9; }
-@keyframes play-pulse { 50% { transform: scale(1.03); } }
-.menu-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.menu-row .big { font-size: 18px; padding: 10px 8px; }
+.fifa-gear .ic { width: 22px; height: 22px; }
+.fifa-gear:active { transform: translateY(2px); }
+
+.fifa-body { width: 100%; display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
+.fifa-body .records { justify-content: flex-start; }
+.fifa-body .records .pill { font-size: 14px; color: var(--ink); }
+.fifa-tiles { display: flex; flex-direction: column; gap: 12px; }
+
+.fifa-tile {
+  position: relative; cursor: pointer; text-align: left; font: inherit; color: #fff;
+  border: 3px solid rgba(255, 255, 255, .14); border-radius: 18px;
+  background: linear-gradient(145deg, rgba(40, 51, 80, .94), rgba(18, 25, 42, .94));
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .38); overflow: hidden;
+  transition: transform .12s ease, border-color .12s ease, box-shadow .12s ease;
+}
+.fifa-tile:hover, .fifa-tile:focus-visible { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 12px 26px rgba(0, 0, 0, .48); outline: none; }
+.fifa-tile:active { transform: translateY(1px) scale(.99); }
+
+/* Hero-Kachel „Spielen" */
+.fifa-tile.hero {
+  display: grid; grid-template-columns: 1fr auto; grid-auto-rows: min-content; gap: 2px 12px;
+  padding: 16px 18px; border-color: rgba(255, 255, 255, .34);
+  background: linear-gradient(140deg, #ff7452 0%, #e23f23 65%, #c7351c 100%);
+  animation: play-pulse 2.6s ease-in-out infinite;
+}
+@keyframes play-pulse { 50% { transform: scale(1.015); } }
+.ft-kicker { grid-column: 1; font-size: 12px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; opacity: .88; }
+.ft-title { grid-column: 1; font-size: clamp(34px, 9vw, 50px); font-weight: 900; line-height: .95; text-shadow: 0 3px 0 rgba(0, 0, 0, .25); }
+.ft-sub { grid-column: 1; font-size: 14px; font-weight: 700; opacity: .94; }
+.ft-map { grid-column: 1; display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 800; margin-top: 5px; }
+.ft-map .map-swatch { width: 16px; height: 16px; border-radius: 5px; border: 2px solid rgba(255, 255, 255, .75); }
+.ft-go {
+  grid-column: 2; grid-row: 1 / 5; align-self: center; justify-self: end; flex: none;
+  width: 58px; height: 58px; border-radius: 50%; background: rgba(255, 255, 255, .24);
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.ft-go .ic { width: 30px; height: 30px; }
+
+/* Kachel-Reihe (Reise / Garage / Shop) */
+.fifa-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+.fifa-row .fifa-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 12px; }
+.ft-ico { width: 40px; height: 40px; border-radius: 12px; background: rgba(255, 255, 255, .13); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 5px; }
+.ft-ico .ic { width: 24px; height: 24px; }
+.fifa-row .ft-name { font-size: 17px; font-weight: 900; }
+.fifa-row small { font-size: 11px; opacity: .72; font-weight: 600; }
+
+/* Breiter Bildschirm (iPad quer): Kacheln nach links, Auto bleibt rechts sichtbar */
+@media (min-width: 820px) {
+  .fifa-body { max-width: 560px; align-self: flex-start; }
+}
 
 /* ---------- Garage ---------- */
 .garage-top { flex-direction: row; justify-content: space-between; width: min(100%, 460px); }
@@ -1368,31 +1414,9 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 .build-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
 #sandboxUi[hidden], .build-btn[hidden] { display: none; }
 
-/* ---------- Deine Basis (Hub-Gelände) ---------- */
-/* Im Basis-Modus das normale Renn-HUD ausblenden (Score, Leben, Fahndung, Münzen) */
-#hud.base .hud-top, #hud.base .minimap, #hud.base .street-name { display: none; }
-.base-bar {
-  position: absolute; top: max(12px, env(safe-area-inset-top)); left: 16px; right: 16px; z-index: 6;
-  display: none; justify-content: space-between; align-items: flex-start; pointer-events: none;
-}
-.base-bar .pill { pointer-events: auto; }
-#hud.base .base-bar { display: flex; }
-/* Annäherungs-Hinweis: zeigt beim Heranfahren den Stationsnamen; ein Stück näher öffnet sie sich von selbst */
-.station-btn {
-  position: absolute; left: 50%; transform: translateX(-50%); top: max(14px, env(safe-area-inset-top)); z-index: 8;
-  display: inline-flex; align-items: center; gap: 7px; padding: 0 18px 0 13px; height: 48px;
-  border: 3px solid var(--ink); border-radius: 26px; background: linear-gradient(180deg, #7ff0e2, #3fc9df);
-  color: #06323a; box-shadow: 0 4px 0 var(--ink); cursor: pointer; pointer-events: auto;
-  font-weight: 900; font-size: 16px; letter-spacing: .2px; animation: station-float 1.5s ease-in-out infinite;
-}
-.station-btn .ic { width: 22px; height: 22px; }
-.station-btn:active { transform: translateX(-50%) translateY(3px); box-shadow: 0 1px 0 var(--ink); animation: none; }
-.station-btn[hidden] { display: none; }
-@keyframes station-float { 0%,100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(-4px); } }
-
-/* Juice: Stations-Seiten ploppen beim Öffnen weich herein */
+/* Juice: Menü-Inhalte ploppen beim Öffnen weich herein */
 @keyframes screenPop { from { opacity: 0; transform: translateY(16px) scale(.975); } to { opacity: 1; transform: translateY(0) scale(1); } }
-.screen.menu:not([hidden]) .main-card,
+.screen.menu:not([hidden]) .fifa-body,
 .screen.menu:not([hidden]) .garage-card,
 .screen.menu:not([hidden]) .reise-modes,
 .screen.menu:not([hidden]) .maps-card,

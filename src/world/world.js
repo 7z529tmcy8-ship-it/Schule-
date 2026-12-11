@@ -134,7 +134,7 @@ export function createWorld(seed, mapId = 'world', extras = null) {
     spawnable(x, z) {
       const t = tileInfo(x, z);
       // Spielplatz: freie Wiese, Autos (auch Polizei) dürfen überall erscheinen, nur nicht in einem Teil.
-      if (map.kind === 'sandbox' || map.kind === 'base') return this.solidsNear(x, z, 2.5).length === 0;
+      if (map.kind === 'sandbox') return this.solidsNear(x, z, 2.5).length === 0;
       if (t.type !== T.ROAD && t.type !== T.WALK && t.type !== T.PLAZA) return false;
       if (t.c.ped?.[t.idx]) return false;                     // Fußgängerzone: dort tauchen keine Autos auf
       return this.solidsNear(x, z, 2.5).length === 0;
@@ -171,7 +171,6 @@ export function createWorld(seed, mapId = 'world', extras = null) {
       if (map.kind === 'military') return militaryStart(seed);
       if (map.kind === 'xmas') return xmasStart(seed);
       if (map.kind === 'sandbox') return { x: 0, z: 0, yaw: 0 };
-      if (map.kind === 'base') return { x: 18, z: 22, yaw: 0 };
       if (map.kind === 'island') { const s = islandStart(seed); return { x: s.x * TILE, z: s.z * TILE, yaw: s.yaw }; }
       const s = mapStart(seed, map);
       return { x: (s.x - 0.5) * TILE, z: s.z * TILE, yaw: 0 };    // rechte Spur der Nord-Süd-Piste
