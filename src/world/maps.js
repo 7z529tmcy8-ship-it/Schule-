@@ -21,6 +21,7 @@ export const MAPS = [
   { id: 'frostheim', name: 'Frostheim', desc: 'Verschneites Weihnachtsdorf: Marktplatz mit riesigem geschmücktem Baum und Buden, Lebkuchenhäuser, Tannenwald, zugefrorener Teich, Lichterketten und Schneefall', kind: 'xmas', start: 'Marktplatz', police: 'xmas', colors: ['#eef4fb', '#b5542f', '#2f6b4a', '#cfeefb'] },
   { id: 'list', name: 'Hannover-List', desc: 'Gründerzeit-Viertel, Stadtwald und Kanal', kind: 'hannover', start: 'Hauptbahnhof', colors: ['#c9c5bb', '#4f7a3a', '#3d8fd6'] },
   { id: 'sandbox', name: 'Spielplatz', desc: 'Deine eigene Karte: Schanzen, Boost-Pads, Blöcke und Wände auf einer begrenzten Fläche bauen und gleich befahren', kind: 'sandbox', start: 'Mitte', colors: ['#7fae4e', '#f2b42a', '#29e0ff', '#9aa3ad'] },
+  { id: 'base', name: 'Deine Basis', desc: 'Dein eigenes Gelände: fahr zu den Gebäuden und öffne Garage, Shop, Steckbrief oder starte über das Reise-Tor eine Jagd', kind: 'base', start: 'Hof', hidden: true, colors: ['#9aa0a8', '#ff5a3c', '#2f7bff', '#2f9d6a'] },
 ];
 
 export const mapById = id => MAPS.find(m => m.id === id) ?? MAPS[0];

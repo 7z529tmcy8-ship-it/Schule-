@@ -28,6 +28,7 @@ import { createBoxShow } from './ui/boxShow.js';
 import { createHourShow } from './ui/hourShow.js';
 import { createCourier } from './modes/courier.js';
 import { createSandbox, PIECES, PIECE_ORDER } from './modes/sandbox.js';
+import { createBase } from './modes/base.js';
 import { sfx } from './audio/sfx.js';
 import { createWeather } from './fx/weather.js';
 import { createTumbleweeds } from './fx/tumbleweeds.js';
@@ -63,6 +64,7 @@ const ui = {
   btnFly: $('btnFly'), flyFill: $('flyFill'),
   btnSummon: $('btnSummon'), summonFill: $('summonFill'), stunt: $('stunt'), botHud: $('botHud'), btnJump: $('btnJump'),
   btnExit: $('btnExit'), exitLabel: $('exitLabel'),
+  baseBar: $('baseBar'), baseCoins: $('baseCoins'), btnStation: $('btnStation'), stationLabel: $('stationLabel'),
 };
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
@@ -108,6 +110,7 @@ const minimap = createMinimap(document.getElementById('minimap'));
 const tumbleweeds = createTumbleweeds(view.scene, particles);
 const courier = createCourier(view.scene);
 const sandbox = createSandbox(view.scene);
+const base = createBase(view.scene);
 const grolltitan = createGrolltitan(view.scene);
 const bots = createBots(view.scene);
 const iceFx = createIceFx(view.scene);
@@ -124,6 +127,10 @@ const fmt = n => Math.floor(n).toLocaleString('de-DE');
 
 let world, worldView, player;
 let state = 'menu';          // menu | play | wrecked | build
+let hub = false;             // "Deine Basis": fahrbares Hub-Gelände statt Rennen (keine Polizei, kein Schaden, kein Game-Over)
+let baseMenuOpen = false;    // in der Basis: ein Stations-Menü (Garage/Shop/…) liegt gerade über dem Gelände
+let baseStation = null;      // aktuell erreichbare Station (oder null) – für den Stations-Knopf
+const isBase = () => hub;
 let sandboxDrown = false;    // Spielplatz: Spieler ist ins Wasser gefallen → am Ende des Frames zurücksetzen
 let drivenTime = 0, runTime = 0, distance = 0, copsDestroyed = 0;
 let score = 0, runCoins = 0, combo = 0, lastKill = -99, bestCombo = 0;
@@ -162,9 +169,10 @@ function newRun(seed = newSeed()) {
   showIceWarn(false);
   setPlayerMesh();
   let sandboxExtras = null;
-  if (save.map === 'sandbox') { sandbox.load(save); sandboxExtras = sandbox.physics; sandbox.show(); sandbox.setBuildView(false); }
-  else sandbox.hide();
-  world = createWorld(seed, save.map, sandboxExtras);
+  if (hub) { base.load(save); sandboxExtras = base.physics; base.show(); sandbox.hide(); }
+  else if (save.map === 'sandbox') { sandbox.load(save); sandboxExtras = sandbox.physics; sandbox.show(); sandbox.setBuildView(false); base.hide(); }
+  else { sandbox.hide(); base.hide(); }
+  world = createWorld(seed, hub ? 'base' : save.map, sandboxExtras);
   police.setLivery(world.map.police);
   worldView = createWorldRenderer(view.scene, world, CFG.world.viewRadius);
   const s = world.startPoint();
@@ -644,6 +652,7 @@ function blastAt(x, z, E, source) {
 function allVehicles() { return [player, ...police.list.map(c => c.v), ...bots.list.map(b => b.v)]; }
 
 function hit(damage, impact) {
+  if (hub) return;                                     // Basis: kein Schaden, nur fahren
   if (onFoot) return;                                  // zu Fuss: die Polizei kann einen nicht rammen
   if (player.spawnProtect > 0) return;                 // kurz nach dem Respawn (Spielplatz) unverwundbar
   cam.addShake(Math.min(1.2, impact * 0.06));
@@ -657,6 +666,7 @@ function hit(damage, impact) {
 }
 
 function wreck(title = 'Totalschaden!', ico = 'crash') {
+  if (hub) return;                                                               // Basis: kein Game-Over
   if (save.map === 'sandbox' && !leavingSandbox) { respawnSandbox(); return; }   // Spielplatz: kein Game-Over, neu in der Mitte
   state = 'wrecked';
   setOnFoot(false); parked.clear();
@@ -771,10 +781,11 @@ function update(dt) {
   if (onFoot) stepWalker(player, dt, player.steerInput, player.brake);
   else stepVehicle(player, dt, player.airborne ? FLY_GROUND : world.groundAt(player.x, player.z));
   if (player.dead) { player.vx *= 0.96; player.vz *= 0.96; }
-  if (save.map === 'sandbox') clampToArena(player);           // Spielplatz: nie über die Außenmauer – auch im Flug
+  if (save.map === 'sandbox') clampToArena(player, sandbox.EDGE);   // Spielplatz: nie über die Außenmauer – auch im Flug
+  else if (hub) clampToArena(player, base.EDGE);                    // Basis: Gelände ist von einer Mauer umschlossen
 
   const impact = player.airborne ? 0 : collideWithWorld(player, world);
-  if (state === 'play') {
+  if (state === 'play' && !hub) {
     if (impact > 0) hit(impactDamage(impact), impact);
     if (impact > 8) particles.sparks(player.x, player.z, 5);
     runTime += dt;
@@ -790,11 +801,11 @@ function update(dt) {
     if (courier.active) courierEvent(courier.update(dt, player, world));
   }
 
-  police.update(dt, player, world, state === 'play', wanted.cfg, botMode ? [player, ...bots.list] : null);
+  police.update(dt, player, world, state === 'play' && !hub, wanted.cfg, botMode ? [player, ...bots.list] : null);
   if (botMode) bots.update(dt, police.list.map(c => c.v), world, state === 'play', botEliminated);
-  heli.update(dt, player, state === 'play', wanted.cfg);
+  heli.update(dt, player, state === 'play' && !hub, wanted.cfg);
   shells.update(dt);
-  if (state === 'play') { updateChaseCrates(dt); emitBossTrails(dt); updateParked(dt); updatePlayerCannon(dt); }
+  if (state === 'play' && !hub) { updateChaseCrates(dt); emitBossTrails(dt); updateParked(dt); updatePlayerCannon(dt); }
 
   // Fahrzeug gegen Fahrzeug (jedes Paar einmal)
   const all = allVehicles();
@@ -977,9 +988,9 @@ function render(alpha, dt) {
   // Minikarte nur auf der Stadtkarte (dort hilft sie bei der Orientierung)
   const cityMap = world.map.kind === 'hannover';
   ui.minimap.hidden = !cityMap;
-  ui.btnFly.hidden = !(state === 'play' && !loop.paused && player.type.canFly);
-  ui.btnSummon.hidden = !(state === 'play' && !loop.paused && player.type.canSummon);
-  ui.btnJump.hidden = !(state === 'play' && !loop.paused && player.type.canJump);
+  ui.btnFly.hidden = !(state === 'play' && !hub && !loop.paused && player.type.canFly);
+  ui.btnSummon.hidden = !(state === 'play' && !hub && !loop.paused && player.type.canSummon);
+  ui.btnJump.hidden = !(state === 'play' && !hub && !loop.paused && player.type.canJump);
   ui.btnJump.classList.toggle('cool', !canJumpNow());
   ui.btnJump.classList.toggle('on', player.airborne);
   elBtnBuild.hidden = !(save.map === 'sandbox' && state === 'play' && !loop.paused);
@@ -1009,6 +1020,18 @@ function render(alpha, dt) {
   courier.render(clock);
   grolltitan.render(clock);
   if (world.map.kind === 'sandbox') sandbox.render(clock);
+  if (hub) {
+    base.render(clock);
+    // Erreichbare Station suchen und den Stations-Knopf passend setzen
+    const st = (!loop.paused && !onFoot) ? base.nearest(player.x, player.z) : null;
+    if (st !== baseStation) {
+      baseStation = st;
+      ui.btnStation.hidden = !st;
+      if (st) ui.stationLabel.textContent = st.label;
+    }
+    ui.baseCoins.innerHTML = `${icon('coin')} ${fmt(save.coins)}`;
+  }
+  ui.hud.classList.toggle('base', hub);
   if (courier.active && state === 'play') updateCourierHud();
   props.render(pos.x, pos.z);
   view.render();
@@ -1220,13 +1243,15 @@ function renderMaps() {
       ${best ? `<span class="best">${icon('trophy')} ${fmt(best)}</span>` : ''}
     </button>`;
   };
-  $('mapList').innerHTML = MAPS.map(card).join('');
+  $('mapList').innerHTML = MAPS.filter(m => !m.hidden).map(card).join('');
 }
 $('mapList').addEventListener('click', e => {
   const b = e.target.closest('[data-map]');
   if (!b) return;
   sfx.click();
   if (!mapOpen(b.dataset.map, isDev(save))) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }   // gesperrt: kurz wackeln
+  // Reise-Tor in der Basis: Karte wählen und direkt eine Jagd starten
+  if (baseMenuOpen) { save.map = b.dataset.map; writeSave(save); leaveBaseAndRun(); return; }
   if (b.dataset.map !== save.map) {
     save.map = b.dataset.map;
     writeSave(save);
@@ -1237,7 +1262,7 @@ $('mapList').addEventListener('click', e => {
   showScreen('main');
 });
 $('btnMap').addEventListener('click', () => { sfx.unlock(); sfx.click(); showScreen('maps'); });
-$('btnMapsBack').addEventListener('click', () => { sfx.click(); showScreen('main'); });
+$('btnMapsBack').addEventListener('click', () => { sfx.click(); if (baseMenuOpen) return closeBaseMenu(); showScreen('main'); });
 
 // ---------- Shop (Vollbild, Kacheln) ----------
 const pct = odds => odds.map(([t, p]) => `${TIERS[t].name} ${Math.round(p * 100)} %`).join(' · ');
@@ -1618,7 +1643,7 @@ $('shopBody').addEventListener('click', e => {
   if (save.coins < before) purchaseFx(tileId, rect);
 });
 $('btnShop').addEventListener('click', () => { sfx.unlock(); sfx.click(); showScreen('shop'); });
-$('btnShopBack').addEventListener('click', () => { sfx.click(); showScreen('main'); });
+$('btnShopBack').addEventListener('click', () => { sfx.click(); if (baseMenuOpen) return closeBaseMenu(); showScreen('main'); });
 
 // Startmenü
 function showRecords() {
@@ -1714,7 +1739,7 @@ $('btnReset').addEventListener('click', e => {
   try { localStorage.removeItem('blockjagd.v1'); } catch { /* egal */ }
   location.reload();
 });
-$('btnSettingsClose').addEventListener('click', () => showScreen('main'));
+$('btnSettingsClose').addEventListener('click', () => { if (baseMenuOpen) return closeBaseMenu(); showScreen('main'); });
 
 // Account (Login per Code)
 let accBusy = false;
@@ -1791,7 +1816,7 @@ renderAccountChip();
 $('btnPlay').addEventListener('click', () => { sfx.unlock(); sfx.click(); startDriving(); });
 $('btnGarage').addEventListener('click', () => { sfx.unlock(); sfx.click(); gIdx = GARAGE_ORDER.indexOf(save.selected); showScreen('garage'); });
 $('btnSettings').addEventListener('click', () => { sfx.unlock(); sfx.click(); showScreen('settings'); });
-$('btnBack').addEventListener('click', () => { sfx.click(); showScreen('main'); });
+$('btnBack').addEventListener('click', () => { sfx.click(); if (baseMenuOpen) return closeBaseMenu(); showScreen('main'); });
 
 // Beim Start kommt immer der Vela.ID-Anmeldebildschirm; die 1-Stunden-Belohnung erst beim Betreten des Menüs
 let launched = false;
@@ -1812,6 +1837,75 @@ function startDriving() {
   ui.mainMenu.hidden = ui.garage.hidden = ui.settings.hidden = ui.shop.hidden = ui.maps.hidden = ui.account.hidden = true;
   ui.wrecked.hidden = true;
   if (save.map === 'sandbox') { enterBuild(); return; }   // Spielplatz: erst bauen, dann fahren
+  ui.hud.hidden = false;
+  state = 'play';
+  showStartInfo();
+  if (save.mode === 'kurier') { courier.start(world, player); ui.courier.hidden = false; lastCargo = -1; }
+  if (BOT_MODES.includes(save.mode)) {
+    bots.spawn(world, player, Math.max(1, Math.min(3, save.botCount ?? 2)), save.botDiff ?? 1, player.type);
+    botMode = save.mode; botStartN = bots.list.length + 1; botOutOrder = [];
+    updateBotHud();
+  }
+}
+
+// ---------- Deine Basis (fahrbares Hub-Gelände) ----------
+// Aus dem Menü betreten: frei über das Gelände fahren, kein Rennen. An den Gebäuden öffnen sich Garage,
+// Shop, Steckbrief; am Reise-Tor wählt man eine Karte und startet eine Jagd.
+function enterBase() {
+  hub = true; baseMenuOpen = false; baseStation = null;
+  if (ui.btnStation) ui.btnStation.hidden = true;
+  newRun();                                               // baut das Basis-Gelände und setzt den Spieler ans Tor
+  ui.mainMenu.hidden = ui.garage.hidden = ui.settings.hidden = ui.shop.hidden = ui.maps.hidden = ui.account.hidden = true;
+  ui.wrecked.hidden = true;
+  ui.hud.hidden = false;
+  state = 'play';
+  showStartInfo('<b>Deine Basis</b><br><small>Fahr zu den Gebäuden und tippe auf den Knopf</small>');
+}
+
+// Ein Stations-Menü über dem Gelände öffnen (Gelände pausiert im Hintergrund)
+function openBaseMenu(screen) {
+  baseMenuOpen = true;
+  loop.pause(true);
+  ui.hud.hidden = true;
+  if (ui.btnStation) ui.btnStation.hidden = true;
+  if (screen === 'garage') gIdx = Math.max(0, GARAGE_ORDER.indexOf(save.selected));
+  showScreen(screen);
+}
+
+// Stations-Menü schließen und zurück aufs Gelände
+function closeBaseMenu() {
+  baseMenuOpen = false;
+  ui.mainMenu.hidden = ui.garage.hidden = ui.settings.hidden = ui.shop.hidden = ui.maps.hidden = ui.account.hidden = true;
+  $('gTuneSheet').hidden = true;
+  previewCar(save.selected);                              // in der Garage gewähltes Auto gleich auf dem Gelände fahren
+  ui.hud.hidden = false;
+  baseStation = null;
+  loop.pause(false);
+}
+
+// Basis verlassen, zurück ins Hauptmenü
+function leaveBaseToMenu() {
+  hub = false; baseMenuOpen = false;
+  loop.pause(false);
+  base.hide();
+  toMenu();
+}
+
+// Über das Reise-Tor eine Karte wählen und eine Jagd starten
+function leaveBaseAndRun() {
+  hub = false; baseMenuOpen = false;
+  loop.pause(false);
+  base.hide();
+  newRun();                                               // baut die gewählte Karte (hub ist jetzt false)
+  if (save.map === 'sandbox') {                           // Spielplatz: erst bauen
+    ui.mainMenu.hidden = ui.garage.hidden = ui.settings.hidden = ui.shop.hidden = ui.maps.hidden = ui.account.hidden = true;
+    ui.wrecked.hidden = true;
+    enterBuild();
+    return;
+  }
+  useBoosters();
+  ui.mainMenu.hidden = ui.garage.hidden = ui.settings.hidden = ui.shop.hidden = ui.maps.hidden = ui.account.hidden = true;
+  ui.wrecked.hidden = true;
   ui.hud.hidden = false;
   state = 'play';
   showStartInfo();
@@ -1906,8 +2000,8 @@ function respawnSandbox() {
 
 // Spielplatz: Fahrzeug hart in der Arena halten – auch in der Luft. Am Rand wird
 // das nach außen gerichtete Tempo gekappt, es prallt also an der Mauer ab.
-function clampToArena(v) {
-  const lim = sandbox.EDGE - 2.2;                 // Puffer für die Fahrzeugbreite
+function clampToArena(v, edge = sandbox.EDGE) {
+  const lim = edge - 2.2;                          // Puffer für die Fahrzeugbreite
   if (v.x < -lim) { v.x = -lim; if (v.vx < 0) v.vx = 0; }
   else if (v.x > lim) { v.x = lim; if (v.vx > 0) v.vx = 0; }
   if (v.z < -lim) { v.z = -lim; if (v.vz < 0) v.vz = 0; }
@@ -2089,9 +2183,9 @@ function showRushInfo() {
 
 // Zu Rundenbeginn kurz anzeigen, wo man startet (Stadtkarte: immer derselbe Ort)
 let startInfoTimer = 0;
-function showStartInfo() {
+function showStartInfo(html = null) {
   const m = mapById(save.map), el = $('startInfo');
-  el.innerHTML = m.start ? `<small>Start · ${m.name}</small><b>${m.start}</b>` : `<small>Karte</small><b>${m.name}</b>`;
+  el.innerHTML = html ?? (m.start ? `<small>Start · ${m.name}</small><b>${m.start}</b>` : `<small>Karte</small><b>${m.name}</b>`);
   el.classList.add('show');
   clearTimeout(startInfoTimer);
   startInfoTimer = setTimeout(() => el.classList.remove('show'), 2600);
@@ -2107,11 +2201,15 @@ function setPaused(p) {
 function endRun() {
   if (state !== 'play') return;
   setPaused(false);
+  if (hub) { leaveBaseToMenu(); return; }                       // Basis: zurück ins Hauptmenü
   if (save.map === 'sandbox') { driveBackToBuild(); return; }   // Spielplatz: zurück zum Bauen statt Game-Over
   wreck('Runde beendet', 'trophy');
 }
 
-$('btnGo').addEventListener('click', startDriving);
+$('btnGo').addEventListener('click', () => {
+  if (baseMenuOpen) { if (selectIfOwned()) closeBaseMenu(); return; }   // Basis: Auto wählen und zurück aufs Gelände
+  startDriving();
+});
 $('btnAgain').addEventListener('click', startDriving);
 $('btnMenu').addEventListener('click', toMenu);
 // Gesammelte Jagd-Kisten nach der Runde öffnen (gratis, nacheinander)
@@ -2135,6 +2233,16 @@ $('btnExit').addEventListener('click', e => {
   else exitCar();
 });
 $('btnResume').addEventListener('click', () => setPaused(false));
+
+// Deine Basis: Stations-Knopf, Leiste und Menü-Knopf
+$('btnStation').addEventListener('click', e => {
+  e.preventDefault();
+  if (!baseStation) return;
+  sfx.unlock(); sfx.click();
+  openBaseMenu(baseStation.screen);
+});
+$('btnBaseMenu').addEventListener('click', () => { sfx.click(); leaveBaseToMenu(); });
+$('btnBase').addEventListener('click', () => { sfx.unlock(); sfx.click(); enterBase(); });
 
 // Spielplatz: Bau-Leiste, Zeigegesten (Bauen/Wählen/Verschieben der Karte)
 const sbPieceIcon = k => {
@@ -2200,6 +2308,15 @@ window.__bj = {
   get airborne() { return player.airborne; },
   botOut() { const b = bots.list.find(b => !b.out); if (b) botEliminated(b.v); },   // Test: einen Bot ausscheiden lassen
   teleport(x, z, yaw = 0) { Object.assign(player, { x, z, yaw, prevX: x, prevZ: z, prevYaw: yaw, vx: 0, vz: 0 }); cam.snap(player); },
+  // Basis-Testhaken
+  base,
+  enterBase: () => enterBase(),
+  leaveBase: () => leaveBaseToMenu(),
+  get hub() { return hub; },
+  get baseStation() { return baseStation?.id ?? null; },
+  get baseStations() { return base.stations.map(s => ({ id: s.id, x: s.x, z: s.z, r: s.r })); },
+  openStation(id) { const s = base.stations.find(s => s.id === id); if (s) openBaseMenu(s.screen); },
+  get baseMenuOpen() { return baseMenuOpen; },
   // Spielplatz-Testhaken
   sandbox,
   sbTap: (cx, cz) => onBuildTap(cx, cz),

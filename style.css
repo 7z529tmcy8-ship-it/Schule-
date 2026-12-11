@@ -1365,6 +1365,31 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 .build-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
 #sandboxUi[hidden], .build-btn[hidden] { display: none; }
 
+/* ---------- Deine Basis (Hub-Gelände) ---------- */
+/* Im Basis-Modus das normale Renn-HUD ausblenden (Score, Leben, Fahndung, Münzen) */
+#hud.base .hud-top, #hud.base .minimap, #hud.base .street-name { display: none; }
+.base-bar {
+  position: absolute; top: max(12px, env(safe-area-inset-top)); left: 16px; right: 16px; z-index: 6;
+  display: none; justify-content: space-between; align-items: flex-start; pointer-events: none;
+}
+.base-bar .pill { pointer-events: auto; }
+#hud.base .base-bar { display: flex; }
+.station-btn {
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: max(118px, 18vh); z-index: 8;
+  display: inline-flex; align-items: center; gap: 8px; padding: 0 20px 0 16px; height: 60px;
+  border: 4px solid var(--ink); border-radius: 32px; background: linear-gradient(180deg, #ffce3a, #f6a81f);
+  color: var(--ink); box-shadow: 0 5px 0 var(--ink); cursor: pointer; pointer-events: auto;
+  font-weight: 900; font-size: 18px; letter-spacing: .3px; animation: play-pulse 1.6s ease-in-out infinite;
+}
+.station-btn .ic { width: 26px; height: 26px; }
+.station-btn:active { transform: translateX(-50%) translateY(4px); box-shadow: 0 1px 0 var(--ink); animation: none; }
+.station-btn[hidden] { display: none; }
+.big.base-btn {
+  display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 19px; padding: 11px 8px;
+  background: linear-gradient(180deg, #46b06a, #2f8f52); margin-top: -2px;
+}
+.big.base-btn i { width: 22px; height: 22px; }
+
 /* Spielplatz: neue Teile-Farben, Auswahl-Werkzeuge, Zoom */
 .sb-launch .sb-ico { background: #ff5a1f; }
 .sb-gate .sb-ico { background: #29e0ff; border-radius: 7px 7px 2px 2px; }
