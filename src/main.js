@@ -26,6 +26,7 @@ import { createProps, PROP_POINTS } from './world/props.js';
 import { icon, hydrateIcons } from './ui/icons.js';
 import { createBoxShow } from './ui/boxShow.js';
 import { createHourShow } from './ui/hourShow.js';
+import { createMenuFx } from './ui/menuFx.js';
 import { createCourier } from './modes/courier.js';
 import { createSandbox, PIECES, PIECE_ORDER } from './modes/sandbox.js';
 import { sfx } from './audio/sfx.js';
@@ -121,6 +122,8 @@ sfx.setEnabled(save.settings.sound);
 setControlMode(save.settings.stick ? 'stick' : 'sides');
 setHint();
 const fmt = n => Math.floor(n).toLocaleString('de-DE');
+// Menü-Juice (Funken, Tap-Burst, Konfetti, Münz-Count-up) im Brawl-Stars-Stil
+const menuFx = createMenuFx({ root: ui.mainMenu, sparksEl: $('menuSparks'), burstEl: $('menuBurst'), coinValId: 'menuCoinVal', fmt });
 
 let world, worldView, player;
 let state = 'menu';          // menu | play | wrecked | build
@@ -1634,7 +1637,7 @@ function showRecords() {
     (BOT_MODES.includes(save.mode) && mrec?.time > 0 ? `<span class="pill">${icon('clock')} ${Math.floor(mrec.time / 60)}:${String(mrec.time % 60).padStart(2, '0')}</span>` : '') +
     (save.best > 0 ? `<span class="pill">${icon('trophy')} ${fmt(save.best)}</span>` : '') +
     (save.bestLevel > 1 ? `<span class="pill">${icon('siren')} Stufe ${save.bestLevel}</span>` : '');
-  $('menuCoins').innerHTML = `${icon('coin')} ${fmt(save.coins)}`;
+  $('menuCoins').innerHTML = `${icon('coin')} <b id="menuCoinVal">${fmt(save.coins)}</b>`;
   $('playCar').textContent = `${MODE_NAMES[save.mode] ?? 'Verfolgung'} · ${VEHICLES[save.selected].name}`;
   const m = mapById(save.map);
   $('mapName').textContent = m.name;
@@ -1811,6 +1814,7 @@ function enterMenu() {
   ui.hud.hidden = true;
   ui.wrecked.hidden = true;
   showScreen('main');
+  menuFx.enter(save.coins);               // Begrüßungs-Konfetti + Münzen hochzählen
 }
 showScreen('account');
 
