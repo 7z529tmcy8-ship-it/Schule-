@@ -28,6 +28,11 @@ export function createBase(scene) {
   const solids = [];           // feste Rechtecke { minX, maxX, minZ, maxZ }
   const stations = [];         // { id, label, screen, x, z, r }
   const anim = [];             // { mesh, phase } – pulsierende Leuchtteile
+  const podiumMounts = [];     // leere Gruppen, in die main.js die Ausstellungs-Autos hängt
+  const podiumPlates = [];     // Namensschilder der Podeste (Textur wird ausgetauscht)
+  const PODIUMS = [            // Ausstellung im Nordwesten; i0 = Hero (dreht), i1/i2 seitlich
+    { x: -28, z: -28 }, { x: -44, z: -14 }, { x: -14, z: -44 },
+  ];
   let built = false;
 
   const addSolid = (x, z, w, d) => solids.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
@@ -143,6 +148,43 @@ export function createBase(scene) {
       addSolid(x, z, 2.6, 2.6);
     }
 
+    // ---- Autosammlung: Ausstellungs-Podeste im Nordwesten (main.js hängt die Autos ein)
+    const discTop = new THREE.MeshLambertMaterial({ color: 0x3a3f49 });
+    const discBase = new THREE.MeshLambertMaterial({ color: 0x24282f });
+    const spotMat = new THREE.MeshBasicMaterial({ color: 0xbfe6ff });
+    PODIUMS.forEach((pd, i) => {
+      const hero = i === 0, R = hero ? 5.8 : 4.6, H = hero ? 0.9 : 0.7;
+      const toCenter = Math.atan2(-pd.x, -pd.z);                 // Blick (Auto-Front +z) zur Hofmitte
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.8, R + 1.3, 0.5, 28), discBase);
+      base.position.set(pd.x, 0.25, pd.z); group.add(base);
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 28), discTop);
+      disc.position.set(pd.x, 0.25 + H / 2, pd.z); disc.receiveShadow = true; group.add(disc);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(R - 0.2, 0.28, 8, 30), new THREE.MeshBasicMaterial({ color: hero ? 0xff5a3c : 0x2f7bff }));
+      ring.rotation.x = Math.PI / 2; ring.position.set(pd.x, 0.25 + H + 0.08, pd.z); group.add(ring);
+      anim.push({ mesh: ring, phase: i * 1.3, glow: true, baseCol: hero ? 0xff5a3c : 0x2f7bff });
+      // zwei Scheinwerfer-Masten hinter dem Podest
+      for (const sgn of [-1, 1]) {
+        const lx = pd.x - Math.sin(toCenter) * (R + 2.4) + Math.cos(toCenter) * sgn * (R + 1.2);
+        const lz = pd.z - Math.cos(toCenter) * (R + 2.4) - Math.sin(toCenter) * sgn * (R + 1.2);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 8, 6), discBase);
+        pole.position.set(lx, 4, lz); group.add(pole);
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.5, 0.7), spotMat); lamp.position.set(lx, 8, lz); group.add(lamp);
+      }
+      // Namensschild an der Vorderkante, zur Mitte gedreht
+      const plate = signMesh('—', hero ? 9 : 7, '#12151c', '#eaf2ff');
+      plate.position.set(pd.x + Math.sin(toCenter) * (R + 0.3), 1.5, pd.z + Math.cos(toCenter) * (R + 0.3));
+      plate.rotation.y = toCenter; group.add(plate); podiumPlates.push(plate);
+      // Mount-Gruppe: hier hängt main.js das Auto ein (Front zur Mitte)
+      const mount = new THREE.Group();
+      mount.position.set(pd.x, 0.25 + H, pd.z); mount.rotation.y = toCenter;
+      group.add(mount); podiumMounts.push(mount);
+      addSolid(pd.x, pd.z, (R + 1) * 2, (R + 1) * 2);
+    });
+    // "AUSSTELLUNG"-Schild auf einem Pfosten über den Podesten
+    const aPost = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.35, 13, 6), discBase);
+    aPost.position.set(-40, 6.5, -40); group.add(aPost);
+    const aSign = signMesh('AUSSTELLUNG', 20, '#12151c', '#ffd21f'); aSign.position.set(-36, 11.5, -36); aSign.rotation.y = Math.atan2(36, 36); group.add(aSign);
+
     // ---- Stationen (Näherungszonen vor den Türen)
     stations.push(
       { id: 'garage', label: 'Garage öffnen', screen: 'garage', x: 0, z: -44, r: 11 },
@@ -156,10 +198,20 @@ export function createBase(scene) {
     EDGE,
     get physics() { return { ramps: [], boosts: [], solids, bumpers: [], waters: [], roads: [] }; },
     get stations() { return stations; },
+    get podiumCount() { return PODIUMS.length; },
     spawn: { x: 0, z: 6, yaw: 0 },
     load() { build(); },
     show() { build(); group.visible = true; },
     hide() { group.visible = false; },
+    // Ausstellung: Mount-Gruppe eines Podests (zum Einhängen eines Auto-Meshes)
+    podiumMount(i) { build(); return podiumMounts[i] ?? null; },
+    // Namensschild eines Podests neu beschriften
+    setPlate(i, text) {
+      const plate = podiumPlates[i]; if (!plate) return;
+      const old = plate.material.map;
+      plate.material.map = signTexture(text || '—', '#12151c', i === 0 ? '#ffd21f' : '#eaf2ff');
+      plate.material.needsUpdate = true; old?.dispose();
+    },
     // nächste Station im Umkreis (oder null)
     nearest(x, z) {
       let best = null, bd = Infinity;
@@ -170,7 +222,12 @@ export function createBase(scene) {
       return best;
     },
     render(t) {
-      for (const a of anim) a.mesh.material.opacity = 0.35 + 0.35 * (0.5 + 0.5 * Math.sin(t * 2.4 + a.phase));
+      for (const a of anim) {
+        if (a.glow) a.mesh.scale.setScalar(1 + 0.06 * Math.sin(t * 2.2 + a.phase));   // Podest-Ring pulsiert leicht
+        else a.mesh.material.opacity = 0.35 + 0.35 * (0.5 + 0.5 * Math.sin(t * 2.4 + a.phase));
+      }
+      // Hero-Podest (i0) dreht das Auto langsam
+      if (podiumMounts[0]) podiumMounts[0].rotation.y = t * 0.5;
     },
   };
 }

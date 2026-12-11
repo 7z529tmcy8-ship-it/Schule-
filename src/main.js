@@ -130,6 +130,7 @@ let state = 'menu';          // menu | play | wrecked | build
 let hub = false;             // "Deine Basis": fahrbares Hub-Gelände statt Rennen (keine Polizei, kein Schaden, kein Game-Over)
 let baseMenuOpen = false;    // in der Basis: ein Stations-Menü (Garage/Shop/…) liegt gerade über dem Gelände
 let baseStation = null;      // aktuell erreichbare Station (oder null) – für den Stations-Knopf
+const showroomMeshes = [];   // Ausstellungs-Autos auf den Podesten (zum Austauschen)
 const isBase = () => hub;
 let sandboxDrown = false;    // Spielplatz: Spieler ist ins Wasser gefallen → am Ende des Frames zurücksetzen
 let drivenTime = 0, runTime = 0, distance = 0, copsDestroyed = 0;
@@ -1780,7 +1781,11 @@ function renderAccount() {
   $('accName').value = ''; $('accCode').value = '';
 }
 $('btnAccount').addEventListener('click', () => { sfx.unlock(); sfx.click(); showScreen('account'); });
-$('btnAccountClose').addEventListener('click', () => { sfx.click(); $('accName').blur(); $('accCode').blur(); enterMenu(); });
+$('btnAccountClose').addEventListener('click', () => {
+  sfx.click(); $('accName').blur(); $('accCode').blur();
+  // Beim allerersten Schließen (nach dem Login) ins Zuhause/die Basis, später zurück ins Menü
+  if (firstEntry) enterHome(); else if (baseMenuOpen) closeBaseMenu(); else showScreen('main');
+});
 // Vela.ID ist nur Optik: jede Eingabe wird angenommen, keine echte Anmeldung, nichts wird verschickt oder gespeichert.
 // Nur der versteckte Entwickler-Code (in einem der Felder) schaltet den Entwickler-Account frei.
 $('accForm').addEventListener('submit', e => {
@@ -1799,11 +1804,11 @@ $('accForm').addEventListener('submit', e => {
     } else {                                                      // normaler Gast: einfach ins Menü (optisch verbunden)
       sfx.click();
       renderAccount();
-      enterMenu();
+      enterHome();
     }
   }, 700);
 });
-$('btnContinue').addEventListener('click', () => { sfx.click(); enterMenu(); });
+$('btnContinue').addEventListener('click', () => { sfx.click(); enterHome(); });
 $('btnLogout').addEventListener('click', () => {
   sfx.click();
   accountLogout(save);
@@ -1823,6 +1828,13 @@ let launched = false;
 function enterMenu() {
   showScreen('main');
   if (!launched) { launched = true; setTimeout(maybeHourReward, 700); }
+}
+// Nach dem Login direkt ins Zuhause: die Basis. Das klassische Menü bleibt über den "Menü"-Knopf erreichbar.
+let firstEntry = true;
+function enterHome() {
+  firstEntry = false;
+  if (!launched) { launched = true; setTimeout(maybeHourReward, 900); }
+  enterBase();
 }
 showScreen('account');
 
@@ -1851,10 +1863,28 @@ function startDriving() {
 // ---------- Deine Basis (fahrbares Hub-Gelände) ----------
 // Aus dem Menü betreten: frei über das Gelände fahren, kein Rennen. An den Gebäuden öffnen sich Garage,
 // Shop, Steckbrief; am Reise-Tor wählt man eine Karte und startet eine Jagd.
+// Ausstellung füllen: gewähltes Auto auf das Hero-Podest, weitere eigene Autos daneben
+function refreshShowroom() {
+  const ownedOrder = GARAGE_ORDER.filter(id => save.owned.includes(id));
+  const ids = [save.selected, ...ownedOrder.filter(id => id !== save.selected)];
+  for (let i = 0; i < base.podiumCount; i++) {
+    const mount = base.podiumMount(i); if (!mount) continue;
+    if (showroomMeshes[i]) { showroomMeshes[i].group.removeFromParent(); showroomMeshes[i] = null; }
+    const id = ids[i];
+    if (!id) { base.setPlate(i, '—'); continue; }
+    const mesh = buildVehicleMesh(tunedType(id, save));
+    mesh.group.scale.multiplyScalar(i === 0 ? 1.7 : 1.4);
+    mount.add(mesh.group);
+    showroomMeshes[i] = mesh;
+    base.setPlate(i, VEHICLES[id].name);
+  }
+}
+
 function enterBase() {
   hub = true; baseMenuOpen = false; baseStation = null;
   if (ui.btnStation) ui.btnStation.hidden = true;
   newRun();                                               // baut das Basis-Gelände und setzt den Spieler ans Tor
+  refreshShowroom();                                      // Ausstellung mit dem aktuellen Fuhrpark füllen
   ui.mainMenu.hidden = ui.garage.hidden = ui.settings.hidden = ui.shop.hidden = ui.maps.hidden = ui.account.hidden = true;
   ui.wrecked.hidden = true;
   ui.hud.hidden = false;
@@ -1878,6 +1908,7 @@ function closeBaseMenu() {
   ui.mainMenu.hidden = ui.garage.hidden = ui.settings.hidden = ui.shop.hidden = ui.maps.hidden = ui.account.hidden = true;
   $('gTuneSheet').hidden = true;
   previewCar(save.selected);                              // in der Garage gewähltes Auto gleich auf dem Gelände fahren
+  refreshShowroom();                                      // und auf dem Hero-Podest zeigen
   ui.hud.hidden = false;
   baseStation = null;
   loop.pause(false);
