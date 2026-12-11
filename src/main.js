@@ -123,7 +123,7 @@ setControlMode(save.settings.stick ? 'stick' : 'sides');
 setHint();
 const fmt = n => Math.floor(n).toLocaleString('de-DE');
 // Menü-Juice (Funken, Tap-Burst, Konfetti, Münz-Count-up) im Brawl-Stars-Stil
-const menuFx = createMenuFx({ root: ui.mainMenu, sparksEl: $('menuSparks'), burstEl: $('menuBurst'), coinValId: 'menuCoinVal', fmt });
+const menuFx = createMenuFx({ root: ui.mainMenu, sparksEl: $('menuSparks'), burstEl: $('menuBurst'), flashEl: $('fxFlash'), coinValId: 'menuCoinVal', fmt });
 
 let world, worldView, player;
 let state = 'menu';          // menu | play | wrecked | build
@@ -1824,6 +1824,7 @@ function startDriving() {
     if (menuView === 'garage' && !selectIfOwned()) return;   // gesperrtes Auto: erst kaufen
     previewCar(save.selected);        // mit Tuning-Werten des gewählten Autos losfahren
   }
+  if (state !== 'build') { menuFx.launch(); cam.addShake(7); }   // Start-Blitz, Schockwelle und Kamera-Ruck
   if (state === 'wrecked') newRun();
   useBoosters();
   ui.mainMenu.hidden = ui.garage.hidden = ui.settings.hidden = ui.shop.hidden = ui.maps.hidden = ui.account.hidden = true;

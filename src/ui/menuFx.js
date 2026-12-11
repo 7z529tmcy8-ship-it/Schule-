@@ -12,7 +12,7 @@
 
 const COLORS = ['#ff5a3c', '#2f7bff', '#ffc93c', '#2f9d6a', '#ff3dbb', '#29e0ff'];
 
-export function createMenuFx({ root, sparksEl, burstEl, coinValId, fmt = n => String(Math.floor(n)) }) {
+export function createMenuFx({ root, sparksEl, burstEl, flashEl, coinValId, fmt = n => String(Math.floor(n)) }) {
   const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // 1) Funken-Partikel (einmal anlegen, laufen dauerhaft per CSS)
@@ -31,31 +31,41 @@ export function createMenuFx({ root, sparksEl, burstEl, coinValId, fmt = n => St
     }
   }
 
-  // 2) Stern-Explosion an einer Stelle (relativ zum root)
-  function burst(x, y, n = 10) {
-    if (!burstEl || reduce) return;
+  // 2) Stern-Explosion an einer Stelle (relativ zum Host-Element)
+  function burst(x, y, n = 10, host = burstEl, spread = 1) {
+    if (!host || reduce) return;
     for (let i = 0; i < n; i++) {
       const p = document.createElement('i');
-      const ang = Math.random() * Math.PI * 2, dist = 28 + Math.random() * 64;
+      const ang = Math.random() * Math.PI * 2, dist = (28 + Math.random() * 64) * spread;
       p.className = 'burst-star';
       p.style.left = x + 'px'; p.style.top = y + 'px';
       p.style.background = COLORS[(i + (Math.random() * 6 | 0)) % COLORS.length];
       p.style.setProperty('--dx', (Math.cos(ang) * dist).toFixed(0) + 'px');
-      p.style.setProperty('--dy', (Math.sin(ang) * dist - 24).toFixed(0) + 'px');
+      p.style.setProperty('--dy', (Math.sin(ang) * dist - 24 * spread).toFixed(0) + 'px');
       p.style.setProperty('--rot', (Math.random() * 360 | 0) + 'deg');
-      burstEl.appendChild(p);
-      setTimeout(() => p.remove(), 720);
+      host.appendChild(p);
+      setTimeout(() => p.remove(), 760);
     }
   }
 
-  // Tap-Burst + Stauchen an jeder Menü-Kachel
+  // Start-Blitz: weißer Flash + Schockwelle + großer Sternenregen aus der Bildmitte
+  function launch() {
+    if (flashEl) { flashEl.classList.remove('on'); void flashEl.offsetWidth; flashEl.classList.add('on'); }
+    if (!reduce) burst(innerWidth / 2, innerHeight * 0.56, 22, flashEl || burstEl, 2.4);
+  }
+
+  // Tap-Burst + Stauchen an jeder Menü-Kachel (Stauchung per Web-Animations-API,
+  // damit sie die Dauer-Animationen der Kachel nicht blockiert)
   if (root) {
     root.addEventListener('pointerdown', e => {
       const t = e.target.closest('.fifa-tile');
       if (!t) return;
       const r = root.getBoundingClientRect();
       burst(e.clientX - r.left, e.clientY - r.top, 9);
-      t.classList.remove('pop'); void t.offsetWidth; t.classList.add('pop');
+      if (!reduce && t.animate) {
+        t.animate([{ transform: 'scale(.93)' }, { transform: 'scale(1.05)' }, { transform: 'scale(1)' }],
+          { duration: 320, easing: 'cubic-bezier(.2,1.6,.4,1)' });
+      }
     });
   }
 
@@ -103,5 +113,6 @@ export function createMenuFx({ root, sparksEl, burstEl, coinValId, fmt = n => St
   return {
     enter(coins) { confetti(); countCoins(coins); },
     burst,
+    launch,
   };
 }
