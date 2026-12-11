@@ -1377,16 +1377,28 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 }
 .base-bar .pill { pointer-events: auto; }
 #hud.base .base-bar { display: flex; }
+/* Annäherungs-Hinweis: zeigt beim Heranfahren den Stationsnamen; ein Stück näher öffnet sie sich von selbst */
 .station-btn {
-  position: absolute; left: 50%; transform: translateX(-50%); bottom: max(118px, 18vh); z-index: 8;
-  display: inline-flex; align-items: center; gap: 8px; padding: 0 20px 0 16px; height: 60px;
-  border: 4px solid var(--ink); border-radius: 32px; background: linear-gradient(180deg, #ffce3a, #f6a81f);
-  color: var(--ink); box-shadow: 0 5px 0 var(--ink); cursor: pointer; pointer-events: auto;
-  font-weight: 900; font-size: 18px; letter-spacing: .3px; animation: play-pulse 1.6s ease-in-out infinite;
+  position: absolute; left: 50%; transform: translateX(-50%); top: max(14px, env(safe-area-inset-top)); z-index: 8;
+  display: inline-flex; align-items: center; gap: 7px; padding: 0 18px 0 13px; height: 48px;
+  border: 3px solid var(--ink); border-radius: 26px; background: linear-gradient(180deg, #7ff0e2, #3fc9df);
+  color: #06323a; box-shadow: 0 4px 0 var(--ink); cursor: pointer; pointer-events: auto;
+  font-weight: 900; font-size: 16px; letter-spacing: .2px; animation: station-float 1.5s ease-in-out infinite;
 }
-.station-btn .ic { width: 26px; height: 26px; }
-.station-btn:active { transform: translateX(-50%) translateY(4px); box-shadow: 0 1px 0 var(--ink); animation: none; }
+.station-btn .ic { width: 22px; height: 22px; }
+.station-btn:active { transform: translateX(-50%) translateY(3px); box-shadow: 0 1px 0 var(--ink); animation: none; }
 .station-btn[hidden] { display: none; }
+@keyframes station-float { 0%,100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(-4px); } }
+
+/* Juice: Stations-Seiten ploppen beim Öffnen weich herein */
+@keyframes screenPop { from { opacity: 0; transform: translateY(16px) scale(.975); } to { opacity: 1; transform: translateY(0) scale(1); } }
+.screen.menu:not([hidden]) .main-card,
+.screen.menu:not([hidden]) .garage-card,
+.screen.menu:not([hidden]) .reise-modes,
+.screen.menu:not([hidden]) .maps-card,
+#settings:not([hidden]) .settings-card,
+.screen.vela:not([hidden]) .vela-wrap { animation: screenPop .3s cubic-bezier(.2, .9, .3, 1.25) both; }
+.screen.menu:not([hidden]) .maps-card { animation-delay: .05s; }
 
 /* Spielplatz: neue Teile-Farben, Auswahl-Werkzeuge, Zoom */
 .sb-launch .sb-ico { background: #ff5a1f; }

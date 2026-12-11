@@ -129,7 +129,10 @@ let world, worldView, player;
 let state = 'menu';          // menu | play | wrecked | build
 let hub = false;             // "Deine Basis": fahrbares Hub-Gelände statt Rennen (keine Polizei, kein Schaden, kein Game-Over)
 let baseMenuOpen = false;    // in der Basis: ein Stations-Menü (Garage/Shop/…) liegt gerade über dem Gelände
-let baseStation = null;      // aktuell erreichbare Station (oder null) – für den Stations-Knopf
+let baseStation = null;      // aktuell erreichbare Station (oder null) – für das Hinweisschild
+let baseArmed = true;        // Portal-Mechanik: erst nach Verlassen einer Zone öffnet sie beim Reinfahren wieder
+// Florida-Stimmung für die Basis: heller, warmer Tropentag, Meer verschwimmt am Horizont mit dem Himmel
+const BASE_ATMOS = { sky: 0x72cfe6, sun: 0xfff2d0, sunI: 2.15, hemiSky: 0xeafbff, hemiGround: 0xcdb579, hemiI: 1.2, fogNear: 120, fogFar: 240 };
 const showroomMeshes = [];   // Ausstellungs-Autos auf den Podesten (zum Austauschen)
 const isBase = () => hub;
 let sandboxDrown = false;    // Spielplatz: Spieler ist ins Wasser gefallen → am Ende des Frames zurücksetzen
@@ -983,7 +986,7 @@ function render(alpha, dt) {
   worldView.update(pos.x, pos.z, 1);
   // Themenwelt: Himmel, Licht und Wetter weich überblenden
   const biome = world.biomeAt(pos.x, pos.z);
-  view.atmosphere(ATMOSPHERE[biome] ?? ATMOSPHERE[0], Math.min(dt, 0.1));   // Fallback, falls ein Chunk noch keinen Biome-Wert hat
+  view.atmosphere(hub ? BASE_ATMOS : (ATMOSPHERE[biome] ?? ATMOSPHERE[0]), Math.min(dt, 0.1));   // Basis: eigene Florida-Stimmung; sonst Biome-Fallback
   if (!loop.paused) weather.update(Math.min(dt, 0.05), pos.x, pos.z, biome);
   adaptResolution(dt);
   // Minikarte nur auf der Stadtkarte (dort hilft sie bei der Orientierung)
@@ -1023,12 +1026,19 @@ function render(alpha, dt) {
   if (world.map.kind === 'sandbox') sandbox.render(clock);
   if (hub) {
     base.render(clock);
-    // Erreichbare Station suchen und den Stations-Knopf passend setzen
-    const st = (!loop.paused && !onFoot) ? base.nearest(player.x, player.z) : null;
-    if (st !== baseStation) {
-      baseStation = st;
-      ui.btnStation.hidden = !st;
-      if (st) ui.stationLabel.textContent = st.label;
+    // Portal-Gefühl: Fährt man in eine Station, öffnet sie sich von selbst.
+    // Außenradius (st.r) zeigt nur das Hinweisschild; der Innenradius löst aus.
+    // Wieder auslösbar erst, wenn man die Zone verlassen hat (baseArmed).
+    if (!loop.paused && !onFoot && !baseMenuOpen) {
+      const st = base.nearest(player.x, player.z);
+      if (!st) {
+        baseArmed = true;
+        if (baseStation) { baseStation = null; ui.btnStation.hidden = true; }
+      } else {
+        if (st !== baseStation) { baseStation = st; ui.stationLabel.textContent = st.label; ui.btnStation.hidden = false; }
+        const d = Math.hypot(player.x - st.x, player.z - st.z);
+        if (baseArmed && d < st.r * 0.6) { baseArmed = false; openBaseMenu(st.screen); }
+      }
     }
     ui.baseCoins.innerHTML = `${icon('coin')} ${fmt(save.coins)}`;
   }
@@ -1873,7 +1883,7 @@ function refreshShowroom() {
 }
 
 function enterBase() {
-  hub = true; baseMenuOpen = false; baseStation = null;
+  hub = true; baseMenuOpen = false; baseStation = null; baseArmed = true;
   if (ui.btnStation) ui.btnStation.hidden = true;
   newRun();                                               // baut das Basis-Gelände und setzt den Spieler ans Tor
   refreshShowroom();                                      // Ausstellung mit dem aktuellen Fuhrpark füllen
@@ -1881,7 +1891,7 @@ function enterBase() {
   ui.wrecked.hidden = true;
   ui.hud.hidden = false;
   state = 'play';
-  showStartInfo('<b>Deine Basis</b><br><small>Fahr zu den Gebäuden und tippe auf den Knopf</small>');
+  showStartInfo('<b>Willkommen auf deiner Insel</b><br><small>Fahr einfach in eine Hütte – sie öffnet sich von selbst</small>');
 }
 
 // Ein Stations-Menü über dem Gelände öffnen (Gelände pausiert im Hintergrund)
