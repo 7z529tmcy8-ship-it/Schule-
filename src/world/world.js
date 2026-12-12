@@ -10,6 +10,7 @@ import { terraStart } from './terra.js';
 import { neonStart } from './neon.js';
 import { militaryStart } from './military.js';
 import { xmasStart } from './xmas.js';
+import { marokkoStart } from './marokko.js';
 import { T, TILE, CHUNK, CHUNK_M, GROUND, ICE_ROAD, JUNGLE_GROUND, PRAIRIE_GROUND, CANYON_GROUND, FAIRWAY, BUNKER, VINEYARD, MARSH, SANDY, MUD, PASTURE, MUDTRACK, BIOME } from './tiles.js';
 
 // Welt-Daten: erzeugt Chunks bei Bedarf und beantwortet Fragen wie
@@ -170,6 +171,7 @@ export function createWorld(seed, mapId = 'world', extras = null) {
       if (map.kind === 'night') return neonStart(seed);
       if (map.kind === 'military') return militaryStart(seed);
       if (map.kind === 'xmas') return xmasStart(seed);
+      if (map.kind === 'marokko') return marokkoStart(seed);
       if (map.kind === 'sandbox') return { x: 0, z: 0, yaw: 0 };
       if (map.kind === 'island') { const s = islandStart(seed); return { x: s.x * TILE, z: s.z * TILE, yaw: s.yaw }; }
       const s = mapStart(seed, map);

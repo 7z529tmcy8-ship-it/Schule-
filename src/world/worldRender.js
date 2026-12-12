@@ -12,7 +12,7 @@ const GLASS = 0x35506e;
 const MARK = 0xf4f1e8;
 
 const tmp = new THREE.Color(), tmp2 = new THREE.Color();
-const BIOME_GROUND = [T.GRASS, T.GRASS, T.SAND, T.SNOW, T.GRASS, T.GRASS, T.GRASS, T.SAND, T.GRASS, T.GRASS, T.GRASS, T.PLAZA, T.GRASS, T.GRASS, T.GRASS, T.GRASS, T.PLAZA, T.GRASS, T.SNOW];   // Grundboden je Welt (… Neon, Sperrzone, Frostheim)
+const BIOME_GROUND = [T.GRASS, T.GRASS, T.SAND, T.SNOW, T.GRASS, T.GRASS, T.GRASS, T.SAND, T.GRASS, T.GRASS, T.GRASS, T.PLAZA, T.GRASS, T.GRASS, T.GRASS, T.GRASS, T.PLAZA, T.GRASS, T.SNOW, T.SAND];   // Grundboden je Welt (… Neon, Sperrzone, Frostheim, Marsa Taziri)
 const blendHex = (a, b, t) => tmp.setHex(a).lerp(tmp2.setHex(b), t).getHex();
 const shade = (hex, f) => tmp.setHex(hex).multiplyScalar(f).getHex();
 
@@ -1221,6 +1221,19 @@ function garage(q, b) {
   const c = b.clip;
   for (let k = 0; k < 6; k++) { const x = c.x0 + 3 + ((k * 37) % Math.max(1, c.x1 - c.x0 - 6)), z = c.z0 + 3 + ((k * 53) % Math.max(1, c.z1 - c.z0 - 6)); q.box(x, 15.6, z, 1.8, 1.2, 4, [0xd8d8d2, 0x8a1c1c, 0x2a2f38][k % 3]); }   // Autos oben
 }
+// Containerstapel (Hafen): 2–3 Lagen bunter Container mit dunklen Fugen, senkrechte Trennfugen auf den Außenseiten
+const STACK_PAL = [0xb5442f, 0x2f6a8a, 0xc9a227, 0x3f7a4a, 0x8a4a2a, 0xb0b6bc, 0xcf7a2a, 0x4a7f8f];
+function stack(q, b) {
+  const layers = b.floors || 2, base = Math.floor(b.seed * 97);
+  for (let L = 0; L < layers; L++) {
+    clipBox(q, b, L * 2.6, 2.4, STACK_PAL[(base + L * 3) % STACK_PAL.length]);
+    if (L < layers - 1) clipBox(q, b, L * 2.6 + 2.4, 0.2, 0x2c2c33);               // Fuge nur zwischen den Lagen
+  }
+  for (const s of sidesIn(b)) {
+    sideFace(q, s, 0, layers * 2.6, 0x1f1f25, s[2], s[2] + 0.12);                   // Container-Trennfugen
+    for (let p = Math.ceil(s[2] / 6) * 6; p < s[3]; p += 6) sideFace(q, s, 0, layers * 2.6, 0x1f1f25, p - 0.12, p + 0.12);
+  }
+}
 function warehouse(q, b) {
   clipBox(q, b, 0, b.h, b.color); clipBox(q, b, b.h, 0.5, 0x8a9096, 0.3);
   for (const s of sidesIn(b)) {
@@ -1394,7 +1407,7 @@ function shophouse(q, b) {
   q.box(cx, h, cz, w + 0.2, 0.35, d + 0.2, shade(b.color, 0.84));
 }
 
-const BUILD = { hochhaus, block, shophouse, sede, galpao, igreja, casinha, rusthall, bushhangar, terminal, pier, garage, warehouse, firestation, atctower, hangar, stands, palazzo, casa, hotel, medvilla, modvilla, sierra, butte, rockarch, cabin, gasstation, altbau, villa, modern, factory, tower, station, gardenhut, farmhouse, windmill, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge, lebkuchen };
+const BUILD = { hochhaus, block, shophouse, sede, galpao, igreja, casinha, rusthall, bushhangar, terminal, pier, garage, warehouse, firestation, atctower, hangar, stands, palazzo, casa, hotel, medvilla, modvilla, sierra, butte, rockarch, cabin, gasstation, altbau, villa, modern, factory, tower, station, gardenhut, farmhouse, windmill, temple: templeBuilding, stilt: stiltHut, mesa, adobe, igloo, hut, rondavel, lodge, lebkuchen, stack };
 
 // ---------------------------------------------------------------- Einzel-Hindernisse
 function obstacle(q, t) {
@@ -1818,6 +1831,19 @@ function obstacle(q, t) {
       q.box(x, H, z, 5.6 * s, 0.8, 3.4 * s, 0xf2b134);
       q.box(x, H + 0.8, z + 3 * s, 0.8, 0.8, 7 * s, 0xf2b134);                        // Ausleger
       q.box(x, H - 1.2, z + 5.5 * s, 1.0, 2.4, 1.0, 0x3a3c42);                        // Laufkatze
+      break;
+    }
+    case 'freighter': {
+      // Containerfrachter am Kai (fest), liegt entlang x; Rumpf, Deckcontainer, Aufbau mit Brücke am Heck
+      const L = 46 * s, W = 11 * s, PAL = [0xb5442f, 0x2f6a8a, 0xc9a227, 0x3f7a4a];
+      q.box(x, 0, z, L, 2.4, W, 0x8a2a22);                                        // Rumpf unten (rostrot)
+      q.box(x, 2.4, z, L, 2.2, W, 0x243150);                                      // Rumpf oben (dunkelblau)
+      q.box(x, 4.6, z, L - 2, 0.5, W - 1.5, 0x55606e);                            // Deck
+      for (let a = 0; a < 7; a++) for (let k = 0; k < 2; k++)                      // Deckcontainer
+        q.box(x - L / 2 + 6 + a * 5.4, 5.1 + k * 2.5, z, 5, 2.4, W - 2.4, PAL[(a + k) % 4]);
+      q.box(x + L / 2 - 6, 5.1, z, 5, 8, W - 1, 0xe8e2d4);                         // Aufbau
+      q.box(x + L / 2 - 6, 13.1, z, 2.4, 2.4, 3.2, 0xcdd2d6);                      // Brückenhaus
+      q.box(x + L / 2 - 6, 15.5, z, 0.3, 3, 0.3, 0x8a9096); q.box(x + L / 2 - 6, 18.3, z, 0.3, 0.3, 0.3, 0xe53935);   // Mast
       break;
     }
     case 'hydrant':

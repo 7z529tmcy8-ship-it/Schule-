@@ -21,9 +21,9 @@ export const T = {
 // Themenwelten (als Zahl pro Kachel gespeichert)
 // CITY und FOREST gibt es nur auf der Stadtkarte (Hannover-List)
 // COSTA, GOLF und VINE gibt es nur auf der Küstenkarte (Costa Bonita)
-export const BIOME = { SAVANNA: 0, JUNGLE: 1, DESERT: 2, ICE: 3, PRAIRIE: 4, CITY: 5, FOREST: 6, CANYON: 7, COSTA: 8, GOLF: 9, VINE: 10, RIONE: 11, GULF: 12, SWAMP: 13, AIRPORT: 14, TERRA: 15, NIGHT: 16, MILITARY: 17, XMAS: 18 };
-export const BIOME_KEY = ['savanna', 'jungle', 'desert', 'ice', 'prairie', 'city', 'forest', 'canyon', 'costa', 'golf', 'vine', 'rione', 'gulf', 'swamp', 'airport', 'terra', 'night', 'military', 'xmas'];
-export const BIOME_NAME = ['Savanne', 'Dschungel', 'Wüste', 'Eiswelt', 'Prärie', 'Stadt', 'Stadtwald', 'Canyonland', 'Mittelmeer', 'Golfplatz', 'Weinberg', 'Rione Notte', 'Mangrovenbucht', 'Sumpf', 'Skyport', 'Terra Roxa', 'Neon-Nacht', 'Sperrzone 7', 'Frostheim'];
+export const BIOME = { SAVANNA: 0, JUNGLE: 1, DESERT: 2, ICE: 3, PRAIRIE: 4, CITY: 5, FOREST: 6, CANYON: 7, COSTA: 8, GOLF: 9, VINE: 10, RIONE: 11, GULF: 12, SWAMP: 13, AIRPORT: 14, TERRA: 15, NIGHT: 16, MILITARY: 17, XMAS: 18, HARBOR: 19 };
+export const BIOME_KEY = ['savanna', 'jungle', 'desert', 'ice', 'prairie', 'city', 'forest', 'canyon', 'costa', 'golf', 'vine', 'rione', 'gulf', 'swamp', 'airport', 'terra', 'night', 'military', 'xmas', 'harbor'];
+export const BIOME_NAME = ['Savanne', 'Dschungel', 'Wüste', 'Eiswelt', 'Prärie', 'Stadt', 'Stadtwald', 'Canyonland', 'Mittelmeer', 'Golfplatz', 'Weinberg', 'Rione Notte', 'Mangrovenbucht', 'Sumpf', 'Skyport', 'Terra Roxa', 'Neon-Nacht', 'Sperrzone 7', 'Frostheim', 'Marsa Taziri'];
 
 // Untergrund-Werte: grip = Haftung, drag = Bremswirkung, speedMul = Anteil vom Höchsttempo
 export const GROUND = {
@@ -162,8 +162,15 @@ GROUND_COLOR[BIOME.XMAS] = {
   [T.PLAZA]: [0xd0c3b0, 0xc9bca9], [T.GRASS]: [0xeef4fb, 0xe6eef7], [T.WATER]: [0xbfe6f5, 0xb3def0],
   [T.SAND]: [0xe8eef6, 0xe0e8f2], [T.SNOW]: [0xf6fafd, 0xedf3f9], [T.ICE]: [0xcfeefb, 0xc2e6f6], [T.RAIL]: [0x8a8580, 0x837e79],
 };
+// Marsa Taziri (Containerhafen in der Wüste): Hafenbeton, staubiger Asphalt, Sand, hafenblaues Becken
+GROUND_COLOR[BIOME.HARBOR] = {
+  [T.ROAD]: [0x6f6a60, 0x6f6a60], [T.WALK]: [0xcdbb92, 0xc6b48b], [T.LOT]: [0x9a948a, 0x9a948a],
+  [T.PLAZA]: [0xb4a88e, 0xaea287], [T.GRASS]: [0x8fb84e, 0x88b149], [T.WATER]: [0x2f93b8, 0x2c8cb0],
+  [T.SAND]: [0xe8cf92, 0xe2c888], [T.SNOW]: [0xf4f8fb, 0xe9f0f5], [T.ICE]: [0xbfe6f5, 0xb3def0], [T.RAIL]: [0x8a8580, 0x837e79],
+};
 // Tiefes Meer (Inselwelt, Küste), für alle Welten gleich; an der Costa türkisblau
 for (const g of GROUND_COLOR) g[T.SEA] = [0x1f63a4, 0x1d5e9c];
+GROUND_COLOR[BIOME.HARBOR][T.SEA] = [0x1d6fa4, 0x1a689a];
 GROUND_COLOR[BIOME.COSTA][T.SEA] = [0x2a93c6, 0x288cbe];
 
 // Himmel, Nebel und Licht je Welt (wird beim Fahren weich überblendet)
@@ -187,4 +194,5 @@ export const ATMOSPHERE = [
   { sky: 0x16223e, sun: 0x8a97c8, sunI: 1.15, hemiSky: 0x5267a0, hemiGround: 0x30384c, hemiI: 1.7, fogNear: 140, fogFar: 320 },   // Neon-Nacht: helle Großstadtnacht (gut sichtbar), Neon leuchtet selbst
   { sky: 0x9fb0b8, sun: 0xeef0ea, sunI: 1.7, hemiSky: 0xd6e0e2, hemiGround: 0x5a6246, hemiI: 1.2, fogNear: 150, fogFar: 320 },    // Sperrzone 7: kühler, leicht diesiger Tag, weite Sicht
   { sky: 0x3a4a72, sun: 0xdfe6ff, sunI: 1.3, hemiSky: 0xafc0e6, hemiGround: 0x7a86a0, hemiI: 1.55, fogNear: 95, fogFar: 210 },    // Frostheim: blaue Winterdämmerung, dichter Schneefall, warmes Licht leuchtet selbst
+  { sky: 0xf0cf94, sun: 0xffe0a8, sunI: 2.25, hemiSky: 0xfff0d2, hemiGround: 0xb08850, hemiI: 1.12, fogNear: 150, fogFar: 330 },  // Marsa Taziri: heißer Küstentag, leichter Dunst über dem Hafen, weite Sicht
 ];

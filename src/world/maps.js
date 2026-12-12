@@ -19,6 +19,7 @@ export const MAPS = [
   { id: 'rione', name: 'Rione Notte', desc: 'Raue Hafenstadt im Süden: breite Corsi, enge Gassen, Hinterhöfe, Streetrace-Treffpunkte', kind: 'rione', start: 'Corso', colors: ['#47494d', '#d9a95e', '#c77a5a', '#85807a'] },
   { id: 'sperrzone', name: 'Sperrzone 7', desc: 'Riesiges Militär-Sperrgebiet: Luftwaffenbasis mit Startbahnen, Hangars, Kasernen, Radartürmen, Bunkern, Checkpoints – drumherum Wälder, Berge, Felder und Fluchtwege', kind: 'military', start: 'Südtor', police: 'military', colors: ['#5a6240', '#9ea09c', '#3a3d42', '#4a6433'] },
   { id: 'frostheim', name: 'Frostheim', desc: 'Verschneites Weihnachtsdorf: Marktplatz mit riesigem geschmücktem Baum und Buden, Lebkuchenhäuser, Tannenwald, zugefrorener Teich, Lichterketten und Schneefall', kind: 'xmas', start: 'Marktplatz', police: 'xmas', colors: ['#eef4fb', '#b5542f', '#2f6b4a', '#cfeefb'] },
+  { id: 'marokko', name: 'Marsa Taziri', desc: 'Containerhafen in der marokkanischen Wüste: Kai mit Kaikränen und Frachtern, Container-Terminal, Lagerhallen, Tanklager, Frachtstraßen, dazu Dünen, eine Oase und eine Kasbah-Stadt aus Lehmhäusern', kind: 'marokko', start: 'Hafentor', colors: ['#e6cf92', '#6f6a60', '#b5442f', '#2f93b8'] },
   { id: 'list', name: 'Hannover-List', desc: 'Gründerzeit-Viertel, Stadtwald und Kanal', kind: 'hannover', start: 'Hauptbahnhof', colors: ['#c9c5bb', '#4f7a3a', '#3d8fd6'] },
   { id: 'sandbox', name: 'Spielplatz', desc: 'Deine eigene Karte: Schanzen, Boost-Pads, Blöcke und Wände auf einer begrenzten Fläche bauen und gleich befahren', kind: 'sandbox', start: 'Mitte', colors: ['#7fae4e', '#f2b42a', '#29e0ff', '#9aa3ad'] },
 ];
@@ -28,7 +29,7 @@ export const mapById = id => MAPS.find(m => m.id === id) ?? MAPS[0];
 // Wochen-Karte: Die Weltreise ist immer spielbar, dazu jede Woche (Wechsel montags 0 Uhr Ortszeit) genau eine weitere Karte.
 // Reihenfolge fest, damit alle Spieler dieselbe Karte haben. In der Woche ab 30.11.2026 ist es die Wüste.
 export const ALWAYS_MAP = 'world';
-const ROTATION = ['desert', 'neon', 'skyport', 'costa', 'jungle', 'terra', 'ice', 'rione', 'canyon', 'bucht', 'savanna', 'list', 'prairie', 'insel'];
+const ROTATION = ['desert', 'neon', 'skyport', 'costa', 'jungle', 'marokko', 'terra', 'ice', 'rione', 'canyon', 'bucht', 'savanna', 'list', 'prairie', 'insel'];
 const DAY = 86400000;
 const weekNo = now => Math.floor((Math.floor((now - new Date(now).getTimezoneOffset() * 60000) / DAY) + 3) / 7);
 const START_WEEK = weekNo(new Date(2026, 10, 30, 12).getTime());

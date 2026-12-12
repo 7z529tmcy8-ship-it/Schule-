@@ -16,6 +16,7 @@ const LOOK = {
   [BIOME.JUNGLE]: { color: 0xd8ff6a, size: 0.28, fall: -0.2, drift: 0.8, opacity: 0.8 },
   [BIOME.MILITARY]: { color: 0xcdd2cc, size: 0.1, fall: 0.08, drift: 2.0, opacity: 0.28 },   // leichter Dunst/Staub
   [BIOME.XMAS]: { color: 0xffffff, size: 0.34, fall: 2.6, drift: 1.6, opacity: 0.95 },       // dichter Schneefall
+  [BIOME.HARBOR]: { color: 0xeccf98, size: 0.17, fall: 0.22, drift: 5.5, opacity: 0.42 },    // Sandstaub mit Seewind über dem Hafen
 };
 
 export function createWeather(scene) {
