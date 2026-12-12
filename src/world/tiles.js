@@ -164,8 +164,8 @@ GROUND_COLOR[BIOME.XMAS] = {
 };
 // Marsa Taziri (Containerhafen in der Wüste): Hafenbeton, staubiger Asphalt, Sand, hafenblaues Becken
 GROUND_COLOR[BIOME.HARBOR] = {
-  [T.ROAD]: [0x6f6a60, 0x6f6a60], [T.WALK]: [0xcdbb92, 0xc6b48b], [T.LOT]: [0x9a948a, 0x9a948a],
-  [T.PLAZA]: [0xb4a88e, 0xaea287], [T.GRASS]: [0x8fb84e, 0x88b149], [T.WATER]: [0x2f93b8, 0x2c8cb0],
+  [T.ROAD]: [0xbd904f, 0xb88a48], [T.WALK]: [0xd2bf92, 0xcbb88b], [T.LOT]: [0xa89a84, 0xa89a84],
+  [T.PLAZA]: [0xcbbd9c, 0xc4b695], [T.GRASS]: [0x8fb84e, 0x88b149], [T.WATER]: [0x2f93b8, 0x2c8cb0],
   [T.SAND]: [0xe8cf92, 0xe2c888], [T.SNOW]: [0xf4f8fb, 0xe9f0f5], [T.ICE]: [0xbfe6f5, 0xb3def0], [T.RAIL]: [0x8a8580, 0x837e79],
 };
 // Tiefes Meer (Inselwelt, Küste), für alle Welten gleich; an der Costa türkisblau
