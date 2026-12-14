@@ -27,6 +27,7 @@ import { icon, hydrateIcons } from './ui/icons.js';
 import { createBoxShow } from './ui/boxShow.js';
 import { createHourShow } from './ui/hourShow.js';
 import { createMenuFx } from './ui/menuFx.js';
+import { createAdSpot } from './ui/adSpot.js';
 import { createCourier } from './modes/courier.js';
 import { createSandbox, PIECES, PIECE_ORDER } from './modes/sandbox.js';
 import { sfx } from './audio/sfx.js';
@@ -124,6 +125,16 @@ setHint();
 const fmt = n => Math.floor(n).toLocaleString('de-DE');
 // Menü-Juice (Funken, Tap-Burst, Konfetti, Münz-Count-up) im Brawl-Stars-Stil
 const menuFx = createMenuFx({ root: ui.mainMenu, sparksEl: $('menuSparks'), burstEl: $('menuBurst'), flashEl: $('fxFlash'), coinValId: 'menuCoinVal', fmt });
+
+// Anzeige (Up!Magazine): Banner unten im Menü + Vollbild-Werbung, X nach 3 Sekunden.
+// Instagram-Link hier zentral – bei Bedarf einfach die Adresse austauschen.
+const UP_MAGAZINE_INSTAGRAM = 'https://www.instagram.com/upmagazine/';
+const adSpot = createAdSpot({
+  els: { full: $('adFull'), close: $('adClose'), count: $('adCount'), media: $('adMedia'),
+         banner: $('adBanner'), bannerX: $('adBannerX') },
+  instagramUrl: UP_MAGAZINE_INSTAGRAM, delaySec: 3, sfx,
+});
+let runsSinceAd = 0;   // zählt beendete Runden, für die Zwischendurch-Anzeige
 
 let world, worldView, player;
 let state = 'menu';          // menu | play | wrecked | build
@@ -1766,6 +1777,8 @@ function showScreen(name) {
   const tb = $('tabbar');
   tb.hidden = !tabs.includes(name);
   for (const b of tb.querySelectorAll('.tab')) b.classList.toggle('active', b.dataset.tab === name);
+  // Werbe-Banner nur auf dem Startbildschirm zeigen
+  if (name === 'main') adSpot.showBanner(); else adSpot.hideBanner();
 }
 $('tabbar').addEventListener('click', e => {
   const b = e.target.closest('.tab'); if (!b) return;
@@ -1776,6 +1789,12 @@ $('tabbar').addEventListener('click', e => {
 function toMenu() {
   // Nach jeder Runde zurück ins Hauptmenü: frischer, sauberer Hintergrund (keine Wracks/Polizei).
   enterMenu();
+  // Zwischendurch-Werbung: nach jeder dritten beendeten Runde die Vollbild-Anzeige zeigen.
+  runsSinceAd += 1;
+  if (runsSinceAd >= 3) {
+    runsSinceAd = 0;
+    setTimeout(() => { if (state === 'menu' && menuView === 'main') adSpot.openFull(); }, 900);
+  }
 }
 
 // Optionen
