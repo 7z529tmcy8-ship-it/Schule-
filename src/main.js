@@ -1217,32 +1217,97 @@ const swatchCss = m => m.colors.length > 1
   ? `linear-gradient(135deg, ${m.colors.map((c, i) => `${c} ${Math.round(i / m.colors.length * 100)}% ${Math.round((i + 1) / m.colors.length * 100)}%`).join(', ')})`
   : m.colors[0];
 
+// Vorschaubild der Karte: senkrechter Landschafts-Verlauf (oben Himmel, unten Vordergrund) aus der Palette
+const mapPreviewCss = m => m.colors.length > 1
+  ? `linear-gradient(180deg, ${m.colors.map((c, i) => `${c} ${Math.round(i / (m.colors.length - 1) * 100)}%`).join(', ')})`
+  : m.colors[0];
+
+// Kategorie rein aus dem bestehenden Kartentyp ableiten (maps.js bleibt unangetastet; neue Karten fallen sinnvoll hinein)
+const URBAN_KINDS = new Set(['costa', 'airport', 'night', 'rione', 'military', 'hannover']);
+const SPECIAL_KINDS = new Set(['xmas', 'sandbox']);
+const mapCategory = m => SPECIAL_KINDS.has(m.kind) ? 'special' : URBAN_KINDS.has(m.kind) ? 'urban' : 'nature';
+const CAT_LABEL = { urban: 'Stadt', nature: 'Natur', special: 'Spezial' };
+const MAPS_PER_PAGE = 6;
+let mapCat = 'all', mapPage = 0;
+const visibleMaps = () => MAPS.filter(m => !m.hidden && (mapCat === 'all' || mapCategory(m) === mapCat));
+
+// Detail-Panel unter dem Raster: Name, Kategorie, Beschreibung, Bestwert der gewählten Karte
+function renderMapDetail() {
+  const m = mapById(save.map);
+  $('mapDetName').textContent = m.name;
+  const cat = mapCategory(m);
+  $('mapDetCat').textContent = CAT_LABEL[cat];
+  $('mapDetCat').dataset.cat = cat;
+  $('mapDetDesc').textContent = m.desc;
+  const best = save.mapBest[m.id];
+  $('mapDetBest').hidden = !best;
+  if (best) $('mapDetBest').innerHTML = `${icon('trophy')} ${fmt(best)}`;
+}
+
 function renderMaps() {
   renderModePick();                 // Modus-Wahl (Verfolgung/Kurier/Team/Last Car) sitzt jetzt im Reise-Tor
+  for (const b of document.querySelectorAll('#mapCats button')) b.classList.toggle('on', b.dataset.cat === mapCat);
+  const list = visibleMaps();
+  const pages = Math.max(1, Math.ceil(list.length / MAPS_PER_PAGE));
+  mapPage = Math.min(Math.max(0, mapPage), pages - 1);
+  const slice = list.slice(mapPage * MAPS_PER_PAGE, mapPage * MAPS_PER_PAGE + MAPS_PER_PAGE);
   const card = m => {
     const best = save.mapBest[m.id];
-    return `<button class="map-card${m.id === save.map ? ' cur' : ''}${m.kind !== 'single' ? ' wide' : ''}" data-map="${m.id}">
-      <span class="map-swatch" style="background:${swatchCss(m)}"></span>
-      <b>${m.name}</b><small>${m.desc}</small>
-      ${best ? `<span class="best">${icon('trophy')} ${fmt(best)}</span>` : ''}
+    const locked = !mapOpen(m.id, isDev(save));
+    const cat = mapCategory(m);
+    return `<button class="mcard${m.id === save.map ? ' cur' : ''}${locked ? ' locked' : ''}" data-map="${m.id}">
+      <span class="mcard-img" style="background:${mapPreviewCss(m)}">${locked ? `<span class="mcard-lock">${icon('lock')}</span>` : ''}</span>
+      <span class="mcard-cat" data-cat="${cat}">${CAT_LABEL[cat]}</span>
+      <b class="mcard-name">${m.name}</b>
+      ${best ? `<span class="mcard-best">${icon('trophy')} ${fmt(best)}</span>` : ''}
     </button>`;
   };
-  $('mapList').innerHTML = MAPS.filter(m => !m.hidden).map(card).join('');
+  $('mapList').innerHTML = slice.map(card).join('');
+  $('mapPager').hidden = pages <= 1;
+  $('mapDots').innerHTML = Array.from({ length: pages }, (_, i) => `<i class="${i === mapPage ? 'on' : ''}"></i>`).join('');
+  renderMapDetail();
 }
+
+// Beim Öffnen: alle Karten zeigen und zur Seite der aktuell gewählten Karte springen
+function openMapsScreen() {
+  mapCat = 'all';
+  const idx = MAPS.filter(m => !m.hidden).findIndex(m => m.id === save.map);
+  mapPage = idx < 0 ? 0 : Math.floor(idx / MAPS_PER_PAGE);
+}
+
+function selectMap(id, el) {
+  if (!mapOpen(id, isDev(save))) { el?.classList.remove('shake'); void el?.offsetWidth; el?.classList.add('shake'); return; }   // gesperrt: kurz wackeln
+  if (id !== save.map) {
+    save.map = id;
+    writeSave(save);
+    newRun();                       // neue Welt für die Hintergrund-Vorschau
+    previewId = null;
+    previewCar(save.selected);
+  }
+  for (const b of document.querySelectorAll('#mapList .mcard')) b.classList.toggle('cur', b.dataset.map === save.map);
+  renderMapDetail();
+}
+
 $('mapList').addEventListener('click', e => {
   const b = e.target.closest('[data-map]');
   if (!b) return;
   sfx.click();
-  if (!mapOpen(b.dataset.map, isDev(save))) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }   // gesperrt: kurz wackeln
-  // Karte wählen und direkt losfahren (FIFA-Stil: eine Karte ist zugleich der Start-Knopf)
-  if (b.dataset.map !== save.map) {
-    save.map = b.dataset.map;
-    writeSave(save);
-    newRun();                       // neue Welt für die Vorschau
-    previewId = null;
-    previewCar(save.selected);
-  }
+  selectMap(b.dataset.map, b);      // antippen = auswählen (hervorheben + Detail); Starten über "Losfahren"
+});
+$('mapPlay').addEventListener('click', () => {
+  sfx.unlock(); sfx.click();
+  if (!mapOpen(save.map, isDev(save))) return;
   startDriving();
+});
+$('mapCats').addEventListener('click', e => {
+  const b = e.target.closest('button[data-cat]');
+  if (!b || b.dataset.cat === mapCat) return;
+  sfx.click(); mapCat = b.dataset.cat; mapPage = 0; renderMaps();
+});
+$('mapPrev').addEventListener('click', () => { if (mapPage > 0) { sfx.click(); mapPage--; renderMaps(); } });
+$('mapNext').addEventListener('click', () => {
+  const pages = Math.ceil(visibleMaps().length / MAPS_PER_PAGE);
+  if (mapPage < pages - 1) { sfx.click(); mapPage++; renderMaps(); }
 });
 $('btnMap').addEventListener('click', () => { sfx.unlock(); sfx.click(); showScreen('maps'); });
 $('btnMapsBack').addEventListener('click', () => { sfx.click(); showScreen('main'); });
@@ -1678,7 +1743,7 @@ function showScreen(name) {
   ui.maps.hidden = name !== 'maps';
   ui.account.hidden = name !== 'account';
   if (name === 'account') renderAccount();
-  if (name === 'maps') renderMaps();
+  if (name === 'maps') { openMapsScreen(); renderMaps(); }
   if (name === 'shop') { if (previewId !== save.selected) previewCar(save.selected); renderShop(); }
   if (name === 'main') {
     if (previewId !== save.selected) { gIdx = GARAGE_ORDER.indexOf(save.selected); previewCar(save.selected); }

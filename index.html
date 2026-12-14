@@ -187,32 +187,52 @@
   </div>
 
   <!-- Kartenwahl -->
-  <div class="screen menu" id="maps" hidden>
+  <div class="screen menu maps-screen" id="maps" hidden>
     <div class="menu-top garage-top">
       <button class="pill back" id="btnMapsBack"><i data-icon="left"></i> Zurück</button>
       <h2 class="screen-title">Reise</h2>
       <span class="pill-spacer"></span>
     </div>
-    <div class="reise-modes">
-      <div class="mode-pick four" id="modePick" role="radiogroup" aria-label="Modus">
-        <button data-mode="jagd" role="radio"><i data-icon="siren"></i><span>Verfolgung</span></button>
-        <button data-mode="kurier" role="radio"><i data-icon="parcel"></i><span>Kurier</span></button>
-        <button data-mode="team" role="radio"><i data-icon="user"></i><span>Team-Jagd</span></button>
-        <button data-mode="standing" role="radio"><i data-icon="trophy"></i><span>Last Car</span></button>
-      </div>
-      <div class="bot-opts" id="botOpts" hidden>
-        <div class="bot-opt" id="botCount" role="radiogroup" aria-label="Bots">
-          <small>Bots</small>
-          <button data-bots="1">1</button><button data-bots="2">2</button><button data-bots="3">3</button>
+    <div class="maps-ui">
+      <div class="reise-modes">
+        <div class="mode-pick four" id="modePick" role="radiogroup" aria-label="Modus">
+          <button data-mode="jagd" role="radio"><i data-icon="siren"></i><span>Verfolgung</span></button>
+          <button data-mode="kurier" role="radio"><i data-icon="parcel"></i><span>Kurier</span></button>
+          <button data-mode="team" role="radio"><i data-icon="user"></i><span>Team-Jagd</span></button>
+          <button data-mode="standing" role="radio"><i data-icon="trophy"></i><span>Last Car</span></button>
         </div>
-        <div class="bot-opt" id="botDiff" role="radiogroup" aria-label="Schwierigkeit">
-          <small>Stärke</small>
-          <button data-diff="0">Leicht</button><button data-diff="1">Mittel</button><button data-diff="2">Schwer</button>
+        <div class="bot-opts" id="botOpts" hidden>
+          <div class="bot-opt" id="botCount" role="radiogroup" aria-label="Bots">
+            <small>Bots</small>
+            <button data-bots="1">1</button><button data-bots="2">2</button><button data-bots="3">3</button>
+          </div>
+          <div class="bot-opt" id="botDiff" role="radiogroup" aria-label="Schwierigkeit">
+            <small>Stärke</small>
+            <button data-diff="0">Leicht</button><button data-diff="1">Mittel</button><button data-diff="2">Schwer</button>
+          </div>
         </div>
       </div>
-      <p class="maps-hint">Modus wählen, dann eine Karte antippen zum Starten.</p>
+      <div class="map-cats" id="mapCats" role="tablist" aria-label="Kategorie">
+        <button data-cat="all" role="tab" class="on">Alle</button>
+        <button data-cat="urban" role="tab">Stadt</button>
+        <button data-cat="nature" role="tab">Natur</button>
+        <button data-cat="special" role="tab">Spezial</button>
+      </div>
+      <div class="map-grid" id="mapList"></div>
+      <div class="map-pager" id="mapPager" hidden>
+        <button class="pg-arrow" id="mapPrev" aria-label="Vorige Seite"><i data-icon="left"></i></button>
+        <div class="pg-dots" id="mapDots"></div>
+        <button class="pg-arrow" id="mapNext" aria-label="Nächste Seite"><i data-icon="right"></i></button>
+      </div>
+      <div class="map-detail" id="mapDetail">
+        <div class="md-info">
+          <div class="md-head"><b id="mapDetName"></b><span class="md-cat" id="mapDetCat"></span></div>
+          <small id="mapDetDesc"></small>
+          <span class="md-best" id="mapDetBest" hidden></span>
+        </div>
+        <button class="btn-play" id="mapPlay"><i data-icon="play"></i> Losfahren</button>
+      </div>
     </div>
-    <div class="maps-card" id="mapList"></div>
   </div>
 
   <!-- Shop (eigenes Vollbild-Menü) -->
