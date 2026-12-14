@@ -41,7 +41,7 @@ import { LANDMARKS, STREET_NAMES, streetAt } from './world/hannover.js';
 import { loadSave, writeSave } from './meta/save.js';
 import { GARAGE_ORDER, TIERS, ensureGarage, buyCar, openBox, priceOf, statBars, BOX_PRICE, BOX_REFUND,
   UPGRADES, UPGRADE_MAX, levelsOf, upgradeCost, buyUpgrade, tunedType,
-  GOLD_BOX_PRICE, GOLD_ODDS, BOX_ODDS, BOOSTERS, BOOSTER_MAX, buyBooster, PAINTS, buyPaint, dailyDeal, buyDeal, giftAvailable, openGifts, weeklyBundles, buyBundle, openPaidBox, msToNextWeek, dailyGiftReady, claimDailyGift, claimCoinGift, cyberDeals, buyCyber, msToMidnight, msToCyberEnd, cyberGiftReady, claimCyberGift, isXmasEvent, xmasDeals, buyXmas, msToXmasEnd, isAdvent, ADVENT_REWARDS, adventToday, adventOpened, claimAdvent, msToAdventEnd, SCHEMES, setScheme, isDev, accountLogin, accountLogout, HOUR_REWARD, hourRewardReady, claimHourReward, CHRONOS, chronosReady, claimChronos } from './meta/garage.js';
+  GOLD_BOX_PRICE, GOLD_ODDS, BOX_ODDS, BOOSTERS, BOOSTER_MAX, buyBooster, PAINTS, buyPaint, dailyDeal, buyDeal, giftAvailable, openGifts, weeklyBundles, buyBundle, openPaidBox, msToNextWeek, dailyGiftReady, claimDailyGift, claimCoinGift, cyberDeals, buyCyber, msToMidnight, msToCyberEnd, cyberGiftReady, claimCyberGift, isXmasEvent, xmasDeals, buyXmas, msToXmasEnd, isAdvent, ADVENT_REWARDS, adventToday, adventOpened, claimAdvent, msToAdventEnd, SCHEMES, setScheme, isDev, HOUR_REWARD, hourRewardReady, claimHourReward, CHRONOS, chronosReady, claimChronos } from './meta/garage.js';
 import { carThumb, crateThumb } from './ui/carThumb.js';
 
 hydrateIcons();
@@ -56,7 +56,7 @@ function setHint() {
 const $ = id => document.getElementById(id);
 const ui = {
   hud: $('hud'), fps: $('fps'), hint: $('hint'), score: $('score'), coins: $('coins'), crateHud: $('crateHud'),
-  records: $('records'), result: $('result'), mainMenu: $('mainMenu'), garage: $('garage'), settings: $('settings'), shop: $('shop'), maps: $('maps'), account: $('account'),
+  records: $('records'), result: $('result'), mainMenu: $('mainMenu'), garage: $('garage'), settings: $('settings'), shop: $('shop'), maps: $('maps'),
   boosts: $('boosts'),
   busted: $('busted'), sirens: $('sirens'), heatfill: $('heatfill'), banner: $('banner'), hpbar: $('hpbar'), hpfill: $('hpfill'), hptext: $('hptext'), hitFlash: $('hitFlash'),
   sideL: $('sideL'), sideR: $('sideR'), minimap: $('minimap'), street: $('streetName'), iceWarn: $('iceWarn'), repair: $('repair'), repairText: $('repairText'), repairFill: $('repairFill'), stick: $('stick'), stickKnob: $('stickKnob'),
@@ -1767,8 +1767,6 @@ function showScreen(name) {
   ui.settings.hidden = name !== 'settings';
   ui.shop.hidden = name !== 'shop';
   ui.maps.hidden = name !== 'maps';
-  ui.account.hidden = name !== 'account';
-  if (name === 'account') renderAccount();
   if (name === 'maps') { openMapsScreen(); renderMaps(); }
   if (name === 'shop') { if (previewId !== save.selected) previewCar(save.selected); renderShop(); }
   if (name === 'main') {
@@ -1815,7 +1813,6 @@ function renderSettings() {
     ['Autos', `${save.owned.length} / ${GARAGE_ORDER.length}`],
     ...(save.hourReward ? [['Titel', HOUR_REWARD.title]] : []),
   ].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
-  $('kontoLabel').textContent = isDev(save) ? 'Konto (Entwickler)' : 'Konto';
   $('btnReset').textContent = 'Spielstand löschen';
   $('btnReset').dataset.armed = '';
 }
@@ -1830,22 +1827,10 @@ $('btnReset').addEventListener('click', e => {
 });
 $('btnSettingsClose').addEventListener('click', () => { showScreen('main'); });
 
-// Account (Login per Code)
-let accBusy = false;
-function renderAccountChip() {
-  const dev = isDev(save);
-  const btn = $('btnAccount');
-  btn.setAttribute('aria-label', dev ? 'Entwickler' : 'Anmelden');
-  btn.classList.toggle('dev', dev);
-  btn.classList.toggle('crowned', !!save.hourReward);
-  $('accCrown').hidden = !save.hourReward;
-}
-
 // Belohnung für 1 Stunde Spielzeit: erst gutschreiben (geht nicht verloren), dann die Show zeigen
 const hourShow = createHourShow($('hourShow'), {
   shake: a => cam.addShake(a),
   onFinish() {
-    renderAccountChip();
     if (state === 'menu') { if (menuView === 'main') showRecords(); else showScreen(menuView); }
   },
 });
@@ -1863,55 +1848,11 @@ function maybeChronos() {
   writeSave(save); sfx.unlock();
   hourShow.open({ car: CHRONOS.car, name: VEHICLES[CHRONOS.car].name, coins: 0, title: CHRONOS.title });
 }
-function renderAccount() {
-  const dev = isDev(save);
-  $('accForm').hidden = dev;
-  $('accIn').hidden = !dev;
-  $('accMsg').textContent = ''; $('accMsg').className = 'vela-msg';
-  $('accName').value = ''; $('accCode').value = '';
-}
-$('btnAccount').addEventListener('click', () => { sfx.unlock(); sfx.click(); showScreen('account'); });
-$('btnAccountClose').addEventListener('click', () => { sfx.click(); $('accName').blur(); $('accCode').blur(); leaveAccount(); });
-// Konto-Bildschirm schließen: beim Start landet man auf der Insel, aus dem Steckbrief zurück aufs Gelände
-function leaveAccount() { enterMenu(); }
-// Vela.ID ist nur Optik: jede Eingabe wird angenommen, keine echte Anmeldung, nichts wird verschickt oder gespeichert.
-// Nur der versteckte Entwickler-Code (in einem der Felder) schaltet den Entwickler-Account frei.
-$('accForm').addEventListener('submit', e => {
-  e.preventDefault();
-  if (accBusy) return;
-  const name = $('accName').value, code = $('accCode').value;
-  const msg = $('accMsg');
-  accBusy = true; $('btnLogin').disabled = true;
-  msg.textContent = 'Connecting …'; msg.className = 'vela-msg';
-  $('accName').blur(); $('accCode').blur();
-  setTimeout(() => {
-    accBusy = false; $('btnLogin').disabled = false;
-    if (accountLogin(save, code) || accountLogin(save, name)) {   // versteckter Entwickler-Code
-      writeSave(save); sfx.fanfare(0);
-      renderAccount(); renderAccountChip();
-    } else {                                                      // normaler Gast: einfach auf die Insel (optisch verbunden)
-      sfx.click();
-      renderAccount();
-      leaveAccount();
-    }
-  }, 700);
-});
-$('btnContinue').addEventListener('click', () => { sfx.click(); leaveAccount(); });
-$('btnLogout').addEventListener('click', () => {
-  sfx.click();
-  accountLogout(save);
-  if (!mapOpen(save.map, false)) { save.map = 'world'; newRun(); previewId = null; }   // gesperrte Karte → Weltreise
-  writeSave(save);
-  if (previewId !== save.selected) previewCar(save.selected);
-  renderAccount(); renderAccountChip();
-});
-renderAccountChip();
 $('btnPlay').addEventListener('click', () => { sfx.unlock(); sfx.click(); startDriving(); });
 $('btnSettings').addEventListener('click', () => { sfx.unlock(); sfx.click(); showScreen('settings'); });
-$('btnKonto').addEventListener('click', () => { sfx.click(); showScreen('account'); });
 $('btnBack').addEventListener('click', () => { sfx.click(); showScreen('main'); });
 
-// Beim Start kommt immer der Vela.ID-Anmeldebildschirm; die 1-Stunden-Belohnung erst beim Betreten des Menüs
+// Beim Start geht es direkt ins Hauptmenü; die 1-Stunden-Belohnung erst beim Betreten des Menüs
 let launched = false;
 // Zuhause ist das Hauptmenü: das gewählte Auto dreht sich langsam im Hintergrund, davor die Menü-Kacheln.
 function enterMenu() {
@@ -1926,7 +1867,7 @@ function enterMenu() {
   showScreen('main');
   menuFx.enter(save.coins);               // Begrüßungs-Konfetti + Münzen hochzählen
 }
-showScreen('account');
+enterMenu();   // direkt ins Hauptmenü (keine Anmeldung mehr)
 
 function startDriving() {
   if (state === 'play') return;
@@ -1937,7 +1878,7 @@ function startDriving() {
   if (state !== 'build') { menuFx.launch(); cam.addShake(7); }   // Start-Blitz, Schockwelle und Kamera-Ruck
   if (state === 'wrecked') newRun();
   useBoosters();
-  ui.mainMenu.hidden = ui.garage.hidden = ui.settings.hidden = ui.shop.hidden = ui.maps.hidden = ui.account.hidden = true;
+  ui.mainMenu.hidden = ui.garage.hidden = ui.settings.hidden = ui.shop.hidden = ui.maps.hidden = true;
   ui.wrecked.hidden = true;
   if (save.map === 'sandbox') { enterBuild(); return; }   // Spielplatz: erst bauen, dann fahren
   ui.hud.hidden = false;
