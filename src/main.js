@@ -132,7 +132,7 @@ const ADS = [
   { name: 'Up!Magazine', title: 'Discover the underground', image: 'assets/up-magazine.png',
     link: 'https://www.instagram.com/upmagazine.live/', bg: '#e9e6e1', thumbPos: 'center 18%' },
   { name: 'Veleane', title: 'Coming this January', image: 'assets/veleane.png',
-    link: 'https://www.instagram.com/veleane/', bg: '#141210', thumbPos: 'center 30%' },
+    link: 'https://www.instagram.com/veleane.label/', bg: '#141210', thumbPos: 'center 30%' },
 ];
 const adSpot = createAdSpot({
   els: { full: $('adFull'), close: $('adClose'), count: $('adCount'), media: $('adMedia'), fullImg: $('adFullImg'),
