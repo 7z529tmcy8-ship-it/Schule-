@@ -126,13 +126,18 @@ const fmt = n => Math.floor(n).toLocaleString('de-DE');
 // Menü-Juice (Funken, Tap-Burst, Konfetti, Münz-Count-up) im Brawl-Stars-Stil
 const menuFx = createMenuFx({ root: ui.mainMenu, sparksEl: $('menuSparks'), burstEl: $('menuBurst'), flashEl: $('fxFlash'), coinValId: 'menuCoinVal', fmt });
 
-// Anzeige (Up!Magazine): Banner unten im Menü + Vollbild-Werbung, X nach 3 Sekunden.
-// Instagram-Link hier zentral – bei Bedarf einfach die Adresse austauschen.
-const UP_MAGAZINE_INSTAGRAM = 'https://www.instagram.com/upmagazine/';
+// Anzeige: Banner unten im Menü + Vollbild-Werbung (X nach 3 Sekunden).
+// Zwei Anzeigen wechseln sich ab. Instagram-Links hier zentral – einfach austauschbar.
+const ADS = [
+  { name: 'Up!Magazine', title: 'Discover the underground', image: 'assets/up-magazine.png',
+    link: 'https://www.instagram.com/upmagazine/', bg: '#e9e6e1', thumbPos: 'center 18%' },
+  { name: 'Veleane', title: 'Coming this January', image: 'assets/veleane.png',
+    link: 'https://www.instagram.com/veleane/', bg: '#141210', thumbPos: 'center 30%' },
+];
 const adSpot = createAdSpot({
-  els: { full: $('adFull'), close: $('adClose'), count: $('adCount'), media: $('adMedia'),
-         banner: $('adBanner'), bannerX: $('adBannerX') },
-  instagramUrl: UP_MAGAZINE_INSTAGRAM, delaySec: 3, sfx,
+  els: { full: $('adFull'), close: $('adClose'), count: $('adCount'), media: $('adMedia'), fullImg: $('adFullImg'),
+         banner: $('adBanner'), bannerX: $('adBannerX'), thumbImg: $('adThumbImg'), tag: $('adTag'), title: $('adTitle') },
+  ads: ADS, delaySec: 3, sfx,
 });
 let runsSinceAd = 0;   // zählt beendete Runden, für die Zwischendurch-Anzeige
 

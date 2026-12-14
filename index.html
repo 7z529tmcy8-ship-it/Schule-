@@ -135,11 +135,11 @@
     </div>
     <div class="home-bottom">
       <!-- Anzeige: schmales Banner (tippen öffnet die Vollbild-Anzeige) -->
-      <div class="ad-banner" id="adBanner" role="button" tabindex="0" aria-label="Anzeige: Up!Magazine" hidden>
-        <span class="ad-thumb"><img src="assets/up-magazine.png" alt="" loading="lazy"></span>
+      <div class="ad-banner" id="adBanner" role="button" tabindex="0" aria-label="Anzeige" hidden>
+        <span class="ad-thumb"><img id="adThumbImg" src="assets/up-magazine.png" alt="" loading="lazy"></span>
         <span class="ad-copy">
-          <small class="ad-tag">Anzeige · Up!Magazine</small>
-          <b>Discover the underground</b>
+          <small class="ad-tag" id="adTag">Anzeige</small>
+          <b id="adTitle">Discover the underground</b>
         </span>
         <span class="ad-cta"><i data-icon="right"></i></span>
         <button class="ad-banner-x" id="adBannerX" aria-label="Banner schließen">&times;</button>
@@ -331,7 +331,7 @@
   <!-- Anzeige: Vollbild (Interstitial). X wird erst nach 3 Sekunden aktiv. -->
   <div class="ad-full" id="adFull" hidden>
     <a class="ad-full-media" id="adMedia" href="#" target="_blank" rel="noopener noreferrer sponsored">
-      <img src="assets/up-magazine.png" alt="Up!Magazine – Discover the underground. Auf Instagram entdecken.">
+      <img id="adFullImg" src="assets/up-magazine.png" alt="Anzeige">
     </a>
     <span class="ad-full-tag">Anzeige</span>
     <button class="ad-close" id="adClose" aria-label="Werbung schließen" disabled><span id="adCount">3</span></button>

@@ -1,12 +1,23 @@
 // Werbe-Platz (Anzeige): ein Banner unten im Menü und eine Vollbild-Anzeige,
-// die man nach ein paar Sekunden mit X schließen kann. Rein kosmetisch – greift
-// nicht ins Spiel ein. Alle Elemente kommen aus index.html.
+// die man nach ein paar Sekunden mit X schließen kann. Mehrere Anzeigen wechseln
+// sich ab. Rein kosmetisch – greift nicht ins Spiel ein. Elemente aus index.html.
 
-export function createAdSpot({ els, instagramUrl, delaySec = 3, sfx, onOpen, onClose }) {
-  const { full, close, count, media, banner, bannerX } = els;
+export function createAdSpot({ els, ads, delaySec = 3, sfx, onOpen, onClose }) {
+  const { full, close, count, media, fullImg, banner, bannerX, thumbImg, tag, title } = els;
   let tick = null;
-  let bannerDismissed = false;   // für diese Sitzung weggetippt
-  if (media && instagramUrl) media.href = instagramUrl;
+  let i = 0;                       // aktuelle Anzeige (wechselt nach jedem Öffnen)
+  let bannerDismissed = false;     // für diese Sitzung weggetippt
+
+  function applyAd() {
+    const a = ads[i];
+    if (thumbImg) { thumbImg.src = a.image; thumbImg.style.objectPosition = a.thumbPos || 'center'; }
+    if (tag) tag.textContent = 'Anzeige · ' + a.name;
+    if (title) title.textContent = a.title;
+    if (fullImg) fullImg.src = a.image;
+    if (media) media.href = a.link;
+    if (full) full.style.background = a.bg || '#0c0c0e';
+  }
+  applyAd();
 
   function openFull() {
     if (!full.hidden) return;              // läuft schon
@@ -14,7 +25,6 @@ export function createAdSpot({ els, instagramUrl, delaySec = 3, sfx, onOpen, onC
     document.body.classList.add('ad-open');
     sfx?.click?.();
     onOpen?.();
-    // X erst nach delaySec Sekunden freischalten (Countdown wie bei echten Spiel-Anzeigen)
     let n = delaySec;
     close.disabled = true;
     close.classList.remove('ready');
@@ -31,18 +41,17 @@ export function createAdSpot({ els, instagramUrl, delaySec = 3, sfx, onOpen, onC
   }
 
   function closeFull() {
-    if (full.hidden) return;
-    if (close.disabled) return;            // vor Ablauf nicht schließbar
+    if (full.hidden || close.disabled) return;   // vor Ablauf nicht schließbar
     full.hidden = true;
     document.body.classList.remove('ad-open');
     clearInterval(tick);
     sfx?.click?.();
+    i = (i + 1) % ads.length;              // nächste Anzeige vorbereiten
+    applyAd();
     onClose?.();
   }
 
   close.addEventListener('click', closeFull);
-
-  // Banner unten
   banner.addEventListener('click', openFull);
   bannerX.addEventListener('click', (e) => {
     e.stopPropagation();
