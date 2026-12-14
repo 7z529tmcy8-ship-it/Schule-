@@ -302,10 +302,8 @@ export function syncVehicleMesh(mesh, v, alpha) {
 
   if (v.jumpH) {                                           // Stunt-Sprung: Auto steigt, dreht sich (Spin) und hebt die Nase
     mesh.group.position.y += v.jumpH;
-    mesh.body.rotation.y = v.jumpSpin || 0;
-    mesh.body.rotation.x = -0.16;
-  } else if (mesh.body.rotation.y) {
-    mesh.body.rotation.y = 0;
+    mesh.group.rotation.y = yaw + (v.jumpSpin || 0);       // ganzes Auto dreht sich (Karosserie + Räder zusammen, sonst lösen sich die Reifen)
+    mesh.body.rotation.x = -0.16;                          // Nase hebt sich beim Absprung
   }
 
   if (mesh.trailer) {                                       // Gelenk: hinterer Wagen knickt in Kurven ab (weich nachgeführt)
