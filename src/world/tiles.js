@@ -162,15 +162,15 @@ GROUND_COLOR[BIOME.XMAS] = {
   [T.PLAZA]: [0xd0c3b0, 0xc9bca9], [T.GRASS]: [0xeef4fb, 0xe6eef7], [T.WATER]: [0xbfe6f5, 0xb3def0],
   [T.SAND]: [0xe8eef6, 0xe0e8f2], [T.SNOW]: [0xf6fafd, 0xedf3f9], [T.ICE]: [0xcfeefb, 0xc2e6f6], [T.RAIL]: [0x8a8580, 0x837e79],
 };
-// Marsa Taziri (Containerhafen in der Wüste): Hafenbeton, staubiger Asphalt, Sand, hafenblaues Becken
+// Rif & Küste: rotbraune Erdpisten, grünes Rif-Land, türkises Flusswasser, Kai-Stein, Küstensand
 GROUND_COLOR[BIOME.HARBOR] = {
-  [T.ROAD]: [0xbd904f, 0xb88a48], [T.WALK]: [0xd2bf92, 0xcbb88b], [T.LOT]: [0xa89a84, 0xa89a84],
-  [T.PLAZA]: [0xcbbd9c, 0xc4b695], [T.GRASS]: [0x8fb84e, 0x88b149], [T.WATER]: [0x2f93b8, 0x2c8cb0],
-  [T.SAND]: [0xe8cf92, 0xe2c888], [T.SNOW]: [0xf4f8fb, 0xe9f0f5], [T.ICE]: [0xbfe6f5, 0xb3def0], [T.RAIL]: [0x8a8580, 0x837e79],
+  [T.ROAD]: [0xb0683c, 0xa85f36], [T.WALK]: [0xc9bd98, 0xc2b690], [T.LOT]: [0xb6a88c, 0xb6a88c],
+  [T.PLAZA]: [0xb3a88e, 0xaca086], [T.GRASS]: [0x74a442, 0x6d9d3d], [T.WATER]: [0x3fa8b0, 0x3aa0a8],
+  [T.SAND]: [0xe4d09c, 0xdcc890], [T.SNOW]: [0xf4f8fb, 0xe9f0f5], [T.ICE]: [0xbfe6f5, 0xb3def0], [T.RAIL]: [0x8a8580, 0x837e79],
 };
 // Tiefes Meer (Inselwelt, Küste), für alle Welten gleich; an der Costa türkisblau
 for (const g of GROUND_COLOR) g[T.SEA] = [0x1f63a4, 0x1d5e9c];
-GROUND_COLOR[BIOME.HARBOR][T.SEA] = [0x1d6fa4, 0x1a689a];
+GROUND_COLOR[BIOME.HARBOR][T.SEA] = [0x1c84a6, 0x19789a];
 GROUND_COLOR[BIOME.COSTA][T.SEA] = [0x2a93c6, 0x288cbe];
 
 // Himmel, Nebel und Licht je Welt (wird beim Fahren weich überblendet)
@@ -194,5 +194,5 @@ export const ATMOSPHERE = [
   { sky: 0x16223e, sun: 0x8a97c8, sunI: 1.15, hemiSky: 0x5267a0, hemiGround: 0x30384c, hemiI: 1.7, fogNear: 140, fogFar: 320 },   // Neon-Nacht: helle Großstadtnacht (gut sichtbar), Neon leuchtet selbst
   { sky: 0x9fb0b8, sun: 0xeef0ea, sunI: 1.7, hemiSky: 0xd6e0e2, hemiGround: 0x5a6246, hemiI: 1.2, fogNear: 150, fogFar: 320 },    // Sperrzone 7: kühler, leicht diesiger Tag, weite Sicht
   { sky: 0x3a4a72, sun: 0xdfe6ff, sunI: 1.3, hemiSky: 0xafc0e6, hemiGround: 0x7a86a0, hemiI: 1.55, fogNear: 95, fogFar: 210 },    // Frostheim: blaue Winterdämmerung, dichter Schneefall, warmes Licht leuchtet selbst
-  { sky: 0xf0cf94, sun: 0xffe0a8, sunI: 2.25, hemiSky: 0xfff0d2, hemiGround: 0xb08850, hemiI: 1.12, fogNear: 150, fogFar: 330 },  // Marsa Taziri: heißer Küstentag, leichter Dunst über dem Hafen, weite Sicht
+  { sky: 0x9fd4ec, sun: 0xfff0d0, sunI: 2.15, hemiSky: 0xcfeefb, hemiGround: 0x7a8a50, hemiI: 1.18, fogNear: 190, fogFar: 400 },  // Rif & Küste: klarer, warmer Mittelmeertag, grüne Hügel, weite Sicht
 ];

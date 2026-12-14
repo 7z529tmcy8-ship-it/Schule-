@@ -1846,6 +1846,52 @@ function obstacle(q, t) {
       q.box(x + L / 2 - 6, 15.5, z, 0.3, 3, 0.3, 0x8a9096); q.box(x + L / 2 - 6, 18.3, z, 0.3, 0.3, 0.3, 0xe53935);   // Mast
       break;
     }
+    case 'olive': {
+      // knorriger Olivenbaum: kurzer, krummer Stamm, breite silbriggrüne Krone
+      q.box(x, 0, z, 0.55 * s, 1.5 * s, 0.55 * s, 0x7a6348);
+      q.box(x + 0.2 * s, 0.9 * s, z, 0.35 * s, 0.7 * s, 0.35 * s, 0x6e5a40);            // Seitenast
+      q.box(x, 1.5 * s, z, 3.0 * s, 1.7 * s, 2.8 * s, 0x8a9d6e);                        // Krone (grau­grün)
+      q.box(x + 0.5 * s, 2.5 * s, z - 0.4 * s, 2.2 * s, 1.1 * s, 2.0 * s, 0x97aa78);
+      q.box(x - 0.7 * s, 2.1 * s, z + 0.6 * s, 1.5 * s, 1.0 * s, 1.4 * s, 0x9fb281);
+      break;
+    }
+    case 'cannabis': {
+      // leuchtend grüne Hanfpflanze: Stängel mit zwei Blattfächern (fünf Finger), Blütenspitze
+      q.box(x, 0, z, 0.16 * s, 1.5 * s, 0.16 * s, 0x5a7a30);
+      const fan = (y, r, col) => {
+        q.box(x, y, z, r * 1.2, 0.16, r * 1.2, col);
+        for (const [dx, dz] of [[1, 0], [0, 1], [0, -1], [0.75, 0.75], [-0.75, 0.75]])
+          q.box(x + dx * r * 0.8, y + 0.06, z + dz * r * 0.8, dx ? 0.5 : 0.18, 0.1, dz ? 0.5 : 0.18, col);
+      };
+      fan(0.6 * s, 0.95 * s, 0x4f932e); fan(1.15 * s, 0.6 * s, 0x62ad3a);
+      q.box(x, 1.5 * s, z, 0.24 * s, 0.5 * s, 0.24 * s, 0x90c84e);                       // Blütenspitze
+      break;
+    }
+    case 'fishboat': {
+      // kleines blaues Holz-Fischerboot: Rumpf, weißer Scheuerstreifen, Kabine am Heck, Mast
+      const L = 5.4 * s, W = 1.9 * s, ew = t.rot >= 1;
+      const bx = (dx, y, dz, w, h, d, col) => ew ? q.box(x + dz, y, z + dx, d, h, w, col) : q.box(x + dx, y, z + dz, w, h, d, col);
+      bx(0, 0, 0, L, 0.7, W, 0x1f6fae);                                                  // Rumpf (blau)
+      bx(0, 0.7, 0, L, 0.32, W, 0xeef2f4);                                               // weißer Streifen
+      bx(0, 0.5, 0, L - 1.4, 0.5, W - 0.7, 0x35454e);                                    // offener Innenraum
+      bx(L * 0.5 - 0.35, 0.25, 0, 0.9, 0.55, W * 0.55, 0x1f6fae);                        // Bug
+      bx(-L * 0.32, 1.02, 0, 1.4, 1.1, W - 0.5, 0xdfe7ea);                               // Kabine
+      bx(-L * 0.32, 2.12, 0, 1.0, 0.45, W - 0.9, 0x2f7fbe);
+      bx(L * 0.05, 1.0, 0, 0.14, 2.4, 0.14, 0x8a6a4a);                                   // Mast
+      break;
+    }
+    case 'minaret': {
+      // viereckiges Lehm-Minarett, oben schmaler, grüne Kuppel und Spitze
+      const base = 0xcbb085, top = 0xd8c39a;
+      q.box(x, 0, z, 2.0 * s, 7.5 * s, 2.0 * s, base);
+      for (const yy of [2.6, 4.1, 5.6]) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) q.box(x + dx * 1.0 * s, yy * s, z + dz * 1.0 * s, dx ? 0.05 : 0.45, 0.8, dz ? 0.05 : 0.45, 0x6a563c);
+      q.box(x, 7.5 * s, z, 2.3 * s, 0.5 * s, 2.3 * s, 0x9a7f58);                          // Gesims
+      q.box(x, 8.0 * s, z, 1.5 * s, 2.0 * s, 1.5 * s, top);                               // oberer Turm
+      q.box(x, 10.0 * s, z, 1.7 * s, 0.4 * s, 1.7 * s, 0x9a7f58);
+      q.box(x, 10.4 * s, z, 0.85 * s, 0.9 * s, 0.85 * s, 0x3f8f6a);                       // grüne Kuppel
+      q.box(x, 11.3 * s, z, 0.18, 0.7, 0.18, 0xd8c39a);                                   // Spitze
+      break;
+    }
     case 'hydrant':
       q.box(x, 0, z, 0.5, 0.9, 0.5, 0xd13a2a); q.box(x, 0.9, z, 0.36, 0.22, 0.36, 0xb5302a);
       for (const sx of [-1, 1]) q.box(x + sx * 0.33, 0.55, z, 0.16, 0.16, 0.16, 0xb5302a);
