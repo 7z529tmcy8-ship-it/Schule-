@@ -4,6 +4,17 @@
   --accent: #ff5a3c;
   --blue: #2f7bff;
   --shadow: 0 4px 0 rgba(0, 0, 0, .25);
+  /* Dunkles UI-System (Neugestaltung) */
+  --bg0: #0c1220;
+  --bg1: #141d30;
+  --card: #192338;
+  --card2: #202c45;
+  --line: rgba(255, 255, 255, .10);
+  --line2: rgba(255, 255, 255, .18);
+  --txt: #eef2fb;
+  --muted: #9aa6c0;
+  --accent2: #ff7a4d;
+  --tab-h: 62px;
 }
 
 * { box-sizing: border-box; }
@@ -1664,3 +1675,126 @@ h2 .ic { width: .9em; height: .9em; vertical-align: -0.1em; }
 .sb-tool i, .sb-go i { width: 17px; height: 17px; }
 .sb-go { min-width: 70px; }
 .sb-zi { font-size: 18px; line-height: 17px; }
+
+/* ========================================================================
+   NEUGESTALTUNG: Dunkles, kompaktes Spiel-UI (Home + untere Navigation)
+   Scoped über .home / .tabbar und neue Komponentenklassen, damit bestehende
+   Screens (Garage/Shop/Settings alt) unberührt bleiben.
+   ======================================================================== */
+
+/* --- Wiederverwendbare Komponenten --- */
+.icon-btn {
+  display: inline-flex; align-items: center; justify-content: center; position: relative;
+  width: 42px; height: 42px; border-radius: 13px; flex: none; cursor: pointer;
+  background: var(--card2); border: 1.5px solid var(--line2); color: var(--txt);
+  transition: transform .1s ease, background .12s ease;
+}
+.icon-btn .ic { width: 22px; height: 22px; }
+.icon-btn:active { transform: translateY(2px); }
+.icon-btn .acc-crown {
+  position: absolute; top: -5px; right: -5px; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--accent); display: inline-flex; align-items: center; justify-content: center;
+  border: 2px solid var(--bg0);
+}
+.icon-btn .acc-crown .ic { width: 11px; height: 11px; color: #fff; }
+
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 13px;
+  border-radius: 999px; background: var(--card2); border: 1.5px solid var(--line2);
+  color: var(--txt); font-weight: 800; font-size: 15px; white-space: nowrap;
+}
+.chip .ic { width: 16px; height: 16px; }
+.chip-coin { color: #ffd24a; }
+.chip-coin .ic { color: #ffd24a; }
+
+.btn-primary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px; cursor: pointer;
+  font: inherit; font-weight: 900; font-size: 20px; letter-spacing: .5px; color: #fff;
+  border: none; border-radius: 16px; padding: 15px 20px;
+  background: linear-gradient(180deg, var(--accent2), var(--accent));
+  box-shadow: 0 5px 0 #c7351c, 0 10px 22px rgba(255, 90, 60, .32);
+  transition: transform .1s ease, box-shadow .1s ease;
+}
+.btn-primary .ic { width: 24px; height: 24px; }
+.btn-primary:active { transform: translateY(4px); box-shadow: 0 1px 0 #c7351c, 0 4px 12px rgba(255, 90, 60, .3); }
+
+/* --- Home-Screen (das 3D-Auto dreht sich im Hintergrund) --- */
+.screen.menu.home {
+  justify-content: space-between;
+  background: linear-gradient(180deg, rgba(10, 15, 26, .72) 0%, rgba(10, 15, 26, .08) 22%, transparent 46%, rgba(10, 15, 26, .55) 74%, rgba(8, 12, 22, .9) 100%);
+  padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(var(--tab-h) + max(16px, env(safe-area-inset-bottom)) + 12px) max(16px, env(safe-area-inset-left));
+}
+.home .menu-sparks { display: none; }
+
+.home-top { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+.home-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; }
+.home .brand { font-size: clamp(24px, 6vw, 34px); font-weight: 900; letter-spacing: 1px; color: #fff; text-shadow: 0 2px 0 var(--ink); }
+.home .brand span { color: var(--accent); }
+.home-head-right { display: flex; align-items: center; gap: 8px; }
+
+.home-stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
+.stat {
+  display: inline-flex; flex-direction: column; align-items: center; gap: 1px;
+  min-width: 74px; padding: 7px 12px; border-radius: 13px;
+  background: rgba(18, 26, 44, .7); border: 1.5px solid var(--line); backdrop-filter: blur(4px);
+}
+.stat b { font-size: 17px; font-weight: 900; color: var(--txt); display: inline-flex; align-items: center; gap: 4px; }
+.stat b .ic { width: 15px; height: 15px; }
+.stat small { font-size: 10.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+.stat.coins b { color: #ffd24a; }
+
+.home-bottom { display: flex; flex-direction: column; gap: 12px; width: 100%; align-items: center; }
+.car-name { display: flex; align-items: center; gap: 9px; }
+.car-name #homeTier { background: #8a93a6; }
+.car-name b { font-size: clamp(22px, 6vw, 30px); font-weight: 900; color: #fff; text-shadow: 0 2px 0 var(--ink); }
+
+.home-actions { display: flex; gap: 10px; width: min(100%, 480px); align-items: stretch; }
+.map-mode {
+  flex: 1 1 auto; display: flex; align-items: center; gap: 10px; cursor: pointer; font: inherit;
+  text-align: left; color: var(--txt); padding: 11px 13px; border-radius: 16px;
+  background: var(--card); border: 1.5px solid var(--line2); transition: transform .1s ease, border-color .12s ease;
+}
+.map-mode:active { transform: translateY(2px); }
+.map-mode:hover { border-color: var(--line2); }
+.mm-sw { width: 30px; height: 30px; border-radius: 9px; flex: none; border: 2px solid rgba(255, 255, 255, .55); }
+.mm-txt { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.mm-txt small { font-size: 11px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+.mm-txt b { font-size: 16px; font-weight: 900; color: var(--txt); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-mode > .ic { width: 20px; height: 20px; color: var(--muted); flex: none; }
+.home-play { flex: 0 0 auto; min-width: 150px; }
+
+/* --- Untere Navigation --- */
+.tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+  display: flex; align-items: stretch; justify-content: space-around;
+  height: calc(var(--tab-h) + env(safe-area-inset-bottom));
+  padding: 0 6px env(safe-area-inset-bottom);
+  background: rgba(13, 19, 32, .94); backdrop-filter: blur(10px);
+  border-top: 1.5px solid var(--line);
+}
+.tabbar .tab {
+  position: relative; flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  cursor: pointer; font: inherit; background: none; border: none; color: var(--muted);
+  font-size: 11px; font-weight: 800; padding: 6px 2px; transition: color .12s ease;
+}
+.tabbar .tab .ic { width: 23px; height: 23px; }
+.tabbar .tab.active { color: var(--txt); }
+.tabbar .tab.active .ic { color: var(--accent); }
+.tabbar .tab.active::before {
+  content: ""; position: absolute; top: 0; width: 30px; height: 3px; border-radius: 0 0 3px 3px; background: var(--accent);
+}
+.tabbar .tab:active { transform: translateY(1px); }
+.tab-badge {
+  position: absolute; top: 4px; right: 50%; margin-right: -22px; min-width: 16px; height: 16px; padding: 0 4px;
+  border-radius: 999px; background: var(--accent); color: #fff; font-size: 10px; font-weight: 900;
+  display: inline-flex; align-items: center; justify-content: center; border: 2px solid var(--bg0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon-btn, .map-mode, .btn-primary, .tabbar .tab { transition: none; }
+}
+
+/* Platz für die fixe untere Navigation auf den übrigen Tab-Screens (bis zu ihrer eigenen Neugestaltung) */
+.screen.menu#garage, .screen.menu#maps { padding-bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + 10px); }
+.screen.shop-full .shop-scroll { padding-bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + 16px); }
+.icon-btn.dev { border-color: var(--accent); }

@@ -1690,24 +1690,34 @@ $('shopBody').addEventListener('click', e => {
   renderShop(true);
   if (save.coins < before) purchaseFx(tileId, rect);
 });
-$('btnShop').addEventListener('click', () => { sfx.unlock(); sfx.click(); showScreen('shop'); });
 $('btnShopBack').addEventListener('click', () => { sfx.click(); showScreen('main'); });
 
 // Startmenü
 const MODE_NAMES = { jagd: 'Verfolgung', kurier: 'Kurier', team: 'Team-Jagd', standing: 'Last Car' };
+function stat(val, label, cls = '') { return `<span class="stat ${cls}"><b>${val}</b><small>${label}</small></span>`; }
 function showRecords() {
   const mrec = save.records?.[save.mode];
-  ui.records.innerHTML = (save.mode === 'kurier' && save.courierBest > 0 ? `<span class="pill">${icon('parcel')} ${save.courierBest}</span>` : '') +
-    (save.mode === 'standing' && mrec?.wins > 0 ? `<span class="pill">${icon('trophy')} ${mrec.wins} Siege</span>` : '') +
-    (BOT_MODES.includes(save.mode) && mrec?.time > 0 ? `<span class="pill">${icon('clock')} ${Math.floor(mrec.time / 60)}:${String(mrec.time % 60).padStart(2, '0')}</span>` : '') +
-    (save.best > 0 ? `<span class="pill">${icon('trophy')} ${fmt(save.best)}</span>` : '') +
-    (save.bestLevel > 1 ? `<span class="pill">${icon('siren')} Stufe ${save.bestLevel}</span>` : '');
-  $('menuCoins').innerHTML = `${icon('coin')} <b id="menuCoinVal">${fmt(save.coins)}</b>`;
-  $('playCar').textContent = `${MODE_NAMES[save.mode] ?? 'Verfolgung'} · ${VEHICLES[save.selected].name}`;
+  // Kompakte Statistik-Kacheln: Rekord, beste Stufe, Autos im Besitz, Modus-Rekord
+  const stats = [
+    stat(`${icon('trophy')}${fmt(save.best || 0)}`, 'Rekord'),
+    stat(`${icon('siren')}${save.bestLevel || 1}`, 'Stufe'),
+    stat(`${save.owned.length}/${GARAGE_ORDER.length}`, 'Autos'),
+  ];
+  if (save.mode === 'kurier' && save.courierBest > 0) stats.push(stat(`${icon('parcel')}${save.courierBest}`, 'Kurier'));
+  else if (save.mode === 'standing' && mrec?.wins > 0) stats.push(stat(`${icon('trophy')}${mrec.wins}`, 'Siege'));
+  else if (BOT_MODES.includes(save.mode) && mrec?.time > 0) stats.push(stat(`${icon('clock')}${Math.floor(mrec.time / 60)}:${String(mrec.time % 60).padStart(2, '0')}`, 'Bestzeit'));
+  ui.records.innerHTML = stats.join('');
+  $('menuCoins').innerHTML = `${icon('coin')}<b id="menuCoinVal">${fmt(save.coins)}</b>`;
+  // Auto-Name + Seltenheit
+  const v = VEHICLES[save.selected], tier = TIERS[v.tier];
+  $('homeCar').textContent = v.name;
+  const ht = $('homeTier'); ht.textContent = tier.name; ht.style.background = tier.color;
+  // Karte + Modus
+  $('homeMode').textContent = MODE_NAMES[save.mode] ?? 'Verfolgung';
   const m = mapById(save.map);
   $('mapName').textContent = m.name;
   $('mapSwatch').style.background = swatchCss(m);
-  // Hinweis-Punkt am Shop-Knopf: Geschenk wartet oder Tagesangebot ist bezahlbar
+  // Hinweis-Punkt am Shop-Tab: Geschenk wartet oder Tagesangebot ist bezahlbar
   const d = dailyDeal(save);
   $('shopBadge').hidden = !(giftAvailable(save) || (d && save.coins >= d.price));
   $('shopBadge').textContent = '!';
@@ -1749,9 +1759,19 @@ function showScreen(name) {
     if (previewId !== save.selected) { gIdx = GARAGE_ORDER.indexOf(save.selected); previewCar(save.selected); }
     showRecords();
   }
-  if (name === 'garage') renderGarage();
+  if (name === 'garage') { gIdx = GARAGE_ORDER.indexOf(save.selected); if (gIdx < 0) gIdx = 0; renderGarage(); }
   if (name === 'settings') renderSettings();
+  // Untere Navigation: nur auf den vier Haupt-Screens, aktiven Tab markieren
+  const tabs = ['main', 'maps', 'garage', 'shop'];
+  const tb = $('tabbar');
+  tb.hidden = !tabs.includes(name);
+  for (const b of tb.querySelectorAll('.tab')) b.classList.toggle('active', b.dataset.tab === name);
 }
+$('tabbar').addEventListener('click', e => {
+  const b = e.target.closest('.tab'); if (!b) return;
+  if (b.dataset.tab === menuView) return;
+  sfx.click(); showScreen(b.dataset.tab);
+});
 
 function toMenu() {
   // Nach jeder Runde zurück ins Hauptmenü: frischer, sauberer Hintergrund (keine Wracks/Polizei).
@@ -1790,9 +1810,11 @@ $('btnSettingsClose').addEventListener('click', () => { showScreen('main'); });
 let accBusy = false;
 function renderAccountChip() {
   const dev = isDev(save);
-  $('accountLabel').innerHTML = (dev ? 'Entwickler' : 'Anmelden') + (save.hourReward ? ` <span class="acc-crown" title="${HOUR_REWARD.title}">${icon('trophy')}</span>` : '');
-  $('btnAccount').classList.toggle('dev', dev);
-  $('btnAccount').classList.toggle('crowned', !!save.hourReward);
+  const btn = $('btnAccount');
+  btn.setAttribute('aria-label', dev ? 'Entwickler' : 'Anmelden');
+  btn.classList.toggle('dev', dev);
+  btn.classList.toggle('crowned', !!save.hourReward);
+  $('accCrown').hidden = !save.hourReward;
 }
 
 // Belohnung für 1 Stunde Spielzeit: erst gutschreiben (geht nicht verloren), dann die Show zeigen
@@ -1861,7 +1883,6 @@ $('btnLogout').addEventListener('click', () => {
 });
 renderAccountChip();
 $('btnPlay').addEventListener('click', () => { sfx.unlock(); sfx.click(); startDriving(); });
-$('btnGarage').addEventListener('click', () => { sfx.unlock(); sfx.click(); gIdx = GARAGE_ORDER.indexOf(save.selected); showScreen('garage'); });
 $('btnSettings').addEventListener('click', () => { sfx.unlock(); sfx.click(); showScreen('settings'); });
 $('btnKonto').addEventListener('click', () => { sfx.click(); showScreen('account'); });
 $('btnBack').addEventListener('click', () => { sfx.click(); showScreen('main'); });

@@ -119,33 +119,29 @@
   </div>
   <button id="btnBuild" class="build-btn" hidden><i data-icon="wrench"></i><span>Bauen</span></button>
 
-  <!-- Startmenü (FIFA-Stil: Kopfzeile + große Modus-Kacheln, das Auto dreht sich im Hintergrund) -->
-  <div class="screen menu fifa" id="mainMenu">
-    <div class="menu-aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+  <!-- Startmenü: das 3D-Auto dreht sich im Hintergrund, Kopfzeile oben, Aktionen unten über der Navi -->
+  <div class="screen menu home" id="mainMenu">
     <div class="menu-sparks" id="menuSparks" aria-hidden="true"></div>
-    <header class="fifa-top">
-      <div class="fifa-brand">BLOCK<span>JAGD</span></div>
-      <div class="fifa-top-right">
-        <span class="pill coins-pill" id="menuCoins"></span>
-        <button class="account-chip" id="btnAccount"><i data-icon="user"></i><span id="accountLabel">Anmelden</span></button>
-        <button class="fifa-gear" id="btnSettings" aria-label="Optionen"><i data-icon="gear"></i></button>
-      </div>
-    </header>
-    <div class="fifa-body">
-      <div class="records" id="records"></div>
-      <div class="fifa-tiles">
-        <button class="fifa-tile hero" id="btnPlay">
-          <span class="ft-kicker">Schnellstart</span>
-          <span class="ft-title">SPIELEN</span>
-          <span class="ft-sub" id="playCar"></span>
-          <span class="ft-map"><span class="map-swatch" id="mapSwatch"></span><b id="mapName"></b></span>
-          <span class="ft-go"><i data-icon="play"></i></span>
-        </button>
-        <div class="fifa-row">
-          <button class="fifa-tile" id="btnMap"><span class="ft-ico"><i data-icon="siren"></i></span><span class="ft-name">Reise</span><small>Karte &amp; Modus</small></button>
-          <button class="fifa-tile" id="btnGarage"><span class="ft-ico"><i data-icon="wrench"></i></span><span class="ft-name">Garage</span><small>Autos &amp; Tuning</small></button>
-          <button class="fifa-tile shop-btn" id="btnShop"><span class="ft-ico"><i data-icon="bag"></i></span><span class="ft-name">Shop</span><small>Kisten &amp; Lack</small><b class="badge" id="shopBadge" hidden></b></button>
+    <div class="home-top">
+      <header class="home-head">
+        <div class="brand">BLOCK<span>JAGD</span></div>
+        <div class="home-head-right">
+          <span class="chip chip-coin" id="menuCoins"></span>
+          <button class="icon-btn" id="btnAccount" aria-label="Konto"><i data-icon="user"></i><span class="acc-crown" id="accCrown" hidden><i data-icon="trophy"></i></span></button>
+          <button class="icon-btn" id="btnSettings" aria-label="Optionen"><i data-icon="gear"></i></button>
         </div>
+      </header>
+      <div class="home-stats" id="records"></div>
+    </div>
+    <div class="home-bottom">
+      <div class="car-name"><span class="tier" id="homeTier"></span><b id="homeCar"></b></div>
+      <div class="home-actions">
+        <button class="map-mode" id="btnMap">
+          <span class="mm-sw" id="mapSwatch"></span>
+          <span class="mm-txt"><small id="homeMode">Verfolgung</small><b id="mapName">Weltreise</b></span>
+          <i data-icon="right"></i>
+        </button>
+        <button class="btn-primary home-play" id="btnPlay"><i data-icon="play"></i><span>Spielen</span></button>
       </div>
     </div>
     <div class="menu-burst" id="menuBurst" aria-hidden="true"></div>
@@ -313,6 +309,14 @@
     <button class="big" id="btnResume"><i data-icon="play"></i> Weiter</button>
     <button class="big ghost" id="btnEndRun"><i data-icon="trophy"></i> Runde beenden</button>
   </div>
+
+  <!-- Untere Navigation (Home, Reise, Garage, Shop) -->
+  <nav class="tabbar" id="tabbar" hidden>
+    <button class="tab" data-tab="main"><i data-icon="home"></i><span>Home</span></button>
+    <button class="tab" data-tab="maps"><i data-icon="map"></i><span>Reise</span></button>
+    <button class="tab" data-tab="garage"><i data-icon="wrench"></i><span>Garage</span></button>
+    <button class="tab" data-tab="shop"><i data-icon="bag"></i><span>Shop</span><b class="tab-badge" id="shopBadge" hidden></b></button>
+  </nav>
 
   <!-- Start-Blitz: weißer Flash + Schockwelle beim Losfahren (über allem, nicht klickbar) -->
   <div id="fxFlash" aria-hidden="true"><span class="fx-ring"></span></div>

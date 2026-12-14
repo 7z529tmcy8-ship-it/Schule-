@@ -80,6 +80,10 @@ const PATHS = {
     <path d="M7.8 5.7l8.4 3.8v3" fill="none" stroke="#ffc93c" stroke-width="2.2" stroke-linecap="round"/>`,
   arrow: `<path d="M12 2.8 20 19.4l-8-3.6-8 3.6z" fill="#ffc93c" ${S}/>`,
   star: `<path d="M12 2.4l2.9 6.2 6.7.8-5 4.6 1.4 6.7L12 17.3l-6 3.4 1.4-6.7-5-4.6 6.7-.8z" fill="#ffc93c" ${S}/>`,
+  home: `<path d="M4 11 12 4.2 20 11v8.4a1 1 0 0 1-1 1h-4.2v-5.2H9.2v5.2H5a1 1 0 0 1-1-1z" fill="currentColor" ${S}/>
+    <path d="M2.8 11.8 12 3.8l9.2 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`,
+  map: `<path d="M3.4 6.2 9 4.2l6 2 5.6-2v13.6l-5.6 2-6-2-5.6 2z" fill="currentColor" ${S}/>
+    <path d="M9 4.2v15.6M15 6.2v15.6" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".55"/>`,
 };
 
 export function icon(name, cls = '') {
