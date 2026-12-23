@@ -4,6 +4,7 @@ import { createWorld, createLift } from './world.js';
 import { createSky } from './sky.js';
 import { createPlayer } from './player.js';
 import { createViewModel } from './viewmodel.js';
+import { createRider } from './rider.js';
 import { createSpray, createFlakes, createSpeedLines } from './fx.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
@@ -24,6 +25,7 @@ const sky = createSky(scene); sky.setShadowSize(touch ? 1024 : 2048);
 const world = createWorld(scene), lift = createLift(scene);
 const vm = createViewModel(), spray = createSpray(scene), flakes = createFlakes(scene), lines = createSpeedLines($('fx2d'));
 const input = createInput($('touch')), audio = createAudio();
+const rider = createRider(scene); rider.visible = false;
 
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); const k = renderer.getPixelRatio() * h / 900; spray.mat.uniforms.uScale.value = k; flakes.mat.uniforms.uScale.value = k * 0.35; }
 addEventListener('resize', resize); resize();
@@ -32,12 +34,15 @@ addEventListener('resize', resize); resize();
 const BEST = 'gipfelrausch-best';
 let best = 0; try { best = +localStorage.getItem(BEST) || 0; } catch { /* egal */ }
 let gear = 'ski'; try { gear = localStorage.getItem('gipfelrausch-gear') || 'ski'; } catch { /* egal */ }
+let camMode = 'tp'; try { camMode = localStorage.getItem('gipfelrausch-cam') || 'tp'; } catch { /* egal */ }
+/** Verfolgerkamera nur beim Snowboard (Ski bleibt Ich-Perspektive) */
+const thirdP = () => gear === 'board' && camMode === 'tp';
 let P = null, state = 'menu', score = 0, lives = 3, combo = 1, comboT = 0, flash = 0, lastZone = -1, gateIdx = 0, gateStreak = 0, bestTrick = '', bestPts = 0, time = 0, shake = 0;
 const DBG = { freeze: false };
 const cam = { pitch: 0, roll: 0, eye: 1.6, fov: 74, yawOff: 0 };
 
 function newRun() {
-  P = createPlayer(gear); vm.setGear(gear);
+  P = createPlayer(gear); vm.setGear(gear); rider.reset(); tp.init = false;
   score = 0; lives = 3; combo = 1; comboT = 0; lastZone = -1; gateIdx = 0; gateStreak = 0; bestTrick = ''; bestPts = 0; gateIdx = Math.ceil(10 / 28);
   world.update(P.x, P.z, 999);
   state = 'run'; $('menu').hidden = true; $('over').hidden = true; $('hud').hidden = false; input.reset(); updLives();
@@ -70,7 +75,7 @@ function handleEvents() {
     if (e.t === 'jump') audio.jump();
     else if (e.t === 'miss') { audio.miss(); addScore(150, 'Knapp!'); }
     else if (e.t === 'land') {
-      audio.land(e.hard); shake = Math.min(1, e.hard * 0.06);
+      audio.land(e.hard); shake = Math.min(1, e.hard * 0.06); rider.onLand(e); tp.bump = Math.min(0.35, e.hard * 0.02);
       const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
       spray.emit(P.x + fx * 1.2, P.y + 0.1, P.z + fz * 1.2, P.vx * 0.5, 2.5, P.vz * 0.5, 5, Math.min(60, 14 + e.hard * 3), 1.4);
       if (e.air > 0.45) {
@@ -88,7 +93,7 @@ function handleEvents() {
 }
 
 // ---------- Kamera aus der Ich-Perspektive
-const tmpV = new THREE.Vector3();
+const tmpV = new THREE.Vector3(), tv0 = new THREE.Vector3(), tv1 = new THREE.Vector3();
 function updateCamera(dt) {
   const sp = P.speed, k = Math.min(1, dt * 6);
   const eye = P.crash > 0 ? 0.55 : P.gear.eye - P.tuck * 0.42 - P.landDip - P.brake * 0.12;
@@ -112,13 +117,45 @@ function updateCamera(dt) {
   shake = Math.max(0, shake - dt * 2.2);
 }
 
+// ---------- Verfolgerkamera (Snowboard): leicht hinten-seitlich, richtet sich nach der Fahrtrichtung, nicht nach dem Board
+const tp = { init: false, pos: new THREE.Vector3(), look: new THREE.Vector3(), yaw: 0, airK: 0, bump: 0, fov: 62 };
+const dampK = (k, dt) => 1 - Math.exp(-k * dt);
+const wrapA = (a) => { a %= Math.PI * 2; if (a > Math.PI) a -= Math.PI * 2; if (a < -Math.PI) a += Math.PI * 2; return a; };
+function updateCameraTP(dt) {
+  const hv = Math.hypot(P.vx, P.vz);
+  if (!tp.init) { tp.yaw = Math.atan2(-P.vx, -P.vz || -1); }
+  // Fahrtrichtung weich folgen (in der Luft noch ruhiger) – Spins und Saltos drehen die Kamera nicht
+  if (hv > 1.5 && P.crash <= 0) tp.yaw += wrapA(Math.atan2(-P.vx, -P.vz) - tp.yaw) * dampK(P.ground ? 2.6 : 1.1, dt);
+  const airT = !P.ground && P.air > 0.22 && P.crash <= 0 ? 1 : 0;
+  tp.airK += (airT - tp.airK) * dampK(airT ? 2.2 : 1.6, dt);
+  const a = tp.airK, sp = P.speed;
+  const dist = 5.4 + Math.min(1.6, sp * 0.045) + a * 2.2 + (P.crash > 0 ? 2 : 0), hgt = 2.1 + a * 1.2, side = 1.3 + a * 2.6;
+  const fx = -Math.sin(tp.yaw), fz = -Math.cos(tp.yaw), rx = Math.cos(tp.yaw), rz = -Math.sin(tp.yaw);
+  const want = tmpV.set(P.x - fx * dist + rx * side, P.y + hgt, P.z - fz * dist + rz * side);
+  const gy = heightAt(want.x, want.z) + 1.3; if (want.y < gy) want.y = gy;
+  if (!tp.init) { tp.pos.copy(want); tp.look.set(P.x + fx * 7, P.y + 0.6, P.z + fz * 7); tp.init = true; }
+  tp.pos.x += (want.x - tp.pos.x) * dampK(5.5 - a * 2, dt); tp.pos.z += (want.z - tp.pos.z) * dampK(5.5 - a * 2, dt);
+  tp.pos.y += (want.y - tp.pos.y) * dampK(4 - a * 1.5, dt);
+  if (tp.pos.y < gy) tp.pos.y = gy;
+  // Blickpunkt vor dem Fahrer, damit die kommende Strecke sichtbar bleibt; in der Luft mehr auf den Fahrer
+  const ahead = 7.5 - a * 6;
+  const lx = P.x + fx * ahead - rx * a * 0.6, ly = P.y + 0.7 + a * 0.2, lz = P.z + fz * ahead - rz * a * 0.6;
+  tp.look.x += (lx - tp.look.x) * dampK(7, dt); tp.look.y += (ly - tp.look.y) * dampK(5, dt); tp.look.z += (lz - tp.look.z) * dampK(7, dt);
+  tp.bump = Math.max(0, tp.bump - dt * 1.5);
+  camera.position.copy(tp.pos); camera.position.y -= tp.bump * 0.5 * Math.sin(Math.min(1, tp.bump * 3) * Math.PI);
+  camera.lookAt(tp.look);
+  const fov = 60 + Math.min(12, sp * 0.3) + a * 5;
+  tp.fov += (fov - tp.fov) * dampK(2.5, dt); camera.fov = tp.fov; camera.updateProjectionMatrix();
+  camera.userData.pitch = 0; camera.userData.roll = 0;
+}
+
 // ---------- Spielschleife
 let last = performance.now(), acc = 0, fpsT = 0, fpsN = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   let dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
   if (state === 'menu' || !P) { menuView(dt); return; }
-  if (state === 'run' && DBG.freeze) { world.update(P.x, P.z, 99); updateCamera(dt); render(dt); return; }
+  if (state === 'run' && DBG.freeze) { world.update(P.x, P.z, 99); if (thirdP()) { for (let i = 0; i < 8; i++) { rider.update(dt, P); updateCameraTP(dt); } } else updateCamera(dt); render(dt); return; }
   if (state === 'run') {
     input.update(!P.ground);
     acc += dt; const H = 1 / 120; let n = 0;
@@ -138,14 +175,24 @@ function frame(now) {
     // Effekte: Schnee spritzt beim Carven, Bremsen und im Tiefschnee
     if (P.ground && P.crash <= 0 && P.speed > 4) {
       const slip = P.side + P.brake * 6 + Math.abs(P.steerS) * P.speed * 0.15;
-      if (slip > 1.5) {
+      if (thirdP()) {
+        // Schnee an der belasteten Boardkante (hinten stärker), seitlich und nach hinten weggeschleudert
+        const k = slip > 1.2 ? Math.min(6, Math.floor(slip * 0.6)) : (P.speed > 14 && Math.random() < 0.5 ? 1 : 0);
+        if (k) {
+          const sg = Math.sign(rider.edge || 0.001), o0 = rider.boardPoint(0, 0, tv0), o1 = rider.boardPoint(1, 0, tv1).sub(o0).normalize();
+          for (const [z, n] of [[0.55, k], [-0.45, Math.ceil(k / 2)]]) {
+            const p = rider.boardPoint(sg * 0.16, z, tmpV);
+            spray.emit(p.x, p.y, p.z, P.vx * 0.35 - o1.x * sg * slip * 0.5, 1 + slip * 0.18, P.vz * 0.35 - o1.z * sg * slip * 0.5, 1.2, n, 0.75, 0.7);
+          }
+        }
+      } else if (slip > 1.5) {
         const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), sd = -Math.sign(P.steerS || 1);
         spray.emit(P.x + fx * 1.5 - fz * sd * 0.6, P.y + 0.05, P.z + fz * 1.5 + fx * sd * 0.6, P.vx * 0.55 - fz * sd * slip * 0.4, 1.2 + slip * 0.15, P.vz * 0.55 + fx * sd * slip * 0.4, 1.5, Math.min(5, Math.floor(slip * 0.5)), 1);
       }
     }
     audio.update(P.speed, P.side + P.brake * 4, !P.ground, P.crash > 0);
     world.update(P.x, P.z, 1);
-    updateCamera(dt);
+    thirdP() ? updateCameraTP(dt) : updateCamera(dt);
     // HUD
     $('speed').innerHTML = `${Math.round(P.speed * 3.6)}<small>km/h</small>`;
     $('score').textContent = Math.round(score).toLocaleString('de-DE');
@@ -160,11 +207,12 @@ function frame(now) {
 function render(dt) {
   const hor = sky.update(camera.position, Math.max(0, -P.z), tmpV.set(P.x, P.y, P.z));
   lift.update(-P.z, time); spray.update(dt); flakes.update(dt, camera.position);
-  vm.update(dt, camera, P, sky.sun.position.clone().sub(sky.sun.target.position).normalize(), sky.sun.color);
+  const T = thirdP(); rider.visible = T;
+  if (T) rider.update(dt, P); else vm.update(dt, camera, P, sky.sun.position.clone().sub(sky.sun.target.position).normalize(), sky.sun.color);
   renderer.clear(); renderer.render(scene, camera);
-  if (P.crash <= 0) { renderer.clearDepth(); renderer.render(vm.scene, camera); }
-  flash = Math.max(0, flash - dt * 1.6);
-  lines.draw(dt, P.speed, flash);
+  if (!T && P.crash <= 0) { renderer.clearDepth(); renderer.render(vm.scene, camera); }
+  flash = Math.max(0, flash - dt * (T ? 2.4 : 1.6));
+  lines.draw(dt, T ? P.speed * 0.75 : P.speed, T ? flash * 0.5 : flash);
   void hor;
 }
 // Startbildschirm: langsamer Flug über die Piste
@@ -178,11 +226,19 @@ function menuView(dt) {
   world.update(x, z, 1);
   const hor = sky.update(camera.position, 0, tmpV.set(x, P.y, z)); void hor;
   lift.update(s, time); flakes.update(dt, camera.position);
-  renderer.clear(); renderer.render(scene, camera); lines.draw(dt, 0, 0);
+  rider.visible = false; renderer.clear(); renderer.render(scene, camera); lines.draw(dt, 0, 0);
 }
 
 // ---------- Menüs
-function setGear(g) { gear = g; try { localStorage.setItem('gipfelrausch-gear', g); } catch { /* egal */ } document.querySelectorAll('[data-gear]').forEach((b) => b.classList.toggle('on', b.dataset.gear === g)); }
+function setGear(g) { gear = g; try { localStorage.setItem('gipfelrausch-gear', g); } catch { /* egal */ } document.querySelectorAll('[data-gear]').forEach((b) => b.classList.toggle('on', b.dataset.gear === g)); setCam(camMode); }
+function setCam(m) {
+  camMode = m; try { localStorage.setItem('gipfelrausch-cam', m); } catch { /* egal */ }
+  document.querySelectorAll('[data-cam]').forEach((b) => b.classList.toggle('on', b.dataset.cam === m));
+  $('camRow').hidden = gear !== 'board'; $('btnCam').hidden = gear !== 'board';
+  tp.init = false; cam.pitch = 0; cam.roll = 0; cam.yawOff = 0;
+}
+document.querySelectorAll('[data-cam]').forEach((b) => b.addEventListener('click', () => setCam(b.dataset.cam)));
+$('btnCam').addEventListener('click', (e) => { e.stopPropagation(); setCam(camMode === 'tp' ? 'fp' : 'tp'); popup(camMode === 'tp' ? 'Verfolger' : 'Ego-Sicht', '', 'zone'); });
 document.querySelectorAll('[data-gear]').forEach((b) => b.addEventListener('click', () => setGear(b.dataset.gear)));
 setGear(gear);
 $('best').textContent = best ? `Rekord ${best.toLocaleString('de-DE')}` : '';
@@ -194,5 +250,5 @@ $('btnPause').addEventListener('click', (e) => { e.stopPropagation(); if (state 
 $('btnResume').addEventListener('click', () => { state = 'run'; $('pause').hidden = true; last = performance.now(); input.reset(); });
 $('btnQuit').addEventListener('click', () => { $('pause').hidden = true; lives = 0; gameOver(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'run') { state = 'pause'; $('pause').hidden = false; } });
-window.__ski = { get P() { return P; }, get state() { return state; }, input, camera, scene, renderer, start, world, DBG };
+window.__ski = { rider, setCam, get P() { return P; }, get state() { return state; }, input, camera, scene, renderer, start, world, DBG };
 requestAnimationFrame(frame);

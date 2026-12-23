@@ -100,4 +100,5 @@ Erreichbar unter `…/ski/`. BLOCKJAGD bleibt so lange auf der Startseite, bis d
 - Grafik: Himmel mit Sonne, zwei Bergketten, Tageszeit wandert mit der Strecke bis zum Abendrot, glitzernder Schnee, Pistenrillen, Schatten, Schneespray, fallende Flocken, Speed-Linien
 - Ton selbst erzeugt (Fahrtwind, Kanten, Landung, Sturz, Tore, Tricks)
 - Steuerung: ziehen = lenken, halten = Hocke, hoch wischen = Sprung, runter ziehen = bremsen; in der Luft seitlich = drehen, hoch/runter = Salto. Tastatur: Pfeile/WASD, Leertaste
+- Snowboard mit Verfolgerkamera (Standard, umschaltbar im Menü und per Kamera-Knopf oben): leicht hinten-seitlich, folgt der Fahrtrichtung statt dem Board, zoomt bei Sprüngen weich heraus in einen seitlicheren Winkel; Voxel-Fahrer mit Kniebeugung (Hocke, Landung), Gewichtsverlagerung und Kantenneigung in Kurven, Arme zum Ausbalancieren, Grab in der Luft, sichtbare Spins/Saltos, Switch-Fahrt, Schnee an der belasteten Boardkante. Ego-Sicht bleibt wählbar
 - Tests: `cd ski && node --test tests/sim.test.mjs`

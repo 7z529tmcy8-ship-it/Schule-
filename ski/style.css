@@ -56,3 +56,11 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .ov-info div { background: rgba(255, 255, 255, 0.08); border-radius: 14px; padding: 10px 14px; min-width: 110px; text-align: center; }
 .ov-info span { display: block; font-size: 12px; opacity: 0.7; } .ov-info b { font-size: 17px; }
 @media (max-height: 520px) { .help { display: none; } .logo { font-size: 48px; } }
+
+.h-btns { display: flex; gap: 8px; pointer-events: auto; }
+.h-cam svg { width: 22px; height: 22px; color: #fff; }
+.h-cam[hidden], .cam-row[hidden] { display: none; }
+.cam-row { display: flex; align-items: center; gap: 6px; background: rgba(10, 20, 40, 0.55); backdrop-filter: blur(8px); border-radius: 14px; padding: 5px; }
+.cam-row span { font-size: 13px; font-weight: 700; opacity: 0.8; padding: 0 8px; }
+.cam-row button { padding: 8px 14px; border-radius: 10px; font-size: 14px; font-weight: 700; }
+.cam-row button.on { background: #ff4a1a; }
