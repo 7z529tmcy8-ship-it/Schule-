@@ -282,7 +282,7 @@ function setGear(g) { gear = g; try { localStorage.setItem('gipfelrausch-gear', 
 function setCam(m) {
   camMode = m; try { localStorage.setItem('gipfelrausch-cam', m); } catch { /* egal */ }
   document.querySelectorAll('[data-cam]').forEach((b) => b.classList.toggle('on', b.dataset.cam === m));
-  $('camRow').hidden = gear !== 'board'; $('btnCam').hidden = gear !== 'board'; $('btnTut').hidden = gear !== 'board'; $('helpSki').hidden = gear === 'board'; $('helpBoard').hidden = gear !== 'board';
+  $('camRow').hidden = gear !== 'board'; $('btnCam').hidden = gear !== 'board'; $('btnTut').hidden = gear !== 'board';
   tp.init = false; cam.pitch = 0; cam.roll = 0; cam.yawOff = 0;
 }
 document.querySelectorAll('[data-cam]').forEach((b) => b.addEventListener('click', () => setCam(b.dataset.cam)));
