@@ -154,7 +154,7 @@ export function signpost(entries, bg = '#ffffff') {
 }
 
 // ---------- Rails und Boxen
-function railMeshes(scene, colliders) {
+export function railMeshes(scene, colliders) {
   const metal = new THREE.MeshStandardMaterial({ color: 0xc8ced8, roughness: 0.25, metalness: 0.85 }), boxTop = new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.4 });
   for (const R of rails()) {
     const dx = R.x1 - R.x0, dy = R.y1 - R.y0, dz = R.z1 - R.z0, L = Math.hypot(dx, dy, dz), mid = new THREE.Vector3((R.x0 + R.x1) / 2, (R.y0 + R.y1) / 2, (R.z0 + R.z1) / 2);
@@ -172,19 +172,20 @@ function railMeshes(scene, colliders) {
 }
 
 // ---------- Lifte
-function liftLine(Lf, a, b) { return [new THREE.Vector3(a[0], a[1], a[2]), ...liftPylons(Lf).map((p) => new THREE.Vector3(p.x, p.y + Lf.height - 0.4, p.z)), new THREE.Vector3(b[0], b[1], b[2])]; }
-function polyAt(pts, cum, d, off, out) {
+const pylonsOf = (Lf) => Lf.pylons ?? liftPylons(Lf).map((p) => ({ x: p.x, y: p.y, z: p.z, H: Lf.height }));
+function liftLine(Lf, a, b) { return [new THREE.Vector3(a[0], a[1], a[2]), ...pylonsOf(Lf).map((p) => new THREE.Vector3(p.x, p.y + p.H - 0.4, p.z)), new THREE.Vector3(b[0], b[1], b[2])]; }
+export function polyAt(pts, cum, d, off, out) {
   const L = cum[cum.length - 1]; d = ((d % L) + L) % L; let i = 0; while (i < cum.length - 2 && cum[i + 1] < d) i++;
   const A = pts[i], B = pts[i + 1], t = (d - cum[i]) / (cum[i + 1] - cum[i] || 1), dx = B.x - A.x, dz = B.z - A.z, l = Math.hypot(dx, dz) || 1;
   out.set(A.x + dx * t - (dz / l) * off, A.y + (B.y - A.y) * t - Math.sin(Math.PI * t) * Math.min(3, (cum[i + 1] - cum[i]) * 0.012), A.z + dz * t + (dx / l) * off);
   return Math.atan2(dx, dz);
 }
-function buildLift(scene, Lf, a, b, kind, colliders) {
+export function buildLift(scene, Lf, a, b, kind, colliders) {
   const pts = liftLine(Lf, a, b), cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + pts[i].distanceTo(pts[i - 1]));
   // Stützen
   const pg = [];
-  for (const p of liftPylons(Lf)) {
-    const H = Lf.height, yaw = 0;
+  for (const p of pylonsOf(Lf)) {
+    const H = p.H, yaw = 0;
     pg.push(boxG(1.1, H, 1.1, 0x8a9099, p.x, p.y - 0.5, p.z), boxG(kind === 'gondola' ? 7 : 4.4, 0.6, 0.7, 0x5a6068, p.x, p.y + H - 0.9, p.z), boxG(2, 0.8, 2, 0x6a7078, p.x, p.y - 0.5, p.z));
     colliders.push({ x: p.x, z: p.z, r: 0.9, top: p.y + H, kind: 'pylon' }); void yaw;
   }
@@ -206,7 +207,7 @@ function buildLift(scene, Lf, a, b, kind, colliders) {
     riders.castShadow = true; riders.frustumCulled = false; scene.add(riders);
   }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), zero = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), hang = gondola ? 4.6 : 2.9;
-  return (time) => {
+  const upd = (time) => {
     let nr = 0;
     for (const [dir, o, base] of [[1, -off, 0], [-1, off, N]]) for (let k = 0; k < N; k++) {
       const d = k * SP + dir * time * (gondola ? 5 : 2.6);
@@ -217,6 +218,8 @@ function buildLift(scene, Lf, a, b, kind, colliders) {
     im.instanceMatrix.needsUpdate = true;
     if (riders) { for (; nr < N * 2; nr++) { m4.compose(p.set(0, -9999, 0), q, zero); riders.setMatrixAt(nr, m4); } riders.instanceMatrix.needsUpdate = true; }
   };
+  upd.line = { pts, cum, hang, off, speed: gondola ? 5 : 2.6 };
+  return upd;
 }
 
 export function createScenery(scene) {

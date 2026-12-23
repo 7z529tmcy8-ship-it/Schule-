@@ -1,14 +1,11 @@
-// Gelände-Stücke (Chunks) mit Wald, Felsen und Pistenmarkierungen, dazu ein grobes Fern-Gelände für die Weitsicht.
+// Gelände-Stücke (Chunks) mit Wald, Felsen und Markierungen, dazu ein grobes Fern-Gelände für die Weitsicht.
+// Die Berechnung (chunkgen.js) läuft in einem Web Worker; hier entstehen nur noch die Meshes.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
-import { groundH, center, pisteInfo, PATHS, END } from './terrain.js';
-import { layout, GONDOLA, CHAIR } from './layout.js';
-import { hash2, sm, clamp, fbm2 } from './noise.js';
 import { THEME } from './theme.js';
-import { SAHARA } from './map.js';
-import { LAKE, CANALS, wCanyon, wOase, wDorf, lakeLevel, wTal } from './terrain-sahara.js';
-
-export const CH = 96, SEG = 64, STEP = CH / SEG;
+import { MAP, SAHARA, WELT } from './map.js';
+import { CH, SEG, computeChunk, computeFar } from './chunkgen.js';
+export { CH, SEG };
 
 // ---------- Materialien
 export const sunDir = new THREE.Vector3(...THEME.sun).normalize();
@@ -63,7 +60,7 @@ function treeGeo(tall) {
   }
   return mergeGeometries(parts);
 }
-// Palme: leicht gebogener, geringelter Stamm, hängende Wedel, ein paar Datteln
+// Palme (Sahara): gebogener, geringelter Stamm, hängende Wedel, Datteln
 function palmGeo(tall) {
   const parts = [], H = tall ? 9 : 6.5, n = 7, bend = tall ? 1.4 : 0.9; let px = 0, py = 0;
   for (let i = 0; i < n; i++) {
@@ -79,166 +76,142 @@ function palmGeo(tall) {
   const d = new THREE.IcosahedronGeometry(0.45, 0); d.translate(px + 0.2, py - 0.5, 0.2); parts.push(col(d, 0xb8752a));
   return mergeGeometries(parts.map((g) => g.index ? g.toNonIndexed() : g));
 }
-const TREE = SAHARA ? [palmGeo(false), palmGeo(true)] : [treeGeo(false), treeGeo(true)];
-const ROCK = (() => { const g = new THREE.IcosahedronGeometry(1, 0), p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) c.set(SAHARA ? (p.getY(i) > 0.3 ? [0.74, 0.40, 0.24] : [0.55, 0.26, 0.15]) : p.getY(i) > 0.45 ? [0.94, 0.96, 1] : [0.36, 0.37, 0.42], i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; })();
-const DIFF = { blue: 0x1f5fd6, red: 0xd8262e, black: 0x15161a, park: 0xff7a1a };
-const MARKER = Object.fromEntries(Object.entries(DIFF).map(([k, c]) => [k, SAHARA ? mergeGeometries([boxG(0.09, 1.9, 0.09, 0x6a4a2c), boxG(0.04, 0.42, 0.62, c, 0, 1.4, 0.31)]) : mergeGeometries([boxG(0.1, 1.3, 0.1, 0x2a2e36), boxG(0.14, 0.45, 0.14, c, 0, 1.3), boxG(0.16, 0.06, 0.16, 0xffffff, 0, 1.75)])]));
-
-// ---------- Baumgrenze: oben offene Hänge, Wald erst weiter unten (vereinzelt Zirben am Almboden)
-export function forestAt(s) { if (SAHARA) return wOase(s) * 0.5 + wTal(s) * 0.05 * (s < 3500 ? 1 : 0); return sm(clamp((s - 1950) / 350)) * (s > END - 120 ? 0.5 : 1) + (s > 1150 && s < 1950 ? 0.12 : 0); }
-/** Sahara: Palmen wachsen am Wasser (See und Kanäle), nie im Wasser */
-function palmOk(x, s) {
-  const u = x - center(s), dl = Math.hypot(u - LAKE.u, (s - LAKE.s) * 0.8) / LAKE.R;
-  if (dl < 1.08) return 0; for (const C of CANALS) if (Math.abs(s - C.s) < C.w + 1.6 && u > C.u0 - 3 && u < C.u1 + 3) return 0;
-  const near = Math.max(1 - sm(clamp((dl - 1.1) / 1.4)), ...CANALS.map((C) => (u > C.u0 && u < C.u1 ? 1 - sm(clamp((Math.abs(s - C.s) - 2) / 14)) : 0)));
-  return 0.2 + 0.8 * near;
-}
-const INFO = { d: 0, du: 0, w: 0, p: null };
-// ---------- Sand: goldgelb, Linien etwas fester und dunkler, Leehänge schattiger, Canyonwände rostrot mit Schichten,
-// am Wasser feuchter Sand und Gras
-const SC = { sand: new THREE.Color(0xe7b86e), sand2: new THREE.Color(0xf0cc8c), packed: new THREE.Color(0xd6a35e), lee: new THREE.Color(0xcf9452), red: new THREE.Color(0xae4f2e), red2: new THREE.Color(0xc8703f), wet: new THREE.Color(0xa98352), grass: new THREE.Color(0x7d8f3c), earth: new THREE.Color(0xc79a68) };
-const tc = new THREE.Color();
-export function sandColor(c, x, z, h, ny, onP, steep, ia, ja) {
-  const s = -z, wc = wCanyon(s), wo = wOase(s), wv = wDorf(s);
-  c.copy(SC.sand).lerp(SC.sand2, fbm2(x / 70, z / 70) * 0.9).lerp(SC.lee, steep * 0.75).lerp(SC.packed, onP * 0.55 * (1 - wv)).lerp(SC.earth, onP * wv * 0.6);
-  const rk = clamp((0.86 - ny) / 0.2) * Math.max(wc, clamp((0.62 - ny) / 0.15) * 0.6);
-  if (rk > 0) { tc.copy(SC.red).lerp(SC.red2, 0.5 + 0.5 * Math.sin(h * 0.85 + fbm2(x / 30, z / 30) * 3)); c.lerp(tc, rk); }
-  if (wo > 0) {
-    const u = x - center(s), dl = Math.hypot(u - LAKE.u, (s - LAKE.s) * 0.8) / LAKE.R, wl = lakeLevel();
-    let wet = h < wl + 1.2 ? 1 - sm(clamp((h - wl) / 1.2)) : 0;
-    for (const C of CANALS) if (u > C.u0 - 3 && u < C.u1 + 3) wet = Math.max(wet, 1 - sm(clamp((Math.abs(s - C.s) - C.w) / 2.5)));
-    const gr = (1 - sm(clamp((dl - 1.05) / 0.9))) * (1 - onP) * wo * (fbm2(x / 9, z / 9) > 0.42 ? 1 : 0.3);
-    c.lerp(SC.grass, gr * 0.85 * (1 - wet * 0.5)).lerp(SC.wet, wet * 0.8);
+// Open World: vier Nadelbaum-Formen mit unterschiedlich viel Schnee, dazu ein umgestürzter Stamm
+function conifer(layers, H, R0, R1, snow, seed, trunkH = 1.4) {
+  const parts = [], rnd = (k) => { const v = Math.sin(seed * 91.7 + k * 12.9898) * 43758.5453; return v - Math.floor(v); };
+  const t = new THREE.CylinderGeometry(0.16, 0.26, trunkH + 0.6, 5); t.translate(0, (trunkH + 0.6) / 2, 0); parts.push(col(t, 0x4e3626));
+  for (let i = 0; i < layers; i++) {
+    const f = i / (layers - 1), r = R0 + (R1 - R0) * f, h = (H - trunkH) / layers * 1.9, y = trunkH + (H - trunkH - h * 0.6) * f, seg = 7 + (i % 2);
+    const c = new THREE.ConeGeometry(r * (0.9 + rnd(i) * 0.2), h, seg); c.rotateY(rnd(i + 9) * 3); c.translate((rnd(i + 3) - 0.5) * 0.15, y + h / 2, (rnd(i + 5) - 0.5) * 0.15);
+    parts.push(col(c, [0x1c4430, 0x22503a, 0x1a3d2c][i % 3]));
+    const sn = snow * (0.75 + rnd(i + 11) * 0.5); if (sn <= 0.05) continue;
+    const s = new THREE.ConeGeometry(r * (0.55 + sn * 0.25), h * (0.32 + sn * 0.22), seg); s.rotateY(rnd(i + 9) * 3); s.translate((rnd(i + 3) - 0.5) * 0.15, y + h * (0.84 - sn * 0.12), (rnd(i + 5) - 0.5) * 0.15);
+    parts.push(col(s, i % 2 ? 0xf3f7fc : 0xe6eef8));
   }
-  const r = (hash2(ia * 3, ja * 7) - 0.5) * 0.03; c.r += r; c.g += r; c.b += r;
-  return c;
+  return mergeGeometries(parts.map((g) => g.index ? g.toNonIndexed() : g));
 }
+function fallenGeo() {
+  const log = new THREE.CylinderGeometry(0.28, 0.36, 7, 7); log.rotateZ(Math.PI / 2); log.translate(0, 0.3, 0);
+  const sn = new THREE.BoxGeometry(6.4, 0.18, 0.5); sn.translate(0, 0.62, 0);
+  const root = new THREE.CylinderGeometry(0.9, 0.9, 0.3, 8); root.rotateZ(Math.PI / 2); root.translate(3.6, 0.5, 0);
+  return mergeGeometries([col(log, 0x5a4030), col(sn, 0xf2f6fb), col(root, 0x4a3426)].map((g) => g.index ? g.toNonIndexed() : g));
+}
+const TREES = WELT
+  ? { w0: conifer(6, 9.5, 2.0, 0.35, 0.35, 1), w1: conifer(5, 8.0, 2.8, 0.6, 0.8, 2), w2: conifer(7, 12.5, 2.6, 0.4, 0.6, 3, 1.8), w3: conifer(3, 3.6, 1.5, 0.5, 1.15, 4, 0.5), w4: fallenGeo() }
+  : SAHARA ? { p0: palmGeo(false), p1: palmGeo(true) } : { a0: treeGeo(false), a1: treeGeo(true) };
+const ROCK = (() => {
+  const g = new THREE.IcosahedronGeometry(1, 0), p = g.attributes.position, c = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) c.set(SAHARA ? (p.getY(i) > 0.3 ? [0.74, 0.40, 0.24] : [0.55, 0.26, 0.15]) : WELT ? (p.getY(i) > 0.5 ? [0.92, 0.95, 1] : p.getY(i) > 0 ? [0.2, 0.21, 0.25] : [0.12, 0.13, 0.16]) : p.getY(i) > 0.45 ? [0.94, 0.96, 1] : [0.36, 0.37, 0.42], i * 3);
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g;
+})();
+const DIFF = { blue: 0x1f5fd6, red: 0xd8262e, black: 0x15161a, park: 0xff7a1a, road: 0xff8a1a };
+const MARKER = Object.fromEntries(Object.entries(DIFF).map(([k, c]) => [k, SAHARA ? mergeGeometries([boxG(0.09, 1.9, 0.09, 0x6a4a2c), boxG(0.04, 0.42, 0.62, c, 0, 1.4, 0.31)])
+  : k === 'road' ? mergeGeometries([boxG(0.08, 1.6, 0.08, 0x15161a), boxG(0.09, 0.3, 0.09, c, 0, 1.3), boxG(0.09, 0.3, 0.09, c, 0, 0.8)])
+  : mergeGeometries([boxG(0.1, 1.3, 0.1, 0x2a2e36), boxG(0.14, 0.45, 0.14, c, 0, 1.3), boxG(0.16, 0.06, 0.16, 0xffffff, 0, 1.75)])]));
 
-function buildChunk(cx, cz) {
-  const x0 = cx * CH, z0 = cz * CH, N = SEG + 1, NB = N + 2;
-  // Höhen mit Rand, Normalen aus dem Gitter
-  const H = new Float32Array(NB * NB);
-  for (let j = 0; j < NB; j++) for (let i = 0; i < NB; i++) H[j * NB + i] = groundH(x0 + (i - 1) * STEP, z0 + (j - 1) * STEP);
-  const pos = new Float32Array(N * N * 3), nor = new Float32Array(N * N * 3), colA = new Float32Array(N * N * 3), pis = new Float32Array(N * N);
-  const c = new THREE.Color(), groom = new THREE.Color(0xf7faff), powder = new THREE.Color(0xeef4fd), blue = new THREE.Color(0x9fb8da), rock = new THREE.Color(0x4a4c55), n = new THREE.Vector3();
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const x = x0 + i * STEP, z = z0 + j * STEP, k = j * N + i, b = (j + 1) * NB + (i + 1), h = H[b];
-    pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z;
-    n.set(H[b - 1] - H[b + 1], 2 * STEP, H[b - NB] - H[b + NB]).normalize(); nor.set([n.x, n.y, n.z], k * 3);
-    pisteInfo(x, -z, INFO); const onP = 1 - sm(clamp((INFO.d + 0.5) / 2.5)); pis[k] = onP;
-    const steep = clamp((0.94 - n.y) / 0.28), rk = clamp((0.7 - n.y) / 0.14) * (hash2(i + cx * 977, j + cz * 613) > 0.3 ? 1 : 0.5);
-    if (SAHARA) sandColor(c, x, z, h, n.y, onP, steep, i + cx * 977, j + cz * 613);
-    else c.copy(powder).lerp(groom, onP).lerp(blue, steep * 0.7 + (hash2(i * 3 + cx, j * 7 + cz) - 0.5) * 0.03).lerp(rock, rk);
-    colA.set([c.r, c.g, c.b], k * 3);
-  }
-  const idx = []; for (let j = 0; j < SEG; j++) for (let i = 0; i < SEG; i++) { const a = j * N + i, b = a + 1, d = a + N, e = d + 1; idx.push(a, d, b, b, d, e); }
+// ---------- Mesh aus den berechneten Daten
+const N = SEG + 1;
+const IDX = (() => { const a = new Uint32Array(SEG * SEG * 6); let k = 0; for (let j = 0; j < SEG; j++) for (let i = 0; i < SEG; i++) { const p = j * N + i, b = p + 1, d = p + N, e = d + 1; a[k++] = p; a[k++] = d; a[k++] = b; a[k++] = b; a[k++] = d; a[k++] = e; } return new THREE.BufferAttribute(a, 1); })();
+const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pv = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tcol = new THREE.Color(), eul = new THREE.Euler();
+function meshChunk(d) {
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(colA, 3)); g.setAttribute('aPiste', new THREE.BufferAttribute(pis, 1)); g.setIndex(idx);
+  g.setAttribute('position', new THREE.BufferAttribute(d.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(d.nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(d.col, 3)); g.setAttribute('aPiste', new THREE.BufferAttribute(d.pis, 1)); g.setIndex(IDX);
   g.computeBoundingSphere();
   const group = new THREE.Group(), ground = new THREE.Mesh(g, terrainMat); ground.receiveShadow = true; group.add(ground);
-  const colliders = [], L = layout();
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-  const hAt = (x, z) => { const fi = (x - x0) / STEP + 1, fj = (z - z0) / STEP + 1, i = Math.max(0, Math.min(NB - 2, Math.floor(fi))), j = Math.max(0, Math.min(NB - 2, Math.floor(fj))), a = fi - i, bb = fj - j; return (H[j * NB + i] * (1 - a) + H[j * NB + i + 1] * a) * (1 - bb) + (H[(j + 1) * NB + i] * (1 - a) + H[(j + 1) * NB + i + 1] * a) * bb; };
-  const slopeAt = (x, z) => Math.hypot(hAt(x + 1.2, z) - hAt(x - 1.2, z), hAt(x, z + 1.2) - hAt(x, z - 1.2)) / 2.4;
-
-  // Wald: dicht in den unteren Lagen, Lichtungen um Bauten und Liftschneisen
-  const trees = [[], []];
-  for (let gz = 0; gz < CH; gz += 4.2) for (let gx = 0; gx < CH; gx += 4.2) {
-    const ix = Math.round((x0 + gx) / 4.2), iz = Math.round((z0 + gz) / 4.2), r = hash2(ix, iz);
-    const x = x0 + gx + (hash2(ix + 5, iz) - 0.5) * 3.4, z = z0 + gz + (hash2(ix, iz + 5) - 0.5) * 3.4, s = -z;
-    const f = forestAt(s); if (f <= 0.01) continue;
-    pisteInfo(x, s, INFO); const u = x - center(s);
-    const dens = f * sm(clamp((INFO.d - 2.5) / 10)) * (0.55 + 0.45 * hash2(Math.floor(ix / 6), Math.floor(iz / 6)));
-    if (SAHARA) { const ok = palmOk(x, s); if (r > dens * 0.8 * ok || L.clear.some((o) => Math.hypot(x - o.x, z - o.z) < o.r)) continue; }
-    else if (r > dens * 0.8 || Math.abs(u - GONDOLA.u) < 7 || Math.abs(u - CHAIR.u) < 6 || L.clear.some((o) => Math.hypot(x - o.x, z - o.z) < o.r)) continue;
-    if (slopeAt(x, z) > 0.8 || Math.abs(u) > 260) continue;
-    const s2 = 0.7 + hash2(ix + 9, iz + 3) * 0.85, tall = hash2(ix + 1, iz + 1) > 0.6 ? 1 : 0, h = hAt(x, z);
-    trees[tall].push([x, h - 0.2, z, s2, hash2(ix, iz + 9) * 6.28]);
-    colliders.push({ x, z, r: (SAHARA ? 0.45 : 0.75) * s2, top: h + 8 * s2, kind: 'tree', msg: SAHARA ? 'Palme!' : undefined });
-  }
   const lod = [];
-  trees.forEach((list, t) => {
-    if (!list.length) return;
-    list.sort((a, b) => a[4] - b[4]);   // gemischte Reihenfolge: in der Ferne wird nur der vordere Teil gezeichnet
-    const im = new THREE.InstancedMesh(TREE[t], treeMat, list.length); im.castShadow = true; im.userData.full = list.length; lod.push(im);
-    list.forEach(([x, y, z, s, a], i) => { q.setFromAxisAngle(up, a); m4.compose(p.set(x, y, z), q, sc.set(s, s * (0.9 + (a % 1) * 0.25), s)); im.setMatrixAt(i, m4); });
-    group.add(im);
-  });
-  // Felsen auf steilen Flanken, über der Baumgrenze häufiger
-  const rocks = [];
-  for (let gz = 2; gz < CH; gz += 6) for (let gx = 2; gx < CH; gx += 6) {
-    const ix = Math.round((x0 + gx) / 6), iz = Math.round((z0 + gz) / 6), x = x0 + gx + (hash2(ix + 2, iz) - 0.5) * 4.5, z = z0 + gz + (hash2(ix, iz + 2) - 0.5) * 4.5, s = -z;
-    pisteInfo(x, s, INFO); if (INFO.d < 5) continue;
-    const sl = slopeAt(x, z), above = forestAt(s) < 0.3;
-    if (SAHARA) { const wc = wCanyon(s); if (hash2(ix + 7, iz + 7) > (sl > 0.6 ? 0.18 * wc : 0.02 * wc + 0.004)) continue; }
-    else if (hash2(ix + 7, iz + 7) > (sl > 0.6 ? 0.5 : above ? 0.035 : 0.012)) continue;
-    const s2 = 0.8 + hash2(ix, iz) * (sl > 0.6 ? 2.8 : 1.6); rocks.push([x, hAt(x, z) - s2 * 0.3, z, s2, hash2(ix + 3, iz) * 6]);
-    colliders.push({ x, z, r: s2 * 0.85, top: hAt(x, z) + s2, kind: 'rock' });
-  }
-  if (rocks.length) {
-    const im = new THREE.InstancedMesh(ROCK, rockMat, rocks.length); im.castShadow = true; im.receiveShadow = true;
-    rocks.forEach(([x, y, z, s, a], i) => { q.setFromEuler(new THREE.Euler(a * 0.3, a, a * 0.2)); m4.compose(p.set(x, y, z), q, sc.set(s * 1.3, s * 0.8, s)); im.setMatrixAt(i, m4); });
+  for (const [type, a] of Object.entries(d.trees)) {
+    const n = a.length / 6; if (!n || !TREES[type]) continue;
+    // gemischte Reihenfolge, damit in der Ferne ein gleichmäßiger Teil gezeichnet wird
+    const order = Array.from({ length: n }, (_, i) => i).sort((i, j) => a[i * 6 + 4] - a[j * 6 + 4]);
+    const im = new THREE.InstancedMesh(TREES[type], treeMat, n); im.castShadow = true; im.userData.full = n; lod.push(im);
+    order.forEach((i, o) => {
+      const s = a[i * 6 + 3], ang = a[i * 6 + 4], tint = a[i * 6 + 5];
+      q.setFromAxisAngle(up, ang); m4.compose(pv.set(a[i * 6], a[i * 6 + 1], a[i * 6 + 2]), q, sc.set(s, s * (0.9 + (ang % 1) * 0.25), s)); im.setMatrixAt(o, m4);
+      if (WELT) im.setColorAt(o, tcol.setRGB(0.86 + tint * 0.2, 0.9 + tint * 0.14, 0.88 + (1 - tint) * 0.14));
+    });
     group.add(im);
   }
-  // Pistenmarkierungen in der Farbe der Piste (blau, rot, schwarz, Park orange)
-  const marks = {};
-  for (const P of PATHS) {
-    const sa = Math.max(P.s0 + 30, -(z0 + CH), -10), sb = Math.min(P.s1 - 30, -z0, END - 20);
-    for (let s = Math.ceil(sa / 30) * 30; s <= sb; s += 30) for (const sd of [-1, 1]) {
-      const x = center(s) + P.off(s) + sd * (P.w(s) + 1.2), z = -s; if (x < x0 || x >= x0 + CH) continue;
-      pisteInfo(x, s, INFO); if (INFO.d < 0.5) continue;   // nicht mitten in eine andere Piste
-      (marks[P.diff] ??= []).push([x, hAt(x, z), z]);
-    }
+  const nr = d.rocks.length / 5;
+  if (nr) {
+    const im = new THREE.InstancedMesh(ROCK, rockMat, nr); im.castShadow = true; im.receiveShadow = true;
+    for (let i = 0; i < nr; i++) { const r = d.rocks, s = r[i * 5 + 3], a = r[i * 5 + 4]; q.setFromEuler(eul.set(a * 0.3, a, a * 0.2)); m4.compose(pv.set(r[i * 5], r[i * 5 + 1], r[i * 5 + 2]), q, sc.set(s * 1.3, s * 0.8, s)); im.setMatrixAt(i, m4); }
+    group.add(im);
   }
-  for (const [k, list] of Object.entries(marks)) { const im = new THREE.InstancedMesh(MARKER[k], propMat, list.length); list.forEach(([x, y, z], i) => { m4.makeTranslation(x, y - 0.1, z); im.setMatrixAt(i, m4); }); im.castShadow = true; group.add(im); }
-  return { group, colliders, lod, cx, cz };
+  for (const [k, a] of Object.entries(d.marks)) {
+    const n = a.length / 3; if (!n || !MARKER[k]) continue; const im = new THREE.InstancedMesh(MARKER[k], propMat, n);
+    for (let i = 0; i < n; i++) { m4.makeTranslation(a[i * 3], a[i * 3 + 1] - 0.1, a[i * 3 + 2]); im.setMatrixAt(i, m4); } im.castShadow = true; group.add(im);
+  }
+  return { group, colliders: d.colliders, lod, cx: d.cx, cz: d.cz };
 }
 
-/** Grobes Gelände für die Fernsicht (liegt etwas tiefer, die Chunks decken es in der Nähe ab) */
+// ---------- Hintergrund-Rechner
+let worker = null, workerOk = false;
+const handlers = new Set();
+function getWorker() {
+  if (worker || workerOk === null) return worker;
+  try {
+    worker = new Worker(new URL(`./chunk-worker.js?map=${MAP}`, import.meta.url), { type: 'module' }); workerOk = true;
+    worker.onmessage = (e) => { for (const h of handlers) h(e.data); };
+    worker.onerror = () => { worker = null; workerOk = null; for (const h of handlers) h({ failed: true }); };
+  } catch { worker = null; workerOk = null; }
+  return worker;
+}
+
+/** Grobes Gelände für die Fernsicht */
 export function createFarTerrain(scene) {
-  const W = 1000, S0 = -400, S1 = END + 1400, dx = 20, ds = 20, nx = Math.round(W / dx) + 1, ns = Math.round((S1 - S0) / ds) + 1;
-  const pos = new Float32Array(nx * ns * 3), colA = new Float32Array(nx * ns * 3), pis = new Float32Array(nx * ns), c = new THREE.Color(), snow = new THREE.Color(0xeef4fd), forest = new THREE.Color(0x2d4f45), rock = new THREE.Color(0x5a5f6c);
-  for (let j = 0; j < ns; j++) for (let i = 0; i < nx; i++) {
-    const s = S0 + j * ds, x = center(s) - W / 2 + i * dx, z = -s, k = j * nx + i;
-    // tiefster Punkt der Umgebung, damit das grobe Netz nie über Mulden (Halfpipe, Senken) liegt
-    let h = groundH(x, z) - 0.9;
-    if (SAHARA) { for (const [ox, oz] of [[10, 0], [-10, 0], [0, 10], [0, -10], [7, 7], [-7, -7], [7, -7], [-7, 7]]) h = Math.min(h, groundH(x + ox, z + oz) - 1.4); }
-    pisteInfo(x, s, INFO); if (INFO.p?.pipe && INFO.d < 25 && s > INFO.p.pipe.s0 - 40 && s < INFO.p.pipe.s1 + 40) { for (const [ox, oz] of [[7, 0], [-7, 0], [0, 7], [0, -7], [5, 5], [-5, -5], [5, -5], [-5, 5]]) h = Math.min(h, groundH(x + ox, z + oz) - 2.2); }
-    pos.set([x, h, z], k * 3);
-    pisteInfo(x, s, INFO); const f = forestAt(s) * sm(clamp((INFO.d - 4) / 12)) * 0.75, st = clamp((Math.abs(groundH(x + 6, z) - groundH(x - 6, z)) / 12 - 0.55) / 0.3);
-    if (SAHARA) { const ny = 1 / Math.hypot(1, (groundH(x + 6, z) - groundH(x - 6, z)) / 12, (groundH(x, z + 6) - groundH(x, z - 6)) / 12); sandColor(c, x, z, h, ny, 0, clamp((0.95 - ny) / 0.3), i, j); }
-    else c.copy(snow).lerp(forest, f).lerp(rock, st * 0.6);
-    colA.set([c.r, c.g, c.b], k * 3);
-  }
-  const idx = []; for (let j = 0; j < ns - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + 1, d = a + nx, e = d + 1; idx.push(a, b, d, b, e, d); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(colA, 3)); g.setAttribute('aPiste', new THREE.BufferAttribute(pis, 1)); g.setIndex(idx); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, terrainMat); scene.add(m); return m;
+  const build = (f) => {
+    const idx = []; for (let j = 0; j < f.ns - 1; j++) for (let i = 0; i < f.nx - 1; i++) { const a = j * f.nx + i, b = a + 1, d = a + f.nx, e = d + 1; idx.push(a, b, d, b, e, d); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(f.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(f.col, 3)); g.setAttribute('aPiste', new THREE.BufferAttribute(new Float32Array(f.nx * f.ns), 1)); g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, terrainMat); scene.add(m); return m;
+  };
+  const w = getWorker();
+  if (!w) return build(computeFar());
+  let done = false; const h = (m) => { if (done) return; if (m.far) { done = true; handlers.delete(h); build(m.far); } else if (m.failed) { done = true; handlers.delete(h); build(computeFar()); } };
+  handlers.add(h); w.postMessage({ far: 1 });
+  return null;
 }
 
 // ---------- Verwaltung der Chunks
 export function createWorld(scene, staticColliders = []) {
-  const live = new Map(), key = (a, b) => `${a},${b}`;
-  function want(x, z) {
-    const cx = Math.floor(x / CH), cz = Math.floor(z / CH), out = [];
-    for (let j = cz - 4; j <= cz + 1; j++) for (let i = cx - 2; i <= cx + 2; i++) out.push([i, j, (i - cx) ** 2 + (j - cz) ** 2 * 0.5]);
+  const live = new Map(), pending = new Set(), key = (a, b) => `${a},${b}`;
+  let wanted = new Set();
+  const add = (d) => { const k = key(d.cx, d.cz); pending.delete(k); if (live.has(k) || !wanted.has(k)) return; const c = meshChunk(d); scene.add(c.group); live.set(k, c); };
+  const w = getWorker(); if (w) handlers.add((m) => { if (m.chunk) add(m.chunk); else if (m.failed) pending.clear(); });
+  // vorausschauend: rundherum nah, in Blickrichtung weiter
+  function want(x, z, dx, dz) {
+    const cx = Math.floor(x / CH), cz = Math.floor(z / CH), out = [], l = Math.hypot(dx, dz) || 1, fx = dx / l, fz = dz / l;
+    const R = WELT ? 4 : 4;
+    for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) {
+      const d = Math.hypot(i, j), f = d ? (i * fx + j * fz) / d : 1;
+      if (WELT ? (d <= 2.3 || (d <= 4.3 && f > 0.3)) : (j >= -4 && j <= 1 && Math.abs(i) <= 2)) out.push([cx + i, cz + j, d - f * 1.2]);
+    }
     return out.sort((a, b) => a[2] - b[2]);
   }
   return {
-    update(x, z, budget = 1) {
-      const W = want(x, z), keep = new Set(W.map(([i, j]) => key(i, j))); let n = 0;
-      for (const [i, j] of W) { const k = key(i, j), c0 = live.get(k); if (c0) { c0.group.visible = true; continue; } if (n++ >= budget) break; const c = buildChunk(i, j); scene.add(c.group); live.set(k, c); }
+    update(x, z, budget = 1, dx = 0, dz = -1) {
+      const W = want(x, z, dx, dz); wanted = new Set(W.map(([i, j]) => key(i, j))); let n = 0;
+      for (const [i, j] of W) {
+        const k = key(i, j), c0 = live.get(k); if (c0) { c0.group.visible = true; continue; }
+        if (worker && budget < 9) { if (!pending.has(k) && pending.size < 3) { pending.add(k); worker.postMessage({ cx: i, cz: j }); } continue; }
+        if (n++ >= budget) break; add(computeChunk(i, j));
+      }
       const cx = Math.floor(x / CH), cz = Math.floor(z / CH);
       // Wald-Detail nach Entfernung: nah alle Bäume, weiter weg nur ein Teil (spart Dreiecke auf Tablets)
-      for (const c of live.values()) { const d = Math.max(Math.abs(c.cx - cx), Math.abs(c.cz - cz)); const f = d <= 1 ? 1 : d === 2 ? 0.55 : 0.3; for (const im of c.lod) im.count = Math.ceil(im.userData.full * f); }
-      for (const [k, c] of live) if (!keep.has(k)) {
-        const [i, j] = k.split(',').map(Number); if (!(Math.abs(i - cx) > 3 || j - cz > 2 || cz - j > 5)) continue;
-        // Gipfelbereich bleibt gespeichert (nur versteckt), damit „Zurück zum Gipfel“ ohne Wartezeit klappt
-        if ((j + 1) * CH > -420) { c.group.visible = false; continue; }
+      for (const c of live.values()) { const d = Math.max(Math.abs(c.cx - cx), Math.abs(c.cz - cz)); const f = d <= 1 ? 1 : d === 2 ? 0.55 : 0.3; for (const im of c.lod) im.count = Math.ceil(im.userData.full * f * DETAIL.trees); }
+      for (const [k, c] of live) if (!wanted.has(k)) {
+        const [i, j] = k.split(',').map(Number), d = Math.max(Math.abs(i - cx), Math.abs(j - cz));
+        if (WELT ? d <= 5 : !(Math.abs(i - cx) > 3 || j - cz > 2 || cz - j > 5)) { c.group.visible = WELT ? d <= 4 : c.group.visible; continue; }
+        // Alpen/Sahara: Gipfelbereich bleibt gespeichert (nur versteckt), damit „Zurück zum Gipfel“ ohne Wartezeit klappt
+        if (!WELT && (j + 1) * CH > -420) { c.group.visible = false; continue; }
         scene.remove(c.group); c.group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh && o.material === terrainMat) o.geometry.dispose(); }); live.delete(k);
       }
     },
-    /** Die Stücke direkt um einen Punkt sofort bereitstellen */
-    prime(x, z) { this.update(x, z, 9); },
+    /** Die Stücke direkt um einen Punkt sofort bereitstellen (ohne Hintergrund-Rechner) */
+    prime(x, z) {
+      const cx = Math.floor(x / CH), cz = Math.floor(z / CH);
+      wanted = new Set(want(x, z, 0, -1).map(([i, j]) => key(i, j)));
+      for (let j = cz - 1; j <= cz + 1; j++) for (let i = cx - 1; i <= cx + 1; i++) if (!live.has(key(i, j))) add(computeChunk(i, j));
+    },
     colliders(x, z) {
       const out = [], cx = Math.floor(x / CH), cz = Math.floor(z / CH);
       for (let j = cz - 1; j <= cz + 1; j++) for (let i = cx - 1; i <= cx + 1; i++) { const c = live.get(key(i, j)); if (c) for (const o of c.colliders) if (Math.abs(o.x - x) < 9 && Math.abs(o.z - z) < 9) out.push(o); }
@@ -246,5 +219,8 @@ export function createWorld(scene, staticColliders = []) {
       return out;
     },
     get count() { return live.size; },
+    get pending() { return pending.size; },
   };
 }
+/** Grafikstufe: Anteil der gezeichneten Bäume */
+export const DETAIL = { trees: 1 };

@@ -94,3 +94,15 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .ld-bar i { position: absolute; inset: 0; background: #12245e; border-radius: 3px; transform-origin: left; animation: ldbar 1.6s ease-in-out infinite; }
 @keyframes ldbar { 0% { transform: translateX(-100%) scaleX(0.4); } 100% { transform: translateX(250%) scaleX(0.4); } }
 .ld-txt { position: absolute; left: 0; right: 0; bottom: max(54px, calc(env(safe-area-inset-bottom) + 38px)); text-align: center; color: #12245e; font-weight: 800; font-size: 14px; letter-spacing: 1px; }
+
+/* Schnellreise im Pausenmenü (Open World) */
+.travel { width: min(560px, 92vw); max-height: 46vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 16px; background: rgba(10, 20, 40, 0.55); }
+.travel[hidden] { display: none; }
+.travel .tr-h { font-weight: 900; font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; opacity: 0.75; }
+.travel .tr-r { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.travel .tr-r b { width: 100%; font-size: 14px; }
+.travel button { padding: 8px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.12); font-size: 13px; font-weight: 700; }
+.travel button:disabled { opacity: 0.35; font-weight: 500; }
+.travel .tr-rec { font-size: 12px; opacity: 0.7; }
+.h-lives[hidden] { display: none; }
+.maps button[hidden] { display: none; }

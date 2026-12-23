@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { createWorld, createFarTerrain } from './world.js';
 import { createScenery as alpenScenery } from './scenery.js';
 import { createScenery as saharaScenery } from './scenery-sahara.js';
-import { MAP, SAHARA } from './map.js';
+import { createScenery as weltScenery } from './scenery-world.js';
+import { MAP, SAHARA, WELT } from './map.js';
+import * as TW from './terrain-world.js';
 import { THEME } from './theme.js';
 import { zoneAt } from './terrain-sahara.js';
 import { createSky } from './sky.js';
@@ -15,7 +17,7 @@ import { createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { createTutorial } from './tutorial.js';
 import { createTrails } from './trails.js';
-import { heightAt, pisteInfo, pathById, pathX, END } from './terrain.js';
+import { heightAt, pisteInfo, pathById, END, pose, axisX, regionAt, isGallery } from './terrain.js';
 
 const $ = (id) => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -29,7 +31,7 @@ $('game').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(74, 1, 0.08, 4800);
 const sky = createSky(scene); sky.setShadowSize(touch ? 1024 : 2048);
-const scenery = (SAHARA ? saharaScenery : alpenScenery)(scene), world = createWorld(scene, scenery.colliders); createFarTerrain(scene);
+const scenery = (WELT ? weltScenery : SAHARA ? saharaScenery : alpenScenery)(scene), world = createWorld(scene, scenery.colliders); createFarTerrain(scene);
 const vm = createViewModel(), spray = createSpray(scene), flakes = createFlakes(scene, THEME.flakes), drift = createDrift(scene, heightAt, THEME.driftN, SAHARA ? { color: THEME.drift, wind: 2.2, alpha: 1.5, lift: 0.6 } : {}), lines = createSpeedLines($('fx2d'));
 const input = createInput($('touch')), audio = createAudio();
 const rider = createRider(scene); rider.visible = false;
@@ -51,7 +53,13 @@ const thirdP = () => gear === 'board' && camMode === 'tp';
 let P = null, state = 'menu', score = 0, lives = 3, combo = 1, comboT = 0, flash = 0, bestTrick = '', bestPts = 0, time = 0, shake = 0, runT = 0, lastPath = null, finished = false, runs = 0;
 const PI = { d: 0, du: 0, w: 0, p: null };
 const DIFF = THEME.diff;
-let lastZone = null;
+let lastZone = null, lastRegion = null;
+// Open World: entdeckte Startpunkte (Schnellreise), persönliche Rekorde
+const FOUND = 'whiteout-welt-found', RECS = 'whiteout-rekorde';
+let found = new Set(TW.STARTS.filter((o) => o.known).map((o) => o.id)); try { for (const id of JSON.parse(localStorage.getItem(FOUND) || '[]')) found.add(id); } catch { /* egal */ }
+let recs = { speed: 0, air: 0, height: 0, dist: 0 }; try { recs = { ...recs, ...JSON.parse(localStorage.getItem(RECS) || '{}') }; } catch { /* egal */ }
+const saveFound = () => { try { localStorage.setItem(FOUND, JSON.stringify([...found])); } catch { /* egal */ } };
+const saveRecs = () => { try { localStorage.setItem(RECS, JSON.stringify(recs)); } catch { /* egal */ } };
 const DBG = { freeze: false };
 const cam = { pitch: 0, roll: 0, eye: 1.6, fov: 74, yawOff: 0 };
 
@@ -63,15 +71,16 @@ function newRun() {
   popup('Los!', '', 'big');
 }
 /** Zurück zum Gipfel: sofort, ohne Ladebild. Punkte und Rekorde bleiben, die Abfahrt beginnt neu. */
-function toSummit(msg = 'Neue Abfahrt') {
+function toSummit(msg = 'Neue Abfahrt', id) {
   if (!P || state === 'over') return;
-  P.toSummit(); rider.reset(); tp.init = false; trails.clear(); cam.pitch = 0; cam.roll = 0; cam.yawOff = 0; cam.eye = P.gear.eye; shake = 0; flash = 0;
+  if (WELT && !id) { const R = TW.REGIONS[regionAt(P.x, P.z)] ?? TW.REGIONS.sky; id = R.top; msg = R.name; }
+  P.toSummit(id); rider.reset(); tp.init = false; trails.clear(); cam.pitch = 0; cam.roll = 0; cam.yawOff = 0; cam.eye = P.gear.eye; shake = 0; flash = 0;
   lives = 3; combo = 1; comboT = 0; runT = 0; lastPath = null; finished = false; acc = 0; recent = [];
   world.prime(P.x, P.z); input.reset(); updLives();
   if (state === 'pause') { state = 'run'; $('pause').hidden = true; }
-  popup(THEME.top, msg, 'zone'); lastZone = null;
+  popup(WELT ? (TW.STARTS.find((o) => o.id === id)?.name ?? THEME.top) : THEME.top, msg, 'zone'); lastZone = null; lastRegion = null;
 }
-function updLives() { $('lives').innerHTML = [0, 1, 2].map((i) => `<i class="${i < lives ? 'on' : ''}"></i>`).join(''); }
+function updLives() { $('lives').hidden = WELT; $('lives').innerHTML = [0, 1, 2].map((i) => `<i class="${i < lives ? 'on' : ''}"></i>`).join(''); }
 function addScore(p, label, sub = '', step = 0.5) { const v = Math.round(p * combo); score += v; comboT = 3.2; combo = Math.max(1, Math.min(5, combo + step)); popup(label, `+${v.toLocaleString('de-DE')}${combo > 1.4 ? `  ×${combo.toFixed(1).replace('.', ',')}` : ''}${sub ? `  ${sub}` : ''}`); }
 let popT = null;
 function popup(t, s, cls = '') {
@@ -105,6 +114,7 @@ function handleEvents(dt) {
       audio.land(e.hard); shake = Math.min(1, e.hard * 0.06); rider.onLand(e); tp.bump = Math.min(0.35, e.hard * 0.02);
       const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
       spray.emit(P.x + fx * 1.2, P.y + 0.1, P.z + fz * 1.2, P.vx * 0.5, 2.5, P.vz * 0.5, 5, Math.min(60, 14 + e.hard * 3), 1.4);
+      if (WELT && e.air > recs.air + 0.05 && e.grade !== 'sturz') { recs.air = e.air; recDirty = true; if (e.air > 1.2) popup('Neuer Rekord', `${e.air.toFixed(1).replace('.', ',')} s in der Luft`, 'zone'); }
       if (e.grade && e.grade !== 'klein' && e.air > 0.45) {
         const name = trickName(e), key = name || 'air', rep = recent.filter((k) => k === key).length;
         recent.push(key); if (recent.length > 6) recent.shift();
@@ -117,7 +127,7 @@ function handleEvents(dt) {
         vib(e.grade === 'perfekt' ? [12, 40, 12] : e.grade === 'unsicher' ? 40 : 15);
       }
     } else if (e.t === 'crash') {
-      audio.crash(); vib(70); flash = 0.9; shake = 1; combo = 1; lives--; updLives(); popup(e.why, lives > 0 ? `noch ${lives} Leben` : 'Ende der Abfahrt', 'bad');
+      audio.crash(); vib(70); flash = 0.9; shake = 1; combo = 1; if (!WELT) { lives--; updLives(); } popup(e.why, WELT ? 'Aufstehen und weiter' : lives > 0 ? `noch ${lives} Leben` : 'Ende der Abfahrt', 'bad');
       spray.emit(P.x, P.y + 0.5, P.z, P.vx * 0.3, 3, P.vz * 0.3, 7, 90, 1.8, 1.3);
     } else if (e.t === 'respawn') { if (lives <= 0) gameOver(); else P.respawn(); }
   }
@@ -169,11 +179,13 @@ function updateCameraTP(dt) {
   const dist = 4.0 + Math.min(1.2, sp * 0.035) + a * 2.4 + (P.crash > 0 ? 2 : 0), hgt = 1.8 + a * 1.3, side = 1.1 + a * 2.6;
   const fx = -Math.sin(tp.yaw), fz = -Math.cos(tp.yaw), rx = Math.cos(tp.yaw), rz = -Math.sin(tp.yaw);
   // Halfpipe: Kamera genau hinter dem Fahrer über der Pipe-Achse, damit die Wände nicht dazwischen kommen
-  pisteInfo(P.x, -P.z, PI); const pp = PI.p?.pipe, inPipe = pp && -P.z > pp.s0 - 15 && -P.z < pp.s1 + 10;
+  pisteInfo(P.x, -P.z, PI); const pp = PI.p?.pipe, ps = PI.t ?? -P.z, inPipe = pp && ps > (pp.t0 ?? pp.s0) - 15 && ps < (pp.t1 ?? pp.s1) + 10;
   tp.pipeK += ((inPipe ? 1 : 0) - tp.pipeK) * dampK(3, dt);
   const sideE = side * (1 - tp.pipeK * 0.9), hgtE = hgt + tp.pipeK * 2.2;
   const want = tmpV.set(P.x - fx * dist + rx * sideE, P.y + hgtE, P.z - fz * dist + rz * sideE);
-  if (inPipe) { const ax = pathX(PI.p, -P.z) - P.x; want.x += ax * 0.35; }
+  if (inPipe) { const ax = axisX(PI, P.z) - P.x; want.x += ax * 0.35; }
+  // Lawinengalerie: Kamera bleibt unter dem Dach und näher am Fahrer
+  if (isGallery(PI.p, PI.t)) { want.y = Math.min(want.y, P.y + 3.4); want.x += (P.x - want.x) * 0.35; want.z += (P.z - want.z) * 0.35; }
   // Sichtlinie zum Fahrer frei halten: liegt Schnee dazwischen, Kamera anheben und näher ran
   for (let k = 0; k < 8 && blocked(P, want); k++) { want.y += 0.8; want.x += (P.x - want.x) * 0.12; want.z += (P.z - want.z) * 0.12; }
   const gy = heightAt(want.x, want.z) + 1.3; if (want.y < gy) want.y = gy;
@@ -212,6 +224,11 @@ function frame(now) {
     // Pisten-Namen, Zeit und Ziel
     runT += dt;
     pisteInfo(P.x, -P.z, PI);
+    if (WELT) {
+      const rg = regionAt(P.x, P.z); if (rg !== lastRegion) { const first = !lastRegion; lastRegion = rg; if (!first) { popup(TW.REGIONS[rg].name, PI.p ? PI.p.name : '', 'zone'); lastPath = PI.p?.id; } }
+      for (const S of TW.STARTS) if (!found.has(S.id)) { const Q = startPoseCache(S.id); if (Math.hypot(Q.x - P.x, Q.z - P.z) < 70) { found.add(S.id); saveFound(); popup('Neuer Startpunkt', S.name, 'zone'); } }
+      if (P.speed > recs.speed + 0.5 && P.ground) { recs.speed = P.speed; recDirty = true; }
+    }
     const Z = SAHARA ? zoneAt(-P.z) : null;
     if (Z && Z !== lastZone) { const first = !lastZone; lastZone = Z; if (!first) { popup(Z.name, PI.p ? `${PI.p.name} · ${DIFF[PI.p.diff]}` : '', 'zone'); lastPath = PI.p?.id; } }
     if (PI.p && PI.d < -2 && PI.p.id !== lastPath) { lastPath = PI.p.id; popup(PI.p.name, DIFF[PI.p.diff], 'zone'); }
@@ -242,12 +259,13 @@ function frame(now) {
     // Spur im Schnee (Board breit, Ski schmal), ausgerichtet quer zur Fahrtrichtung
     { const hv = Math.hypot(P.vx, P.vz) || 1, rx = -P.vz / hv, rz = P.vx / hv; trails.add(P.x, P.y, P.z, rx, rz, P.gearKey === 'board' ? 0.3 : 0.42, P.ground && !P.rail && P.crash <= 0 && P.speed > 2); }
     audio.update(P.speed, P.side + P.brake * 4, !P.ground, P.crash > 0);
-    world.update(P.x, P.z, 1);
+    world.update(P.x, P.z, 1, P.vx, P.vz);
+    if (recDirty && (time % 2) < dt) { saveRecs(); recDirty = false; }
     thirdP() ? updateCameraTP(dt) : updateCamera(dt);
     // HUD
     $('speed').innerHTML = `${Math.round(P.speed * 3.6)}<small>km/h</small>`;
     $('score').textContent = Math.round(score).toLocaleString('de-DE');
-    $('dist').textContent = `${Math.max(0, Math.round(-P.z)).toLocaleString('de-DE')} m · ${fmtT(runT)}`;
+    $('dist').textContent = WELT ? `${TW.REGIONS[lastRegion ?? 'sky'].name} · ${Math.round(P.y).toLocaleString('de-DE')} m` : `${Math.max(0, Math.round(-P.z)).toLocaleString('de-DE')} m · ${fmtT(runT)}`;
     $('combo').textContent = combo > 1.4 ? `×${combo.toFixed(1).replace('.', ',')}` : '';
     $('air').classList.toggle('show', !P.ground && P.air > 0.25 && P.crash <= 0);
     $('air').textContent = !P.ground ? `${P.air.toFixed(1).replace('.', ',')} s${Math.abs(P.spin) > 2.6 ? ` · ${Math.round(Math.abs(P.spin) / Math.PI) * 180}` : ''}` : '';
@@ -268,12 +286,15 @@ function render(dt) {
   lines.draw(dt, T ? P.speed * 0.75 : P.speed, T ? flash * 0.5 : flash);
   void hor;
 }
+const MQ = {}, MQ2 = {};
+let recDirty = false;
+const SPC = {}; function startPoseCache(id) { return SPC[id] ??= TW.startPose(id); }
 // Startbildschirm: langsamer Flug über die Piste
 function menuView(dt) {
   if (!P) { P = createPlayer(gear); world.prime(P.x, P.z); }
-  const pp = pathById(THEME.menuPath), s = THEME.menuS[0] + (time * 8) % THEME.menuS[1], x = pathX(pp, s) + Math.sin(time * 0.2) * 10, z = -s;
+  const pp = pathById(THEME.menuPath), s = THEME.menuS[0] + (time * 8) % THEME.menuS[1], Q = pose(pp, s, MQ), Q2 = pose(pp, s + 40, MQ2), x = Q.x + Math.sin(time * 0.2) * 10, z = Q.z;
   camera.position.set(x, heightAt(x, z) + 9 + Math.sin(time * 0.3) * 2, z);
-  camera.rotation.set(-0.16, Math.atan2(-(pathX(pp, s + 40) - pathX(pp, s)), 40) + Math.sin(time * 0.15) * 0.3, 0, 'YXZ');
+  camera.rotation.set(-0.16, Math.atan2(-(Q2.x - Q.x), -(Q2.z - Q.z)) + Math.sin(time * 0.15) * 0.3, 0, 'YXZ');
   camera.fov = 66; camera.updateProjectionMatrix();
   P.x = x; P.z = z; P.y = heightAt(x, z);
   world.update(x, z, 1);
@@ -294,7 +315,10 @@ $('btnTop').addEventListener('click', (e) => { e.stopPropagation(); toSummit(); 
 $('btnCam').addEventListener('click', (e) => { e.stopPropagation(); setCam(camMode === 'tp' ? 'fp' : 'tp'); popup(camMode === 'tp' ? 'Verfolger' : 'Ego-Sicht', '', 'zone'); });
 document.querySelectorAll('[data-gear]').forEach((b) => b.addEventListener('click', () => setGear(b.dataset.gear)));
 // Karte wählen: merkt sich die Wahl und lädt neu (jede Karte baut ihre eigene Welt)
+// Open World erst im Menü zeigen, wenn sie fertig ist (bis dahin nur über ?map=welt erreichbar)
+const SHOW_WORLD = false;
 document.querySelectorAll('[data-map]').forEach((b) => {
+  b.hidden = b.dataset.map === 'welt' && !SHOW_WORLD && MAP !== 'welt';
   b.classList.toggle('on', b.dataset.map === MAP);
   b.addEventListener('click', () => { if (b.dataset.map === MAP) return; try { localStorage.setItem('whiteout-map', b.dataset.map); } catch { /* egal */ } location.replace(`${location.pathname}?map=${b.dataset.map}`); });
 });
@@ -306,10 +330,17 @@ $('btnStart').addEventListener('click', start);
 $('btnTut').addEventListener('click', () => { setGear('board'); setCam('tp'); start(); tut.start(); });
 $('btnAgain').addEventListener('click', start);
 $('btnMenu').addEventListener('click', () => { tut.stop(); $('over').hidden = true; $('menu').hidden = false; state = 'menu'; P = null; $('best').textContent = best ? `Rekord ${best.toLocaleString('de-DE')}` : ''; });
-$('btnPause').addEventListener('click', (e) => { e.stopPropagation(); if (state === 'run') { state = 'pause'; $('pause').hidden = false; } });
+function pauseOpen() {
+  state = 'pause'; $('pause').hidden = false;
+  const box = $('travel'); box.hidden = !WELT; if (!WELT) return;
+  box.innerHTML = '<div class="tr-h">Schnellreise</div>' + Object.entries(TW.REGIONS).map(([rk, R]) => `<div class="tr-r"><b>${R.name}</b>${TW.STARTS.filter((o) => o.region === rk).map((o) => `<button data-go="${o.id}" ${found.has(o.id) ? '' : 'disabled'}>${found.has(o.id) ? o.name : 'Noch nicht entdeckt'}</button>`).join('')}</div>`).join('')
+    + `<div class="tr-rec">Rekorde: ${Math.round(recs.speed * 3.6)} km/h · ${recs.air.toFixed(1).replace('.', ',')} s Airtime</div>`;
+  box.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => { const id = b.dataset.go; $('pause').hidden = true; state = 'run'; last = performance.now(); input.reset(); toSummit('Schnellreise', id); }));
+}
+$('btnPause').addEventListener('click', (e) => { e.stopPropagation(); if (state === 'run') pauseOpen(); });
 $('btnResume').addEventListener('click', () => { state = 'run'; $('pause').hidden = true; last = performance.now(); input.reset(); });
 $('btnQuit').addEventListener('click', () => { tut.stop(); $('pause').hidden = true; lives = 0; gameOver(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'run') { state = 'pause'; $('pause').hidden = false; } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'run') pauseOpen(); });
 window.__ski = { rider, setCam, toSummit, get P() { return P; }, get state() { return state; }, input, camera, scene, renderer, start, world, DBG };
 requestAnimationFrame(frame);
 // Ladebild ausblenden, sobald die ersten Bilder gezeichnet sind (mindestens 1,2 s sichtbar)

@@ -1,5 +1,5 @@
 // Aussehen und Texte je Karte: Licht, Himmel, Farben, Partikel, Namen.
-import { SAHARA } from './map.js';
+import { SAHARA, WELT } from './map.js';
 
 const ALPEN = {
   id: 'alpen', sand: false,
@@ -24,4 +24,16 @@ const SAND = {
   top: 'Große Düne', finishMsg: 'Mit dem Jeep wieder hoch', menuPath: 'welle', menuS: [120, 900],
   tag: 'Sahara Surf: von der Riesendüne bis ins Wüstental.',
 };
-export const THEME = SAHARA ? SAND : ALPEN;
+// Open World: sonniger Wintertag – tiefblauer Himmel, heller Schnee, kühle bläuliche Schatten, klare Fernsicht
+const WELTT = {
+  id: 'welt', sand: false,
+  sun: [0.52, 0.5, -0.69],
+  sky: { zen: 0x0e47b8, hor: 0xbcd6f4, sunC: 0xfff3e0, ringLo: [0.55, 0.64, 0.80], ringHi: [0.93, 0.96, 1.0] },
+  light: { hemiSky: 0x7fa6ea, hemiGround: 0xdfe8f6, hemiI: 0.9, sun: 0xfff1de, sunI: 2.9, exposure: 1.0 },
+  fog: [0xc2d8f2, 420, 5200],
+  spray: 0xffffff, trail: 0x8ea6c8, drift: 0xffffff, driftN: 260, flakes: 0,
+  diff: { blue: 'Blaue Piste', red: 'Rote Piste', black: 'Schwarze Piste', park: 'Gravity Snowpark' },
+  top: 'Startpunkt', finishMsg: '', menuPath: 'panorama', menuS: [80, 1500],
+  tag: 'Beyond the Peaks: Sky Resort, Ice Kingdom, The Dam.',
+};
+export const THEME = WELT ? WELTT : SAHARA ? SAND : ALPEN;

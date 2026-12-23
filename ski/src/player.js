@@ -1,5 +1,5 @@
 // Fahrphysik: Carven auf dem Hang, Tiefschnee bremst, Sprünge aus dem Gelände, Rails, Tricks, Landung oder Sturz.
-import { heightAt, pisteInfo, pathX, pathById, rails, START_ID, LAST_ID } from './terrain.js';
+import { heightAt, pisteInfo, rails, startPose, respawnPose, iceAt } from './terrain.js';
 
 const G = 9.81;
 export const GEAR = {
@@ -21,7 +21,7 @@ export function createPlayer(gearKey = 'ski') {
     x: 0, z: 0, y: 0, vx: 0, vy: 0, vz: 0, yaw: 0,
     ground: true, air: 0, spin: 0, flip: 0,
     steerS: 0, side: 0, speed: 0, tuck: 0, brake: 0, landDip: 0, crash: 0, crashSpin: [0, 0, 0], invul: 0,
-    powder: 0, rail: null, railT: 0, skidVis: 0, spinVel: 0, flipVel: 0, grade: '',
+    powder: 0, ice: 0, rail: null, railT: 0, skidVis: 0, spinVel: 0, flipVel: 0, grade: '',
     events: [], gpitch: 0, maxS: 0,
   };
 
@@ -67,13 +67,16 @@ export function createPlayer(gearKey = 'ski') {
     const vn = P.vx * nx + P.vy * ny + P.vz * nz; P.vx -= vn * nx; P.vy -= vn * ny; P.vz -= vn * nz;
     let vf = P.vx * fx + P.vy * fy + P.vz * fz;
     let sx = P.vx - fx * vf, sy = P.vy - fy * vf, sz = P.vz - fz * vf;
-    const side0 = Math.hypot(sx, sy, sz), grip = g.grip * (1 + P.brake * 0.6), k = Math.exp(-grip * dt);
+    // Gletschereis: etwas weniger Grip und Reibung, bleibt aber kontrollierbar
+    P.ice += (iceAt(P.x, P.z) - P.ice) * Math.min(1, dt * 3);
+    const side0 = Math.hypot(sx, sy, sz), grip = g.grip * (1 + P.brake * 0.6) * (1 - P.ice * 0.3), k = Math.exp(-grip * dt);
     sx *= k; sy *= k; sz *= k;
     const lost = side0 * (1 - k); P.side = side0;
     vf += Math.sign(vf || 1) * lost * (0.42 - P.brake * 0.4);
     // Tiefschnee abseits der Piste: bremst etwas, staubt mehr
     pisteInfo(P.x, -P.z, PI); P.powder += (Math.min(1, Math.max(0, (PI.d - 1) / 6)) - P.powder) * Math.min(1, dt * 4);
-    vf -= Math.sign(vf) * Math.min(Math.abs(vf), (0.035 * G + P.brake * 7.5 + P.powder * 1.1) * dt);
+    P.powder *= 1 - P.ice;
+    vf -= Math.sign(vf) * Math.min(Math.abs(vf), (0.035 * G * (1 - P.ice * 0.45) + P.brake * 7.5 + P.powder * 1.1) * dt);
     const drag = (g.drag + (g.tuckDrag - g.drag) * P.tuck) * (1 + P.brake * 2 + P.powder * 0.6);
     vf -= Math.sign(vf) * Math.min(Math.abs(vf), drag * vf * vf * dt);
     P.vx = fx * vf + sx; P.vy = fy * vf + sy; P.vz = fz * vf + sz;
@@ -93,8 +96,8 @@ export function createPlayer(gearKey = 'ski') {
   function takeoff() {
     P.ground = false; P.air = 0; P.spin = 0; P.flip = 0; P.spinVel = 0; P.flipVel = 0; P.maxRot = 0; P.trickIn = 0; P.sinceIn = 9;
     // Halfpipe: von der Wand senkrecht nach oben (wie eine echte Vert-Wand), damit man wieder in die Pipe fällt
-    pisteInfo(P.x, -P.z, PI); const pp = PI.p?.pipe, s = -P.z;
-    if (pp && s > pp.s0 && s < pp.s1 && Math.abs(PI.du) > pp.W * 0.27) { P.vy += Math.abs(P.vx) * 0.25; P.vx = -Math.sign(PI.du) * 1.6; P.vert = true; } else P.vert = false;
+    pisteInfo(P.x, -P.z, PI); const pp = PI.p?.pipe, s = PI.t ?? -P.z;
+    if (pp && s > (pp.t0 ?? pp.s0) && s < (pp.t1 ?? pp.s1) && Math.abs(PI.du) > pp.W * 0.27) { P.vy += Math.abs(P.vx) * 0.25; P.vx = -Math.sign(PI.du) * 1.6; P.vert = true; } else P.vert = false;
   }
 
   function airStep(dt, inp, g) {
@@ -219,16 +222,17 @@ export function createPlayer(gearKey = 'ski') {
     if (P.crash <= 0) P.events.push({ t: 'respawn' });
   }
   /** Fahrer sauber an eine Pistenstelle setzen: Tempo, Haltung, Ausrichtung zurück */
-  function place(s, p, sp) {
-    P.x = pathX(p, s); P.z = -s; P.y = heightAt(P.x, P.z);
-    const dx = pathX(p, s + 8) - P.x; P.yaw = Math.atan2(-dx, 8);
+  function place(Q, sp) {
+    P.x = Q.x; P.z = Q.z; P.y = heightAt(P.x, P.z); P.yaw = Q.yaw;
     P.vx = -Math.sin(P.yaw) * sp; P.vz = -Math.cos(P.yaw) * sp; P.vy = 0;
     P.ground = true; P.crash = 0; P.flip = 0; P.spin = 0; P.spinVel = 0; P.flipVel = 0; P.air = 0; P.rail = null;
     P.steerS = 0; P.tuck = 0; P.brake = 0; P.landDip = 0; P.side = 0; P.powder = 0; P.speed = sp; P.crashSpin = [0, 0, 0]; P.gpitch = 0;
   }
-  P.respawn = function () { const s = -P.z + 4; pisteInfo(P.x, s, PI); place(s, PI.p ?? pathById(LAST_ID), 7); P.invul = 1.6; };
+  P.respawn = function () { place(respawnPose(P.x, P.z), 7); P.invul = 1.6; };
   /** Zurück zum Gipfel */
-  P.toSummit = function () { place(START_S, pathById(START_ID), 8); P.invul = 1; P.maxS = START_S; P.events.length = 0; };
+  /** Zum Startpunkt (offene Welt: Schnellreise-Ziel per ID) */
+  P.toSummit = function (id) { place(startPose(id), 8); P.invul = 1; P.maxS = START_S; P.events.length = 0; };
+  P.placeAt = function (Q, sp = 8) { place(Q, sp); P.invul = 1; P.events.length = 0; };
   P.toSummit();
   return P;
 }
