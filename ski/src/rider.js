@@ -48,7 +48,7 @@ function deckTex(base) {
     x.fillStyle = '#2f6fd6'; for (let i = -4; i < 12; i++) { x.save(); x.translate(0, i * 60); x.rotate(-0.5); x.fillRect(-40, 0, 260, 18); x.restore(); }
     x.fillStyle = '#ff7a1a'; x.fillRect(0, 0, 128, 70);                       // Nose orange
     x.fillStyle = '#f2f4f6'; x.fillRect(0, 442, 128, 70);                     // Tail hell
-    x.fillStyle = '#ffffff'; x.font = 'bold 52px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.save(); x.translate(64, 256); x.rotate(-Math.PI / 2); x.fillText('GIPFEL', 0, 0); x.restore();
+    x.fillStyle = '#ffffff'; x.font = 'bold 40px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.save(); x.translate(64, 256); x.rotate(-Math.PI / 2); x.fillText('WHITEOUT', 0, 0); x.restore();
   } else {
     x.fillStyle = '#15161a'; x.fillRect(0, 0, 128, 512);
     x.fillStyle = '#ff7a1a'; for (let k = 0; k < 4; k++) { const y = 90 + k * 90; x.beginPath(); x.moveTo(10, y + 50); x.lineTo(64, y); x.lineTo(118, y + 50); x.lineTo(118, y + 72); x.lineTo(64, y + 22); x.lineTo(10, y + 72); x.fill(); }

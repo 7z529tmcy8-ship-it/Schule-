@@ -91,23 +91,31 @@ test('Board: in der Kurve abspringen ohne Eingabe landet trotzdem sauber', () =>
 });
 test('Board: Backflip durch Wischen nach unten, Finger halten bremst, saubere Landung', () => {
   let n = 0;
-  const e = jumpWith((P, I) => { if (n < 20) { I.flipImp = 0.035; n++; } else if (Math.abs(P.flip) > Math.PI * 2 - 0.7) I.hold = true; });
+  const e = jumpWith((P, I) => { if (n < 48) { I.flipImp = 0.035; n++; } else if (Math.abs(P.flip) > Math.PI * 2 - 0.7) I.hold = true; });
   assert.equal(e.t, 'land', JSON.stringify(e)); assert.equal(e.flips, 1); assert.ok(e.dir > 0); assert.ok(['perfekt', 'sauber'].includes(e.grade), e.grade);
 });
 test('Board: Frontflip durch Wischen nach oben', () => {
   let n = 0;
-  const e = jumpWith((P, I) => { if (n < 20) { I.flipImp = -0.035; n++; } else if (Math.abs(P.flip) > Math.PI * 2 - 0.7) I.hold = true; });
+  const e = jumpWith((P, I) => { if (n < 48) { I.flipImp = -0.035; n++; } else if (Math.abs(P.flip) > Math.PI * 2 - 0.7) I.hold = true; });
   assert.equal(e.t, 'land', JSON.stringify(e)); assert.equal(e.flips, 1); assert.ok(e.dir < 0);
 });
 test('Board: Wisch nach rechts = Drehung nach rechts, 360 gelandet', () => {
   let n = 0, first = 0;
-  const e = jumpWith((P, I) => { if (n < 18) { I.spinImp = 0.04; n++; if (n === 5) first = P.spin; } else if (Math.abs(P.spin) > Math.PI * 2 - 1.0) I.hold = true; });
+  const e = jumpWith((P, I) => { if (n < 40) { I.spinImp = 0.04; n++; if (n === 5) first = P.spin; } else if (Math.abs(P.spin) > Math.PI * 2 - 1.0) I.hold = true; });
   assert.ok(first < 0, 'rechts = Gieren nach rechts (negativ)');
   assert.equal(e.t, 'land', JSON.stringify(e)); assert.ok(e.spins >= 360, `spins ${e.spins}`);
 });
-test('Board: Drehung nicht gebremst = unsicher oder Sturz', () => {
-  let n = 0; const e = jumpWith((P, I) => { if (n++ < 14) I.flipImp = 0.03; });
+test('Board: halber Salto (kopfüber gelandet) = Sturz', () => {
+  let n = 0; const e = jumpWith((P, I) => { if (n++ < 28) I.flipImp = 0.035; });
   assert.ok(e.t === 'crash' || e.grade === 'unsicher', JSON.stringify(e));
+});
+test('Board: Drehungen sind kontrollierbar (begrenztes Tempo) und fast jede Wischlänge wird sauber gelandet', () => {
+  let ok = 0, all = 0;
+  for (let f = 4; f <= 70; f += 6) for (const k of ['flipImp', 'spinImp']) {
+    let n = 0, vmax = 0; const e = jumpWith((P, I) => { if (n++ < f) I[k] = 0.035; vmax = Math.max(vmax, Math.abs(P.spinVel), Math.abs(P.flipVel)); });
+    assert.ok(vmax <= 8.01, `zu schnell: ${vmax}`); all++; if (e.t === 'land' && ['perfekt', 'sauber'].includes(e.grade)) ok++;
+  }
+  assert.ok(ok / all >= 0.75, `nur ${ok}/${all} sauber`);
 });
 test('Board: Lenken links/rechts aus Spielersicht, Ollie auf der Piste', () => {
   const p = T.pathById('gipfel');

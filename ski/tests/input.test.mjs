@@ -26,9 +26,9 @@ test('Kurz schnell nach unten wischen = Ollie, langsam nach unten nicht, nach ob
   k = down(); drag(k, 0, -90, 64); assert.ok(!k.I.jump);
 });
 test('Luft: seitlich wischen = Spin in diese Richtung, hoch = Frontflip, runter = Backflip', () => {
-  let k = down(); k.I.update(true); let s = 0; for (let i = 1; i <= 10; i++) { now += 8; k.fire('pointermove', 1, X + i * 10, Y); k.I.update(true, 1 / 60); s += k.I.spinImp; } assert.ok(s > 0.6, `spin ${s}`);
-  k = down(); k.I.update(true); let f = 0; for (let i = 1; i <= 10; i++) { now += 8; k.fire('pointermove', 1, X, Y - i * 10); k.I.update(true, 1 / 60); f += k.I.flipImp; } assert.ok(f < -0.6, `frontflip ${f}`);
-  k = down(); k.I.update(true); f = 0; for (let i = 1; i <= 10; i++) { now += 8; k.fire('pointermove', 1, X, Y + i * 10); k.I.update(true, 1 / 60); f += k.I.flipImp; } assert.ok(f > 0.6, `backflip ${f}`);
+  let k = down(); k.I.update(true); let s = 0; for (let i = 1; i <= 10; i++) { now += 8; k.fire('pointermove', 1, X + i * 10, Y); k.I.update(true, 1 / 60); s += k.I.spinImp; } assert.ok(s > 0.3, `spin ${s}`);
+  k = down(); k.I.update(true); let f = 0; for (let i = 1; i <= 10; i++) { now += 8; k.fire('pointermove', 1, X, Y - i * 10); k.I.update(true, 1 / 60); f += k.I.flipImp; } assert.ok(f < -0.3, `frontflip ${f}`);
+  k = down(); k.I.update(true); f = 0; for (let i = 1; i <= 10; i++) { now += 8; k.fire('pointermove', 1, X, Y + i * 10); k.I.update(true, 1 / 60); f += k.I.flipImp; } assert.ok(f > 0.3, `backflip ${f}`);
 });
 test('Finger still halten = Drehung bremsen, kein Finger = kein Bremsen', () => {
   const k = down(); for (let i = 0; i < 12; i++) { now += 16; k.I.update(true, 1 / 60); } assert.equal(k.I.hold, true);

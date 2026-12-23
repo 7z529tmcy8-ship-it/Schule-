@@ -75,7 +75,8 @@ export function createInput(el) {
     }
     for (const t of touches.values()) {
       const dx = (t.x - t.px) / u, dy = (t.y - t.py) / u; t.px = t.x; t.py = t.y;
-      if (air && now > ignoreUntil) { spinImp += dx; flipImp += dy; }
+      // Faktor 0.4: ein normaler Wisch (etwa ein Drittel Bildschirm) gibt eine ruhige, gut steuerbare Drehung
+      if (air && now > ignoreUntil) { spinImp += dx * 0.4; flipImp += dy * 0.4; }
       const m = Math.hypot(dx, dy); moving = Math.max(moving, m); t.still = m < 0.012 ? t.still + dt : 0;
     }
     // Tastatur

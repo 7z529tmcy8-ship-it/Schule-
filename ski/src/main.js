@@ -1,4 +1,4 @@
-// GIPFELRAUSCH – Ski und Snowboard im Alpen-Skigebiet: vom Gipfel ins Tal, mehrere Pisten, Snowpark, Gondel und Hütte.
+// WHITEOUT (Up!Studios) – Ski und Snowboard im Alpen-Skigebiet: vom Gipfel ins Tal, mehrere Pisten, Snowpark, Gondel und Hütte.
 import * as THREE from 'three';
 import { createWorld, createFarTerrain } from './world.js';
 import { createScenery } from './scenery.js';

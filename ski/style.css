@@ -38,6 +38,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .logo { font-size: clamp(44px, 12vw, 92px); font-weight: 900; font-style: italic; letter-spacing: -2px; line-height: 1; text-shadow: 0 6px 30px rgba(0, 30, 80, 0.5); }
 .logo span { color: #ff4a1a; }
 .logo.small { font-size: 48px; }
+.studio { margin-top: 6px; font-weight: 800; font-size: 15px; letter-spacing: 1px; opacity: 0.85; }
 .tag { font-size: 17px; font-weight: 700; opacity: 0.9; }
 .gear { display: flex; gap: 12px; margin-top: 8px; }
 .gear button { width: 150px; padding: 14px 10px; border-radius: 18px; background: rgba(10, 20, 40, 0.55); backdrop-filter: blur(8px); border: 2px solid transparent; display: flex; flex-direction: column; align-items: center; gap: 4px; }

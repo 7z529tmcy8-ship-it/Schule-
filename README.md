@@ -88,7 +88,7 @@ Hier entsteht ein Verfolgungsjagd-Spiel für den Browser (iPad, Handy, PC): Mit 
 
 Das frühere Spiel *Chronothek* wurde entfernt. Es ist im Git-Verlauf noch vorhanden (letzter Stand: Commit `56c8c1b`).
 
-## Neu: GIPFELRAUSCH (Ski & Snowboard im Alpen-Skigebiet) – im Ordner `ski/`
+## Neu: WHITEOUT (Ski & Snowboard im Alpen-Skigebiet) – im Ordner `ski/`
 
 Erreichbar unter `…/ski/`. BLOCKJAGD bleibt so lange auf der Startseite, bis die Umstellung freigegeben ist.
 
