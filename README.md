@@ -87,3 +87,17 @@ Hier entsteht ein Verfolgungsjagd-Spiel für den Browser (iPad, Handy, PC): Mit 
 ➡️ **Der komplette Bauplan steht in [BAUPLAN.md](BAUPLAN.md).**
 
 Das frühere Spiel *Chronothek* wurde entfernt. Es ist im Git-Verlauf noch vorhanden (letzter Stand: Commit `56c8c1b`).
+
+## Neu: GIPFELRAUSCH (Ski & Snowboard, Ich-Perspektive) – im Ordner `ski/`
+
+Erreichbar unter `…/ski/`. BLOCKJAGD bleibt so lange auf der Startseite, bis die Umstellung freigegeben ist.
+
+- Endlose Abfahrt (Gelände aus Funktionen, Chunks à 96 m), Zonen alle 900 m: Pulverhang, Funpark, Waldabfahrt, Buckelpiste, Slalom, Steilwand
+- Kicker (auch Monster-Kicker), Kanten mit Luftstand, Felsklippen abseits, Slalomtore, Pistenmarkierungen, Sessellift mit fahrenden Sesseln und Leuten
+- Ich-Perspektive mit Skispitzen, Handschuhen und Stöcken bzw. Snowboard; Kamera neigt sich in Kurven, FOV wächst mit dem Tempo, Hocke, Landungsfederung
+- Tricks: Spins (180er-Schritte), Front- und Backflips, Switch-Landung, Landehilfe kurz vor dem Boden; Sturz bei schiefer oder zu harter Landung, an Bäumen, Felsen, Liftstützen; 3 Leben
+- Punkte mit Kombo bis ×5, „Knapp!“ an Bäumen vorbei, Tore in Folge
+- Grafik: Himmel mit Sonne, zwei Bergketten, Tageszeit wandert mit der Strecke bis zum Abendrot, glitzernder Schnee, Pistenrillen, Schatten, Schneespray, fallende Flocken, Speed-Linien
+- Ton selbst erzeugt (Fahrtwind, Kanten, Landung, Sturz, Tore, Tricks)
+- Steuerung: ziehen = lenken, halten = Hocke, hoch wischen = Sprung, runter ziehen = bremsen; in der Luft seitlich = drehen, hoch/runter = Salto. Tastatur: Pfeile/WASD, Leertaste
+- Tests: `cd ski && node --test tests/sim.test.mjs`

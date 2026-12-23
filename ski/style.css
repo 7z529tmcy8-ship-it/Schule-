@@ -1,0 +1,58 @@
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; background: #0d1424; color: #fff; font-family: -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif; user-select: none; -webkit-user-select: none; touch-action: none; }
+#game, #game canvas, #fx2d, #touch { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#fx2d { pointer-events: none; z-index: 1; }
+#touch { z-index: 2; }
+#game::after { content: ''; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(10, 20, 45, 0.35) 100%); }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+
+#hud { position: fixed; inset: 0; z-index: 3; pointer-events: none; padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+.h-top { display: flex; justify-content: space-between; align-items: flex-start; }
+.h-score b { font-size: 34px; font-weight: 900; letter-spacing: -0.5px; text-shadow: 0 2px 12px rgba(0, 20, 60, 0.45); font-variant-numeric: tabular-nums; }
+.h-score span { margin-left: 8px; font-size: 20px; font-weight: 900; color: #ffd23a; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
+.h-pause { pointer-events: auto; width: 46px; height: 46px; border-radius: 14px; background: rgba(10, 20, 40, 0.35); backdrop-filter: blur(6px); display: flex; gap: 6px; align-items: center; justify-content: center; }
+.h-pause i { width: 5px; height: 18px; border-radius: 2px; background: #fff; }
+.h-lives { margin-top: 6px; display: flex; gap: 6px; }
+.h-lives i { width: 12px; height: 12px; border-radius: 50%; background: rgba(255, 255, 255, 0.25); }
+.h-lives i.on { background: #ff4a1a; box-shadow: 0 0 10px rgba(255, 74, 26, 0.8); }
+.h-bottom { position: absolute; left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; justify-content: space-between; align-items: flex-end; }
+.h-speed { font-size: 56px; font-weight: 900; line-height: 0.9; font-style: italic; text-shadow: 0 3px 16px rgba(0, 20, 60, 0.5); font-variant-numeric: tabular-nums; }
+.h-speed small { font-size: 15px; font-style: normal; margin-left: 4px; opacity: 0.85; }
+.h-dist { font-size: 17px; font-weight: 800; opacity: 0.9; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
+.h-air { position: absolute; left: 0; right: 0; top: 30%; text-align: center; font-size: 22px; font-weight: 900; opacity: 0; transition: opacity 0.15s; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45); }
+.h-air.show { opacity: 1; }
+.h-fps { position: absolute; right: 16px; top: 70px; font-size: 11px; opacity: 0.5; }
+
+.pop { position: fixed; z-index: 4; left: 0; right: 0; top: 20%; text-align: center; pointer-events: none; opacity: 0; transform: scale(0.7); }
+.pop.show { animation: pop 1.4s cubic-bezier(.2, 1.4, .4, 1) forwards; }
+.pop b { display: block; font-size: 40px; font-weight: 900; font-style: italic; letter-spacing: -0.5px; text-shadow: 0 4px 18px rgba(0, 20, 60, 0.5); }
+.pop span { display: block; margin-top: 4px; font-size: 18px; font-weight: 800; color: #ffd23a; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); }
+.pop.bad b { color: #ff5a4a; } .pop.bad span { color: #fff; }
+.pop.zone b { font-size: 30px; letter-spacing: 3px; text-transform: uppercase; font-style: normal; } .pop.zone span { color: #bfe0ff; }
+.pop.big b { font-size: 64px; }
+@keyframes pop { 0% { opacity: 0; transform: scale(0.6); } 14% { opacity: 1; transform: scale(1.08); } 24% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-20px); } }
+
+.screen { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; background: linear-gradient(180deg, rgba(8, 14, 30, 0.15), rgba(8, 14, 30, 0.75)); }
+.screen.dim { background: rgba(8, 14, 30, 0.72); backdrop-filter: blur(8px); }
+.screen[hidden], #hud[hidden] { display: none; }
+.logo { font-size: clamp(44px, 12vw, 92px); font-weight: 900; font-style: italic; letter-spacing: -2px; line-height: 1; text-shadow: 0 6px 30px rgba(0, 30, 80, 0.5); }
+.logo span { color: #ff4a1a; }
+.logo.small { font-size: 48px; }
+.tag { font-size: 17px; font-weight: 700; opacity: 0.9; }
+.gear { display: flex; gap: 12px; margin-top: 8px; }
+.gear button { width: 150px; padding: 14px 10px; border-radius: 18px; background: rgba(10, 20, 40, 0.55); backdrop-filter: blur(8px); border: 2px solid transparent; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.gear button svg { width: 42px; height: 42px; color: #fff; }
+.gear button b { font-size: 18px; } .gear button small { font-size: 12px; opacity: 0.75; text-align: center; }
+.gear button.on { border-color: #ff4a1a; background: rgba(255, 74, 26, 0.22); }
+.go { margin-top: 6px; min-width: 240px; padding: 18px 30px; border-radius: 20px; background: linear-gradient(180deg, #ff6a2a, #e8380e); font-size: 24px; font-weight: 900; font-style: italic; letter-spacing: 0.5px; box-shadow: 0 10px 30px rgba(232, 56, 14, 0.45); }
+.go:active { transform: scale(0.96); }
+.ghost { min-width: 200px; padding: 13px 24px; border-radius: 16px; background: rgba(255, 255, 255, 0.12); font-size: 17px; font-weight: 700; }
+.best { font-size: 15px; font-weight: 800; color: #ffd23a; min-height: 18px; }
+.help { margin-top: 6px; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; max-width: 640px; width: 100%; }
+.help div { background: rgba(10, 20, 40, 0.5); border-radius: 12px; padding: 8px 10px; }
+.help b { display: block; font-size: 13px; } .help span { font-size: 12px; opacity: 0.8; }
+.ov-score { font-size: 72px; font-weight: 900; font-style: italic; }
+.ov-info { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.ov-info div { background: rgba(255, 255, 255, 0.08); border-radius: 14px; padding: 10px 14px; min-width: 110px; text-align: center; }
+.ov-info span { display: block; font-size: 12px; opacity: 0.7; } .ov-info b { font-size: 17px; }
+@media (max-height: 520px) { .help { display: none; } .logo { font-size: 48px; } }

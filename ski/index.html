@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0d1424">
+  <title>Gipfelrausch</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">{ "imports": { "three": "../lib/three.module.min.js", "three/addons/": "../lib/" } }</script>
+</head>
+<body>
+  <div id="game"></div>
+  <canvas id="fx2d"></canvas>
+  <div id="touch"></div>
+
+  <div id="hud" hidden>
+    <div class="h-top">
+      <div class="h-score"><b id="score">0</b><span id="combo"></span></div>
+      <button id="btnPause" class="h-pause" aria-label="Pause"><i></i><i></i></button>
+    </div>
+    <div class="h-lives" id="lives"></div>
+    <div class="h-air" id="air"></div>
+    <div class="h-bottom"><div class="h-dist" id="dist">0 m</div><div class="h-speed" id="speed">0<small>km/h</small></div></div>
+    <div class="h-fps" id="fps"></div>
+  </div>
+  <div id="pop" class="pop"></div>
+
+  <div id="menu" class="screen">
+    <div class="logo">GIPFEL<span>RAUSCH</span></div>
+    <p class="tag">Endlose Abfahrt. Ich-Perspektive. Volle Kanne.</p>
+    <div class="gear">
+      <button data-gear="ski"><svg viewBox="0 0 40 40"><path d="M12 4 L9 36 M28 4 L31 36" stroke="currentColor" stroke-width="4" stroke-linecap="round" fill="none"/><path d="M8 34 Q8 38 12 37 M32 34 Q32 38 28 37" stroke="currentColor" stroke-width="3" fill="none"/></svg><b>Ski</b><small>schärfer carven, schneller</small></button>
+      <button data-gear="board"><svg viewBox="0 0 40 40"><rect x="6" y="15" width="28" height="10" rx="5" transform="rotate(-25 20 20)" fill="currentColor"/></svg><b>Snowboard</b><small>höhere Sprünge, wildere Spins</small></button>
+    </div>
+    <button id="btnStart" class="go">Abfahrt</button>
+    <div class="best" id="best"></div>
+    <div class="help">
+      <div><b>Ziehen</b><span>links / rechts lenken</span></div>
+      <div><b>Halten</b><span>Hocke = schneller</span></div>
+      <div><b>Hoch wischen</b><span>springen</span></div>
+      <div><b>In der Luft</b><span>seitlich = drehen, hoch/runter = Salto</span></div>
+      <div><b>Runter ziehen</b><span>bremsen</span></div>
+    </div>
+  </div>
+
+  <div id="pause" class="screen dim" hidden>
+    <div class="logo small">Pause</div>
+    <button id="btnResume" class="go">Weiter</button>
+    <button id="btnQuit" class="ghost">Abfahrt beenden</button>
+  </div>
+
+  <div id="over" class="screen dim" hidden>
+    <div class="tag">Abfahrt vorbei</div>
+    <div class="ov-score" id="ovScore">0</div>
+    <div class="ov-info" id="ovInfo"></div>
+    <button id="btnAgain" class="go">Nochmal</button>
+    <button id="btnMenu" class="ghost">Menü</button>
+  </div>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
