@@ -80,3 +80,12 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .small-btn { min-width: 0; padding: 10px 18px; font-size: 15px; }
 
 .help[hidden], #btnTut[hidden] { display: none; }
+
+#loading { position: fixed; inset: 0; z-index: 20; background: linear-gradient(180deg, #5798ec 0%, #6aa6ee 50%, #e2e8f4 100%); display: flex; align-items: center; justify-content: center; transition: opacity 0.6s ease; }
+#loading.gone { opacity: 0; pointer-events: none; }
+#loading img { width: 100%; height: 100%; object-fit: cover; object-position: 60% 50%; }
+@media (max-aspect-ratio: 16/10) { #loading img { object-fit: contain; } }
+.ld-bar { position: absolute; left: 50%; bottom: max(40px, calc(env(safe-area-inset-bottom) + 24px)); width: min(320px, 60vw); height: 6px; transform: translateX(-50%); border-radius: 3px; background: rgba(20, 40, 90, 0.25); overflow: hidden; }
+.ld-bar i { position: absolute; inset: 0; background: #12245e; border-radius: 3px; transform-origin: left; animation: ldbar 1.6s ease-in-out infinite; }
+@keyframes ldbar { 0% { transform: translateX(-100%) scaleX(0.4); } 100% { transform: translateX(250%) scaleX(0.4); } }
+.ld-txt { position: absolute; left: 0; right: 0; bottom: max(54px, calc(env(safe-area-inset-bottom) + 38px)); text-align: center; color: #12245e; font-weight: 800; font-size: 14px; letter-spacing: 1px; }

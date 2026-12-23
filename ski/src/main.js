@@ -193,6 +193,10 @@ function updateCameraTP(dt) {
 let last = performance.now(), acc = 0, fpsT = 0, fpsN = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+// Ladebild ausblenden, sobald die ersten Bilder gezeichnet sind (mindestens 1,2 s sichtbar)
+{ const L = document.getElementById('loading'), t0 = performance.now(); let n = 0;
+  const done = () => { if (++n < 6) return requestAnimationFrame(done); setTimeout(() => { L?.classList.add('gone'); setTimeout(() => L?.remove(), 700); }, Math.max(0, 1200 - (performance.now() - t0))); };
+  requestAnimationFrame(done); }
   let dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
   if (state === 'menu' || !P) { menuView(dt); return; }
   if (state === 'run' && DBG.freeze) { world.update(P.x, P.z, 99); if (thirdP()) { for (let i = 0; i < 8; i++) { rider.update(dt, P); updateCameraTP(dt); } } else updateCamera(dt); render(dt); return; }
@@ -298,3 +302,7 @@ $('btnQuit').addEventListener('click', () => { tut.stop(); $('pause').hidden = t
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'run') { state = 'pause'; $('pause').hidden = false; } });
 window.__ski = { rider, setCam, toSummit, get P() { return P; }, get state() { return state; }, input, camera, scene, renderer, start, world, DBG };
 requestAnimationFrame(frame);
+// Ladebild ausblenden, sobald die ersten Bilder gezeichnet sind (mindestens 1,2 s sichtbar)
+{ const L = document.getElementById('loading'), t0 = performance.now(); let n = 0;
+  const done = () => { if (++n < 6) return requestAnimationFrame(done); setTimeout(() => { L?.classList.add('gone'); setTimeout(() => L?.remove(), 700); }, Math.max(0, 1200 - (performance.now() - t0))); };
+  requestAnimationFrame(done); }

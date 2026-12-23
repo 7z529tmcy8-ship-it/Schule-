@@ -11,6 +11,7 @@
   <script type="importmap">{ "imports": { "three": "../lib/three.module.min.js", "three/addons/": "../lib/" } }</script>
 </head>
 <body>
+  <div id="loading"><img src="assets/loading.jpg" alt="" id="loadImg"><div class="ld-bar"><i></i></div><div class="ld-txt">Lädt …</div></div>
   <div id="game"></div>
   <canvas id="fx2d"></canvas>
   <div id="touch"></div>
@@ -71,6 +72,12 @@
     <button id="btnAgain" class="go">Nochmal</button>
     <button id="btnMenu" class="ghost">Menü</button>
   </div>
-  <script type="module" src="src/main.js"></script>
+  <script type="module">
+    // Ladebild zuerst zeigen, dann das (rechenintensive) Spiel starten
+    const img = document.getElementById('loadImg');
+    try { await img.decode(); } catch { /* egal */ }
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 60)));
+    await import('./src/main.js');
+  </script>
 </body>
 </html>
