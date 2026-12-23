@@ -150,8 +150,10 @@ export function createFarTerrain(scene) {
   const W = 1000, S0 = -400, S1 = END + 500, dx = 20, ds = 20, nx = Math.round(W / dx) + 1, ns = Math.round((S1 - S0) / ds) + 1;
   const pos = new Float32Array(nx * ns * 3), colA = new Float32Array(nx * ns * 3), pis = new Float32Array(nx * ns), c = new THREE.Color(), snow = new THREE.Color(0xeef4fd), forest = new THREE.Color(0x2d4f45), rock = new THREE.Color(0x5a5f6c);
   for (let j = 0; j < ns; j++) for (let i = 0; i < nx; i++) {
-    const s = S0 + j * ds, x = center(s) - W / 2 + i * dx, z = -s, k = j * nx + i, h = groundH(x, z);
-    pos.set([x, h - 1.6, z], k * 3);
+    const s = S0 + j * ds, x = center(s) - W / 2 + i * dx, z = -s, k = j * nx + i;
+    // tiefster Punkt der Umgebung, damit das grobe Netz nie über Mulden (Halfpipe, Senken) liegt
+    let h = groundH(x, z); for (const [ox, oz] of [[7, 0], [-7, 0], [0, 7], [0, -7], [5, 5], [-5, -5], [5, -5], [-5, 5]]) h = Math.min(h, groundH(x + ox, z + oz));
+    pos.set([x, h - 2.2, z], k * 3);
     pisteInfo(x, s, INFO); const f = forestAt(s) * sm(clamp((INFO.d - 4) / 12)) * 0.75, st = clamp((Math.abs(groundH(x + 6, z) - groundH(x - 6, z)) / 12 - 0.55) / 0.3);
     c.copy(snow).lerp(forest, f).lerp(rock, st * 0.6); colA.set([c.r, c.g, c.b], k * 3);
   }

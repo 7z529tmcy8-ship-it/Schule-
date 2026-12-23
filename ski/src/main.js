@@ -142,7 +142,13 @@ function updateCamera(dt) {
 }
 
 // ---------- Verfolgerkamera (Snowboard): leicht hinten-seitlich, richtet sich nach der Fahrtrichtung, nicht nach dem Board
-const tp = { init: false, pos: new THREE.Vector3(), look: new THREE.Vector3(), yaw: 0, airK: 0, bump: 0, fov: 62 };
+const tp = { init: false, pos: new THREE.Vector3(), look: new THREE.Vector3(), yaw: 0, airK: 0, bump: 0, fov: 62, pipeK: 0 };
+/** Liegt Gelände zwischen Fahrer (Brusthöhe) und Kamerapunkt? */
+function blocked(P, c) {
+  const ay = P.y + 1.0;
+  for (let i = 1; i < 10; i++) { const t = i / 10, x = P.x + (c.x - P.x) * t, z = P.z + (c.z - P.z) * t, y = ay + (c.y - ay) * t; if (heightAt(x, z) > y - 0.3) return true; }
+  return false;
+}
 const dampK = (k, dt) => 1 - Math.exp(-k * dt);
 const wrapA = (a) => { a %= Math.PI * 2; if (a > Math.PI) a -= Math.PI * 2; if (a < -Math.PI) a += Math.PI * 2; return a; };
 function updateCameraTP(dt) {
@@ -155,12 +161,20 @@ function updateCameraTP(dt) {
   const a = tp.airK, sp = P.speed;
   const dist = 4.0 + Math.min(1.2, sp * 0.035) + a * 2.4 + (P.crash > 0 ? 2 : 0), hgt = 1.8 + a * 1.3, side = 1.1 + a * 2.6;
   const fx = -Math.sin(tp.yaw), fz = -Math.cos(tp.yaw), rx = Math.cos(tp.yaw), rz = -Math.sin(tp.yaw);
-  const want = tmpV.set(P.x - fx * dist + rx * side, P.y + hgt, P.z - fz * dist + rz * side);
+  // Halfpipe: Kamera genau hinter dem Fahrer über der Pipe-Achse, damit die Wände nicht dazwischen kommen
+  pisteInfo(P.x, -P.z, PI); const pp = PI.p?.pipe, inPipe = pp && -P.z > pp.s0 - 15 && -P.z < pp.s1 + 10;
+  tp.pipeK += ((inPipe ? 1 : 0) - tp.pipeK) * dampK(3, dt);
+  const sideE = side * (1 - tp.pipeK * 0.9), hgtE = hgt + tp.pipeK * 2.2;
+  const want = tmpV.set(P.x - fx * dist + rx * sideE, P.y + hgtE, P.z - fz * dist + rz * sideE);
+  if (inPipe) { const ax = pathX(PI.p, -P.z) - P.x; want.x += ax * 0.35; }
+  // Sichtlinie zum Fahrer frei halten: liegt Schnee dazwischen, Kamera anheben und näher ran
+  for (let k = 0; k < 8 && blocked(P, want); k++) { want.y += 0.8; want.x += (P.x - want.x) * 0.12; want.z += (P.z - want.z) * 0.12; }
   const gy = heightAt(want.x, want.z) + 1.3; if (want.y < gy) want.y = gy;
   if (!tp.init) { tp.pos.copy(want); tp.look.set(P.x + fx * 7, P.y + 0.6, P.z + fz * 7); tp.init = true; }
   tp.pos.x += (want.x - tp.pos.x) * dampK(5.5 - a * 2, dt); tp.pos.z += (want.z - tp.pos.z) * dampK(5.5 - a * 2, dt);
   tp.pos.y += (want.y - tp.pos.y) * dampK(4 - a * 1.5, dt);
   if (tp.pos.y < gy) tp.pos.y = gy;
+  for (let k = 0; k < 6 && blocked(P, tp.pos); k++) tp.pos.y += 0.6;
   // Blickpunkt vor dem Fahrer, damit die kommende Strecke sichtbar bleibt; in der Luft mehr auf den Fahrer
   const ahead = 7.5 - a * 6;
   const lx = P.x + fx * ahead - rx * a * 0.6, ly = P.y + 0.7 + a * 0.2, lz = P.z + fz * ahead - rz * a * 0.6;
