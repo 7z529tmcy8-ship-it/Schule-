@@ -30,6 +30,7 @@ void main(){
   // Ring-Puffer in eine lineare Reihenfolge bringen: wir schreiben immer an das Ende und schieben bei vollem Puffer
   const pts = [];
   return {
+    mesh,
     clear() { pts.length = 0; last = null; broken = true; write(); },
     /** p = Mitte unter dem Board (Boden), r = Querachse (Einheitsvektor), width = Spurbreite, on = am Boden */
     add(px, py, pz, rx, rz, width, on) {

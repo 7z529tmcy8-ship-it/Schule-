@@ -45,6 +45,10 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .gear button svg { width: 42px; height: 42px; color: #fff; }
 .gear button b { font-size: 18px; } .gear button small { font-size: 12px; opacity: 0.75; text-align: center; }
 .gear button.on { border-color: #ff4a1a; background: rgba(255, 74, 26, 0.22); }
+.maps { display: flex; gap: 8px; margin-top: 10px; }
+.maps button { padding: 7px 16px; border-radius: 14px; background: rgba(10, 20, 40, 0.5); backdrop-filter: blur(8px); border: 2px solid transparent; display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
+.maps button b { font-size: 15px; } .maps button small { font-size: 11px; opacity: 0.75; }
+.maps button.on { border-color: #ffb21a; background: rgba(255, 178, 26, 0.22); }
 .go { margin-top: 6px; min-width: 240px; padding: 18px 30px; border-radius: 20px; background: linear-gradient(180deg, #ff6a2a, #e8380e); font-size: 24px; font-weight: 900; font-style: italic; letter-spacing: 0.5px; box-shadow: 0 10px 30px rgba(232, 56, 14, 0.45); }
 .go:active { transform: scale(0.96); }
 .ghost { min-width: 200px; padding: 13px 24px; border-radius: 16px; background: rgba(255, 255, 255, 0.12); font-size: 17px; font-weight: 700; }

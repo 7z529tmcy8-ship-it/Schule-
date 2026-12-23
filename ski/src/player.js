@@ -1,5 +1,5 @@
 // Fahrphysik: Carven auf dem Hang, Tiefschnee bremst, Sprünge aus dem Gelände, Rails, Tricks, Landung oder Sturz.
-import { heightAt, pisteInfo, pathX, pathById, rails } from './terrain.js';
+import { heightAt, pisteInfo, pathX, pathById, rails, START_ID, LAST_ID } from './terrain.js';
 
 const G = 9.81;
 export const GEAR = {
@@ -51,7 +51,7 @@ export function createPlayer(gearKey = 'ski') {
       const d = Math.hypot(P.x - o.x, P.z - o.z);
       if (P.y > o.top) continue;
       if (d < o.r + 0.35) {
-        if (P.invul <= 0 && P.speed > 7) { crash(o.kind === 'tree' ? 'Baum!' : o.kind === 'rock' ? 'Fels!' : 'Hindernis!'); return; }
+        if (P.invul <= 0 && P.speed > 7) { crash(o.msg ?? (o.kind === 'tree' ? 'Baum!' : o.kind === 'rock' ? 'Fels!' : 'Hindernis!')); return; }
         const k = (o.r + 0.35 - d) / (d || 1); P.x += (P.x - o.x) * k; P.z += (P.z - o.z) * k; P.vx *= 0.5; P.vz *= 0.5;
       } else if (d < o.r + 1.9 && P.speed > 15 && !o.missed && P.ground && o.kind === 'tree') { o.missed = true; P.events.push({ t: 'miss' }); }
     }
@@ -226,9 +226,9 @@ export function createPlayer(gearKey = 'ski') {
     P.ground = true; P.crash = 0; P.flip = 0; P.spin = 0; P.spinVel = 0; P.flipVel = 0; P.air = 0; P.rail = null;
     P.steerS = 0; P.tuck = 0; P.brake = 0; P.landDip = 0; P.side = 0; P.powder = 0; P.speed = sp; P.crashSpin = [0, 0, 0]; P.gpitch = 0;
   }
-  P.respawn = function () { const s = -P.z + 4; pisteInfo(P.x, s, PI); place(s, PI.p ?? pathById('talabfahrt'), 7); P.invul = 1.6; };
+  P.respawn = function () { const s = -P.z + 4; pisteInfo(P.x, s, PI); place(s, PI.p ?? pathById(LAST_ID), 7); P.invul = 1.6; };
   /** Zurück zum Gipfel */
-  P.toSummit = function () { place(START_S, pathById('gipfel'), 8); P.invul = 1; P.maxS = START_S; P.events.length = 0; };
+  P.toSummit = function () { place(START_S, pathById(START_ID), 8); P.invul = 1; P.maxS = START_S; P.events.length = 0; };
   P.toSummit();
   return P;
 }

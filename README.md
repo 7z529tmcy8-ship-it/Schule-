@@ -92,6 +92,8 @@ Das frühere Spiel *Chronothek* wurde entfernt. Es ist im Git-Verlauf noch vorha
 
 Erreichbar unter `…/ski/`. BLOCKJAGD bleibt so lange auf der Startseite, bis die Umstellung freigegeben ist.
 
+- **Zweite Karte SAHARA SURF** (`…/ski/?map=sahara`, im Menü wählbar): 4 km Sandboarding durch fünf Landschaften. Dünengebirge (Riesendüne, Dünenkamm mit natürlichen Schanzen, Dünenwelle mit Steilkurven) → Roter Canyon (Schlucht, Plateaus mit Drops, Steinbögen) → Verlassenes Dorf (Lehmhäuser, Gassen, Dächer-Line über versunkene Häuser) → Oase (See, Kanäle mit Holzbrücken, Palmen, Palmstamm-Rails) → Wüstental (Freestyle-Line mit großen Kickern, Dünenroller). Warmer Nachmittag mit langen Schatten, Sandpartikel und Wind, Kamelkarawane und Geländewagen. Steuerung, Sprungphysik und Kamera wie in den Alpen. Tests: `node --test tests/sahara.test.mjs`
+
 - **Skigebiet statt Endlos-Strecke:** 4,2 km vom Gipfel (Bergstation) bis ins Tal (Ziel, Talstation), gut 1.200 Höhenmeter. Pisten teilen sich und laufen wieder zusammen: Gipfelhang → Panorama (blau) oder Steilhang (rot, Sprunghügel) → Almboden mit Gipfelhütte → Snowpark (Jibline, Kicker-Line, Halfpipe) → Talboden → Waldweg (blau) oder Rinne (schwarz, Steilkurven) → Talabfahrt
 - **Landschaft:** große Gipfel ringsum (Felswände mit Schnee), Talflanken, Wolken zwischen den Bergen, ferne Kette am Horizont, grobes Fern-Gelände für die Weitsicht. Oben offene Hänge mit Felsen, Wald erst unterhalb der Baumgrenze
 - **Snowpark aus dem Gelände geformt:** 4 Tabletops (S, M, L, M) mit Anfahrt, Tisch und langem Landehang; Halfpipe (400 m, Wände werfen senkrecht nach oben); 7 Rails und Boxen mit sanftem Einstieg; kleine Wellen. Keine Stufen, Absprung und Landung passen zur Physik (Tests: alle Tabletops werden gelandet)

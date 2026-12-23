@@ -3,35 +3,39 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 import { groundH, center, pisteInfo, PATHS, END } from './terrain.js';
 import { layout, GONDOLA, CHAIR } from './layout.js';
-import { hash2, sm, clamp } from './noise.js';
+import { hash2, sm, clamp, fbm2 } from './noise.js';
+import { THEME } from './theme.js';
+import { SAHARA } from './map.js';
+import { LAKE, CANALS, wCanyon, wOase, wDorf, lakeLevel, wTal } from './terrain-sahara.js';
 
 export const CH = 96, SEG = 64, STEP = CH / SEG;
 
 // ---------- Materialien
-export const sunDir = new THREE.Vector3(0.45, 0.62, -0.64).normalize();
-const uni = { uSun: { value: sunDir } };
+export const sunDir = new THREE.Vector3(...THEME.sun).normalize();
+const uni = { uSun: { value: sunDir }, uSand: { value: THEME.sand ? 1 : 0 } };
 export const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0 });
 terrainMat.onBeforeCompile = (sh) => {
-  sh.uniforms.uSun = uni.uSun;
+  sh.uniforms.uSun = uni.uSun; sh.uniforms.uSand = uni.uSand;
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPiste;\nvarying float vPiste;\nvarying vec3 vWPos;')
     .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvPiste = aPiste;\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPiste;\nvarying vec3 vWPos;\nuniform vec3 uSun;\nfloat h31(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }')
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPiste;\nvarying vec3 vWPos;\nuniform vec3 uSun;\nuniform float uSand;\nfloat h31(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }')
     .replace('#include <color_fragment>', `#include <color_fragment>
       float dc = distance(cameraPosition, vWPos);
       // präparierte Piste: feine Rillen in Fahrtrichtung, Breite der Raupe sichtbar
       float cord = 0.5 + 0.5 * sin(vWPos.x * 6.3 + sin(vWPos.z * 0.04) * 2.0);
       float lane = smoothstep(0.0, 0.08, abs(fract(vWPos.x / 4.6) - 0.5) - 0.44);
       float fadeN = smoothstep(140.0, 20.0, dc);
-      diffuseColor.rgb *= 1.0 - vPiste * (0.07 * cord + 0.05 * lane) * fadeN;
-      // Tiefschnee: vom Wind geformte Wellen
+      diffuseColor.rgb *= 1.0 - vPiste * (0.07 * cord + 0.05 * lane) * fadeN * (1.0 - uSand);
+      // Tiefschnee bzw. Sand: vom Wind geformte Wellen (im Sand feiner und überall)
       float rip = sin(vWPos.x * 0.9 + vWPos.z * 0.5 + sin(vWPos.z * 0.13) * 3.0);
-      diffuseColor.rgb *= 1.0 - (1.0 - vPiste) * 0.035 * rip * smoothstep(90.0, 10.0, dc);`)
+      float ripS = sin(vWPos.x * 2.1 + vWPos.z * 1.3 + sin(vWPos.z * 0.21 + vWPos.x * 0.05) * 2.6) * 0.7 + sin(vWPos.x * 0.6 - vWPos.z * 0.35) * 0.3;
+      diffuseColor.rgb *= 1.0 - mix((1.0 - vPiste) * 0.035 * rip, (0.075 - vPiste * 0.03) * ripS, uSand) * smoothstep(mix(90.0, 70.0, uSand), 8.0, dc);`)
     // dezentes Funkeln, nur nah
     .replace('#include <dithering_fragment>', `#include <dithering_fragment>
       vec3 cell = floor(vWPos * 24.0); float hsh = h31(cell);
       vec3 vdir = normalize(cameraPosition - vWPos);
       float tw = step(0.86, fract(hsh * 91.7 + dot(vdir, vec3(13.1, 7.7, 5.3))));
-      gl_FragColor.rgb += vec3(step(0.992, hsh) * tw * smoothstep(18.0, 3.0, dc) * 0.6);`);
+      gl_FragColor.rgb += vec3(step(0.992, hsh) * tw * smoothstep(18.0, 3.0, dc) * (0.6 - 0.45 * uSand));`);
 };
 // Bäume und Felsen werden direkt vor der Kamera durchsichtig (Verfolgerkamera im Wald)
 function nearFade(mat) {
@@ -59,14 +63,56 @@ function treeGeo(tall) {
   }
   return mergeGeometries(parts);
 }
-const TREE = [treeGeo(false), treeGeo(true)];
-const ROCK = (() => { const g = new THREE.IcosahedronGeometry(1, 0), p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) c.set(p.getY(i) > 0.45 ? [0.94, 0.96, 1] : [0.36, 0.37, 0.42], i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; })();
+// Palme: leicht gebogener, geringelter Stamm, hängende Wedel, ein paar Datteln
+function palmGeo(tall) {
+  const parts = [], H = tall ? 9 : 6.5, n = 7, bend = tall ? 1.4 : 0.9; let px = 0, py = 0;
+  for (let i = 0; i < n; i++) {
+    const t0 = i / n, t1 = (i + 1) / n, x0 = bend * t0 * t0, x1 = bend * t1 * t1, y0 = H * t0, y1 = H * t1, L = Math.hypot(x1 - x0, y1 - y0);
+    const c = new THREE.CylinderGeometry(0.2 - 0.06 * t1, 0.26 - 0.06 * t0, L * 1.02, 6); c.rotateZ(-Math.atan2(x1 - x0, y1 - y0)); c.translate((x0 + x1) / 2, (y0 + y1) / 2, 0);
+    parts.push(col(c, i % 2 ? 0x8a6a45 : 0x7a5c3a)); px = x1; py = y1;
+  }
+  for (let k = 0; k < 9; k++) {
+    const a = (k / 9) * Math.PI * 2 + 0.3, len = 3.1 + (k % 3) * 0.5, leaf = new THREE.BoxGeometry(len, 0.06, 0.75);
+    leaf.translate(len / 2, 0, 0); leaf.rotateZ(-0.35 - (k % 2) * 0.35); leaf.rotateY(a); leaf.translate(px, py, 0); parts.push(col(leaf, k % 2 ? 0x3f7d2e : 0x4f9136));
+    const tip = new THREE.BoxGeometry(len * 0.5, 0.05, 0.5); tip.translate(len * 0.25, 0, 0); tip.rotateZ(-1.0); tip.translate(len * 0.9, 0, 0); tip.rotateZ(-0.35 - (k % 2) * 0.35); tip.rotateY(a); tip.translate(px, py, 0); parts.push(col(tip, 0x3a7029));
+  }
+  const d = new THREE.IcosahedronGeometry(0.45, 0); d.translate(px + 0.2, py - 0.5, 0.2); parts.push(col(d, 0xb8752a));
+  return mergeGeometries(parts.map((g) => g.index ? g.toNonIndexed() : g));
+}
+const TREE = SAHARA ? [palmGeo(false), palmGeo(true)] : [treeGeo(false), treeGeo(true)];
+const ROCK = (() => { const g = new THREE.IcosahedronGeometry(1, 0), p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) c.set(SAHARA ? (p.getY(i) > 0.3 ? [0.74, 0.40, 0.24] : [0.55, 0.26, 0.15]) : p.getY(i) > 0.45 ? [0.94, 0.96, 1] : [0.36, 0.37, 0.42], i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; })();
 const DIFF = { blue: 0x1f5fd6, red: 0xd8262e, black: 0x15161a, park: 0xff7a1a };
-const MARKER = Object.fromEntries(Object.entries(DIFF).map(([k, c]) => [k, mergeGeometries([boxG(0.1, 1.3, 0.1, 0x2a2e36), boxG(0.14, 0.45, 0.14, c, 0, 1.3), boxG(0.16, 0.06, 0.16, 0xffffff, 0, 1.75)])]));
+const MARKER = Object.fromEntries(Object.entries(DIFF).map(([k, c]) => [k, SAHARA ? mergeGeometries([boxG(0.09, 1.9, 0.09, 0x6a4a2c), boxG(0.04, 0.42, 0.62, c, 0, 1.4, 0.31)]) : mergeGeometries([boxG(0.1, 1.3, 0.1, 0x2a2e36), boxG(0.14, 0.45, 0.14, c, 0, 1.3), boxG(0.16, 0.06, 0.16, 0xffffff, 0, 1.75)])]));
 
 // ---------- Baumgrenze: oben offene Hänge, Wald erst weiter unten (vereinzelt Zirben am Almboden)
-export function forestAt(s) { return sm(clamp((s - 1950) / 350)) * (s > END - 120 ? 0.5 : 1) + (s > 1150 && s < 1950 ? 0.12 : 0); }
+export function forestAt(s) { if (SAHARA) return wOase(s) * 0.5 + wTal(s) * 0.05 * (s < 3500 ? 1 : 0); return sm(clamp((s - 1950) / 350)) * (s > END - 120 ? 0.5 : 1) + (s > 1150 && s < 1950 ? 0.12 : 0); }
+/** Sahara: Palmen wachsen am Wasser (See und Kanäle), nie im Wasser */
+function palmOk(x, s) {
+  const u = x - center(s), dl = Math.hypot(u - LAKE.u, (s - LAKE.s) * 0.8) / LAKE.R;
+  if (dl < 1.08) return 0; for (const C of CANALS) if (Math.abs(s - C.s) < C.w + 1.6 && u > C.u0 - 3 && u < C.u1 + 3) return 0;
+  const near = Math.max(1 - sm(clamp((dl - 1.1) / 1.4)), ...CANALS.map((C) => (u > C.u0 && u < C.u1 ? 1 - sm(clamp((Math.abs(s - C.s) - 2) / 14)) : 0)));
+  return 0.2 + 0.8 * near;
+}
 const INFO = { d: 0, du: 0, w: 0, p: null };
+// ---------- Sand: goldgelb, Linien etwas fester und dunkler, Leehänge schattiger, Canyonwände rostrot mit Schichten,
+// am Wasser feuchter Sand und Gras
+const SC = { sand: new THREE.Color(0xe7b86e), sand2: new THREE.Color(0xf0cc8c), packed: new THREE.Color(0xd6a35e), lee: new THREE.Color(0xcf9452), red: new THREE.Color(0xae4f2e), red2: new THREE.Color(0xc8703f), wet: new THREE.Color(0xa98352), grass: new THREE.Color(0x7d8f3c), earth: new THREE.Color(0xc79a68) };
+const tc = new THREE.Color();
+export function sandColor(c, x, z, h, ny, onP, steep, ia, ja) {
+  const s = -z, wc = wCanyon(s), wo = wOase(s), wv = wDorf(s);
+  c.copy(SC.sand).lerp(SC.sand2, fbm2(x / 70, z / 70) * 0.9).lerp(SC.lee, steep * 0.75).lerp(SC.packed, onP * 0.55 * (1 - wv)).lerp(SC.earth, onP * wv * 0.6);
+  const rk = clamp((0.86 - ny) / 0.2) * Math.max(wc, clamp((0.62 - ny) / 0.15) * 0.6);
+  if (rk > 0) { tc.copy(SC.red).lerp(SC.red2, 0.5 + 0.5 * Math.sin(h * 0.85 + fbm2(x / 30, z / 30) * 3)); c.lerp(tc, rk); }
+  if (wo > 0) {
+    const u = x - center(s), dl = Math.hypot(u - LAKE.u, (s - LAKE.s) * 0.8) / LAKE.R, wl = lakeLevel();
+    let wet = h < wl + 1.2 ? 1 - sm(clamp((h - wl) / 1.2)) : 0;
+    for (const C of CANALS) if (u > C.u0 - 3 && u < C.u1 + 3) wet = Math.max(wet, 1 - sm(clamp((Math.abs(s - C.s) - C.w) / 2.5)));
+    const gr = (1 - sm(clamp((dl - 1.05) / 0.9))) * (1 - onP) * wo * (fbm2(x / 9, z / 9) > 0.42 ? 1 : 0.3);
+    c.lerp(SC.grass, gr * 0.85 * (1 - wet * 0.5)).lerp(SC.wet, wet * 0.8);
+  }
+  const r = (hash2(ia * 3, ja * 7) - 0.5) * 0.03; c.r += r; c.g += r; c.b += r;
+  return c;
+}
 
 function buildChunk(cx, cz) {
   const x0 = cx * CH, z0 = cz * CH, N = SEG + 1, NB = N + 2;
@@ -81,7 +127,8 @@ function buildChunk(cx, cz) {
     n.set(H[b - 1] - H[b + 1], 2 * STEP, H[b - NB] - H[b + NB]).normalize(); nor.set([n.x, n.y, n.z], k * 3);
     pisteInfo(x, -z, INFO); const onP = 1 - sm(clamp((INFO.d + 0.5) / 2.5)); pis[k] = onP;
     const steep = clamp((0.94 - n.y) / 0.28), rk = clamp((0.7 - n.y) / 0.14) * (hash2(i + cx * 977, j + cz * 613) > 0.3 ? 1 : 0.5);
-    c.copy(powder).lerp(groom, onP).lerp(blue, steep * 0.7 + (hash2(i * 3 + cx, j * 7 + cz) - 0.5) * 0.03).lerp(rock, rk);
+    if (SAHARA) sandColor(c, x, z, h, n.y, onP, steep, i + cx * 977, j + cz * 613);
+    else c.copy(powder).lerp(groom, onP).lerp(blue, steep * 0.7 + (hash2(i * 3 + cx, j * 7 + cz) - 0.5) * 0.03).lerp(rock, rk);
     colA.set([c.r, c.g, c.b], k * 3);
   }
   const idx = []; for (let j = 0; j < SEG; j++) for (let i = 0; i < SEG; i++) { const a = j * N + i, b = a + 1, d = a + N, e = d + 1; idx.push(a, d, b, b, d, e); }
@@ -102,11 +149,12 @@ function buildChunk(cx, cz) {
     const f = forestAt(s); if (f <= 0.01) continue;
     pisteInfo(x, s, INFO); const u = x - center(s);
     const dens = f * sm(clamp((INFO.d - 2.5) / 10)) * (0.55 + 0.45 * hash2(Math.floor(ix / 6), Math.floor(iz / 6)));
-    if (r > dens * 0.8 || Math.abs(u - GONDOLA.u) < 7 || Math.abs(u - CHAIR.u) < 6 || L.clear.some((o) => Math.hypot(x - o.x, z - o.z) < o.r)) continue;
+    if (SAHARA) { const ok = palmOk(x, s); if (r > dens * 0.8 * ok || L.clear.some((o) => Math.hypot(x - o.x, z - o.z) < o.r)) continue; }
+    else if (r > dens * 0.8 || Math.abs(u - GONDOLA.u) < 7 || Math.abs(u - CHAIR.u) < 6 || L.clear.some((o) => Math.hypot(x - o.x, z - o.z) < o.r)) continue;
     if (slopeAt(x, z) > 0.8 || Math.abs(u) > 260) continue;
     const s2 = 0.7 + hash2(ix + 9, iz + 3) * 0.85, tall = hash2(ix + 1, iz + 1) > 0.6 ? 1 : 0, h = hAt(x, z);
     trees[tall].push([x, h - 0.2, z, s2, hash2(ix, iz + 9) * 6.28]);
-    colliders.push({ x, z, r: 0.75 * s2, top: h + 8 * s2, kind: 'tree' });
+    colliders.push({ x, z, r: (SAHARA ? 0.45 : 0.75) * s2, top: h + 8 * s2, kind: 'tree', msg: SAHARA ? 'Palme!' : undefined });
   }
   const lod = [];
   trees.forEach((list, t) => {
@@ -122,7 +170,8 @@ function buildChunk(cx, cz) {
     const ix = Math.round((x0 + gx) / 6), iz = Math.round((z0 + gz) / 6), x = x0 + gx + (hash2(ix + 2, iz) - 0.5) * 4.5, z = z0 + gz + (hash2(ix, iz + 2) - 0.5) * 4.5, s = -z;
     pisteInfo(x, s, INFO); if (INFO.d < 5) continue;
     const sl = slopeAt(x, z), above = forestAt(s) < 0.3;
-    if (hash2(ix + 7, iz + 7) > (sl > 0.6 ? 0.5 : above ? 0.035 : 0.012)) continue;
+    if (SAHARA) { const wc = wCanyon(s); if (hash2(ix + 7, iz + 7) > (sl > 0.6 ? 0.18 * wc : 0.02 * wc + 0.004)) continue; }
+    else if (hash2(ix + 7, iz + 7) > (sl > 0.6 ? 0.5 : above ? 0.035 : 0.012)) continue;
     const s2 = 0.8 + hash2(ix, iz) * (sl > 0.6 ? 2.8 : 1.6); rocks.push([x, hAt(x, z) - s2 * 0.3, z, s2, hash2(ix + 3, iz) * 6]);
     colliders.push({ x, z, r: s2 * 0.85, top: hAt(x, z) + s2, kind: 'rock' });
   }
@@ -153,10 +202,13 @@ export function createFarTerrain(scene) {
     const s = S0 + j * ds, x = center(s) - W / 2 + i * dx, z = -s, k = j * nx + i;
     // tiefster Punkt der Umgebung, damit das grobe Netz nie über Mulden (Halfpipe, Senken) liegt
     let h = groundH(x, z) - 0.9;
+    if (SAHARA) { for (const [ox, oz] of [[10, 0], [-10, 0], [0, 10], [0, -10], [7, 7], [-7, -7], [7, -7], [-7, 7]]) h = Math.min(h, groundH(x + ox, z + oz) - 1.4); }
     pisteInfo(x, s, INFO); if (INFO.p?.pipe && INFO.d < 25 && s > INFO.p.pipe.s0 - 40 && s < INFO.p.pipe.s1 + 40) { for (const [ox, oz] of [[7, 0], [-7, 0], [0, 7], [0, -7], [5, 5], [-5, -5], [5, -5], [-5, 5]]) h = Math.min(h, groundH(x + ox, z + oz) - 2.2); }
     pos.set([x, h, z], k * 3);
     pisteInfo(x, s, INFO); const f = forestAt(s) * sm(clamp((INFO.d - 4) / 12)) * 0.75, st = clamp((Math.abs(groundH(x + 6, z) - groundH(x - 6, z)) / 12 - 0.55) / 0.3);
-    c.copy(snow).lerp(forest, f).lerp(rock, st * 0.6); colA.set([c.r, c.g, c.b], k * 3);
+    if (SAHARA) { const ny = 1 / Math.hypot(1, (groundH(x + 6, z) - groundH(x - 6, z)) / 12, (groundH(x, z + 6) - groundH(x, z - 6)) / 12); sandColor(c, x, z, h, ny, 0, clamp((0.95 - ny) / 0.3), i, j); }
+    else c.copy(snow).lerp(forest, f).lerp(rock, st * 0.6);
+    colA.set([c.r, c.g, c.b], k * 3);
   }
   const idx = []; for (let j = 0; j < ns - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + 1, d = a + nx, e = d + 1; idx.push(a, b, d, b, e, d); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(colA, 3)); g.setAttribute('aPiste', new THREE.BufferAttribute(pis, 1)); g.setIndex(idx); g.computeVertexNormals();

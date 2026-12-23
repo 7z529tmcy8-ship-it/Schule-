@@ -1,7 +1,11 @@
-// WHITEOUT (Up!Studios) – Ski und Snowboard im Alpen-Skigebiet: vom Gipfel ins Tal, mehrere Pisten, Snowpark, Gondel und Hütte.
+// WHITEOUT (Up!Studios) – Ski und Snowboard: Alpen-Skigebiet oder SAHARA SURF (Sandboarding von der Riesendüne ins Wüstental).
 import * as THREE from 'three';
 import { createWorld, createFarTerrain } from './world.js';
-import { createScenery } from './scenery.js';
+import { createScenery as alpenScenery } from './scenery.js';
+import { createScenery as saharaScenery } from './scenery-sahara.js';
+import { MAP, SAHARA } from './map.js';
+import { THEME } from './theme.js';
+import { zoneAt } from './terrain-sahara.js';
 import { createSky } from './sky.js';
 import { createPlayer } from './player.js';
 import { createViewModel } from './viewmodel.js';
@@ -18,18 +22,18 @@ const touch = matchMedia('(pointer: coarse)').matches;
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.6 : 2));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = THEME.light.exposure; renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.autoClear = false;
 $('game').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(74, 1, 0.08, 4800);
 const sky = createSky(scene); sky.setShadowSize(touch ? 1024 : 2048);
-const scenery = createScenery(scene), world = createWorld(scene, scenery.colliders); createFarTerrain(scene);
-const vm = createViewModel(), spray = createSpray(scene), flakes = createFlakes(scene, 450), drift = createDrift(scene, heightAt), lines = createSpeedLines($('fx2d'));
+const scenery = (SAHARA ? saharaScenery : alpenScenery)(scene), world = createWorld(scene, scenery.colliders); createFarTerrain(scene);
+const vm = createViewModel(), spray = createSpray(scene), flakes = createFlakes(scene, THEME.flakes), drift = createDrift(scene, heightAt, THEME.driftN, SAHARA ? { color: THEME.drift, wind: 2.2, alpha: 1.5, lift: 0.6 } : {}), lines = createSpeedLines($('fx2d'));
 const input = createInput($('touch')), audio = createAudio();
 const rider = createRider(scene); rider.visible = false;
-const trails = createTrails(scene);
+const trails = createTrails(scene); trails.mesh?.material.uniforms.uC.value.set(THEME.trail); spray.mat.uniforms.uColor.value.set(THEME.spray);
 const vib = (p) => { try { navigator.vibrate?.(p); } catch { /* nicht unterstützt */ } };
 const tut = createTutorial($('tut'), () => { audio.trick(1); vib(20); });
 let recent = [];
@@ -46,7 +50,8 @@ let camMode = 'tp'; try { camMode = localStorage.getItem('gipfelrausch-cam') || 
 const thirdP = () => gear === 'board' && camMode === 'tp';
 let P = null, state = 'menu', score = 0, lives = 3, combo = 1, comboT = 0, flash = 0, bestTrick = '', bestPts = 0, time = 0, shake = 0, runT = 0, lastPath = null, finished = false, runs = 0;
 const PI = { d: 0, du: 0, w: 0, p: null };
-const DIFF = { blue: 'Blaue Piste', red: 'Rote Piste', black: 'Schwarze Piste', park: 'Snowpark' };
+const DIFF = THEME.diff;
+let lastZone = null;
 const DBG = { freeze: false };
 const cam = { pitch: 0, roll: 0, eye: 1.6, fov: 74, yawOff: 0 };
 
@@ -64,7 +69,7 @@ function toSummit(msg = 'Neue Abfahrt') {
   lives = 3; combo = 1; comboT = 0; runT = 0; lastPath = null; finished = false; acc = 0; recent = [];
   world.prime(P.x, P.z); input.reset(); updLives();
   if (state === 'pause') { state = 'run'; $('pause').hidden = true; }
-  popup('Gipfel', msg, 'zone');
+  popup(THEME.top, msg, 'zone'); lastZone = null;
 }
 function updLives() { $('lives').innerHTML = [0, 1, 2].map((i) => `<i class="${i < lives ? 'on' : ''}"></i>`).join(''); }
 function addScore(p, label, sub = '', step = 0.5) { const v = Math.round(p * combo); score += v; comboT = 3.2; combo = Math.max(1, Math.min(5, combo + step)); popup(label, `+${v.toLocaleString('de-DE')}${combo > 1.4 ? `  ×${combo.toFixed(1).replace('.', ',')}` : ''}${sub ? `  ${sub}` : ''}`); }
@@ -193,10 +198,6 @@ function updateCameraTP(dt) {
 let last = performance.now(), acc = 0, fpsT = 0, fpsN = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-// Ladebild ausblenden, sobald die ersten Bilder gezeichnet sind (mindestens 1,2 s sichtbar)
-{ const L = document.getElementById('loading'), t0 = performance.now(); let n = 0;
-  const done = () => { if (++n < 6) return requestAnimationFrame(done); setTimeout(() => { L?.classList.add('gone'); setTimeout(() => L?.remove(), 700); }, Math.max(0, 1200 - (performance.now() - t0))); };
-  requestAnimationFrame(done); }
   let dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
   if (state === 'menu' || !P) { menuView(dt); return; }
   if (state === 'run' && DBG.freeze) { world.update(P.x, P.z, 99); if (thirdP()) { for (let i = 0; i < 8; i++) { rider.update(dt, P); updateCameraTP(dt); } } else updateCamera(dt); render(dt); return; }
@@ -211,11 +212,13 @@ function frame(now) {
     // Pisten-Namen, Zeit und Ziel
     runT += dt;
     pisteInfo(P.x, -P.z, PI);
+    const Z = SAHARA ? zoneAt(-P.z) : null;
+    if (Z && Z !== lastZone) { const first = !lastZone; lastZone = Z; if (!first) { popup(Z.name, PI.p ? `${PI.p.name} · ${DIFF[PI.p.diff]}` : '', 'zone'); lastPath = PI.p?.id; } }
     if (PI.p && PI.d < -2 && PI.p.id !== lastPath) { lastPath = PI.p.id; popup(PI.p.name, DIFF[PI.p.diff], 'zone'); }
     if (!finished && -P.z > END - 40 && P.crash <= 0) {
       finished = true; runs++; const bonus = 1500 + Math.max(0, Math.round((330 - runT) * 12));
       addScore(bonus, 'Ziel!', `Zeit ${fmtT(runT)}`);
-      setTimeout(() => { if (state === 'run' && finished) toSummit('Mit der Gondel wieder hoch'); }, 3200);
+      setTimeout(() => { if (state === 'run' && finished) toSummit(THEME.finishMsg); }, 3200);
     }
     // Effekte: Schnee spritzt beim Carven, Bremsen und im Tiefschnee
     if (P.ground && P.crash <= 0 && P.speed > 4) {
@@ -223,11 +226,12 @@ function frame(now) {
       if (thirdP()) {
         // Schnee an der belasteten Boardkante (hinten stärker), seitlich und nach hinten weggeschleudert
         const k = (slip > 1.2 ? Math.min(6, Math.floor(slip * 0.6)) : (P.speed > 14 && Math.random() < 0.5 ? 1 : 0)) + (P.powder > 0.3 && P.speed > 6 ? 2 : 0);
+        if (SAHARA && slip > 2 && Math.random() < 0.35) spray.emit(P.x, P.y + 0.3, P.z, P.vx * 0.2, 0.8, P.vz * 0.2, 1.6, 1, 1.6, 1.6);   // Sandwolke hinter dem Board
         if (k) {
           const sg = Math.sign(rider.edge || 0.001), o0 = rider.boardPoint(0, 0, tv0), o1 = rider.boardPoint(1, 0, tv1).sub(o0).normalize();
           for (const [z, n] of [[0.55, k], [-0.45, Math.ceil(k / 2)]]) {
             const p = rider.boardPoint(sg * 0.16, z, tmpV);
-            spray.emit(p.x, p.y, p.z, P.vx * 0.35 - o1.x * sg * slip * 0.5, 1 + slip * 0.18, P.vz * 0.35 - o1.z * sg * slip * 0.5, 1.2, n, 0.28, 0.55);
+            spray.emit(p.x, p.y, p.z, P.vx * 0.35 - o1.x * sg * slip * 0.5, 1 + slip * 0.18, P.vz * 0.35 - o1.z * sg * slip * 0.5, 1.2, n, SAHARA ? 0.42 : 0.28, SAHARA ? 0.9 : 0.55);
           }
         }
       } else if (slip > 1.5) {
@@ -267,7 +271,7 @@ function render(dt) {
 // Startbildschirm: langsamer Flug über die Piste
 function menuView(dt) {
   if (!P) { P = createPlayer(gear); world.prime(P.x, P.z); }
-  const pp = pathById('panorama'), s = 60 + (time * 8) % 900, x = pathX(pp, s) + Math.sin(time * 0.2) * 10, z = -s;
+  const pp = pathById(THEME.menuPath), s = THEME.menuS[0] + (time * 8) % THEME.menuS[1], x = pathX(pp, s) + Math.sin(time * 0.2) * 10, z = -s;
   camera.position.set(x, heightAt(x, z) + 9 + Math.sin(time * 0.3) * 2, z);
   camera.rotation.set(-0.16, Math.atan2(-(pathX(pp, s + 40) - pathX(pp, s)), 40) + Math.sin(time * 0.15) * 0.3, 0, 'YXZ');
   camera.fov = 66; camera.updateProjectionMatrix();
@@ -289,6 +293,12 @@ document.querySelectorAll('[data-cam]').forEach((b) => b.addEventListener('click
 $('btnTop').addEventListener('click', (e) => { e.stopPropagation(); toSummit(); });
 $('btnCam').addEventListener('click', (e) => { e.stopPropagation(); setCam(camMode === 'tp' ? 'fp' : 'tp'); popup(camMode === 'tp' ? 'Verfolger' : 'Ego-Sicht', '', 'zone'); });
 document.querySelectorAll('[data-gear]').forEach((b) => b.addEventListener('click', () => setGear(b.dataset.gear)));
+// Karte wählen: merkt sich die Wahl und lädt neu (jede Karte baut ihre eigene Welt)
+document.querySelectorAll('[data-map]').forEach((b) => {
+  b.classList.toggle('on', b.dataset.map === MAP);
+  b.addEventListener('click', () => { if (b.dataset.map === MAP) return; try { localStorage.setItem('whiteout-map', b.dataset.map); } catch { /* egal */ } location.replace(`${location.pathname}?map=${b.dataset.map}`); });
+});
+$('tag').textContent = THEME.tag;
 setGear(gear);
 $('best').textContent = best ? `Rekord ${best.toLocaleString('de-DE')}` : '';
 const start = () => { audio.init(); audio.resume(); newRun(); };

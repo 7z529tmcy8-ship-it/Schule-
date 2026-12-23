@@ -7,13 +7,14 @@ import { layout, liftPylons, GONDOLA, CHAIR } from './layout.js';
 import { propMat, col, boxG } from './world.js';
 import { hash1, fbm1 } from './noise.js';
 
-const tex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+export const tex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 const glass = new THREE.MeshStandardMaterial({ color: 0x9cc8e8, roughness: 0.15, metalness: 0.4, transparent: true, opacity: 0.85 });
 const at = (s, u) => { const x = center(s) + u, z = -s; return [x, groundH(x, z), z]; };
 
 // ---------- Berggipfel
-const peakMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true });
-function peak(R, H, seed) {
+export const peakMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true });
+export const SNOW_PAL = { snow: 0xf2f6fc, shade: 0xc4d4ea, rock: 0x5d6678, dark: 0x434a59 };
+export function peak(R, H, seed, pal = SNOW_PAL, thr = 0.66) {
   const rings = 10, seg = 30, pos = [], idx = [];
   pos.push(0, H, 0);
   for (let r = 1; r <= rings; r++) for (let k = 0; k < seg; k++) {
@@ -25,31 +26,31 @@ function peak(R, H, seed) {
   for (let r = 1; r < rings; r++) for (let k = 0; k < seg; k++) { const a = 1 + (r - 1) * seg + k, b = 1 + (r - 1) * seg + ((k + 1) % seg), c = a + seg, d = b + seg; idx.push(a, b, c, b, d, c); }
   let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
   g = g.toNonIndexed(); g.computeVertexNormals();
-  const p = g.attributes.position, n = g.attributes.normal, cl = new Float32Array(p.count * 3), snow = new THREE.Color(0xf2f6fc), shade = new THREE.Color(0xc4d4ea), rock = new THREE.Color(0x5d6678), dark = new THREE.Color(0x434a59), c = new THREE.Color();
+  const p = g.attributes.position, n = g.attributes.normal, cl = new Float32Array(p.count * 3), snow = new THREE.Color(pal.snow), shade = new THREE.Color(pal.shade), rock = new THREE.Color(pal.rock), dark = new THREE.Color(pal.dark), c = new THREE.Color();
   for (let i = 0; i < p.count; i += 3) {
     const ny = (n.getY(i) + n.getY(i + 1) + n.getY(i + 2)) / 3, y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3 / H, rnd = hash1(seed * 13 + i);
-    if (ny > 0.66 - y * 0.25 + (rnd - 0.5) * 0.12) c.copy(snow).lerp(shade, (1 - ny) * 0.8); else c.copy(rnd > 0.5 ? rock : dark);
+    if (ny > thr - y * 0.25 + (rnd - 0.5) * 0.12) c.copy(snow).lerp(shade, (1 - ny) * 0.8); else c.copy(rnd > 0.5 ? rock : dark);
     for (let k = 0; k < 3; k++) cl.set([c.r, c.g, c.b], (i + k) * 3);
   }
   g.setAttribute('color', new THREE.BufferAttribute(cl, 3));
   return g;
 }
 /** Bergkette: lang gezogener Rücken mit mehreren Gipfeln (Grat-Gitter), Schnee nach Neigung und Höhe */
-function ridge(len, wid, H, seed) {
+export function ridge(len, wid, H, seed, pal = SNOW_PAL, thr = 0.62, jagK = 1) {
   const nA = 40, nB = 12, pos = [], idx = [];
   const tops = [0, 1, 2, 3].map((k) => [(-0.4 + k * 0.27 + (hash1(seed * 7 + k) - 0.5) * 0.12) * len, 0.65 + hash1(seed * 11 + k) * 0.35]);
   const hAt = (a, b) => {
     const cb = Math.max(0, 1 - Math.abs(b) / (wid / 2)), pk = Math.min(1, tops.reduce((m, [ai, hi]) => Math.max(m, hi * Math.exp(-(((a - ai) / (len * 0.11)) ** 2))), 0) + 0.35);
-    const jag = (hash1(seed * 977 + Math.round(a / 22) * 31 + Math.round(b / 22)) - 0.5) * 0.08;
+    const jag = (hash1(seed * 977 + Math.round(a / 22) * 31 + Math.round(b / 22)) - 0.5) * 0.08 * jagK;
     return H * Math.pow(cb, 1.35) * (pk + jag) - 40;
   };
   for (let j = 0; j <= nA; j++) for (let i = 0; i <= nB; i++) { const a = -len / 2 + (j / nA) * len, b = -wid / 2 + (i / nB) * wid; pos.push(b, hAt(a, b), a); }
   for (let j = 0; j < nA; j++) for (let i = 0; i < nB; i++) { const a = j * (nB + 1) + i, b2 = a + 1, c = a + nB + 1, d = c + 1; idx.push(a, c, b2, b2, c, d); }
   let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g = g.toNonIndexed(); g.computeVertexNormals();
-  const p = g.attributes.position, n = g.attributes.normal, cl = new Float32Array(p.count * 3), snow = new THREE.Color(0xf2f6fc), shade = new THREE.Color(0xc4d4ea), rock = new THREE.Color(0x5d6678), dark = new THREE.Color(0x454c5b), c = new THREE.Color();
+  const p = g.attributes.position, n = g.attributes.normal, cl = new Float32Array(p.count * 3), snow = new THREE.Color(pal.snow), shade = new THREE.Color(pal.shade), rock = new THREE.Color(pal.rock), dark = new THREE.Color(pal.dark), c = new THREE.Color();
   for (let i = 0; i < p.count; i += 3) {
     const ny = (n.getY(i) + n.getY(i + 1) + n.getY(i + 2)) / 3, y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3 / H, rnd = hash1(seed * 13 + i);
-    if (ny > 0.62 - y * 0.3 + (rnd - 0.5) * 0.12) c.copy(snow).lerp(shade, (1 - ny) * 0.8); else c.copy(rnd > 0.5 ? rock : dark);
+    if (ny > thr - y * 0.3 + (rnd - 0.5) * 0.12) c.copy(snow).lerp(shade, (1 - ny) * 0.8); else c.copy(rnd > 0.5 ? rock : dark);
     for (let k = 0; k < 3; k++) cl.set([c.r, c.g, c.b], (i + k) * 3);
   }
   g.setAttribute('color', new THREE.BufferAttribute(cl, 3));
@@ -86,7 +87,7 @@ function buildClouds(scene) {
 }
 
 // ---------- Gebäude
-function textBoard(w, h, lines, bg = '#ffffff', fg = '#14181f') {
+export function textBoard(w, h, lines, bg = '#ffffff', fg = '#14181f') {
   const t = tex(512, Math.round(512 * h / w), (x, W, H) => {
     x.fillStyle = bg; x.fillRect(0, 0, W, H); x.textBaseline = 'middle';
     lines.forEach(([txt, color, size = 60, dot], i) => {
@@ -137,16 +138,16 @@ function hut() {
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   return g;
 }
-function arch(word, color) {
+export function arch(word, color, post = 0x2a2e36) {
   const g = new THREE.Group(), w = 18;
-  g.add(new THREE.Mesh(mergeGeometries([boxG(0.7, 6.4, 0.7, 0x2a2e36, -w / 2), boxG(0.7, 6.4, 0.7, 0x2a2e36, w / 2), boxG(w + 0.7, 0.4, 0.7, 0x2a2e36, 0, 6.4)]), propMat));
+  g.add(new THREE.Mesh(mergeGeometries([boxG(0.7, 6.4, 0.7, post, -w / 2), boxG(0.7, 6.4, 0.7, post, w / 2), boxG(w + 0.7, 0.4, 0.7, post, 0, 6.4)]), propMat));
   const b = textBoard(w - 1, 2.2, [[word, '#ffffff', 90]], color); b.position.set(0, 5.2, 0); g.add(b);
   return g;
 }
-function signpost(entries) {
+export function signpost(entries, bg = '#ffffff') {
   const g = new THREE.Group(); g.add(new THREE.Mesh(boxG(0.18, 3.6, 0.18, 0x5a3e2a), propMat));
   entries.forEach(([txt, dot, dir], i) => {
-    const b = textBoard(3.4, 0.7, [[`${dir < 0 ? '‹ ' : ''}${txt}${dir > 0 ? ' ›' : ''}`, '#14181f', 54, dot]]);
+    const b = textBoard(3.4, 0.7, [[`${dir < 0 ? '‹ ' : ''}${txt}${dir > 0 ? ' ›' : ''}`, '#14181f', 54, dot]], bg);
     b.position.set(dir * 1.2, 3.1 - i * 0.85, 0.12); g.add(b);
   });
   return g;

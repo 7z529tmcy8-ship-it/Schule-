@@ -85,22 +85,24 @@ export function createSpeedLines(canvas) {
 }
 
 /** Vom Wind über die Oberfläche geblasener Schnee: flache Schlieren knapp über dem Boden rund um die Kamera */
-export function createDrift(scene, heightAt, N = 220) {
+export function createDrift(scene, heightAt, N = 220, opt = {}) {
+  const wind = opt.wind ?? 1, alpha = opt.alpha ?? 1, lift = opt.lift ?? 0.25;
   const B = 60, pos = new Float32Array(N * 3), life = new Float32Array(N), size = new Float32Array(N), ph = new Float32Array(N), sp = new Float32Array(N);
   for (let i = 0; i < N; i++) { pos[i * 3] = Math.random() * B; pos[i * 3 + 2] = Math.random() * B; ph[i] = Math.random() * 6.28; sp[i] = 3 + Math.random() * 4; size[i] = 0.35 + Math.random() * 0.5; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aLife', new THREE.BufferAttribute(life, 1)); g.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
   const mat = spriteMat(300), pts = new THREE.Points(g, mat); pts.frustumCulled = false; scene.add(pts);
+  if (opt.color != null) mat.uniforms.uColor.value.set(opt.color);
   let t = 0, k = 0;
   return {
     mat,
     update(dt, cam) {
       t += dt; k = (k + 1) % 2;
       for (let i = k; i < N; i += 2) {   // jedes zweite Bild die Hälfte: spart Rechenzeit
-        let x = pos[i * 3] + sp[i] * dt * 2, z = pos[i * 3 + 2] + Math.sin(t * 0.8 + ph[i]) * dt * 2;
+        let x = pos[i * 3] + sp[i] * dt * 2 * wind, z = pos[i * 3 + 2] + Math.sin(t * 0.8 + ph[i]) * dt * 2;
         const ox = cam.x - B / 2, oz = cam.z - B / 2;
         if (x - ox > B || x < ox || z < oz || z - oz > B) { x = ox + ((((x - ox) % B) + B) % B); z = oz + ((((z - oz) % B) + B) % B); }
-        pos[i * 3] = x; pos[i * 3 + 2] = z; pos[i * 3 + 1] = heightAt(x, z) + 0.12 + Math.abs(Math.sin(t * 2 + ph[i])) * 0.25;
-        life[i] = 0.18 + 0.22 * Math.max(0, Math.sin(t * 0.6 + ph[i] * 3));
+        pos[i * 3] = x; pos[i * 3 + 2] = z; pos[i * 3 + 1] = heightAt(x, z) + 0.12 + Math.abs(Math.sin(t * 2 + ph[i])) * lift;
+        life[i] = (0.18 + 0.22 * Math.max(0, Math.sin(t * 0.6 + ph[i] * 3))) * alpha;
       }
       g.attributes.position.needsUpdate = true; g.attributes.aLife.needsUpdate = true;
     },
