@@ -30,12 +30,11 @@ export function createPlayer(gearKey = 'ski') {
     if (P.invul > 0) P.invul -= dt;
     if (P.crash > 0) { crashStep(dt); return; }
     P.two = inp.mode === 'board';
-    P.steerS += (inp.steer - P.steerS) * Math.min(1, dt * 10);
+    P.steerS += (inp.steer - P.steerS) * Math.min(1, dt * (P.two ? 13 : 10));
     if (P.two) {
-      // Zwei-Finger-Board: Querstellen = Bremsen (stufenlos), Hocke lädt den Ollie
-      const sk = inp.skid ?? 0; P.skidVis += (sk * 1.25 - P.skidVis) * Math.min(1, dt * 9);
-      P.brake += (Math.min(1, Math.abs(sk) ** 1.3) - P.brake) * Math.min(1, dt * 8);
-      P.tuck += ((inp.crouch ?? 0) * 0.8 - P.tuck) * Math.min(1, dt * 6);
+      // einfaches Board: nur lenken, Tempo kommt vom Hang; leichte Hocke bei Tempo (Optik), kein Bremsen
+      P.skidVis *= 1 - Math.min(1, dt * 8); P.brake *= 1 - Math.min(1, dt * 8);
+      P.tuck += (Math.min(0.5, Math.max(0, (P.speed - 12) / 20)) - P.tuck) * Math.min(1, dt * 3);
     } else {
       P.tuck += ((inp.tuck ? 1 : 0) - P.tuck) * Math.min(1, dt * 6);
       P.brake += ((inp.brake ? 1 : 0) - P.brake) * Math.min(1, dt * 8);
@@ -92,7 +91,7 @@ export function createPlayer(gearKey = 'ski') {
     P.y = h;
   }
   function takeoff() {
-    P.ground = false; P.air = 0; P.spin = 0; P.flip = 0; P.spinVel = 0; P.flipVel = 0; P.maxRot = 0;
+    P.ground = false; P.air = 0; P.spin = 0; P.flip = 0; P.spinVel = 0; P.flipVel = 0; P.maxRot = 0; P.trickIn = 0;
     // Halfpipe: von der Wand senkrecht nach oben (wie eine echte Vert-Wand), damit man wieder in die Pipe fällt
     pisteInfo(P.x, -P.z, PI); const pp = PI.p?.pipe, s = -P.z;
     if (pp && s > pp.s0 && s < pp.s1 && Math.abs(PI.du) > pp.W * 0.27) { P.vy += Math.abs(P.vx) * 0.25; P.vx = -Math.sign(PI.du) * 1.6; P.vert = true; } else P.vert = false;
@@ -103,9 +102,10 @@ export function createPlayer(gearKey = 'ski') {
     P.vy -= G * dt;
     const sp = Math.hypot(P.vx, P.vy, P.vz), d = g.drag * 0.8 * sp * dt; P.vx -= P.vx * d; P.vy -= P.vy * d; P.vz -= P.vz * d;
     if (P.two) {
-      // Drehimpuls aus der Fingerbewegung, Schwung bleibt erhalten; zurück zur Mitte bremst die Drehung
-      P.spinVel -= (inp.spinImp ?? 0) * 11; P.flipVel += (inp.flipImp ?? 0) * 9.5;
-      const damp = Math.exp(-(inp.neutral ? 5 : 0.25) * dt); P.spinVel *= damp; P.flipVel *= damp;
+      // Wischen gibt Drehimpuls (Richtung wie gewischt), Schwung bleibt; Finger still halten bremst die Drehung
+      const si = inp.spinImp ?? 0, fi = inp.flipImp ?? 0;
+      P.spinVel -= si * 9; P.flipVel += fi * 8.5; P.trickIn = (P.trickIn ?? 0) + Math.abs(si) + Math.abs(fi);
+      const damp = Math.exp(-(inp.hold ? 3.5 : 0.35) * dt); P.spinVel *= damp; P.flipVel *= damp;
       P.spinVel = Math.max(-14, Math.min(14, P.spinVel)); P.flipVel = Math.max(-11, Math.min(11, P.flipVel));
       inp.spinImp = 0; inp.flipImp = 0;
     } else {
@@ -123,10 +123,15 @@ export function createPlayer(gearKey = 'ski') {
       // Landehilfe: beim Ski kräftig, beim Zwei-Finger-Board nur leicht und nur bei fast richtiger Stellung und ruhiger Drehung
       const hv = Math.atan2(-P.vx, -P.vz), d0 = wrap(P.yaw - hv), tgt = Math.abs(d0) > Math.PI / 2 ? Math.sign(d0) * Math.PI : 0, dy = tgt - d0;
       const f = ((P.flip % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2), df = f > Math.PI ? Math.PI * 2 - f : -f;
-      if (P.two) {
-        const calm = inp.neutral && Math.abs(P.spinVel) < 3 && Math.abs(P.flipVel) < 3;
-        if (calm && Math.abs(dy) < 0.4) { const c = Math.sign(dy) * Math.min(Math.abs(dy), 1.6 * dt); P.yaw += c; P.spin += c; }
-        if (calm && Math.abs(df) < 0.4) P.flip += Math.sign(df) * Math.min(Math.abs(df), 1.6 * dt);
+      if (P.two && (P.trickIn ?? 0) < 0.12) {
+        // ohne Trick-Eingabe: automatisch sauber ausrichten
+        const c = Math.sign(dy) * Math.min(Math.abs(dy), 5 * dt); P.yaw += c; P.spin += c;
+        P.flip += Math.sign(df) * Math.min(Math.abs(df), 5 * dt); P.spinVel *= 0.9; P.flipVel *= 0.9;
+      } else if (P.two) {
+        // mit Tricks: nur leichte Hilfe, wenn die Stellung fast stimmt und die Drehung ruhig ist
+        const calm = Math.abs(P.spinVel) < 3.2 && Math.abs(P.flipVel) < 3.2;
+        if (calm && Math.abs(dy) < 0.6) { const c = Math.sign(dy) * Math.min(Math.abs(dy), 2.4 * dt); P.yaw += c; P.spin += c; }
+        if (calm && Math.abs(df) < 0.6) P.flip += Math.sign(df) * Math.min(Math.abs(df), 2.4 * dt);
       } else {
         if (Math.abs(inp.steer) < 0.3 && Math.abs(dy) < 1.3) { const c = Math.sign(dy) * Math.min(Math.abs(dy), 5 * dt); P.yaw += c; P.spin += c; }
         if (Math.abs(inp.flip) < 0.3 && Math.abs(df) < 1.4) P.flip += Math.sign(df) * Math.min(Math.abs(df), 5 * dt);

@@ -1,13 +1,12 @@
-// Kurzes, freiwilliges Tutorial für die Zwei-Finger-Steuerung. Läuft in einer echten Abfahrt, ohne Popups:
+// Kurzes, freiwilliges Tutorial für die Snowboard-Steuerung. Läuft in einer echten Abfahrt, ohne Popups:
 // eine kleine Karte oben zeigt den aktuellen Schritt, erfüllte Schritte haken sich selbst ab.
 const STEPS = [
-  { t: 'Zwei Finger auflegen', s: 'Oberer Finger = vorderer Fuß, unterer = hinterer Fuß.', ok: (q) => q.in.fingers >= 2 && (q.hold += q.dt) > 0.5 },
-  { t: 'Beide Finger nach links schieben', s: 'Das Board kantet auf und fährt eine Kurve.', ok: (q) => q.in.carve < -0.5 && q.P.speed > 3 && (q.hold += q.dt) > 0.4 },
-  { t: '…und nach rechts', s: 'Je weiter du schiebst, desto enger die Kurve.', ok: (q) => q.in.carve > 0.5 && q.P.speed > 3 && (q.hold += q.dt) > 0.4 },
-  { t: 'Finger gegeneinander schieben', s: 'Board querstellen – so bremst du.', ok: (q) => Math.abs(q.in.skid) > 0.6 && q.P.speed > 2 && (q.hold += q.dt) > 0.4 },
-  { t: 'Beide Finger kurz nach oben schnippen', s: 'Ollie! Vorher leicht nach unten ziehen = mehr Sprungkraft.', ok: (q) => q.ev.some((e) => e.t === 'jump') },
-  { t: 'In der Luft nach vorne oder hinten wischen', s: 'Front- oder Backflip. Zur Mitte zurück = Drehung bremsen.', ok: (q) => !q.P.ground && Math.abs(q.P.flip) > 1.4 },
-  { t: 'In der Luft gegeneinander schieben', s: 'Spin. Zur Mitte zurück, bevor du landest.', ok: (q) => !q.P.ground && Math.abs(q.P.spin) > 2.2 },
+  { t: 'Finger nach links ziehen', s: 'Das Board carvt nach links. Losfahren geht von selbst.', ok: (q) => q.in.carve < -0.5 && q.P.speed > 3 && (q.hold += q.dt) > 0.4 },
+  { t: '…und nach rechts', s: 'Je weiter du ziehst, desto enger die Kurve.', ok: (q) => q.in.carve > 0.5 && q.P.speed > 3 && (q.hold += q.dt) > 0.4 },
+  { t: 'Kurz und schnell nach unten wischen', s: 'Ollie! Schanzen springst du ganz von selbst.', ok: (q) => q.ev.some((e) => e.t === 'jump') },
+  { t: 'In der Luft hoch oder runter wischen', s: 'Hoch = Frontflip, runter = Backflip.', ok: (q) => !q.P.ground && Math.abs(q.P.flip) > 1.4 },
+  { t: 'In der Luft seitlich wischen', s: 'Drehung in diese Richtung. Finger still halten bremst sie.', ok: (q) => !q.P.ground && Math.abs(q.P.spin) > 2.2 },
+  { t: 'Sauber landen', s: 'Ohne Trick landest du automatisch. Mit Trick: rechtzeitig Finger still halten.', ok: (q) => q.ev.some((e) => e.t === 'land' && e.air > 0.5 && (e.grade === 'sauber' || e.grade === 'perfekt')) },
 ];
 export function createTutorial(el, fx) {
   let on = false, i = 0, hold = 0, wait = 0;

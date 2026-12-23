@@ -1,4 +1,4 @@
-// Zwei-Finger-Steuerung ohne Browser: echte Zeitabstände wie auf dem Gerät (alle 8 ms ein Ereignis).
+// Snowboard-Steuerung ohne Browser, mit gerätenahen Zeitabständen (alle 8 ms ein Ereignis).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -8,33 +8,32 @@ const { createInput } = await import('../src/input.js');
 function mk() {
   const h = {}; const el = { clientWidth: 1180, clientHeight: 820, addEventListener: (t, f) => { h[t] = f; } };
   const I = createInput(el); I.mode = 'board';
-  const fire = (t, id, x, y) => h[t]({ pointerId: id, clientX: x, clientY: y });
-  return { I, fire };
+  return { I, fire: (t, id, x, y) => h[t]({ pointerId: id, clientX: x, clientY: y }) };
 }
-const F = [590, 330], B = [590, 520];
-function setup() { const k = mk(); now = 1000; k.fire('pointerdown', 1, ...F); k.fire('pointerdown', 2, ...B); k.I.update(false, 1 / 60); return k; }
-function glide(k, dF, dB, n, air) { for (let i = 1; i <= n; i++) { now += 8; k.fire('pointermove', 1, F[0] + dF[0] * i / n, F[1] + dF[1] * i / n); k.fire('pointermove', 2, B[0] + dB[0] * i / n, B[1] + dB[1] * i / n); if (i % 2 === 0) k.I.update(air, 1 / 60); } }
+const X = 590, Y = 500;
+function down() { const k = mk(); now = 1000; k.fire('pointerdown', 1, X, Y); k.I.update(false, 1 / 60); return k; }
+function drag(k, dx, dy, ms, air = false, id = 1, x0 = X, y0 = Y) { const n = Math.max(1, Math.round(ms / 8)); for (let i = 1; i <= n; i++) { now += 8; k.fire('pointermove', id, x0 + dx * i / n, y0 + dy * i / n); if (i % 2 === 0) k.I.update(air, 1 / 60); } k.I.update(air, 1 / 60); }
 
-test('Beide seitlich = carven, gegeneinander = querstellen', () => {
-  let k = setup(); glide(k, [-100, 0], [-100, 0], 10, false); assert.ok(k.I.carve < -0.9); assert.ok(Math.abs(k.I.skid) < 0.1);
-  k = setup(); glide(k, [80, 0], [-80, 0], 10, false); assert.ok(k.I.skid > 0.7); assert.ok(Math.abs(k.I.carve) < 0.1);
+test('Links ziehen = links carven, rechts = rechts, weich ansteigend', () => {
+  let k = down(); drag(k, -60, 0, 200); const small = k.I.carve; drag(k, -200, 0, 200, false, 1, X - 60, Y);
+  assert.ok(small < 0 && small > -0.5, `klein ${small}`); assert.ok(k.I.carve < -0.9, `voll ${k.I.carve}`);
+  k = down(); drag(k, 200, 0, 300); assert.ok(k.I.carve > 0.9);
+  k = down(); drag(k, 4, 0, 100); assert.equal(k.I.carve, 0, 'tote Zone');
 });
-test('Kurz hoch schnippen = Ollie, langsames Schieben nicht', () => {
-  let k = setup(); glide(k, [0, -80], [0, -80], 8, false); assert.ok(k.I.jump >= 0.6, `jump ${k.I.jump}`);
-  k = setup(); for (let i = 1; i <= 40; i++) { now += 30; k.fire('pointermove', 1, F[0], F[1] - i * 2); k.fire('pointermove', 2, B[0], B[1] - i * 2); } assert.ok(!k.I.jump);
+test('Kurz schnell nach unten wischen = Ollie, langsam nach unten nicht, nach oben nicht', () => {
+  let k = down(); drag(k, 0, 90, 64); assert.ok(k.I.jump >= 0.7, `jump ${k.I.jump}`);
+  k = down(); drag(k, 0, 90, 900); assert.ok(!k.I.jump);
+  k = down(); drag(k, 0, -90, 64); assert.ok(!k.I.jump);
 });
-test('Luft: nach hinten wischen = Backflip-Impuls, gegeneinander = Spin-Impuls, Mitte = neutral', () => {
-  let k = setup(); let sf = 0, ss = 0;
-  for (let i = 1; i <= 10; i++) { now += 8; k.fire('pointermove', 1, F[0], F[1] + i * 9); k.fire('pointermove', 2, B[0], B[1] + i * 9); k.I.update(true, 1 / 60); sf += k.I.flipImp; }
-  assert.ok(sf > 0.8, `flip ${sf}`); assert.equal(k.I.neutral, false);
-  k = setup();
-  for (let i = 1; i <= 10; i++) { now += 8; k.fire('pointermove', 1, F[0] + i * 8, F[1]); k.fire('pointermove', 2, B[0] - i * 8, B[1]); k.I.update(true, 1 / 60); ss += k.I.spinImp; }
-  assert.ok(ss > 0.7, `spin ${ss}`);
-  for (let i = 1; i <= 10; i++) { now += 8; k.fire('pointermove', 1, F[0] + 80 - i * 8, F[1]); k.fire('pointermove', 2, B[0] - 80 + i * 8, B[1]); k.I.update(true, 1 / 60); }
-  assert.equal(k.I.neutral, true);
+test('Luft: seitlich wischen = Spin in diese Richtung, hoch = Frontflip, runter = Backflip', () => {
+  let k = down(); k.I.update(true); let s = 0; for (let i = 1; i <= 10; i++) { now += 8; k.fire('pointermove', 1, X + i * 10, Y); k.I.update(true, 1 / 60); s += k.I.spinImp; } assert.ok(s > 0.6, `spin ${s}`);
+  k = down(); k.I.update(true); let f = 0; for (let i = 1; i <= 10; i++) { now += 8; k.fire('pointermove', 1, X, Y - i * 10); k.I.update(true, 1 / 60); f += k.I.flipImp; } assert.ok(f < -0.6, `frontflip ${f}`);
+  k = down(); k.I.update(true); f = 0; for (let i = 1; i <= 10; i++) { now += 8; k.fire('pointermove', 1, X, Y + i * 10); k.I.update(true, 1 / 60); f += k.I.flipImp; } assert.ok(f > 0.6, `backflip ${f}`);
 });
-test('Oberer Finger ist immer der vordere Fuß', () => {
-  const k = mk(); now = 1000; k.fire('pointerdown', 2, ...B); k.fire('pointerdown', 1, ...F); k.I.update(false);
-  for (let i = 1; i <= 10; i++) { now += 8; k.fire('pointermove', 1, F[0] + i * 8, F[1]); k.I.update(false); }
-  assert.ok(k.I.skid > 0.3);   // nur der obere (vordere) Fuß nach rechts
+test('Finger still halten = Drehung bremsen, kein Finger = kein Bremsen', () => {
+  const k = down(); for (let i = 0; i < 12; i++) { now += 16; k.I.update(true, 1 / 60); } assert.equal(k.I.hold, true);
+  k.fire('pointerup', 1, X, Y); k.I.update(true, 1 / 60); assert.equal(k.I.hold, false); assert.equal(k.I.carve, 0);
+});
+test('Zweiter Finger stört die Lenkung nicht', () => {
+  const k = down(); drag(k, -150, 0, 200); const c = k.I.carve; k.fire('pointerdown', 2, 900, 300); drag(k, 200, 0, 150, false, 2, 900, 300); assert.ok(Math.abs(k.I.carve - c) < 0.05);
 });
