@@ -53,7 +53,7 @@ export function createRider(scene) {
     onLand(e) { if (e.sw) S.sw = !S.sw; S.visFlip = wrap(S.visFlip); },
     update(dt, P) {
       t += dt;
-      const air = !P.ground && P.crash <= 0, crash = P.crash > 0, sf = Math.min(1, P.speed / 12);
+      const air = !P.ground && P.crash <= 0 && !P.rail, crash = P.crash > 0, sf = Math.min(1, P.speed / 12);
       // Ausrichtung: am Boden nach der Hangneigung, in der Luft nach oben
       if (P.ground) { const e = 0.6, hx = heightAt(P.x + e, P.z) - heightAt(P.x - e, P.z), hz = heightAt(P.x, P.z + e) - heightAt(P.x, P.z - e); n.set(-hx, 2 * e, -hz).normalize(); } else n.set(0, 1, 0);
       S.up.lerp(n, 1 - Math.exp(-(P.ground ? 14 : 4) * dt)).normalize();
@@ -67,8 +67,9 @@ export function createRider(scene) {
       S.crouch = damp(S.crouch, Math.min(1, tc), P.landDip > 0.05 ? 18 : 7, dt);
       S.edge = damp(S.edge, air || crash ? 0 : P.steerS * 0.34 * sf * side + P.brake * -0.22, 8, dt);
       S.brake = damp(S.brake, P.brake, 6, dt);
-      S.grab = damp(S.grab, air && P.air > 0.3 ? 1 : 0, 6, dt);
-      lean.rotation.set(0, S.brake * 0.9, -S.edge);
+      S.grab = damp(S.grab, air && P.air > 0.3 && !P.rail ? 1 : 0, 6, dt);
+      S.rail = damp(S.rail ?? 0, P.rail ? 1 : 0, 12, dt);
+      lean.rotation.set(0, S.brake * 0.9 + S.rail * 1.45, -S.edge);
       if (crash) { for (let i = 0; i < 3; i++) S.crashR[i] += P.crashSpin[i] * dt * 0.6; pivot.rotation.set(S.crashR[0], S.crashR[1], S.crashR[2]); }
       else { S.crashR = [0, 0, 0]; pivot.rotation.set(S.visFlip, 0, 0); }
       // Beine (IK)

@@ -1,14 +1,15 @@
-// GIPFELRAUSCH – Ski und Snowboard aus der Ich-Perspektive. Endlose Abfahrt, Kicker, Tricks, Slalom, Sonnenuntergang.
+// GIPFELRAUSCH – Ski und Snowboard im Alpen-Skigebiet: vom Gipfel ins Tal, mehrere Pisten, Snowpark, Gondel und Hütte.
 import * as THREE from 'three';
-import { createWorld, createLift } from './world.js';
+import { createWorld, createFarTerrain } from './world.js';
+import { createScenery } from './scenery.js';
 import { createSky } from './sky.js';
 import { createPlayer } from './player.js';
 import { createViewModel } from './viewmodel.js';
 import { createRider } from './rider.js';
-import { createSpray, createFlakes, createSpeedLines } from './fx.js';
+import { createSpray, createFlakes, createSpeedLines, createDrift } from './fx.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
-import { zoneAt, zoneIdx, gateSlot, center, heightAt } from './terrain.js';
+import { heightAt, pisteInfo, pathById, pathX, END } from './terrain.js';
 
 const $ = (id) => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -20,14 +21,14 @@ renderer.autoClear = false;
 $('game').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(74, 1, 0.08, 1400);
+const camera = new THREE.PerspectiveCamera(74, 1, 0.08, 3600);
 const sky = createSky(scene); sky.setShadowSize(touch ? 1024 : 2048);
-const world = createWorld(scene), lift = createLift(scene);
-const vm = createViewModel(), spray = createSpray(scene), flakes = createFlakes(scene), lines = createSpeedLines($('fx2d'));
+const scenery = createScenery(scene), world = createWorld(scene, scenery.colliders); createFarTerrain(scene);
+const vm = createViewModel(), spray = createSpray(scene), flakes = createFlakes(scene, 450), drift = createDrift(scene, heightAt), lines = createSpeedLines($('fx2d'));
 const input = createInput($('touch')), audio = createAudio();
 const rider = createRider(scene); rider.visible = false;
 
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); const k = renderer.getPixelRatio() * h / 900; spray.mat.uniforms.uScale.value = k; flakes.mat.uniforms.uScale.value = k * 0.35; }
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); const k = renderer.getPixelRatio() * h / 900; spray.mat.uniforms.uScale.value = k; flakes.mat.uniforms.uScale.value = k * 0.35; drift.mat.uniforms.uScale.value = k * 0.5; }
 addEventListener('resize', resize); resize();
 
 // ---------- Spielstand
@@ -37,16 +38,27 @@ let gear = 'ski'; try { gear = localStorage.getItem('gipfelrausch-gear') || 'ski
 let camMode = 'tp'; try { camMode = localStorage.getItem('gipfelrausch-cam') || 'tp'; } catch { /* egal */ }
 /** Verfolgerkamera nur beim Snowboard (Ski bleibt Ich-Perspektive) */
 const thirdP = () => gear === 'board' && camMode === 'tp';
-let P = null, state = 'menu', score = 0, lives = 3, combo = 1, comboT = 0, flash = 0, lastZone = -1, gateIdx = 0, gateStreak = 0, bestTrick = '', bestPts = 0, time = 0, shake = 0;
+let P = null, state = 'menu', score = 0, lives = 3, combo = 1, comboT = 0, flash = 0, bestTrick = '', bestPts = 0, time = 0, shake = 0, runT = 0, lastPath = null, finished = false, runs = 0;
+const PI = { d: 0, du: 0, w: 0, p: null };
+const DIFF = { blue: 'Blaue Piste', red: 'Rote Piste', black: 'Schwarze Piste', park: 'Snowpark' };
 const DBG = { freeze: false };
 const cam = { pitch: 0, roll: 0, eye: 1.6, fov: 74, yawOff: 0 };
 
 function newRun() {
   P = createPlayer(gear); vm.setGear(gear); rider.reset(); tp.init = false;
-  score = 0; lives = 3; combo = 1; comboT = 0; lastZone = -1; gateIdx = 0; gateStreak = 0; bestTrick = ''; bestPts = 0; gateIdx = Math.ceil(10 / 28);
-  world.update(P.x, P.z, 999);
+  score = 0; lives = 3; combo = 1; comboT = 0; bestTrick = ''; bestPts = 0; runT = 0; lastPath = null; finished = false; runs = 0;
+  world.prime(P.x, P.z);
   state = 'run'; $('menu').hidden = true; $('over').hidden = true; $('hud').hidden = false; input.reset(); updLives();
   popup('Los!', '', 'big');
+}
+/** Zurück zum Gipfel: sofort, ohne Ladebild. Punkte und Rekorde bleiben, die Abfahrt beginnt neu. */
+function toSummit(msg = 'Neue Abfahrt') {
+  if (!P || state === 'over') return;
+  P.toSummit(); rider.reset(); tp.init = false; cam.pitch = 0; cam.roll = 0; cam.yawOff = 0; cam.eye = P.gear.eye; shake = 0; flash = 0;
+  lives = 3; combo = 1; comboT = 0; runT = 0; lastPath = null; finished = false; acc = 0;
+  world.prime(P.x, P.z); input.reset(); updLives();
+  if (state === 'pause') { state = 'run'; $('pause').hidden = true; }
+  popup('Gipfel', msg, 'zone');
 }
 function updLives() { $('lives').innerHTML = [0, 1, 2].map((i) => `<i class="${i < lives ? 'on' : ''}"></i>`).join(''); }
 function addScore(p, label, sub = '') { const v = Math.round(p * combo); score += v; comboT = 3.2; combo = Math.min(5, combo + 0.5); popup(label, `+${v.toLocaleString('de-DE')}${combo > 1.4 ? `  ×${combo.toFixed(1).replace('.', ',')}` : ''}${sub ? `  ${sub}` : ''}`); }
@@ -73,12 +85,16 @@ function gameOver() {
 function handleEvents() {
   for (const e of P.events.splice(0)) {
     if (e.t === 'jump') audio.jump();
+    else if (e.t === 'railOn') audio.miss();
+    else if (e.t === 'rail') { if (e.time > 0.3) addScore(150 + e.time * 420, e.kind === 'box' ? 'Boxslide' : 'Railslide', `${e.time.toFixed(1).replace('.', ',')} s`); }
+    else if (e.t === 'switch') rider.onLand({ sw: true });
     else if (e.t === 'miss') { audio.miss(); addScore(150, 'Knapp!'); }
     else if (e.t === 'land') {
       audio.land(e.hard); shake = Math.min(1, e.hard * 0.06); rider.onLand(e); tp.bump = Math.min(0.35, e.hard * 0.02);
       const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
       spray.emit(P.x + fx * 1.2, P.y + 0.1, P.z + fz * 1.2, P.vx * 0.5, 2.5, P.vz * 0.5, 5, Math.min(60, 14 + e.hard * 3), 1.4);
-      if (e.air > 0.45) {
+      if (e.wobbly && e.air > 0.45) popup('Wackelig!', '', 'bad');
+      else if (e.air > 0.45) {
         const name = trickName(e), n = (e.spins / 180) + e.flips * 2;
         const pts = Math.round(e.air * 220 + e.spins * 2.2 + e.flips * 1200);
         const label = name || (e.air > 1.2 ? 'Big Air' : 'Air');
@@ -164,20 +180,21 @@ function frame(now) {
     // Punkte fürs Fahren, Kombo läuft ab
     score += P.ground && P.crash <= 0 ? P.speed * dt * 1.2 : 0;
     if ((comboT -= dt) <= 0) combo = 1;
-    // Tore
-    while (gateIdx * 28 + 14 < -P.z) {
-      const G = gateSlot(gateIdx++); if (!G || P.crash > 0) continue;
-      const ok = Math.abs(P.x - G.x) < 2.7; audio.gate(ok);
-      if (ok) { gateStreak++; addScore(120 * gateStreak, 'Tor', `${gateStreak} in Folge`); } else { gateStreak = 0; popup('Tor verpasst', '', 'bad'); }
+    // Pisten-Namen, Zeit und Ziel
+    runT += dt;
+    pisteInfo(P.x, -P.z, PI);
+    if (PI.p && PI.d < -2 && PI.p.id !== lastPath) { lastPath = PI.p.id; popup(PI.p.name, DIFF[PI.p.diff], 'zone'); }
+    if (!finished && -P.z > END - 40 && P.crash <= 0) {
+      finished = true; runs++; const bonus = 1500 + Math.max(0, Math.round((330 - runT) * 12));
+      addScore(bonus, 'Ziel!', `Zeit ${fmtT(runT)}`);
+      setTimeout(() => { if (state === 'run' && finished) toSummit('Mit der Gondel wieder hoch'); }, 3200);
     }
-    // neue Zone
-    const zi = zoneIdx(-P.z); if (zi !== lastZone) { lastZone = zi; if (zi > 0) popup(zoneAt(-P.z).name, `${(zi * 0.9).toFixed(1).replace('.', ',')} km`, 'zone'); }
     // Effekte: Schnee spritzt beim Carven, Bremsen und im Tiefschnee
     if (P.ground && P.crash <= 0 && P.speed > 4) {
       const slip = P.side + P.brake * 6 + Math.abs(P.steerS) * P.speed * 0.15;
       if (thirdP()) {
         // Schnee an der belasteten Boardkante (hinten stärker), seitlich und nach hinten weggeschleudert
-        const k = slip > 1.2 ? Math.min(6, Math.floor(slip * 0.6)) : (P.speed > 14 && Math.random() < 0.5 ? 1 : 0);
+        const k = (slip > 1.2 ? Math.min(6, Math.floor(slip * 0.6)) : (P.speed > 14 && Math.random() < 0.5 ? 1 : 0)) + (P.powder > 0.3 && P.speed > 6 ? 2 : 0);
         if (k) {
           const sg = Math.sign(rider.edge || 0.001), o0 = rider.boardPoint(0, 0, tv0), o1 = rider.boardPoint(1, 0, tv1).sub(o0).normalize();
           for (const [z, n] of [[0.55, k], [-0.45, Math.ceil(k / 2)]]) {
@@ -196,7 +213,7 @@ function frame(now) {
     // HUD
     $('speed').innerHTML = `${Math.round(P.speed * 3.6)}<small>km/h</small>`;
     $('score').textContent = Math.round(score).toLocaleString('de-DE');
-    $('dist').textContent = `${Math.max(0, Math.round(-P.z)).toLocaleString('de-DE')} m`;
+    $('dist').textContent = `${Math.max(0, Math.round(-P.z)).toLocaleString('de-DE')} m · ${fmtT(runT)}`;
     $('combo').textContent = combo > 1.4 ? `×${combo.toFixed(1).replace('.', ',')}` : '';
     $('air').classList.toggle('show', !P.ground && P.air > 0.25 && P.crash <= 0);
     $('air').textContent = !P.ground ? `${P.air.toFixed(1).replace('.', ',')} s${Math.abs(P.spin) > 2.6 ? ` · ${Math.round(Math.abs(P.spin) / Math.PI) * 180}` : ''}` : '';
@@ -204,9 +221,10 @@ function frame(now) {
   render(dt);
   fpsN++; if ((fpsT += dt) > 1) { $('fps').textContent = `${fpsN} fps`; fpsN = 0; fpsT = 0; }
 }
+const fmtT = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function render(dt) {
   const hor = sky.update(camera.position, Math.max(0, -P.z), tmpV.set(P.x, P.y, P.z));
-  lift.update(-P.z, time); spray.update(dt); flakes.update(dt, camera.position);
+  scenery.update(dt, time); spray.update(dt); flakes.update(dt, camera.position); drift.update(dt, camera.position);
   const T = thirdP(); rider.visible = T;
   if (T) rider.update(dt, P); else vm.update(dt, camera, P, sky.sun.position.clone().sub(sky.sun.target.position).normalize(), sky.sun.color);
   renderer.clear(); renderer.render(scene, camera);
@@ -217,18 +235,17 @@ function render(dt) {
 }
 // Startbildschirm: langsamer Flug über die Piste
 function menuView(dt) {
-  if (!P) { P = createPlayer(gear); world.update(P.x, P.z, 999); }
-  const s = 60 + time * 9, x = center(s) + Math.sin(time * 0.2) * 14, z = -s;
-  camera.position.set(x, heightAt(x, z) + 7 + Math.sin(time * 0.3) * 2, z);
-  camera.rotation.set(-0.2, Math.atan2(-(center(s + 40) - center(s)), 40) + Math.sin(time * 0.15) * 0.35, 0, 'YXZ');
-  camera.fov = 70; camera.updateProjectionMatrix();
+  if (!P) { P = createPlayer(gear); world.prime(P.x, P.z); }
+  const pp = pathById('panorama'), s = 60 + (time * 8) % 900, x = pathX(pp, s) + Math.sin(time * 0.2) * 10, z = -s;
+  camera.position.set(x, heightAt(x, z) + 9 + Math.sin(time * 0.3) * 2, z);
+  camera.rotation.set(-0.16, Math.atan2(-(pathX(pp, s + 40) - pathX(pp, s)), 40) + Math.sin(time * 0.15) * 0.3, 0, 'YXZ');
+  camera.fov = 66; camera.updateProjectionMatrix();
   P.x = x; P.z = z; P.y = heightAt(x, z);
   world.update(x, z, 1);
-  const hor = sky.update(camera.position, 0, tmpV.set(x, P.y, z)); void hor;
-  lift.update(s, time); flakes.update(dt, camera.position);
+  sky.update(camera.position, 0, tmpV.set(x, P.y, z));
+  scenery.update(dt, time); flakes.update(dt, camera.position);
   rider.visible = false; renderer.clear(); renderer.render(scene, camera); lines.draw(dt, 0, 0);
 }
-
 // ---------- Menüs
 function setGear(g) { gear = g; try { localStorage.setItem('gipfelrausch-gear', g); } catch { /* egal */ } document.querySelectorAll('[data-gear]').forEach((b) => b.classList.toggle('on', b.dataset.gear === g)); setCam(camMode); }
 function setCam(m) {
@@ -238,6 +255,7 @@ function setCam(m) {
   tp.init = false; cam.pitch = 0; cam.roll = 0; cam.yawOff = 0;
 }
 document.querySelectorAll('[data-cam]').forEach((b) => b.addEventListener('click', () => setCam(b.dataset.cam)));
+$('btnTop').addEventListener('click', (e) => { e.stopPropagation(); toSummit(); });
 $('btnCam').addEventListener('click', (e) => { e.stopPropagation(); setCam(camMode === 'tp' ? 'fp' : 'tp'); popup(camMode === 'tp' ? 'Verfolger' : 'Ego-Sicht', '', 'zone'); });
 document.querySelectorAll('[data-gear]').forEach((b) => b.addEventListener('click', () => setGear(b.dataset.gear)));
 setGear(gear);
@@ -250,5 +268,5 @@ $('btnPause').addEventListener('click', (e) => { e.stopPropagation(); if (state 
 $('btnResume').addEventListener('click', () => { state = 'run'; $('pause').hidden = true; last = performance.now(); input.reset(); });
 $('btnQuit').addEventListener('click', () => { $('pause').hidden = true; lives = 0; gameOver(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'run') { state = 'pause'; $('pause').hidden = false; } });
-window.__ski = { rider, setCam, get P() { return P; }, get state() { return state; }, input, camera, scene, renderer, start, world, DBG };
+window.__ski = { rider, setCam, toSummit, get P() { return P; }, get state() { return state; }, input, camera, scene, renderer, start, world, DBG };
 requestAnimationFrame(frame);

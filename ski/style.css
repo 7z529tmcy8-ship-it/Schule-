@@ -64,3 +64,5 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .cam-row span { font-size: 13px; font-weight: 700; opacity: 0.8; padding: 0 8px; }
 .cam-row button { padding: 8px 14px; border-radius: 10px; font-size: 14px; font-weight: 700; }
 .cam-row button.on { background: #ff4a1a; }
+
+.h-top-btn svg { width: 24px; height: 24px; color: #fff; }

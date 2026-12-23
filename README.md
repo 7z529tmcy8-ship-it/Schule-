@@ -88,17 +88,16 @@ Hier entsteht ein Verfolgungsjagd-Spiel für den Browser (iPad, Handy, PC): Mit 
 
 Das frühere Spiel *Chronothek* wurde entfernt. Es ist im Git-Verlauf noch vorhanden (letzter Stand: Commit `56c8c1b`).
 
-## Neu: GIPFELRAUSCH (Ski & Snowboard, Ich-Perspektive) – im Ordner `ski/`
+## Neu: GIPFELRAUSCH (Ski & Snowboard im Alpen-Skigebiet) – im Ordner `ski/`
 
 Erreichbar unter `…/ski/`. BLOCKJAGD bleibt so lange auf der Startseite, bis die Umstellung freigegeben ist.
 
-- Endlose Abfahrt (Gelände aus Funktionen, Chunks à 96 m), Zonen alle 900 m: Pulverhang, Funpark, Waldabfahrt, Buckelpiste, Slalom, Steilwand
-- Kicker (auch Monster-Kicker), Kanten mit Luftstand, Felsklippen abseits, Slalomtore, Pistenmarkierungen, Sessellift mit fahrenden Sesseln und Leuten
-- Ich-Perspektive mit Skispitzen, Handschuhen und Stöcken bzw. Snowboard; Kamera neigt sich in Kurven, FOV wächst mit dem Tempo, Hocke, Landungsfederung
-- Tricks: Spins (180er-Schritte), Front- und Backflips, Switch-Landung, Landehilfe kurz vor dem Boden; Sturz bei schiefer oder zu harter Landung, an Bäumen, Felsen, Liftstützen; 3 Leben
-- Punkte mit Kombo bis ×5, „Knapp!“ an Bäumen vorbei, Tore in Folge
-- Grafik: Himmel mit Sonne, zwei Bergketten, Tageszeit wandert mit der Strecke bis zum Abendrot, glitzernder Schnee, Pistenrillen, Schatten, Schneespray, fallende Flocken, Speed-Linien
-- Ton selbst erzeugt (Fahrtwind, Kanten, Landung, Sturz, Tore, Tricks)
-- Steuerung: ziehen = lenken, halten = Hocke, hoch wischen = Sprung, runter ziehen = bremsen; in der Luft seitlich = drehen, hoch/runter = Salto. Tastatur: Pfeile/WASD, Leertaste
-- Snowboard mit Verfolgerkamera (Standard, umschaltbar im Menü und per Kamera-Knopf oben): leicht hinten-seitlich, folgt der Fahrtrichtung statt dem Board, zoomt bei Sprüngen weich heraus in einen seitlicheren Winkel; Voxel-Fahrer mit Kniebeugung (Hocke, Landung), Gewichtsverlagerung und Kantenneigung in Kurven, Arme zum Ausbalancieren, Grab in der Luft, sichtbare Spins/Saltos, Switch-Fahrt, Schnee an der belasteten Boardkante. Ego-Sicht bleibt wählbar
+- **Skigebiet statt Endlos-Strecke:** 4,2 km vom Gipfel (Bergstation) bis ins Tal (Ziel, Talstation), gut 1.200 Höhenmeter. Pisten teilen sich und laufen wieder zusammen: Gipfelhang → Panorama (blau) oder Steilhang (rot, Sprunghügel) → Almboden mit Gipfelhütte → Snowpark (Jibline, Kicker-Line, Halfpipe) → Talboden → Waldweg (blau) oder Rinne (schwarz, Steilkurven) → Talabfahrt
+- **Landschaft:** große Gipfel ringsum (Felswände mit Schnee), Talflanken, Wolken zwischen den Bergen, ferne Kette am Horizont, grobes Fern-Gelände für die Weitsicht. Oben offene Hänge mit Felsen, Wald erst unterhalb der Baumgrenze
+- **Snowpark aus dem Gelände geformt:** 4 Tabletops (S, M, L, M) mit Anfahrt, Tisch und langem Landehang; Halfpipe (400 m, Wände werfen senkrecht nach oben); 7 Rails und Boxen mit sanftem Einstieg; kleine Wellen. Keine Stufen, Absprung und Landung passen zur Physik (Tests: alle Tabletops werden gelandet)
+- **Bauten und Lifte:** Gondelbahn vom Tal zum Gipfel mit fahrenden Kabinen, Sessellift am Snowpark mit Leuten, Berg- und Talstation, moderne Gipfelhütte mit Terrasse, Start- und Zielbogen, Wegweiser, Pistenmarkierungen in Pistenfarbe
+- **Schnee:** präparierte Rillen auf den Pisten, Tiefschnee daneben (bremst etwas, staubt mehr), vom Wind verwehter Schnee knapp über dem Boden, Spray an der Boardkante, beim Bremsen und Landen, dezentes Funkeln, kühle bläuliche Schatten, kein Bloom
+- **Kamera:** Verfolgerkamera (Snowboard) wie zuvor, Bäume direkt vor der Kamera werden durchsichtig; Ego-Sicht wählbar
+- **Zurück zum Gipfel:** Berg-Knopf oben – sofort, ohne Ladebild, Punkte und Rekord bleiben, Leben und Zeit beginnen neu. Nach dem Ziel geht es automatisch wieder hoch
+- **Leistung:** Chunks mit Wald-Detail nach Entfernung, Gipfelbereich bleibt im Speicher, Schatten nur in der Nähe
 - Tests: `cd ski && node --test tests/sim.test.mjs`
