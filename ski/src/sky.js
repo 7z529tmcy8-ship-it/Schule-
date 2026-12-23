@@ -5,7 +5,7 @@ import { sunDir } from './world.js';
 
 export function createSky(scene) {
   const uni = { uZen: { value: new THREE.Color(0x1552c4) }, uHor: { value: new THREE.Color(0xc3dcf6) }, uSun: { value: sunDir }, uSunC: { value: new THREE.Color(0xfff6e8) } };
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(3200, 32, 16), new THREE.ShaderMaterial({
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(4600, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: uni,
     vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position.z = gl_Position.w; }',
     fragmentShader: `uniform vec3 uZen, uHor, uSun, uSunC; varying vec3 vD;
@@ -17,9 +17,9 @@ export function createSky(scene) {
   }));
   sky.renderOrder = -2; sky.frustumCulled = false; scene.add(sky);
   // ganz ferne, blasse Kette am Horizont
-  const seg = 160, R = 2700, pos = [], hv = [], idx = [];
+  const seg = 160, R = 4200, pos = [], hv = [], idx = [];
   const n = (q) => { const i0 = Math.floor(q), f = q - i0, s = f * f * (3 - 2 * f); return hash1(i0 % 1000) * (1 - s) + hash1((i0 + 1) % 1000) * s; };
-  for (let i = 0; i <= seg; i++) { const a = (i / seg) * Math.PI * 2, k = i % seg, H = 120 + n(k / 5) * 320 + n(k / 1.6 + 40) * 80; pos.push(Math.cos(a) * R, -300, Math.sin(a) * R, Math.cos(a) * R, H, Math.sin(a) * R); hv.push(0, 1); if (i < seg) { const b = i * 2; idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); } }
+  for (let i = 0; i <= seg; i++) { const a = (i / seg) * Math.PI * 2, k = i % seg, H = 60 + n(k / 5) * 260 + n(k / 1.6 + 40) * 70; pos.push(Math.cos(a) * R, -300, Math.sin(a) * R, Math.cos(a) * R, H, Math.sin(a) * R); hv.push(0, 1); if (i < seg) { const b = i * 2; idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); } }
   const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); mg.setAttribute('aH', new THREE.Float32BufferAttribute(hv, 1)); mg.setIndex(idx);
   const ring = new THREE.Mesh(mg, new THREE.ShaderMaterial({ fog: false, uniforms: { uHor: uni.uHor }, side: THREE.DoubleSide,
     vertexShader: 'attribute float aH; varying float vH; void main(){ vH = aH; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
@@ -31,12 +31,12 @@ export function createSky(scene) {
   const sc = sun.shadow.camera; sc.left = -50; sc.right = 50; sc.top = 50; sc.bottom = -50; sc.near = 10; sc.far = 420;
   sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.6;
   scene.add(sun, sun.target);
-  scene.fog = new THREE.Fog(0xc3dcf6, 260, 2500);
+  scene.fog = new THREE.Fog(0xc3dcf6, 300, 4300);
   return {
     sun, hemi,
     setShadowSize(n) { sun.shadow.mapSize.set(n, n); },
     update(camPos, _dist, playerPos) {
-      sky.position.copy(camPos); ring.position.set(camPos.x, camPos.y - 200, camPos.z);
+      sky.position.copy(camPos); ring.position.set(camPos.x, camPos.y - 380, camPos.z);
       sun.position.copy(playerPos).addScaledVector(sunDir, 220); sun.target.position.copy(playerPos);
       return uni.uHor.value;
     },

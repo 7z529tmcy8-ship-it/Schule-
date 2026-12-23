@@ -10,6 +10,7 @@ import { createSpray, createFlakes, createSpeedLines, createDrift } from './fx.j
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { createTutorial } from './tutorial.js';
+import { createTrails } from './trails.js';
 import { heightAt, pisteInfo, pathById, pathX, END } from './terrain.js';
 
 const $ = (id) => document.getElementById(id);
@@ -22,12 +23,13 @@ renderer.autoClear = false;
 $('game').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(74, 1, 0.08, 3600);
+const camera = new THREE.PerspectiveCamera(74, 1, 0.08, 4800);
 const sky = createSky(scene); sky.setShadowSize(touch ? 1024 : 2048);
 const scenery = createScenery(scene), world = createWorld(scene, scenery.colliders); createFarTerrain(scene);
 const vm = createViewModel(), spray = createSpray(scene), flakes = createFlakes(scene, 450), drift = createDrift(scene, heightAt), lines = createSpeedLines($('fx2d'));
 const input = createInput($('touch')), audio = createAudio();
 const rider = createRider(scene); rider.visible = false;
+const trails = createTrails(scene);
 const vib = (p) => { try { navigator.vibrate?.(p); } catch { /* nicht unterstützt */ } };
 const tut = createTutorial($('tut'), () => { audio.trick(1); vib(20); });
 let recent = [];
@@ -49,7 +51,7 @@ const DBG = { freeze: false };
 const cam = { pitch: 0, roll: 0, eye: 1.6, fov: 74, yawOff: 0 };
 
 function newRun() {
-  P = createPlayer(gear); vm.setGear(gear); rider.reset(); tp.init = false; input.mode = gear; recent = [];
+  P = createPlayer(gear); vm.setGear(gear); rider.reset(); tp.init = false; trails.clear(); input.mode = gear; recent = [];
   score = 0; lives = 3; combo = 1; comboT = 0; bestTrick = ''; bestPts = 0; runT = 0; lastPath = null; finished = false; runs = 0;
   world.prime(P.x, P.z);
   state = 'run'; $('menu').hidden = true; $('over').hidden = true; $('hud').hidden = false; input.reset(); updLives();
@@ -58,7 +60,7 @@ function newRun() {
 /** Zurück zum Gipfel: sofort, ohne Ladebild. Punkte und Rekorde bleiben, die Abfahrt beginnt neu. */
 function toSummit(msg = 'Neue Abfahrt') {
   if (!P || state === 'over') return;
-  P.toSummit(); rider.reset(); tp.init = false; cam.pitch = 0; cam.roll = 0; cam.yawOff = 0; cam.eye = P.gear.eye; shake = 0; flash = 0;
+  P.toSummit(); rider.reset(); tp.init = false; trails.clear(); cam.pitch = 0; cam.roll = 0; cam.yawOff = 0; cam.eye = P.gear.eye; shake = 0; flash = 0;
   lives = 3; combo = 1; comboT = 0; runT = 0; lastPath = null; finished = false; acc = 0; recent = [];
   world.prime(P.x, P.z); input.reset(); updLives();
   if (state === 'pause') { state = 'run'; $('pause').hidden = true; }
@@ -229,6 +231,8 @@ function frame(now) {
         spray.emit(P.x + fx * 1.5 - fz * sd * 0.6, P.y + 0.05, P.z + fz * 1.5 + fx * sd * 0.6, P.vx * 0.55 - fz * sd * slip * 0.4, 1.2 + slip * 0.15, P.vz * 0.55 + fx * sd * slip * 0.4, 1.5, Math.min(5, Math.floor(slip * 0.5)), 1);
       }
     }
+    // Spur im Schnee (Board breit, Ski schmal), ausgerichtet quer zur Fahrtrichtung
+    { const hv = Math.hypot(P.vx, P.vz) || 1, rx = -P.vz / hv, rz = P.vx / hv; trails.add(P.x, P.y, P.z, rx, rz, P.gearKey === 'board' ? 0.3 : 0.42, P.ground && !P.rail && P.crash <= 0 && P.speed > 2); }
     audio.update(P.speed, P.side + P.brake * 4, !P.ground, P.crash > 0);
     world.update(P.x, P.z, 1);
     thirdP() ? updateCameraTP(dt) : updateCamera(dt);

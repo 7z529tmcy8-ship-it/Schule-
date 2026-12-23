@@ -134,7 +134,7 @@ function buildChunk(cx, cz) {
   // Pistenmarkierungen in der Farbe der Piste (blau, rot, schwarz, Park orange)
   const marks = {};
   for (const P of PATHS) {
-    const sa = Math.max(P.s0 + 30, -(z0 + CH)), sb = Math.min(P.s1 - 30, -z0);
+    const sa = Math.max(P.s0 + 30, -(z0 + CH), -10), sb = Math.min(P.s1 - 30, -z0, END - 20);
     for (let s = Math.ceil(sa / 30) * 30; s <= sb; s += 30) for (const sd of [-1, 1]) {
       const x = center(s) + P.off(s) + sd * (P.w(s) + 1.2), z = -s; if (x < x0 || x >= x0 + CH) continue;
       pisteInfo(x, s, INFO); if (INFO.d < 0.5) continue;   // nicht mitten in eine andere Piste
@@ -147,13 +147,14 @@ function buildChunk(cx, cz) {
 
 /** Grobes Gelände für die Fernsicht (liegt etwas tiefer, die Chunks decken es in der Nähe ab) */
 export function createFarTerrain(scene) {
-  const W = 1000, S0 = -400, S1 = END + 500, dx = 20, ds = 20, nx = Math.round(W / dx) + 1, ns = Math.round((S1 - S0) / ds) + 1;
+  const W = 1000, S0 = -400, S1 = END + 1400, dx = 20, ds = 20, nx = Math.round(W / dx) + 1, ns = Math.round((S1 - S0) / ds) + 1;
   const pos = new Float32Array(nx * ns * 3), colA = new Float32Array(nx * ns * 3), pis = new Float32Array(nx * ns), c = new THREE.Color(), snow = new THREE.Color(0xeef4fd), forest = new THREE.Color(0x2d4f45), rock = new THREE.Color(0x5a5f6c);
   for (let j = 0; j < ns; j++) for (let i = 0; i < nx; i++) {
     const s = S0 + j * ds, x = center(s) - W / 2 + i * dx, z = -s, k = j * nx + i;
     // tiefster Punkt der Umgebung, damit das grobe Netz nie über Mulden (Halfpipe, Senken) liegt
-    let h = groundH(x, z); for (const [ox, oz] of [[7, 0], [-7, 0], [0, 7], [0, -7], [5, 5], [-5, -5], [5, -5], [-5, 5]]) h = Math.min(h, groundH(x + ox, z + oz));
-    pos.set([x, h - 2.2, z], k * 3);
+    let h = groundH(x, z) - 0.9;
+    pisteInfo(x, s, INFO); if (INFO.p?.pipe && INFO.d < 25 && s > INFO.p.pipe.s0 - 40 && s < INFO.p.pipe.s1 + 40) { for (const [ox, oz] of [[7, 0], [-7, 0], [0, 7], [0, -7], [5, 5], [-5, -5], [5, -5], [-5, 5]]) h = Math.min(h, groundH(x + ox, z + oz) - 2.2); }
+    pos.set([x, h, z], k * 3);
     pisteInfo(x, s, INFO); const f = forestAt(s) * sm(clamp((INFO.d - 4) / 12)) * 0.75, st = clamp((Math.abs(groundH(x + 6, z) - groundH(x - 6, z)) / 12 - 0.55) / 0.3);
     c.copy(snow).lerp(forest, f).lerp(rock, st * 0.6); colA.set([c.r, c.g, c.b], k * 3);
   }

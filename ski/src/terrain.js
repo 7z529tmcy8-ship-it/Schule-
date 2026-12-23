@@ -19,7 +19,7 @@ export function baseH(s) {
   const i = s / TB, k = Math.floor(i);
   while (tab.length <= k + 1) { const j = tab.length; tab.push(tab[j - 1] - slopeAt((j - 0.5) * TB) * TB); }
   let h = tab[k] + (tab[k + 1] - tab[k]) * (i - k);
-  if (s > END + 260) h += 0.22 * (s - END - 260) + 50 * sm(clamp((s - END - 260) / 220));   // Talschluss (dahinter die Gipfel)
+  if (s > END + 260) h += 0.3 * (s - END - 260) + 40 * sm(clamp((s - END - 260) / 300)) + (fbm1(s / 160 + 4) - 0.5) * 30 * sm(clamp((s - END - 260) / 200));   // Talschluss (dahinter die Gipfel)
   return h;
 }
 const C0 = 45 * (fbm1(1.7) - 0.5) * 2;
@@ -28,7 +28,7 @@ export const center = (s) => 45 * (fbm1(s / 800 + 1.7) - 0.5) * 2 + 18 * Math.si
 // ---------- Pisten
 const env = (s, s0, s1, r = 160) => sm(clamp((s - s0) / r)) * sm(clamp((s1 - s) / r));
 export const PATHS = [
-  { id: 'gipfel', name: 'Gipfelhang', diff: 'blue', s0: -90, s1: 175, off: () => 0, w: () => 42 },
+  { id: 'gipfel', name: 'Gipfelhang', diff: 'blue', s0: -600, s1: 175, off: () => 0, w: () => 42 },
   { id: 'panorama', name: 'Panorama', diff: 'blue', s0: 90, s1: 1330, off: (s) => -env(s, 90, 1330) * (50 + 16 * Math.sin(s / 170)), w: (s) => 24 + 4 * Math.sin(s / 90) },
   { id: 'steilhang', name: 'Steilhang', diff: 'red', s0: 90, s1: 1330, off: (s) => env(s, 90, 1330) * (48 + 10 * Math.sin(s / 120 + 1)), w: () => 20,
     hills: [[420, 2.2, 18], [640, 2.6, 20], [880, 2.0, 16], [1080, 3.0, 22]] },
@@ -41,7 +41,7 @@ export const PATHS = [
   { id: 'wald', name: 'Waldweg', diff: 'blue', s0: 2350, s1: 3430, off: (s) => -env(s, 2350, 3430) * (40 + 22 * Math.sin(s / 150)), w: () => 13 },
   { id: 'rinne', name: 'Rinne', diff: 'black', s0: 2350, s1: 3430, off: (s) => env(s, 2350, 3430) * (38 + 9 * Math.sin(s / 95)), w: () => 12, gully: 3.2,
     hills: [[2620, 1.8, 14], [2900, 2.2, 16], [3180, 1.8, 14]] },
-  { id: 'talabfahrt', name: 'Talabfahrt', diff: 'blue', s0: 3360, s1: 4560, off: (s) => 14 * Math.sin((s - 3360) / 160) * env(s, 3360, 4560, 200), w: (s) => (s > 4040 ? 64 : 36) },
+  { id: 'talabfahrt', name: 'Talabfahrt', diff: 'blue', s0: 3360, s1: 6200, off: (s) => 14 * Math.sin((s - 3360) / 160) * env(s, 3360, 4560, 200), w: (s) => (s > 4040 ? 64 : 36) },
 ];
 export const pathById = (id) => PATHS.find((p) => p.id === id);
 export const pathX = (p, s) => center(s) + p.off(s);
@@ -90,7 +90,10 @@ export function groundH(x, z) {
   let h = baseH(s);
   const I = pisteInfo(x, s), out = Math.min(450, Math.max(0, I.d)), offk = sm(clamp(out / 14));
   h += 0.014 * Math.min(out, 50) ** 1.55 + 0.18 * Math.max(0, out - 50);    // zwischen und neben den Pisten steigt es an
-  const au = Math.abs(u); if (au > 165) h += 0.25 * (au - 165) + 40 * sm(clamp((au - 165) / 200));   // Talflanken, dahinter die Gipfel
+  // Talflanken asymmetrisch: links eine steile Felsflanke, rechts breitere Stufen; dazu große Ausläufer, Rücken und Mulden
+  const au = Math.abs(u), left = u < 0, st = left ? 168 : 150 + 40 * fbm1(s / 600 + 9);
+  if (au > st) { const d = au - st; h += left ? 0.36 * d + 55 * sm(clamp(d / 160)) : 0.17 * d + 26 * sm(clamp(d / 90)) + 18 * sm(clamp((d - 120) / 60)); }
+  h += (fbm2(x / 260, z / 260) - 0.5) * 70 * sm(clamp((out - 30) / 90));
   h += (fbm2(x / 46, z / 46) - 0.5) * (0.6 + 3.2 * offk) + (vnoise2(x / 11, z / 11) - 0.5) * 0.7 * offk;
   h += 0.45 * Math.sin(s / 41) * Math.sin(s / 27 + u / 60) * (1 - offk * 0.5); // sanfte Hügel und Senken
   if (I.p && I.d < 10) h += featureH(I.p, s, I.du, I.w);

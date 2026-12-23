@@ -17,6 +17,45 @@ function joint(a, b, L1, L2, dir, out) {
   const x = (L1 * L1 - L2 * L2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, L1 * L1 - x * x));
   return out.copy(a).addScaledVector(ax, x).addScaledVector(bend, h);
 }
+/** Board als Gitter: Taille, runde Spitzen, Nose/Tail hochgebogen. Gruppen: 0 Oberseite, 1 Unterseite, 2 Kante */
+function boardGeo(L, W, T) {
+  const nu = 6, nv = 40, pos = [], uv = [], idx = [], groups = [];
+  const hw = (v) => { const a = Math.abs(v), e = 0.8; if (a <= e) return W / 2 * (1 - 0.06 * Math.cos(Math.PI * a / (2 * e))); const q = (a - e) / (1 - e); return W / 2 * 0.94 * Math.sqrt(Math.max(0, 1 - q * q)) + 0.004; };
+  const yb = (v) => { const a = Math.abs(v); return a > 0.68 ? ((a - 0.68) / 0.32) ** 2 * 0.1 : 0; };
+  const P = (u, v, top) => { const x = u * hw(v), z = v * L / 2; pos.push(x, yb(v) + (top ? T : 0), z); uv.push(u * 0.5 + 0.5, 0.5 - v * 0.5); return pos.length / 3 - 1; };
+  for (const top of [1, 0]) {
+    const base = pos.length / 3;
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) P(-1 + (2 * i) / nu, -1 + (2 * j) / nv, top);
+    const start = idx.length;
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = base + j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1; if (top) idx.push(a, c, b, b, c, d); else idx.push(a, b, c, b, d, c); }
+    groups.push([start, idx.length - start, top ? 0 : 1]);
+  }
+  const s0 = idx.length;
+  for (const side of [-1, 1]) for (let j = 0; j < nv; j++) {
+    const a = P(side, -1 + (2 * j) / nv, 1), b = P(side, -1 + (2 * (j + 1)) / nv, 1), c = P(side, -1 + (2 * j) / nv, 0), d = P(side, -1 + (2 * (j + 1)) / nv, 0);
+    if (side > 0) idx.push(a, b, c, b, d, c); else idx.push(a, c, b, b, c, d);
+  }
+  groups.push([s0, idx.length - s0, 2]);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  for (const [s, c, m] of groups) g.addGroup(s, c, m);
+  g.computeVertexNormals(); return g;
+}
+/** Board-Design: Oberseite mit Streifen und Logo, Nose klar erkennbar; Unterseite mit großem Pfeil zur Nose */
+function deckTex(base) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 512; const x = c.getContext('2d');
+  if (!base) {
+    x.fillStyle = '#1d3f8f'; x.fillRect(0, 0, 128, 512);
+    x.fillStyle = '#2f6fd6'; for (let i = -4; i < 12; i++) { x.save(); x.translate(0, i * 60); x.rotate(-0.5); x.fillRect(-40, 0, 260, 18); x.restore(); }
+    x.fillStyle = '#ff7a1a'; x.fillRect(0, 0, 128, 70);                       // Nose orange
+    x.fillStyle = '#f2f4f6'; x.fillRect(0, 442, 128, 70);                     // Tail hell
+    x.fillStyle = '#ffffff'; x.font = 'bold 52px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.save(); x.translate(64, 256); x.rotate(-Math.PI / 2); x.fillText('GIPFEL', 0, 0); x.restore();
+  } else {
+    x.fillStyle = '#15161a'; x.fillRect(0, 0, 128, 512);
+    x.fillStyle = '#ff7a1a'; for (let k = 0; k < 4; k++) { const y = 90 + k * 90; x.beginPath(); x.moveTo(10, y + 50); x.lineTo(64, y); x.lineTo(118, y + 50); x.lineTo(118, y + 72); x.lineTo(64, y + 22); x.lineTo(10, y + 72); x.fill(); }
+    x.fillStyle = '#f2c230'; x.fillRect(0, 0, 128, 40);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const wrap = (a) => { a %= Math.PI * 2; if (a > Math.PI) a -= Math.PI * 2; if (a < -Math.PI) a += Math.PI * 2; return a; };
 
@@ -24,20 +63,37 @@ export function createRider(scene) {
   const root = new THREE.Group(), pivot = new THREE.Group(), lean = new THREE.Group();
   root.add(pivot); pivot.position.y = 0.85; pivot.add(lean); lean.position.y = -0.85;
   scene.add(root);
-  // Board: Längsachse z (Spitze -z), Zehenkante +x
-  const bTop = M(0x1f5fd6, 0.3, 0.1), bBase = M(0x15181e, 0.6), bind = M(0xb8c0cc, 0.35, 0.6), boot = M(0x2a2e36, 0.5);
+  // ---- Board (≈ 88 % der Körpergröße): Taille, runde Spitzen, hochgebogen; Ober- und Unterseite mit eigenem Design
   const board = new THREE.Group(); lean.add(board);
-  board.add(box(0.3, 0.035, 1.25, bTop, 0, 0.02, 0), box(0.3, 0.015, 1.25, bBase, 0, 0, 0), box(0.31, 0.037, 0.42, M(0xf2c230, 0.4), 0, 0.021, 0));
-  for (const s of [-1, 1]) { const e = box(0.28, 0.035, 0.24, bTop, 0, 0.05, s * 0.72); e.rotation.x = s * 0.38; board.add(e); }
-  const feet = [-0.25, 0.25];
-  for (const z of feet) board.add(box(0.26, 0.07, 0.18, bind, 0, 0.07, z), box(0.2, 0.13, 0.3, boot, 0.02, 0.1, z));
-  // Körper
-  const jacket = M(0xff5a1a, 0.7), pants = M(0x23262e, 0.8), helmet = M(0xf4f6f8, 0.35, 0.1), goggle = M(0x39c8ff, 0.15, 0.7), glove = M(0x15161a, 0.8), skin = M(0xe8b48a, 0.7);
-  const thigh = [limb(0.15, 0.15, pants), limb(0.15, 0.15, pants)], shin = [limb(0.13, 0.13, pants), limb(0.13, 0.13, pants)];
-  const torso = limb(0.26, 0.4, jacket), pelvis = box(0.24, 0.16, 0.34, pants);
-  const head = new THREE.Group(); head.add(box(0.24, 0.24, 0.24, helmet, 0, 0.12, 0), box(0.07, 0.08, 0.2, goggle, 0.12, 0.13, 0), box(0.02, 0.1, 0.18, skin, 0.11, 0.03, 0));
-  const upper = [limb(0.1, 0.1, jacket), limb(0.1, 0.1, jacket)], fore = [limb(0.09, 0.09, jacket), limb(0.09, 0.09, jacket)], hands = [box(0.1, 0.1, 0.1, glove), box(0.1, 0.1, 0.1, glove)];
-  lean.add(...thigh, ...shin, torso, pelvis, head, ...upper, ...fore, ...hands);
+  const deck = boardGeo(1.56, 0.31, 0.022);
+  const topMat = new THREE.MeshStandardMaterial({ map: deckTex(false), roughness: 0.35, metalness: 0.05 }), baseMat = new THREE.MeshStandardMaterial({ map: deckTex(true), roughness: 0.5 }), edgeMat = M(0x9aa3ad, 0.3, 0.8);
+  const bm = new THREE.Mesh(deck, [topMat, baseMat, edgeMat]); bm.castShadow = true; board.add(bm);
+  // Bindungen: Grundplatte, Highback hinter der Ferse, zwei Riemen; Boots fest darin
+  const bind = M(0x22252b, 0.5), strap = M(0xff7a1a, 0.5), bootM = M(0x3a2a22, 0.7), sole = M(0x15161a, 0.8);
+  const feet = [-0.26, 0.26];
+  for (const z of feet) {
+    board.add(box(0.27, 0.025, 0.2, bind, 0, 0.024, z), box(0.035, 0.24, 0.19, bind, -0.125, 0.04, z));
+    board.add(box(0.29, 0.035, 0.17, sole, 0.01, 0.045, z), box(0.27, 0.13, 0.15, bootM, 0.01, 0.075, z), box(0.15, 0.12, 0.14, bootM, -0.05, 0.2, z));
+    board.add(box(0.06, 0.03, 0.2, strap, 0.07, 0.17, z), box(0.04, 0.03, 0.21, strap, -0.03, 0.27, z));
+  }
+  // ---- Körper: weite Jacke, Baggy-Hose, Helm mit Brille, Handschuhe
+  const jacket = M(0xff5a1a, 0.75), jacketD = M(0xc23f10, 0.8), pants = M(0x39414e, 0.85), pantsD = M(0x2c323c, 0.9), helmet = M(0xf2f4f6, 0.3, 0.1), goggle = M(0xffa22a, 0.1, 0.85), frame = M(0x15161a, 0.5), glove = M(0x1b1d22, 0.8), skin = M(0xe2a97f, 0.7);
+  const thigh = [limb(0.21, 0.22, pants), limb(0.21, 0.22, pants)], shin = [limb(0.19, 0.2, pants), limb(0.19, 0.2, pants)];
+  const cuffs = [box(0.24, 0.1, 0.24, pantsD), box(0.24, 0.1, 0.24, pantsD)];
+  const pelvis = box(0.28, 0.22, 0.42, pants);
+  const torso = new THREE.Group();   // Rumpf an einem Gelenk: wird zwischen Hüfte und Schulter ausgerichtet
+  { const j = limb(0.34, 0.48, jacket); j.scale.y = 0.58; torso.add(j);
+    torso.add(box(0.36, 0.08, 0.5, jacketD, 0, 0.02, 0));                  // Bund
+    torso.add(box(0.04, 0.2, 0.14, jacketD, 0.17, 0.2, 0.12));             // Tasche
+    torso.add(box(0.12, 0.14, 0.3, jacketD, -0.16, 0.48, 0));              // Kapuze hinten
+    torso.add(box(0.26, 0.08, 0.34, jacket, 0.02, 0.56, 0)); }             // Kragen
+  const head = new THREE.Group();
+  head.add(box(0.22, 0.12, 0.2, skin, 0.01, 0, 0));
+  head.add(box(0.28, 0.21, 0.27, helmet, -0.01, 0.1, 0));
+  head.add(box(0.05, 0.1, 0.25, frame, 0.14, 0.08, 0), box(0.03, 0.075, 0.22, goggle, 0.17, 0.09, 0), box(0.24, 0.035, 0.29, frame, -0.02, 0.1, 0));
+  const upper = [limb(0.15, 0.15, jacket), limb(0.15, 0.15, jacket)], fore = [limb(0.14, 0.14, jacket), limb(0.14, 0.14, jacket)];
+  const hands = [box(0.13, 0.12, 0.12, glove), box(0.13, 0.12, 0.12, glove)];
+  lean.add(...thigh, ...shin, ...cuffs, pelvis, torso, head, ...upper, ...fore, ...hands);
 
   const S = { crouch: 0.2, edge: 0, brake: 0, visFlip: 0, sw: false, up: new THREE.Vector3(0, 1, 0), grab: 0, armT: 0, crashR: [0, 0, 0] };
   const qUp = new THREE.Quaternion(), qYaw = new THREE.Quaternion(), n = new THREE.Vector3();
@@ -73,33 +129,34 @@ export function createRider(scene) {
       if (crash) { for (let i = 0; i < 3; i++) S.crashR[i] += P.crashSpin[i] * dt * 0.6; pivot.rotation.set(S.crashR[0], S.crashR[1], S.crashR[2]); }
       else { S.crashR = [0, 0, 0]; pivot.rotation.set(S.visFlip, 0, 0); }
       // Beine (IK)
-      const c = S.crouch, hipH = 0.86 - c * 0.36, hx = -0.06 * c + S.edge * 0.12;
-      hip.set(hx, 0.12 + hipH, 0);
+      const c = S.crouch, hipH = 0.82 - c * 0.34, hx = -0.06 * c + S.edge * 0.12;
+      hip.set(hx, 0.2 + hipH, 0);
       for (let i = 0; i < 2; i++) {
-        A.set(0.03, 0.15, feet[i]); H.set(hx, hip.y, feet[i] * 0.45);
-        joint(A, H, 0.47, 0.47, toe, K); span(shin[i], A, K); span(thigh[i], K, H);
+        A.set(-0.03, 0.24, feet[i]); H.set(hx, hip.y, feet[i] * 0.55);
+        joint(A, H, 0.45, 0.45, toe, K); span(shin[i], A, K); span(thigh[i], K, H);
+        cuffs[i].position.set(A.x, A.y - 0.06, A.z);
       }
-      pelvis.position.copy(hip); pelvis.rotation.set(0, 0, 0);
+      pelvis.position.copy(hip); pelvis.position.y -= 0.08; pelvis.rotation.set(0, 0, 0);
       // Oberkörper nach vorne/zur Kante geneigt
       const lf = 0.2 + c * 0.36 + S.edge * 0.3;
       top.set(hip.x + Math.sin(lf) * 0.56, hip.y + Math.cos(lf) * 0.56, 0);
-      span(torso, hip, top);
-      hd.copy(top).addScaledVector(tv.set(Math.sin(lf * 0.6), Math.cos(lf * 0.6), 0), 0.05);
+      torso.position.copy(hip); torso.rotation.set(0, 0, -lf);
+      hd.copy(top).addScaledVector(tv.set(Math.sin(lf * 0.6), Math.cos(lf * 0.6), 0), 0.1);
       head.position.copy(hd); head.rotation.set(0, 1.15 - S.brake * 0.4, -lf * 0.5);
       // Arme: Balance, beim Carven mitgehen, in der Luft Grab an der Kante
       const wob = Math.sin(t * 2.3) * 0.04 * sf;
       for (let i = 0; i < 2; i++) {
-        const z = i ? 0.2 : -0.2, f = i ? 1 : -1;
-        sh.set(top.x - 0.04, top.y - 0.06, z);
+        const z = i ? 0.25 : -0.25, f = i ? 1 : -1;
+        sh.set(top.x - 0.05, top.y - 0.08, z);
         const bal = new THREE.Vector3(0.12 + S.edge * 0.4, -0.32 + Math.abs(S.edge) * 0.25 + wob, z + f * (0.4 + S.edge * f * 0.1));
         const grabP = new THREE.Vector3(0.17, 0.2 + c * 0.05, i ? 0.12 : -0.15);
         hd.copy(sh).add(bal).lerp(grabP, S.grab * (i ? 0.4 : 1));
         if (crash) hd.set(sh.x + 0.2, sh.y + 0.3, z * 2.2);
-        joint(sh, hd, 0.3, 0.3, down, el); span(upper[i], sh, el); span(fore[i], el, hd); hands[i].position.copy(hd);
+        joint(sh, hd, 0.31, 0.3, down, el); span(upper[i], sh, el); span(fore[i], el, hd); hands[i].position.copy(hd);
       }
     },
     /** Weltposition eines Punktes am Board (lokal: x = Kante, z = Länge) */
-    boardPoint(x, z, out) { return lean.localToWorld(out.set(x, 0.02, z)); },
+    boardPoint(x, z, out) { return lean.localToWorld(out.set(x, 0.01, z)); },
     get edge() { return S.edge; },
     get sw() { return S.sw; },
   };

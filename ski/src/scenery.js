@@ -34,12 +34,42 @@ function peak(R, H, seed) {
   g.setAttribute('color', new THREE.BufferAttribute(cl, 3));
   return g;
 }
+/** Bergkette: lang gezogener Rücken mit mehreren Gipfeln (Grat-Gitter), Schnee nach Neigung und Höhe */
+function ridge(len, wid, H, seed) {
+  const nA = 40, nB = 12, pos = [], idx = [];
+  const tops = [0, 1, 2, 3].map((k) => [(-0.4 + k * 0.27 + (hash1(seed * 7 + k) - 0.5) * 0.12) * len, 0.65 + hash1(seed * 11 + k) * 0.35]);
+  const hAt = (a, b) => {
+    const cb = Math.max(0, 1 - Math.abs(b) / (wid / 2)), pk = Math.min(1, tops.reduce((m, [ai, hi]) => Math.max(m, hi * Math.exp(-(((a - ai) / (len * 0.11)) ** 2))), 0) + 0.35);
+    const jag = (hash1(seed * 977 + Math.round(a / 22) * 31 + Math.round(b / 22)) - 0.5) * 0.08;
+    return H * Math.pow(cb, 1.35) * (pk + jag) - 40;
+  };
+  for (let j = 0; j <= nA; j++) for (let i = 0; i <= nB; i++) { const a = -len / 2 + (j / nA) * len, b = -wid / 2 + (i / nB) * wid; pos.push(b, hAt(a, b), a); }
+  for (let j = 0; j < nA; j++) for (let i = 0; i < nB; i++) { const a = j * (nB + 1) + i, b2 = a + 1, c = a + nB + 1, d = c + 1; idx.push(a, c, b2, b2, c, d); }
+  let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g = g.toNonIndexed(); g.computeVertexNormals();
+  const p = g.attributes.position, n = g.attributes.normal, cl = new Float32Array(p.count * 3), snow = new THREE.Color(0xf2f6fc), shade = new THREE.Color(0xc4d4ea), rock = new THREE.Color(0x5d6678), dark = new THREE.Color(0x454c5b), c = new THREE.Color();
+  for (let i = 0; i < p.count; i += 3) {
+    const ny = (n.getY(i) + n.getY(i + 1) + n.getY(i + 2)) / 3, y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3 / H, rnd = hash1(seed * 13 + i);
+    if (ny > 0.62 - y * 0.3 + (rnd - 0.5) * 0.12) c.copy(snow).lerp(shade, (1 - ny) * 0.8); else c.copy(rnd > 0.5 ? rock : dark);
+    for (let k = 0; k < 3; k++) cl.set([c.r, c.g, c.b], (i + k) * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(cl, 3));
+  return g;
+}
 function buildPeaks(scene) {
-  const list = [[-520, 70, 560, 900], [-260, -620, 480, 700], [-200, 700, 520, 760], [350, -820, 600, 820], [500, 760, 520, 640], [1150, -700, 560, 760], [1300, 880, 650, 900], [1900, -760, 520, 620], [2150, 760, 480, 560], [2700, -820, 600, 700], [2900, 720, 500, 520], [3500, -700, 480, 480], [3700, 820, 580, 600], [4400, -640, 520, 460], [5150, 320, 640, 560], [5050, -300, 500, 420]];
-  list.forEach(([s, u, R, H], i) => {
-    const m = new THREE.Mesh(peak(R, H, i + 1), peakMat); const x = center(s) + u;
-    m.position.set(x, baseH(Math.max(-100, Math.min(END, s))) - 70 + (Math.abs(u) > 700 ? 40 : 0), -s); m.rotation.y = hash1(i * 7) * 6.28; scene.add(m);
+  const base = (s) => baseH(Math.max(-100, Math.min(END, s)));
+  // drei gestaffelte Ketten auf beiden Seiten (nah, mittel, fern), dazu einzelne markante Gipfel
+  const layers = [[600, 380, 520, 1300, 650], [1200, 640, 860, 1700, 900], [2100, 950, 1250, 2200, 1200]];
+  let seed = 1;
+  layers.forEach(([u0, hMin, hMax, len, wid], li) => {
+    for (let s = -900 + li * 300; s < END + 1400; s += len * 0.82) for (const side of [-1, 1]) {
+      const H = hMin + hash1(seed * 3) * (hMax - hMin), u = side * (u0 + hash1(seed * 5) * 180) + (side < 0 ? -60 : 40), m = new THREE.Mesh(ridge(len, wid, H, seed), peakMat);
+      m.position.set(center(s) + u, base(s) - 60, -s); m.rotation.y = (hash1(seed * 9) - 0.5) * 0.5; scene.add(m); seed++;
+    }
   });
+  // markante Einzelgipfel: Gipfelmassiv hinter dem Start, Talschluss
+  for (const [s, u, R, H] of [[-560, 70, 560, 900], [-300, -560, 460, 680], [1300, 760, 560, 820], [5150, 320, 640, 760], [5050, -300, 500, 620]]) {
+    const m = new THREE.Mesh(peak(R, H, seed++), peakMat); m.position.set(center(s) + u, base(s) - 70, -s); m.rotation.y = hash1(seed * 7) * 6.28; scene.add(m);
+  }
 }
 
 // ---------- Wolken zwischen den Bergen
