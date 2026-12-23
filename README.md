@@ -100,4 +100,7 @@ Erreichbar unter `…/ski/`. BLOCKJAGD bleibt so lange auf der Startseite, bis d
 - **Kamera:** Verfolgerkamera (Snowboard) wie zuvor, Bäume direkt vor der Kamera werden durchsichtig; Ego-Sicht wählbar
 - **Zurück zum Gipfel:** Berg-Knopf oben – sofort, ohne Ladebild, Punkte und Rekord bleiben, Leben und Zeit beginnen neu. Nach dem Ziel geht es automatisch wieder hoch
 - **Leistung:** Chunks mit Wald-Detail nach Entfernung, Gipfelbereich bleibt im Speicher, Schatten nur in der Nähe
-- Tests: `cd ski && node --test tests/sim.test.mjs`
+- **Zwei-Finger-Snowboard-Steuerung:** die Finger sind die vordere (oben) und hintere (unten) Bindung, gesteuert wird mit relativer Bewegung. Boden: beide seitlich = carven, gegeneinander = Board querstellen/bremsen (stufenlos), leicht runter = Hocke, kurz hoch schnippen = Ollie (Stärke nach Schnipp-Tempo). Luft: vor/zurück wischen = Front-/Backflip, gegeneinander = Spin; der Drehimpuls bleibt, bis die Finger zur Mitte zurückkehren. Mit einem Finger nur carven und springen. Dezente Fingerpunkte mit Neutralring, kein Browser-Zoom/Scroll
+- **Landungen:** Perfekt, Sauber, Unsicher, Sturz – nach Boardwinkel zur Fahrtrichtung, Saltostellung, Drehtempo und Aufprall. Nur leichte Landehilfe bei fast richtiger Stellung und ruhiger Drehung. Punkte × Bewertung × Abwechslung (wiederholte Tricks zählen weniger, neue erhöhen die Kombo)
+- **Tutorial** „Steuerung üben“ (7 Schritte in einer echten Abfahrt, abhaken sich selbst, überspringbar), Vibration wo unterstützt
+- Tests: `cd ski && node --test tests/sim.test.mjs tests/input.test.mjs`

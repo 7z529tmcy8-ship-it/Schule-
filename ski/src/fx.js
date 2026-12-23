@@ -4,7 +4,7 @@ import * as THREE from 'three';
 const spriteMat = (size) => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, uniforms: { uScale: { value: 1 }, uColor: { value: new THREE.Color(0xffffff) } },
   vertexShader: `attribute float aLife; attribute float aSize; varying float vL; uniform float uScale;
-    void main(){ vL = aLife; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = aSize * uScale * ${size.toFixed(1)} / -mv.z; gl_Position = projectionMatrix * mv; }`,
+    void main(){ vL = aLife; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = min(aSize * uScale * ${size.toFixed(1)} / -mv.z, 40.0 * uScale); gl_Position = projectionMatrix * mv; }`,
   fragmentShader: `varying float vL; uniform vec3 uColor; void main(){ vec2 c = gl_PointCoord - 0.5; float d = dot(c,c); if (d > 0.25) discard; gl_FragColor = vec4(uColor, (1.0 - d * 4.0) * vL); }`,
 });
 
@@ -33,7 +33,7 @@ export function createSpray(scene, N = 700) {
         size[i] += dt * 1.6;
       }
       // aLife als Deckkraft 0..1
-      const a = g.attributes.aLife; for (let i = 0; i < N; i++) a.array[i] = Math.max(0, life[i] / (max[i] || 1)) * 0.85;
+      const a = g.attributes.aLife; for (let i = 0; i < N; i++) a.array[i] = Math.max(0, life[i] / (max[i] || 1)) * 0.6;
       g.attributes.position.needsUpdate = true; a.needsUpdate = true; g.attributes.aSize.needsUpdate = true;
     },
   };

@@ -26,6 +26,8 @@
     <div class="h-fps" id="fps"></div>
   </div>
   <div id="pop" class="pop"></div>
+  <div id="dots"></div>
+  <div id="tut" class="tut" hidden></div>
 
   <div id="menu" class="screen">
     <div class="logo">GIPFEL<span>RAUSCH</span></div>
@@ -37,14 +39,22 @@
     <div class="cam-row" id="camRow"><span>Kamera</span><button data-cam="tp">Verfolger</button><button data-cam="fp">Ego-Sicht</button></div>
     <button id="btnStart" class="go">Abfahrt</button>
     <div class="best" id="best"></div>
-    <div class="help">
+    <button id="btnTut" class="ghost small-btn">Steuerung üben</button>
+    <div class="help" id="helpSki">
       <div><b>Ziehen</b><span>links / rechts lenken</span></div>
       <div><b>Halten</b><span>Hocke = schneller</span></div>
       <div><b>Hoch wischen</b><span>springen</span></div>
       <div><b>In der Luft</b><span>seitlich = drehen, hoch/runter = Salto</span></div>
       <div><b>Runter ziehen</b><span>bremsen</span></div>
-      <div><b>Rails</b><span>einfach drauffahren, hoch wischen = abspringen</span></div>
       <div><b>Berg-Knopf</b><span>sofort zurück zum Gipfel</span></div>
+    </div>
+    <div class="help" id="helpBoard" hidden>
+      <div><b>Zwei Finger</b><span>oben = vorderer Fuß, unten = hinterer Fuß</span></div>
+      <div><b>Beide seitlich</b><span>carven</span></div>
+      <div><b>Gegeneinander</b><span>querstellen, bremsen</span></div>
+      <div><b>Kurz hoch schnippen</b><span>Ollie (vorher runter ziehen = höher)</span></div>
+      <div><b>Luft: vor / zurück</b><span>Front- / Backflip</span></div>
+      <div><b>Luft: gegeneinander</b><span>Spin · zur Mitte = Drehung bremsen</span></div>
     </div>
   </div>
 

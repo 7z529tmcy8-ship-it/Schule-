@@ -65,11 +65,11 @@ export function createRider(scene) {
       const side = S.sw ? -1 : 1;
       const tc = crash ? 0.9 : air ? 0.55 + Math.min(0.35, P.air * 0.5) : 0.18 + P.tuck * 0.45 + P.landDip * 1.4 + P.brake * 0.25;
       S.crouch = damp(S.crouch, Math.min(1, tc), P.landDip > 0.05 ? 18 : 7, dt);
-      S.edge = damp(S.edge, air || crash ? 0 : P.steerS * 0.34 * sf * side + P.brake * -0.22, 8, dt);
+      S.edge = damp(S.edge, air || crash ? 0 : P.steerS * 0.4 * sf * side + P.brake * -0.22, 8, dt);
       S.brake = damp(S.brake, P.brake, 6, dt);
       S.grab = damp(S.grab, air && P.air > 0.3 && !P.rail ? 1 : 0, 6, dt);
       S.rail = damp(S.rail ?? 0, P.rail ? 1 : 0, 12, dt);
-      lean.rotation.set(0, S.brake * 0.9 + S.rail * 1.45, -S.edge);
+      lean.rotation.set(0, (P.two ? P.skidVis : S.brake * 0.9) + S.rail * 1.45, -S.edge);
       if (crash) { for (let i = 0; i < 3; i++) S.crashR[i] += P.crashSpin[i] * dt * 0.6; pivot.rotation.set(S.crashR[0], S.crashR[1], S.crashR[2]); }
       else { S.crashR = [0, 0, 0]; pivot.rotation.set(S.visFlip, 0, 0); }
       // Beine (IK)

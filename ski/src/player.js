@@ -21,7 +21,7 @@ export function createPlayer(gearKey = 'ski') {
     x: 0, z: 0, y: 0, vx: 0, vy: 0, vz: 0, yaw: 0,
     ground: true, air: 0, spin: 0, flip: 0,
     steerS: 0, side: 0, speed: 0, tuck: 0, brake: 0, landDip: 0, crash: 0, crashSpin: [0, 0, 0], invul: 0,
-    powder: 0, rail: null, railT: 0,
+    powder: 0, rail: null, railT: 0, skidVis: 0, spinVel: 0, flipVel: 0, grade: '',
     events: [], gpitch: 0, maxS: 0,
   };
 
@@ -29,9 +29,18 @@ export function createPlayer(gearKey = 'ski') {
     const g = P.gear;
     if (P.invul > 0) P.invul -= dt;
     if (P.crash > 0) { crashStep(dt); return; }
+    P.two = inp.mode === 'board';
     P.steerS += (inp.steer - P.steerS) * Math.min(1, dt * 10);
-    P.tuck += ((inp.tuck ? 1 : 0) - P.tuck) * Math.min(1, dt * 6);
-    P.brake += ((inp.brake ? 1 : 0) - P.brake) * Math.min(1, dt * 8);
+    if (P.two) {
+      // Zwei-Finger-Board: Querstellen = Bremsen (stufenlos), Hocke lädt den Ollie
+      const sk = inp.skid ?? 0; P.skidVis += (sk * 1.25 - P.skidVis) * Math.min(1, dt * 9);
+      P.brake += (Math.min(1, Math.abs(sk) ** 1.3) - P.brake) * Math.min(1, dt * 8);
+      P.tuck += ((inp.crouch ?? 0) * 0.8 - P.tuck) * Math.min(1, dt * 6);
+    } else {
+      P.tuck += ((inp.tuck ? 1 : 0) - P.tuck) * Math.min(1, dt * 6);
+      P.brake += ((inp.brake ? 1 : 0) - P.brake) * Math.min(1, dt * 8);
+      P.skidVis *= 1 - Math.min(1, dt * 8);
+    }
     if (P.rail) railStep(dt, inp, g);
     else { if (P.ground) groundStep(dt, inp, g); else airStep(dt, inp, g); if (!P.rail && P.crash <= 0) tryRail(); }
     P.speed = Math.hypot(P.vx, P.vy, P.vz);
@@ -77,13 +86,13 @@ export function createPlayer(gearKey = 'ski') {
     P.x += P.vx * dt; P.z += P.vz * dt;
     const h = heightAt(P.x, P.z);
     P.gpitch = Math.atan2(fy, Math.hypot(fx, fz));
-    if (inp.jump) { inp.jump = false; P.y = h + 0.05; P.vx += nx * g.ollie; P.vy += ny * g.ollie; P.vz += nz * g.ollie; takeoff(); P.events.push({ t: 'jump' }); return; }
+    if (inp.jump) { const k = (typeof inp.jump === 'number' ? 0.7 + 0.45 * inp.jump : 1) * (1 + P.tuck * 0.35); inp.jump = false; P.y = h + 0.05; P.vx += nx * g.ollie * k; P.vy += ny * g.ollie * k; P.vz += nz * g.ollie * k; takeoff(); P.events.push({ t: 'jump', k }); return; }
     // abheben, wenn die Schwerkraft den Fahrer nicht mehr am Boden halten kann (Absprungkanten, Kuppen)
     if (yPred - h > 0.8 * G * dt * dt + 0.004) { P.y = yPred; takeoff(); return; }
     P.y = h;
   }
   function takeoff() {
-    P.ground = false; P.air = 0; P.spin = 0; P.flip = 0;
+    P.ground = false; P.air = 0; P.spin = 0; P.flip = 0; P.spinVel = 0; P.flipVel = 0; P.maxRot = 0;
     // Halfpipe: von der Wand senkrecht nach oben (wie eine echte Vert-Wand), damit man wieder in die Pipe fällt
     pisteInfo(P.x, -P.z, PI); const pp = PI.p?.pipe, s = -P.z;
     if (pp && s > pp.s0 && s < pp.s1 && Math.abs(PI.du) > pp.W * 0.27) { P.vy += Math.abs(P.vx) * 0.25; P.vx = -Math.sign(PI.du) * 1.6; P.vert = true; } else P.vert = false;
@@ -93,19 +102,35 @@ export function createPlayer(gearKey = 'ski') {
     P.air += dt;
     P.vy -= G * dt;
     const sp = Math.hypot(P.vx, P.vy, P.vz), d = g.drag * 0.8 * sp * dt; P.vx -= P.vx * d; P.vy -= P.vy * d; P.vz -= P.vz * d;
-    const sr = -inp.steer * g.spin, fr = -inp.flip * g.flip;
-    P.spinVel = (P.spinVel ?? 0) + (sr - (P.spinVel ?? 0)) * Math.min(1, dt * 7);
-    P.flipVel = (P.flipVel ?? 0) + (fr - (P.flipVel ?? 0)) * Math.min(1, dt * 7);
+    if (P.two) {
+      // Drehimpuls aus der Fingerbewegung, Schwung bleibt erhalten; zurück zur Mitte bremst die Drehung
+      P.spinVel -= (inp.spinImp ?? 0) * 11; P.flipVel += (inp.flipImp ?? 0) * 9.5;
+      const damp = Math.exp(-(inp.neutral ? 5 : 0.25) * dt); P.spinVel *= damp; P.flipVel *= damp;
+      P.spinVel = Math.max(-14, Math.min(14, P.spinVel)); P.flipVel = Math.max(-11, Math.min(11, P.flipVel));
+      inp.spinImp = 0; inp.flipImp = 0;
+    } else {
+      const sr = -inp.steer * g.spin, fr = -inp.flip * g.flip;
+      P.spinVel += (sr - P.spinVel) * Math.min(1, dt * 7);
+      P.flipVel += (fr - P.flipVel) * Math.min(1, dt * 7);
+    }
+    P.maxRot = Math.max(P.maxRot ?? 0, Math.abs(P.spinVel) + Math.abs(P.flipVel));
     P.spin += P.spinVel * dt; P.yaw += P.spinVel * dt; P.flip += P.flipVel * dt;
     P.x += P.vx * dt; P.y += P.vy * dt; P.z += P.vz * dt;
     const h = heightAt(P.x, P.z);
     // Landehilfe: kurz vor dem Boden zur nächsten sauberen Stellung, wenn man nicht mehr steuert
     const tg = (P.y - h) / Math.max(1, -P.vy);
     if (tg < 0.4 && P.air > 0.3) {
+      // Landehilfe: beim Ski kräftig, beim Zwei-Finger-Board nur leicht und nur bei fast richtiger Stellung und ruhiger Drehung
       const hv = Math.atan2(-P.vx, -P.vz), d0 = wrap(P.yaw - hv), tgt = Math.abs(d0) > Math.PI / 2 ? Math.sign(d0) * Math.PI : 0, dy = tgt - d0;
-      if (Math.abs(inp.steer) < 0.3 && Math.abs(dy) < 1.3) { const c = Math.sign(dy) * Math.min(Math.abs(dy), 5 * dt); P.yaw += c; P.spin += c; }
       const f = ((P.flip % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2), df = f > Math.PI ? Math.PI * 2 - f : -f;
-      if (Math.abs(inp.flip) < 0.3 && Math.abs(df) < 1.4) P.flip += Math.sign(df) * Math.min(Math.abs(df), 5 * dt);
+      if (P.two) {
+        const calm = inp.neutral && Math.abs(P.spinVel) < 3 && Math.abs(P.flipVel) < 3;
+        if (calm && Math.abs(dy) < 0.4) { const c = Math.sign(dy) * Math.min(Math.abs(dy), 1.6 * dt); P.yaw += c; P.spin += c; }
+        if (calm && Math.abs(df) < 0.4) P.flip += Math.sign(df) * Math.min(Math.abs(df), 1.6 * dt);
+      } else {
+        if (Math.abs(inp.steer) < 0.3 && Math.abs(dy) < 1.3) { const c = Math.sign(dy) * Math.min(Math.abs(dy), 5 * dt); P.yaw += c; P.spin += c; }
+        if (Math.abs(inp.flip) < 0.3 && Math.abs(df) < 1.4) P.flip += Math.sign(df) * Math.min(Math.abs(df), 5 * dt);
+      }
     }
     if (P.y <= h) land(h);
   }
@@ -118,17 +143,25 @@ export function createPlayer(gearKey = 'ski') {
     const tx = P.vx + vn * nx, tz = P.vz + vn * nz, tsp = Math.hypot(tx, tz);
     const hv = Math.atan2(-tx, -tz), dYaw = wrap(P.yaw - hv), fwd = Math.abs(dYaw) < 0.8, sw = Math.abs(Math.abs(dYaw) - Math.PI) < 0.8;
     const flips = Math.round(Math.abs(P.flip) / (Math.PI * 2)), spins = Math.round(Math.abs(P.spin) / Math.PI) * 180;
-    P.spinVel = 0; P.flipVel = 0;
-    let wobbly = false;
-    if (P.air > 0.35) {
-      if (!flipOk || vn > 21) { crash(vn > 21 ? 'Zu hart gelandet!' : 'Verkantet!'); return; }
-      if (!(fwd || sw)) { if (tsp < 6 || P.gearKey === 'board' || P.vert || Math.abs(Math.abs(dYaw) - Math.PI / 2) > 0.35) wobbly = true; else { crash('Verkantet!'); return; } }
+    // Landung bewerten: Boardwinkel zur Fahrtrichtung, Saltostellung, Drehtempo, Aufprall auf den Hang
+    const yawErr = Math.min(Math.abs(dYaw), Math.abs(Math.abs(dYaw) - Math.PI)), flipErr = fr > Math.PI ? Math.PI * 2 - fr : fr;
+    const rot = Math.abs(P.spinVel) + Math.abs(P.flipVel), slow = tsp < 6 || P.vert;
+    const err = Math.max(slow ? 0 : yawErr / 0.8, flipErr / 0.75) + Math.max(0, rot - 3) * 0.08 + Math.max(0, vn - 12) * 0.05;
+    let grade = P.air < 0.35 ? 'klein' : err < 0.3 ? 'perfekt' : err < 0.65 ? 'sauber' : err < 1.05 ? 'unsicher' : 'sturz';
+    if (!P.two && P.air >= 0.35) {   // Ski: alte, großzügige Regeln
+      grade = (!flipOk || vn > 21) ? 'sturz' : (fwd || sw || slow) ? (err < 0.3 ? 'perfekt' : 'sauber') : 'unsicher';
+      if (grade === 'unsicher' && tsp >= 6 && Math.abs(Math.abs(dYaw) - Math.PI / 2) <= 0.35) grade = 'sturz';
     }
-    if (wobbly) { P.yaw = hv; P.vx *= 0.7; P.vz *= 0.7; }
+    if (vn > 21) grade = 'sturz';
+    P.spinVel = 0; P.flipVel = 0;
+    if (grade === 'sturz') { crash(vn > 21 ? 'Zu hart gelandet!' : !flipOk ? 'Überdreht!' : 'Verkantet!'); return; }
+    const wobbly = grade === 'unsicher';
+    if (wobbly || (slow && !(fwd || sw))) { P.yaw = hv; if (wobbly) { P.vx *= 0.65; P.vz *= 0.65; } }
     else if (sw) P.yaw = wrap(P.yaw + Math.PI);
     P.vx += vn * nx; P.vy += vn * ny; P.vz += vn * nz;
-    P.landDip = Math.min(0.55, vn * 0.05);
-    P.events.push({ t: 'land', air: P.air, spins, flips, dir: Math.sign(P.flip), sw, wobbly, hard: vn });
+    P.landDip = Math.min(0.6, vn * 0.05 + (wobbly ? 0.25 : 0));
+    P.grade = grade;
+    P.events.push({ t: 'land', air: P.air, spins, flips, dir: Math.sign(P.flip), sw, wobbly, grade, hard: vn });
     P.flip = 0; P.spin = 0;
   }
 

@@ -67,3 +67,35 @@ test('Zurück zum Gipfel setzt alles sauber zurück', () => {
   assert.ok(P.speed < 9); assert.ok(Math.abs(P.y - T.heightAt(P.x, P.z)) < 0.01);
   const log = follow(P, T.pathById('gipfel'), 3); assert.ok(!log.some((e) => e.t === 'crash'));
 });
+
+// ---------- Zwei-Finger-Snowboard
+const B0 = () => ({ mode: 'board', steer: 0, carve: 0, skid: 0, crouch: 0, spinImp: 0, flipImp: 0, neutral: true, jump: false });
+function jumpWith(ctl) {
+  const p = T.pathById('kicker'), P = createPlayer('board'); at(P, p, 1835, 19);
+  const log = [];
+  for (let i = 0; i < 8 * 120; i++) { const I = B0(); if (!P.ground) ctl(P, I); P.step(1 / 120, I, noWorld); log.push(...P.events.splice(0)); if (log.some((e) => (e.t === 'land' && e.air > 0.8) || e.t === 'crash')) break; }
+  return log.find((e) => (e.t === 'land' && e.air > 0.8) || e.t === 'crash');
+}
+test('Zwei Finger: Backflip durch Wischen nach hinten, zurück zur Mitte = saubere Landung', () => {
+  let swiped = 0;
+  const e = jumpWith((P, I) => { if (swiped < 24) { I.flipImp = 0.03; I.neutral = false; swiped++; } else if (Math.abs(P.flip) < Math.PI * 2 - 0.9) I.neutral = false; });
+  assert.equal(e.t, 'land', JSON.stringify(e)); assert.equal(e.flips, 1); assert.ok(e.dir > 0); assert.ok(['perfekt', 'sauber'].includes(e.grade), e.grade);
+});
+test('Zwei Finger: 360 durch Gegeneinander-Schieben', () => {
+  let n = 0;
+  const e = jumpWith((P, I) => { if (n < 20) { I.spinImp = 0.035; I.neutral = false; n++; } else if (Math.abs(P.spin) < Math.PI * 2 - 1.0) I.neutral = false; });
+  assert.equal(e.t, 'land', JSON.stringify(e)); assert.ok(e.spins >= 360, `spins ${e.spins}`);
+});
+test('Zwei Finger: Drehung nicht abgebremst = Sturz oder unsicher', () => {
+  let n = 0;
+  const e = jumpWith((P, I) => { if (n < 14) I.flipImp = 0.03; n++; I.neutral = false; });
+  assert.ok(e.t === 'crash' || e.grade === 'unsicher', JSON.stringify(e));
+});
+test('Zwei Finger: Querstellen bremst, Ollie springt', () => {
+  const p = T.pathById('gipfel');
+  const run = (skid) => { const P = createPlayer('board'); at(P, p, 40, 14); for (let i = 0; i < 240; i++) P.step(1 / 120, { ...B0(), skid }, noWorld); return P.speed; };
+  assert.ok(run(0.9) < run(0) - 3, `${run(0.9)} vs ${run(0)}`);
+  const P = createPlayer('board'); at(P, p, 40, 12); const log = [];
+  for (let i = 0; i < 240; i++) { const I = { ...B0(), jump: i === 10 ? 1 : false }; P.step(1 / 120, I, noWorld); log.push(...P.events.splice(0)); }
+  assert.ok(log.some((e) => e.t === 'jump')); assert.ok(log.some((e) => e.t === 'land' && e.air > 0.5));
+});
