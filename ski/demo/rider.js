@@ -40,7 +40,7 @@ export function createRider(scene) {
   const board = new THREE.Group(); lean.add(board);
   const top = new THREE.MeshStandardMaterial({ map: deckTex(), roughness: 0.45, metalness: 0, envMapIntensity: 0.8 }), base = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.25, metalness: 0.1, envMapIntensity: 1 }), edge = new THREE.MeshStandardMaterial({ color: 0xc7ccd2, roughness: 0.2, metalness: 1 });
   const dk = new THREE.Mesh(boardGeo(1.5, 0.29, 0.024), [top, base, edge]); dk.castShadow = true; dk.receiveShadow = true; board.add(dk);
-  const plate = M(0x23262c, 0.4, 0.3), hb = M(0x2c3038, 0.45, 0.2), strap = M(0xd2462a, 0.6), ratchet = M(0xb9bec4, 0.25, 1), boot = M(0x6b4a33, 0.8), sole = M(0x2a2420, 0.9), lace = M(0xeee3cf, 0.9);
+  const plate = M(0x23262c, 0.4, 0.3), hb = M(0x2c3038, 0.45, 0.2), strap = M(0xb85a32, 0.7), ratchet = M(0xa9aeb4, 0.35, 0.8), boot = M(0x3b322c, 0.85), sole = M(0x22201e, 0.9), lace = M(0x3b322c, 0.9);
   const feet = [-0.27, 0.27];
   for (const z of feet) {
     const f = new THREE.Group(); f.position.z = z; f.rotation.y = z < 0 ? -0.2 : 0.26; board.add(f);
@@ -51,7 +51,8 @@ export function createRider(scene) {
     f.add(bx(0.07, 0.04, 0.215, strap, 0.08, 0.2, 0), bx(0.05, 0.045, 0.225, strap, -0.03, 0.32, 0), bx(0.03, 0.03, 0.05, ratchet, 0.08, 0.225, 0.11), bx(0.03, 0.03, 0.05, ratchet, -0.03, 0.345, 0.115));
   }
   // ---- Körper
-  const linen = M(0xe2d3b4, 0.95), linenD = M(0xcbb994, 0.95), pantsM = M(0xb59a70, 0.95), pantsD = M(0x9a7f58, 0.95), scarf = M(0xb8342a, 0.9), skin = M(0xd59a70, 0.7), cap = M(0xe8dcc0, 0.8), lens = new THREE.MeshStandardMaterial({ color: 0x1d6fae, roughness: 0.04, metalness: 1, envMapIntensity: 2.2 }), frame = M(0x15161a, 0.5), glove = M(0xbf9c72, 0.9);
+  // Einheitliches Outfit: warmes Weiß als große Fläche, Schiefergrau für Hose und Handschuhe, Terrakotta als einziger Akzent
+  const linen = M(0xe6dfd1, 0.92), linenD = M(0xb85a32, 0.85), pantsM = M(0x4b5b64, 0.9), pantsD = M(0x3e4c54, 0.92), scarf = M(0xb85a32, 0.85), skin = M(0xd59a70, 0.7), cap = M(0xe6dfd1, 0.7), lens = new THREE.MeshStandardMaterial({ color: 0xc8923e, roughness: 0.14, metalness: 0.55, envMapIntensity: 1.1 }), frame = M(0x2a2c30, 0.6), glove = M(0x3a4046, 0.9);
   const thigh = [cloth(0.13, 0.125, pantsM), cloth(0.13, 0.125, pantsM)], shin = [cloth(0.125, 0.155, pantsM, 4), cloth(0.125, 0.155, pantsM, 4)], cuffs = [0, 1].map(() => mesh(new THREE.CylinderGeometry(0.16, 0.175, 0.13, 12), pantsD));
   const pelvis = bx(0.3, 0.24, 0.44, pantsM, 0, 0, 0);
   const torso = new THREE.Group();

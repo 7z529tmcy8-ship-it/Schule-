@@ -17,15 +17,21 @@ export function H(x, z) {
   // Hauptdüne: Kamm hinter dem Fahrer, weite Leeseite zur Oase hinunter (die Abfahrt), lange Luvseite dahinter
   const zc = 16 + 6 * Math.sin(x / 37) + 3 * Math.sin(x / 13 + 1), hr = 21 * Math.exp(-(((x - 4) / 140) ** 2)), d = z - zc;
   h += d < 0 ? hr * Math.max(0, 1 - (-d / 72)) ** 1.35 : hr * Math.max(0, 1 - d / 150) ** 1.15;
-  // Dünenfelder ringsum: geschwungene Kämme, mit der Entfernung höher
-  const q = x * 0.62 + z * 0.78 + 34 * Math.sin(x / 95 + z / 260), D = 150, k = Math.floor(q / D), a = (q - k * D) / D;
-  const prof = a < 0.74 ? sm(a / 0.74) ** 1.35 : 0.5 + 0.5 * Math.cos(Math.PI * (a - 0.74) / 0.26);
+  // Dünenfelder ringsum: zwei Kammsysteme mit verschiedener Richtung und Wellenlänge, stark verzogen und fleckig
+  // gemischt (keine parallelen Reihen); Kammhöhe und -schärfe wechseln von Düne zu Düne
   const far = sm(cl((rb - 0.75) / 0.7)) * (1 - Math.exp(-((x - 4) ** 2 + (z - 10) ** 2) / (90 ** 2)));
-  h += prof * (12 + 30 * hash1(k * 13 + 5)) * far * (0.6 + 0.4 * fbm2(x / 400, z / 400));
+  if (far > 0.001) {
+    const dune = (qx, qz, D, seed) => { const q = qx + 60 * fbm2(x / 380 + seed, z / 380), k = Math.floor(q / D), a = (q - k * D) / D, ac = 0.62 + 0.14 * hash1(k * 7 + seed);
+      const pr = a < ac ? sm(a / ac) ** (1.1 + 0.6 * hash1(k * 3 + seed)) : 0.5 + 0.5 * Math.cos(Math.PI * (a - ac) / (1 - ac)); return pr * (0.35 + 0.65 * hash1(k * 13 + seed)) * (0.5 + 0.5 * fbm2(x / 260 + seed * 3, z / 260)); };
+    const A = dune(x * 0.62 + z * 0.78 + 34 * Math.sin(x / 95 + z / 260), z, 165, 5), B = dune(x * 0.95 - z * 0.3 + 25 * Math.sin(z / 120), z, 115, 9);
+    const mixw = sm(cl((fbm2(x / 700 + 2, z / 700) - 0.35) / 0.3));
+    h += (A * (1 - mixw) * 40 + B * mixw * 28 + Math.max(A, B) * 6) * far;
+  }
   // sanftes Wellen im Sand
   h += (fbm2(x / 38, z / 38) - 0.5) * 2.6 + (vnoise2(x / 11, z / 11) - 0.5) * 0.35;
   // Kasbah-Platz eingeebnet
-  const kd = Math.hypot(x - KASBAH.x, z - KASBAH.z); if (kd < KASBAH.r + 40) { const w = 1 - sm(cl((kd - KASBAH.r) / 40)); h += (2.2 - h) * w; }
+  // Kasbah auf einer flachen Anhöhe über dem See: stufig ansteigend, Gebäude stehen auf Absätzen
+  const kd = Math.hypot(x - KASBAH.x, (z - KASBAH.z) * 1.15); if (kd < KASBAH.r + 50) { const w = 1 - sm(cl((kd - KASBAH.r) / 50)), t = cl(1 - kd / (KASBAH.r + 10)), st = Math.floor(t * 4) / 4 + sm(cl((t * 4 - Math.floor(t * 4) - 0.75) / 0.25)) / 4; h += (2.4 + 7 * st - h) * w; }
   // See: flaches Ufer, türkisfarbener Grund
   const lq = lakeQ(x, z); if (lq < 1.6) { const bed = WATER_Y - 2.6 * (1 - Math.min(1, lq) ** 2) - 0.25; h = lq < 1 ? Math.min(h, bed + (lq > 0.85 ? (lq - 0.85) * 2 : 0)) : bed + 0.25 + (h - bed - 0.25) * sm((lq - 1) / 0.6); }
   return h;

@@ -80,7 +80,8 @@ export function buildPalms(scene) {
     if (z < LAKE.z - LAKE.rz * 0.6 && Math.abs(x - KASBAH.x) < 60) continue;   // Blick über den See auf die Kasbah frei lassen
     if (spots.some((s) => Math.hypot(s[0] - x, s[1] - z) < 4.2)) continue; spots.push([x, z]);
   }
-  for (let i = 0; i < 14; i++) { const x = KASBAH.x - 60 + hash1(i * 41) * 120, z = KASBAH.z - 40 - hash1(i * 43) * 30; spots.push([x, z]); }   // Palmen hinter der Kasbah
+  for (let i = 0; i < 12; i++) { const x = KASBAH.x - 70 + hash1(i * 41) * 140, z = KASBAH.z - 62 - hash1(i * 43) * 26; spots.push([x, z]); }   // Palmen hinter der Kasbah
+  spots.push(...KLAYOUT.palms);
   for (const [x, z] of [[-16, -34], [-21, -38], [17, -40], [23, -47]]) spots.push([x, z]);
   const geoHi = [palmGeo(9, true), palmGeo(11.5, true)], geoLo = [palmGeo(9, false), palmGeo(11.5, false)];
   const mk = (geos) => geos.map((g, v) => { const list = spots.filter((_, i) => i % 2 === v), m = swayMesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, flatShading: true, side: THREE.DoubleSide, envMapIntensity: 0.6 }), list.length, 1); const o = new THREE.Object3D();
@@ -110,58 +111,120 @@ export function buildPlants(scene, avoid) {
   return out;
 }
 
-// ---------- Kasbah: Lehmbauten mit Putz, Zinnen, Balken, Bogentüren, Dachterrassen, Wohnturm und Mauer mit Tor
-const MUD = [0xc9864f, 0xbd7a46, 0xd3955e, 0xb06c3c];
-const DOOR = [0x1f5f86, 0x2f6e46, 0x6b331e];
-function house(P, x, y, z, yaw, L, D, Hh, k) {
-  const c = MUD[k % 4], tc = new THREE.Color(c).multiplyScalar(0.84).getHex(), lc = new THREE.Color(c).lerp(new THREE.Color(0xf0d2a6), 0.3).getHex();
-  const cs = Math.cos(yaw), sn = Math.sin(yaw), add = (g, lx, ly, lz) => { g.rotateY(yaw); g.translate(x + lx * cs + lz * sn, y + ly, z - lx * sn + lz * cs); P.push(g); };
-  add(box(D + 0.5, Hh * 0.5, L + 0.5, c), 0, 0, 0); add(box(D, Hh * 0.5 + 0.02, L, c), 0, Hh * 0.5 - 0.02, 0);
-  for (const [w, d, lx, lz] of [[D + 0.3, 0.32, 0, L / 2], [D + 0.3, 0.32, 0, -L / 2], [0.32, L, D / 2, 0], [0.32, L, -D / 2, 0]]) add(box(w, 0.7, d, tc), lx, Hh, lz);
-  for (let t = -L / 2 + 0.4; t < L / 2; t += 1.0) for (const sd of [-1, 1]) { add(box(0.36, 0.55, 0.42, tc), sd * D / 2, Hh + 0.7, t); add(box(0.2, 0.25, 0.22, tc), sd * D / 2, Hh + 1.25, t); }
-  for (let t = -D / 2 + 0.4; t < D / 2; t += 1.0) for (const sd of [-1, 1]) add(box(0.42, 0.55, 0.36, tc), t, Hh + 0.7, sd * L / 2);
-  const f = D / 2 + 0.02;
-  for (let t = -L / 2 + 0.5; t < L / 2 - 0.2; t += 0.8) add(box(0.55, 0.16, 0.16, 0x4a2e1a), f + 0.18, Hh - 0.6, t);
-  add(box(0.08, 0.35, L * 0.92, lc), f, Hh - 1.2, 0);
-  // Ornamentband: Rautenmuster aus kleinen Vorsprüngen
-  for (let t = -L / 2 + 0.6; t < L / 2 - 0.4; t += 0.6) { const g = box(0.12, 0.3, 0.3, tc); g.rotateX(Math.PI / 4); add(g, f + 0.02, Hh - 2.0, t); }
-  add(box(0.12, 2.9, 1.9, lc), f, 0, 0); add(box(0.15, 2.15, 1.25, DOOR[k % 3]), f + 0.02, 0.05, 0);
-  const ar = new THREE.CylinderGeometry(0.62, 0.62, 0.15, 14, 1, false, 0, Math.PI); ar.rotateX(Math.PI / 2); ar.rotateY(Math.PI / 2); add(col(ar, DOOR[k % 3]), f + 0.03, 2.2, 0);
-  for (let i = 0; i < 6; i++) add(box(0.05, 0.07, 0.07, 0x2a2420), f + 0.12, 0.4 + i * 0.3, 0.35);   // Türnägel
-  for (const lz of [-L * 0.32, L * 0.32]) for (const ly of [1.3, Hh - 2.9]) { if (ly < 1.2) continue; add(box(0.12, 1.15, 0.95, lc), f, ly, lz); add(box(0.15, 0.85, 0.65, 0x1d140c), f + 0.02, ly + 0.15, lz); for (const o of [-0.18, 0, 0.18]) add(box(0.17, 0.85, 0.05, 0x5c3c22), f + 0.04, ly + 0.15, lz + o); for (const o of [0.35, 0.65]) add(box(0.17, 0.05, 0.65, 0x5c3c22), f + 0.04, ly + 0.15 + o, lz); }
-  // Dachterrasse: Sonnensegel, Teppich, Kübel, Wasserkrüge
-  add(box(0.06, 1.3, 1.6, [0xb8342a, 0x1f5fa8, 0xd98a1a][k % 3]), f + 0.1, Hh - 0.7, L * 0.15);
-  for (const [px, pz] of [[-D * 0.3, -L * 0.3], [D * 0.25, -L * 0.3]]) add(box(0.09, 2.3, 0.09, 0x4a2e1a), px, Hh, pz);
-  { const s = box(D * 0.7, 0.04, 2.8, 0xefe2c6); s.rotateX(0.1); add(s, 0, Hh + 2.3, -L * 0.3); }
-  for (let i = 0; i < 3; i++) { const j = new THREE.SphereGeometry(0.28, 8, 6); j.scale(1, 1.3, 1); add(col(j, 0xa0522d), -D * 0.25 + i * 0.6, Hh + 0.3, L * 0.3); }
-  add(box(0.6, 0.6, 0.6, 0x8a4e2a), D * 0.25, Hh, L * 0.3); add(box(0.75, 0.6, 0.75, 0x4f7f2e), D * 0.25, Hh + 0.6, L * 0.3);
+// ---------- Kasbah (Ksar) auf der Anhöhe über dem See: Wohnburgen (Tighremt) mit Ecktürmen und Reliefbändern,
+// Riad mit Innenhof, gestaffelte Wohnhäuser mit Dachterrassen, Umfassungsmauer mit Hufeisentor, Sandverwehungen
+// an den Wänden. Stampflehm in Naturtönen; Wände leicht geböscht (oben schmaler).
+const EARTH = [0xb88a5e, 0xab7d53, 0xc29468, 0xa47652, 0xb3845a];
+const LIGHT = 0xc9a072, WOOD = 0x5b3d26, HOLE = 0x2a1e16, SANDC = 0xd8a96a;
+/** geböschter Quader: oben um taper schmaler; Unterkante bei y */
+function tbox(w, h, d, taper, c, x = 0, y = 0, z = 0) {
+  const g = new THREE.BoxGeometry(w, h, d, 1, 1, 1), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) { p.setX(i, p.getX(i) * (1 - taper)); p.setZ(i, p.getZ(i) * (1 - taper)); }
+  g.translate(x, y + h / 2, z); return col(g, c);
 }
-function tower(P, x, y, z, Hh, k) {
-  const c = MUD[k % 4], tc = new THREE.Color(c).multiplyScalar(0.84).getHex(), lc = new THREE.Color(c).lerp(new THREE.Color(0xf0d2a6), 0.3).getHex();
-  for (let i = 0; i < 6; i++) { const w = 7.4 - i * 0.32; P.push(box(w, Hh / 6 + 0.02, w, c, x, y + i * Hh / 6, z)); }
-  const wt = 7.4 - 5 * 0.32;
-  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    for (let i = 0; i < 5; i++) { const g = box(dz ? 0.35 : 0.14, 0.35, dz ? 0.14 : 0.35, tc); g.rotateX(dz ? 0 : Math.PI / 4); g.rotateZ(dz ? Math.PI / 4 : 0); g.translate(x + dx * (wt / 2 + 0.05) + (dz ? (i - 2) * 0.8 : 0), y + Hh - 2.2, z + dz * (wt / 2 + 0.05) + (dx ? (i - 2) * 0.8 : 0)); P.push(g); }
-    for (let i = 0; i < 3; i++) P.push(box(dz ? 0.7 : 0.14, 1.0, dz ? 0.14 : 0.7, 0x1d140c, x + dx * (7.4 / 2 - i * 0.3 + 0.03), y + 3 + i * 4, z + dz * (7.4 / 2 - i * 0.3 + 0.03)));
+export const KLAYOUT = (() => {
+  const K = KASBAH;
+  return {
+    tighremt: [[0, -20, 15, 11, 0], [-34, -6, 12, 9, 1]],
+    riad: [[30, -14, 19, 7.2, 2]],
+    houses: [[-18, 9, 9, 7, 5.2, 0], [-5, 13, 7, 6, 4.4, 1], [9, 10, 8, 7, 6.5, 2], [21, 8, 10, 7, 4.8, 3], [44, 7, 8, 8, 5.6, 4], [-42, 14, 9, 7, 4.2, 0], [46, -32, 9, 8, 6.4, 1], [-24, -32, 10, 8, 7.2, 2], [12, -40, 8, 8, 8.4, 3], [-48, -26, 8, 7, 5, 4], [-10, -46, 9, 7, 6, 0], [30, -44, 8, 7, 5.4, 1], [-28, -19, 7, 7, 5.8, 2], [17, -29, 8, 7, 6.2, 3], [-12, -34, 8, 6, 5.6, 4], [38, -27, 7, 7, 5.2, 0], [-30, 19, 8, 6, 4.6, 1], [33, 19, 7, 6, 4.4, 2]],
+    wall: { x0: -60, x1: 64, z0: -56, z1: 26, gate: 2 },
+    palms: [[30, -14], [-26, 20], [52, 18], [-56, 4]].map(([dx, dz]) => [K.x + dx, K.z + dz]),
+  };
+})();
+function ground(x, z, hw, hd) { let g = Infinity; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) g = Math.min(g, H(x + a * hw, z + b * hd)); return g; }
+function drift(P, x, y, z, len, side) {
+  // Sandverwehung an einer Wand: flacher Keil
+  const g = new THREE.BufferGeometry(), h = 1.1, w = 2.6, v = [];
+  const A = [-len / 2, 0, 0], B = [len / 2, 0, 0], C = [len / 2, h, 0], D = [-len / 2, h, 0], E = [-len / 2, 0, w * side], F = [len / 2, 0, w * side];
+  for (const t of side > 0 ? [A, F, B, A, E, F, D, E, A, B, F, C, D, C, F, D, F, E] : [A, B, F, A, F, E, D, A, E, B, C, F, D, F, C, D, E, F]) v.push(t[0] + x, t[1] + y, t[2] + z);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); P.push(col(g, SANDC));
+}
+function windows(P, x, y, z, w, d, Hh, floors, k, face = 'all') {
+  for (let f = 1; f < floors; f++) {
+    const yy = y + f * (Hh / floors) + 0.6;
+    for (const [nx, nz, len] of [[0, 1, w], [0, -1, w], [1, 0, d], [-1, 0, d]]) {
+      const n = Math.max(1, Math.floor(len / 3.2)); for (let i = 0; i < n; i++) { if (hash1(k * 31 + f * 7 + i + nx * 3 + nz * 5) < 0.35) continue;
+        const t = (i + 0.5) / n - 0.5, px = x + (nz ? t * len * 0.85 : nx * (w / 2 + 0.02)), pz = z + (nx ? t * len * 0.85 : nz * (d / 2 + 0.02));
+        P.push(box(nz ? 0.55 : 0.1, 0.8, nz ? 0.1 : 0.55, HOLE, px, yy, pz), box(nz ? 0.75 : 0.12, 0.1, nz ? 0.12 : 0.75, WOOD, px, yy + 0.82, pz)); }
+    }
   }
-  P.push(box(wt + 0.4, 0.5, wt + 0.4, lc, x, y + Hh, z));
-  for (let i = 0; i < 4; i++) for (const sd of [-1, 1]) { P.push(box(0.8, 1.4, 0.8, tc, x + (i - 1.5) * 1.6, y + Hh + 0.5, z + sd * wt / 2), box(0.8, 1.4, 0.8, tc, x + sd * wt / 2, y + Hh + 0.5, z + (i - 1.5) * 1.6)); }
+}
+function tighremt(P, cx, cz, Hh, W, k) {
+  const y = ground(cx, cz, W / 2, W / 2) - 2, c = EARTH[k % 5];
+  P.push(tbox(W, Hh + 2, W, 0.08, c, cx, y, cz));
+  // Ecktürme: höher, stärker geböscht, gestufte Zinnen
+  for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const tx = cx + a * (W / 2 - 0.9) * 0.94, tz = cz + b * (W / 2 - 0.9) * 0.94;
+    P.push(tbox(2.8, Hh + 5.2, 2.8, 0.18, c, tx, y, tz));
+    for (const [ma, mb] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) P.push(tbox(0.6, 0.9, 0.6, 0.25, LIGHT, tx + ma * 0.75, y + Hh + 5.2, tz + mb * 0.75));
+  }
+  // Reliefband oben: Nischen und Rauten (dunkle Vertiefungen), dazu helle Zierleiste
+  for (const [nx, nz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+    const fw = W * 0.92 * (1 - 0.08) - 3; for (let i = 0; i < 5; i++) { const t = (i - 2) / 4.5, px = cx + (nz ? t * fw : nx * (W / 2 * 0.93)), pz = cz + (nx ? t * fw : nz * (W / 2 * 0.93));
+      P.push(box(nz ? 0.5 : 0.12, 1.4, nz ? 0.12 : 0.5, HOLE, px, y + Hh - 0.4, pz)); const r = box(nz ? 0.42 : 0.12, 0.42, nz ? 0.12 : 0.42, 0x8f6644); r.rotateX(nz ? 0 : Math.PI / 4); r.rotateZ(nz ? Math.PI / 4 : 0); r.translate(px, y + Hh + 1.6, pz); P.push(r); }
+    P.push(box(nz ? W * 0.86 : 0.14, 0.25, nz ? 0.14 : W * 0.86, LIGHT, cx + nx * (W / 2 * 0.925), y + Hh + 0.75, cz + nz * (W / 2 * 0.925)));
+  }
+  P.push(box(W * 0.88, 0.6, W * 0.88, LIGHT, cx, y + Hh + 2, cz));
+  windows(P, cx, y + 2, cz, W * 0.95, W * 0.95, Hh - 3, 4, k);
+  P.push(box(0.14, 2.6, 1.5, WOOD, cx, y + 2, cz + W / 2 - 0.1), box(0.3, 0.3, 2.4, WOOD, cx, y + 4.7, cz + W / 2 + 0.05));
+  drift(P, cx - 1, y + 2, cz + W / 2, W * 0.7, 1);
+}
+function house(P, cx, cz, w, d, Hh, k) {
+  const y = ground(cx, cz, w / 2, d / 2) - 1.6, c = EARTH[(k + 2) % 5], top = y + 1.6 + Hh;
+  P.push(tbox(w, Hh + 1.6, d, 0.05, c, cx, y, cz));
+  // halbes Obergeschoss, daneben Dachterrasse mit Brüstung, Sonnensegel, Wasserkrügen
+  const up = hash1(k * 7) > 0.35; if (up) P.push(tbox(w * 0.5, 2.8, d * 0.9, 0.05, c, cx - w * 0.25, top, cz));
+  for (const [a, b, ww, dd] of [[0, 1, w, 0.3], [0, -1, w, 0.3], [1, 0, 0.3, d], [-1, 0, 0.3, d]]) P.push(box(ww, 0.75, dd, LIGHT, cx + a * (w / 2 - 0.15) * 0.95, top, cz + b * (d / 2 - 0.15) * 0.95));
+  if (up) { P.push(box(0.08, 2.2, 0.08, WOOD, cx + w * 0.4, top, cz + d * 0.35), box(0.08, 2.2, 0.08, WOOD, cx + w * 0.4, top, cz - d * 0.35)); const sail = box(w * 0.45, 0.04, d * 0.75, 0xe9dcc2); sail.rotateZ(-0.12); sail.translate(cx + w * 0.2, top + 2.1, cz); P.push(sail); }
+  for (let i = 0; i < 2; i++) { const j = new THREE.SphereGeometry(0.26, 7, 5); j.scale(1, 1.3, 1); j.translate(cx + w * 0.3 - i * 0.6, top + 0.3, cz - d * 0.3); P.push(col(j, 0x9a5634)); }
+  windows(P, cx, y + 1.6, cz, w, d, Hh, 2 + (Hh > 6 ? 1 : 0), k);
+  const door = k % 6 === 2 ? 0x2f5f7f : k % 6 === 4 ? 0x3e6a4a : WOOD;
+  P.push(box(0.12, 2.2, 1.3, door, cx, y + 1.6, cz + d / 2 + 0.02), box(0.3, 0.28, 1.9, WOOD, cx, y + 3.9, cz + d / 2 + 0.06));
+  if (hash1(k * 11) > 0.5) drift(P, cx + w * 0.2, y + 1.6, cz - d / 2, w * 0.6, -1);
+}
+function riad(P, cx, cz, S, Hh, k) {
+  // vier Flügel um einen offenen Hof; im Hof Brunnen, Bodenplatten, eine Palme (siehe KLAYOUT.palms)
+  const y = ground(cx, cz, S / 2, S / 2) - 1.6, c = EARTH[k % 5], wing = 4.6, top = y + 1.6 + Hh;
+  for (const [a, b, w, d] of [[0, 1, S, wing], [0, -1, S, wing], [1, 0, wing, S - 2 * wing], [-1, 0, wing, S - 2 * wing]]) { const px = cx + a * (S / 2 - wing / 2), pz = cz + b * (S / 2 - wing / 2); P.push(tbox(w, Hh + 1.6, d, 0.04, c, px, y, pz)); P.push(box(w, 0.6, d, LIGHT, px, top, pz)); }
+  const cy = H(cx, cz) + 0.05; P.push(box(S - 2 * wing, 0.12, S - 2 * wing, 0xd9c2a0, cx, cy, cz));
+  for (let i = 0; i < 4; i++) { const t = (i - 1.5) * (S - 2 * wing) / 4.2; P.push(box(0.5, 2.6, 0.5, LIGHT, cx + t, cy, cz + S / 2 - wing - 0.3), box(0.5, 2.6, 0.5, LIGHT, cx + t, cy, cz - S / 2 + wing + 0.3)); }
+  const f = new THREE.CylinderGeometry(1.2, 1.35, 0.6, 12); f.translate(cx + 2.2, cy + 0.3, cz); P.push(col(f, 0x9a7b5c)); const fw = new THREE.CylinderGeometry(1.05, 1.05, 0.05, 12); fw.translate(cx + 2.2, cy + 0.58, cz); P.push(col(fw, 0x2aa59a));
+  windows(P, cx, y + 1.6, cz, S, S, Hh, 2, k);
+  P.push(box(0.14, 2.6, 1.6, 0x2f5f7f, cx, y + 1.6, cz + S / 2 + 0.02), box(0.3, 0.3, 2.3, WOOD, cx, y + 4.3, cz + S / 2 + 0.06));
+}
+function ksarWall(P, L) {
+  const K = KASBAH, { x0, x1, z0, z1 } = L.wall, seg = 4.2;
+  const side = (ax, az, bx, bz, gate) => { const len = Math.hypot(bx - ax, bz - az), n = Math.ceil(len / seg), yaw = Math.atan2(-(bz - az), bx - ax);
+    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, x = K.x + ax + (bx - ax) * t, z = K.z + az + (bz - az) * t; if (gate && Math.abs(t - 0.5) * len < 4.5) continue;
+      const g0 = H(x, z), g = tbox(seg + 0.1, 5.4, 1.3, 0.12, [0xb08257, 0xb3865b, 0xad7f55][i % 3]); g.rotateY(yaw); g.translate(x, g0 - 1.5, z); P.push(g);
+      const m = box(0.9, 0.8, 1.0, LIGHT); m.rotateY(yaw); m.translate(x, g0 + 3.9, z); P.push(m); } };
+  side(x0, z1, x1, z1, true); side(x0, z0, x1, z0); side(x0, z0, x0, z1); side(x1, z0, x1, z1);
+  for (const [a, b] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { const x = K.x + a, z = K.z + b, g0 = H(x, z); P.push(tbox(4.4, 10, 4.4, 0.2, EARTH[2], x, g0 - 1.5, z)); for (const [ma, mb] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) P.push(tbox(0.8, 1, 0.8, 0.2, LIGHT, x + ma * 1.2, g0 + 8.5, z + mb * 1.2)); }
+  // Tor: zwei kräftige Pfeiler, Hufeisenbogen, Holztor halb offen, darüber Zierfeld
+  const gx = K.x + (x0 + x1) / 2, gz = K.z + z1, g0 = H(gx, gz);
+  P.push(tbox(3.2, 10, 3, 0.12, EARTH[0], gx - 4.6, g0 - 1.5, gz), tbox(3.2, 10, 3, 0.12, EARTH[0], gx + 4.6, g0 - 1.5, gz), box(6.4, 8.4, 2.4, EARTH[0], gx, g0 - 1.5, gz));
+  for (const sx of [-1, 1]) for (const [ma, mb] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) P.push(tbox(0.7, 0.9, 0.7, 0.2, LIGHT, gx + sx * 4.6 + ma * 0.95, g0 + 8.5, gz + mb * 0.95));
+  // Hufeisenöffnung: dunkler Kasten + etwas breitere Scheibe oben, beides etwas tiefer als die Wand
+  P.push(box(4.2, 4.6, 2.6, HOLE, gx, g0 - 1.5, gz));
+  const ar = new THREE.CylinderGeometry(2.35, 2.35, 2.6, 18); ar.rotateX(Math.PI / 2); ar.translate(gx, g0 + 3.1, gz); P.push(col(ar, HOLE));
+  const fr = new THREE.CylinderGeometry(2.75, 2.75, 2.5, 18); fr.rotateX(Math.PI / 2); fr.translate(gx, g0 + 3.1, gz); P.push(col(fr, LIGHT));
+  P.push(box(0.2, 4.2, 2.2, WOOD, gx - 2.0, g0 - 1.2, gz + 1.6), box(6.6, 0.3, 2.7, LIGHT, gx, g0 + 6.9, gz));
+  for (let i = 0; i < 5; i++) { const r = box(0.5, 0.5, 0.14, 0x8f6644); r.rotateZ(Math.PI / 4); r.translate(gx + (i - 2) * 1.1, g0 + 6.0, gz + 1.25); P.push(r); }
 }
 export function buildKasbah(scene) {
-  const P = [], K = KASBAH, y = H(K.x, K.z) - 0.4;
-  const lots = [[-30, 6, 0.1, 12, 8, 6.5], [-14, 14, -0.05, 10, 7, 5.2], [2, 4, 0.05, 14, 9, 7.8], [20, 12, -0.1, 11, 8, 6], [36, 2, 0.12, 12, 8, 7.2], [-22, -12, 0.08, 9, 7, 8.6], [14, -14, -0.06, 12, 8, 9.4], [32, -16, 0.1, 9, 7, 6.4]];
-  lots.forEach(([dx, dz, yaw, L, D, Hh], k) => house(P, K.x + dx, y, K.z + dz, yaw + Math.PI / 2, L, D, Hh, k));
-  tower(P, K.x - 44, y, K.z - 4, 17, 1); tower(P, K.x + 52, y, K.z - 6, 14, 2); tower(P, K.x + 4, y, K.z - 30, 20, 3);
-  // Umfassungsmauer mit Tor zum See hin
-  for (let i = -12; i <= 12; i++) { if (Math.abs(i) < 2) continue; P.push(box(4.2, 4.2, 0.9, MUD[(i + 20) % 4], K.x + i * 4.1, y, K.z + 26)); P.push(box(0.6, 0.8, 0.9, MUD[(i + 21) % 4], K.x + i * 4.1 - 1.2, y + 4.2, K.z + 26), box(0.6, 0.8, 0.9, MUD[(i + 21) % 4], K.x + i * 4.1 + 1.2, y + 4.2, K.z + 26)); }
-  P.push(box(2.2, 6.6, 1.6, MUD[2], K.x - 6, y, K.z + 26), box(2.2, 6.6, 1.6, MUD[2], K.x + 6, y, K.z + 26), box(14.4, 1.6, 1.8, MUD[3], K.x, y + 5.4, K.z + 26));
-  { const ar = new THREE.CylinderGeometry(4.9, 4.9, 1.5, 18, 1, false, 0, Math.PI); ar.rotateX(Math.PI / 2); ar.rotateZ(Math.PI / 2); ar.rotateY(Math.PI / 2); ar.translate(K.x, y + 4.2, K.z + 26); P.push(col(ar, MUD[1])); }
+  const P = [], K = KASBAH, L = KLAYOUT;
+  for (const [dx, dz, Hh, W, k] of L.tighremt) tighremt(P, K.x + dx, K.z + dz, Hh, W, k);
+  for (const [dx, dz, S, Hh, k] of L.riad) riad(P, K.x + dx, K.z + dz, S, Hh, k);
+  for (const [dx, dz, w, d, Hh, k] of L.houses) house(P, K.x + dx, K.z + dz, w, d, Hh, k + 3);
+  ksarWall(P, L);
+  // Weg vom Tor hinunter zum See: festgetretener, hellerer Sand
+  for (let i = 0; i < 26; i++) { const t = i / 25, x = K.x + 2 + Math.sin(t * 3) * 4, z = K.z + 30 + t * 34, g = new THREE.CircleGeometry(2.4, 8); g.rotateX(-Math.PI / 2); g.translate(x, H(x, z) + 0.06, z); P.push(col(g, 0xe2c08c)); }
   const geo = mergeGeometries(clean(P)), pl = plaster(256);
-  // Putz: Normalkarte über weltbezogene Koordinaten (Quader haben keine passenden UVs)
   const p = geo.attributes.position, n = geo.attributes.normal, uv = new Float32Array(p.count * 2);
-  for (let i = 0; i < p.count; i++) { const ax = Math.abs(n.getX(i)), az = Math.abs(n.getZ(i)); uv[i * 2] = (ax > az ? p.getZ(i) : p.getX(i)) * 0.35; uv[i * 2 + 1] = p.getY(i) * 0.35 + (Math.abs(n.getY(i)) > 0.7 ? p.getZ(i) * 0.35 : 0); }
+  for (let i = 0; i < p.count; i++) { const ax = Math.abs(n.getX(i)), az = Math.abs(n.getZ(i)); uv[i * 2] = (ax > az ? p.getZ(i) : p.getX(i)) * 0.3; uv[i * 2 + 1] = p.getY(i) * 0.3 + (Math.abs(n.getY(i)) > 0.7 ? p.getZ(i) * 0.3 : 0); }
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, roughnessMap: pl.rough, normalMap: pl.normal, normalScale: new THREE.Vector2(0.8, 0.8), envMapIntensity: 0.6 }));
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, roughnessMap: pl.rough, normalMap: pl.normal, normalScale: new THREE.Vector2(0.7, 0.7), envMapIntensity: 0.55 }));
   m.castShadow = true; m.receiveShadow = true; scene.add(m); return m;
 }
 

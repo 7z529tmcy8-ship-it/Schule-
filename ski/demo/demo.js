@@ -25,6 +25,7 @@ const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0xe6cfa8, 0.00010
 const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 30000);
 
 // ---------- Licht: Sonne mit weichen Schatten, Himmelslicht aus der Umgebungskarte, schwaches Gegenlicht
+const LR = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN).normalize(), LU = new THREE.Vector3().crossVectors(SUN, LR), SC = new THREE.Vector3();   // Lichtraum für das Einrasten der Schatten
 const sun = new THREE.DirectionalLight(0xffe0b4, 3.3); sun.castShadow = true; sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
 scene.add(new THREE.HemisphereLight(0xc6dcf4, 0xd9a061, 0.22));
 buildSky(scene, renderer);
@@ -34,7 +35,7 @@ const inBox = (x, z, x0, x1, z0, z1, m) => sm(cl(Math.min(x - x0, x1 - x, z - z0
 const NEAR = [-70, 70, -100, 40], MID = [-308, 332, -460, 180];
 const sinkMid = (x, z) => 2.5 * inBox(x, z, NEAR[0] + 4, NEAR[1] - 4, NEAR[2] + 4, NEAR[3] - 4, 6);
 const sinkFar = (x, z) => 6 * inBox(x, z, MID[0] + 12, MID[1] - 12, MID[2] + 12, MID[3] - 12, 20);
-const matNear = sandMaterial(38, 0.42), matMid = sandMaterial(170, 0.3), matFar = sandMaterial(600, 0.18);
+const matNear = sandMaterial(38, 0.36), matMid = sandMaterial(170, 0.24), matFar = sandMaterial(600, 0.14);
 const T = {
   nearHi: terrainMesh(NEARG.size, NEARG.seg.hi, NEARG.cx, NEARG.cz, () => 0, matNear), nearLo: terrainMesh(NEARG.size, NEARG.seg.lo, NEARG.cx, NEARG.cz, () => 0, matNear),
   midHi: terrainMesh(640, 256, 12, -140, sinkMid, matMid), midLo: terrainMesh(640, 110, 12, -140, sinkMid, matMid),
@@ -162,7 +163,7 @@ const q = new URLSearchParams(location.search);
 if (q.get('cam')) camMode = '-';
 
 // ---------- Schleife
-const clock = new THREE.Clock(); let holdT = false, time = 0, rideT = 0, fps = 60, ms = 16, lastNow = performance.now();
+const clock = new THREE.Clock(); let holdT = false, camT = null, time = 0, rideT = 0, fps = 60, ms = 16, lastNow = performance.now();
 const tmp = {}, tmp2 = {}, v = new THREE.Vector3(), up = new THREE.Vector3(), edgeP = new THREE.Vector3();
 function frame() {
   const now = performance.now(), real = now - lastNow; lastNow = now; const dt = Math.min(0.05, clock.getDelta()); time += dt; WIND.t.value = time;
@@ -178,12 +179,16 @@ function frame() {
   for (let i = 0; i < 6; i++) { const x = -60 + Math.random() * 120, zc = 16 + 6 * Math.sin(x / 37) + 3 * Math.sin(x / 13 + 1), y = H(x, zc); sand.emit(x, y + 0.1, zc, 1.5 + Math.random(), 0.5, -1.2 - Math.random(), 0.12, 2.6, 0.5); }
   sand.update(dt); water.update(time); clouds.update(dt);
   // Kamera
-  const sh = camTarget(time);
+  const sh = camTarget(camT ?? time);
   if (camMode === 'free') { controls.update(); controls.target.x = cl(controls.target.x, -120, 140); controls.target.z = cl(controls.target.z, -300, 60); controls.target.y = cl(controls.target.y, H(controls.target.x, controls.target.z), 60); look.copy(controls.target); const g = H(camera.position.x, camera.position.z) + 0.4; if (camera.position.y < g) camera.position.y = g; }
   else if (camMode !== '-') { blend = Math.min(1, blend + dt * 1.6); const b = sm(blend); camera.position.lerpVectors(from.p, want.p, b); look.lerpVectors(from.l, want.l, b); camera.lookAt(look); }
   // Schattenausschnitt folgt dem, was die Kamera zeigt
-  sun.position.set(sh.sc[0], 0, sh.sc[1]).addScaledVector(SUN, 600); sun.target.position.set(sh.sc[0], 0, sh.sc[1]);
-  const sc = sun.shadow.camera; if (sc.right !== sh.ss) { sc.left = -sh.ss; sc.right = sh.ss; sc.top = sh.ss; sc.bottom = -sh.ss; sc.near = 50; sc.far = 1400; sc.updateProjectionMatrix(); }
+  // ruhige Schatten: Ausschnitt auf das Texelraster einrasten (kein Flimmern beim Kameraflug), Versatz an der
+  // Texelgröße ausrichten (keine Streifen durch Selbstverschattung, ohne die Auflösung zu erhöhen)
+  { const texel = (2 * sh.ss) / sun.shadow.mapSize.x; SC.set(sh.sc[0], H(sh.sc[0], sh.sc[1]), sh.sc[1]);
+    const a = Math.round(SC.dot(LR) / texel) * texel, b = Math.round(SC.dot(LU) / texel) * texel, c = SC.dot(SUN); SC.copy(LR).multiplyScalar(a).addScaledVector(LU, b).addScaledVector(SUN, c);
+    sun.position.copy(SC).addScaledVector(SUN, 600); sun.target.position.copy(SC); sun.shadow.normalBias = texel * 1.4; sun.shadow.bias = -0.0002; }
+  const sc = sun.shadow.camera; if (sc.right !== sh.ss) { sc.left = -sh.ss; sc.right = sh.ss; sc.top = sh.ss; sc.bottom = -sh.ss; sc.near = 300; sc.far = 900; sc.updateProjectionMatrix(); }
   if (bokeh) { bokeh.uniforms.focus.value = camera.position.distanceTo(camMode === '3' || camMode === '1' ? look : R.pos); }
   // Rendern und messen
   renderer.info.reset();
@@ -195,5 +200,5 @@ function frame() {
 applyProfile(q.get('p') === 'optimized' ? 'optimized' : 'extreme');
 setCam(q.get('c') || '2'); blend = 1;
 $('load').remove();
-window.__demo = { hold(t) { holdT = t != null; if (t != null) rideT = t; }, snap() { blend = 1; }, get ms() { return ms; }, sun, water, T, palms, scene, get passes() { return { gtao, bloom, bokeh, grade }; }, setCam, applyProfile, camera, renderer, R, get profile() { return profile; }, setDof(on) { if (dof !== on) $('dof').click(); } };
+window.__demo = { controls, fixCam(t) { camT = t; }, hold(t) { holdT = t != null; if (t != null) rideT = t; }, snap() { blend = 1; }, get ms() { return ms; }, sun, water, T, palms, scene, get passes() { return { gtao, bloom, bokeh, grade }; }, setCam, applyProfile, camera, renderer, R, get profile() { return profile; }, setDof(on) { if (dof !== on) $('dof').click(); } };
 requestAnimationFrame(frame);

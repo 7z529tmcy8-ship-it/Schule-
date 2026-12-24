@@ -104,3 +104,60 @@ Wasserspiegelung, GTAO, detaillierte Palmen in großer Zahl, 4096er Schatten. Ti
 - Die Felsformationen sind gestapelte Schichtringe; aus der Nähe wirken die Kanten gezackt.
 - Die Kasbah ist aus Quadern gebaut (Low-Poly-Stil), ohne Innenräume.
 - Die Framezeiten oben stammen aus einem Software-Renderer. Echte Werte braucht ein Test auf dem Zielgerät.
+
+---
+
+# v2 – Feinschliff des Optimized-Profils
+
+Aufruf: `/ski/demo/` (neu, v2). Die unveränderte alte Fassung liegt als Referenz unter `/ski/demo/v1/`.
+Beide Seiten haben unten einen Knopf, der zur jeweils anderen Fassung mit demselben Profil wechselt.
+Profile umschalten mit den Knöpfen oder `P`, Anzeigen aus/an mit `H`. Am eigentlichen Spiel ist nichts geändert.
+
+Hinweis: Sand, Wasser, Felsen, Kasbah und Fahrer sind in v2 für beide Profile geändert, weil sie dieselben Modelle nutzen.
+Das **alte Extreme als Referenz** ist darum `/ski/demo/v1/?p=extreme`.
+
+## Was geändert wurde (alles im Optimized-Profil)
+
+| Bereich | Ursache vorher | Änderung |
+|---|---|---|
+| Sand | Normalkarte mit grober Sägezahn-Welle (9 Bänder, Stärke 14), dazu ein Streifenmuster im Farbshader → harte Streifen, sichtbare Kachelung | Feinere, weiche Rippel (15 Bänder, Stärke 7, leicht schief, fleckig); Streifenmuster entfernt; Kachelung durch großräumig verschobene Texturkoordinaten aufgelöst; Rippel stellenweise schwächer und in der Ferne ausgeblendet; sanftere Farbvariation; warmes Streulicht vom Sand, damit Schattenseiten nicht oliv wirken |
+| Schatten | Schattenkamera wanderte bei jeder Kamerabewegung um Bruchteile eines Texels → Flimmern/„laufende“ Kanten; feste Bias-Werte → Streifen (Schattenakne) auf den flachen Dünen | Schattenmitte wird im Lichtraum auf ganze Texel eingerastet; Normal-Bias passend zur Texelgröße; Tiefenbereich enger (300–900 statt 0–1200) → mehr Genauigkeit bei gleicher Auflösung (1024) |
+| Wasser | Physikalisches Material mit Klarlack, wirkte metallisch-hell | Normales PBR-Material, metalness 0; Farbe nach Tiefe pro Vertex (hell türkis am Ufer, dunkler Petrol in der Mitte, Ufer durchscheinend); flache, langsame Normalkarte; Spiegelung nur über die vorhandene Umgebungskarte |
+| Fahrer | viele kleine bunte Flächen | einheitliches Wintersport-Design: warmes Weiß, Schiefergrau, ein Terrakotta-Akzent, bronzene Brille; neues Board-Design in denselben Farben |
+| Kasbah | gleich hohe Kästen, eine Mauer, drei Türme | Ksar auf einer terrassierten Anhöhe: zwei Wohnburgen (Tighremt) mit vier geböschten Ecktürmen, Zinnen, Nischen- und Rautenfries; Riad mit vier Flügeln, Innenhof, Säulengang, Brunnen und Palme; 18 Wohnhäuser verschiedener Höhe mit Dachterrassen, Brüstungen, Sonnensegeln, Wasserkrügen, blauen und grünen Türen; Lehmmauer mit Ecktürmen und Hufeisentor; Sandverwehungen an Wänden; Weg vom Tor zum See; natürliche Ockertöne |
+| Dünen | eine regelmäßige Dünenschar | zwei verzerrte Kammsysteme mit unterschiedlicher Richtung und Länge, je Düne eigene Höhe und Schärfe |
+| Felsen | gleich gebaute, stark gesättigte Tafelberge | eigene Formen: Tafelberg (steil, flach), gestufter Zeugenberg, Felsnadel, gestreckter Rücken, Felsbogen; Zweiergruppen mit Größenkontrast; gedämpfte Schichtfarben; Schuttkegel am Fuß, deren Farbe vom Fels in den Sand übergeht |
+
+Beibehalten: physikalischer Himmel und Umgebungslicht, prozedurale Normal-/Rauheitskarten, Palmen mit Windbewegung,
+dynamische Boardspur, Sandpartikel, Dunst in der Ferne, ACES-Tonemapping, Low-Poly-Stil.
+Weiterhin nicht im Optimized-Profil: Echtzeit-Spiegelung, GTAO, Volumetrie, Nachbearbeitung, aufwendige Shader.
+
+## Messung
+
+Testbrowser: Chromium mit SwiftShader (Software-Rendering, keine Grafikkarte), 1280×720, gleiche Kamera, gleiche
+Fahrerposition (18 m), gleiche Kamerazeit, gleiche Sonne und Belichtung. Die Werte sind nur **untereinander**
+vergleichbar. Auf einem echten iPad wurde **nicht** gemessen.
+
+| Kamera | Optimized alt (v1) | Optimized neu (v2) | Extreme alt (Referenz) |
+|---|---|---|---|
+| Panorama | 722 ms (1,39 FPS), 158 Calls, 429 k | 634 ms (1,60 FPS), 158 Calls, 426 k | 2611 ms (0,38 FPS), 350 Calls, 3293 k |
+| Bodennah | 335 ms (2,75 FPS), 129 Calls, 410 k | 301 ms (3,23 FPS), 129 Calls, 410 k | 1725 ms (0,56 FPS), 277 Calls, 2415 k |
+| Oase | 463 ms (2,07 FPS), 98 Calls, 423 k | 416 ms (2,35 FPS), 98 Calls, 419 k | 2155 ms (0,46 FPS), 228 Calls, 3281 k |
+
+(Median der Bildzeit; FPS aus dem Mittelwert; Calls und Dreiecke pro Bild; Auflösung überall 1280×720.)
+
+Zusätzlich abwechselnd gemessen (frische Seite je Lauf, 12 Bilder), Panorama: neu 572 / 557 ms, alt 732 / 678 ms;
+Oase: neu 441 / 408 ms, alt 493 / 517 ms. Die neue Fassung ist also etwa **7–20 % schneller**. Die Messwerte schwanken
+auf dem Testrechner um bis zu ±15 %.
+
+## Was ohne Mehrkosten kam
+
+- **Schatten**: Texel-Einrasten, Bias und engerer Tiefenbereich kosten nichts, sie rechnen nur die Lichtkamera anders aus.
+- **Sand-Kachelung**: Ein erster Versuch mit zwei Texturzugriffen war ca. 20 % langsamer (gemessen; ohne Gelände war
+  der Unterschied weg). Die endgültige Lösung nutzt einen Zugriff mit verschobenen Koordinaten, alle Rauschwerte
+  werden pro Vertex statt pro Pixel berechnet, und die kaum sichtbare Rauheitskarte des Sandes ist entfallen → der
+  Sand ist jetzt **billiger als vorher**. Das ist der Hauptgrund für den Gewinn oben.
+- **Wasser**: Standard- statt Physical-Material (kein Klarlack) ist günstiger; die Tiefenfarbe steckt in den Vertexfarben.
+- **Farben** (Fahrer, Felsen, Kasbah, Sand-Streulicht): reine Werteänderungen, keine Kosten.
+- **Kasbah und Felsen**: mehr Formen, zusammen aber weniger Geometrie als vorher (Kasbah 32,8 k statt 56 k Vertices,
+  Felsen 62,6 k statt 53,4 k), weiterhin je ein einziges Mesh (ein Draw Call).

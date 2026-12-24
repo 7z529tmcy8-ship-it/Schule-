@@ -14,8 +14,8 @@ const SAND = { lit: C(0xf0c27a), lee: C(0xd99554), crest: C(0xf8d9a2), deep: C(0
 // ---------- Gelände
 function sandColor(c, x, z, h, ny, gx, gz) {
   const lee = cl((gz * 0.8 - gx * 0.6) * 2.2 + 0.2), n = fbm2(x / 60, z / 60), m = vnoise2(x / 7, z / 7);
-  c.copy(SAND.lit).lerp(SAND.lee, lee * 0.55 + (n - 0.5) * 0.25).lerp(SAND.deep, Math.max(0, 0.55 - ny) * 0.6);
-  c.multiplyScalar(0.96 + m * 0.07);
+  c.copy(SAND.lit).lerp(SAND.lee, lee * 0.22 + (n - 0.5) * 0.18).lerp(SAND.deep, Math.max(0, 0.55 - ny) * 0.4);
+  c.multiplyScalar(0.98 + m * 0.035);
   const lq = lakeQ(x, z);
   if (h < WATER_Y + 0.05) { const dep = cl((WATER_Y - h) / 2.6); c.copy(SAND.bed).lerp(SAND.bedDeep, dep); }
   else if (lq < 1.25) { const wet = 1 - sm(cl((h - WATER_Y) / 0.6)); c.lerp(SAND.wet, wet * 0.8); const gr = (1 - sm(cl((lq - 1.02) / 0.22))) * (fbm2(x / 6, z / 6) > 0.45 ? 1 : 0.4); c.lerp(SAND.grass, gr * 0.75 * (1 - wet)); }
@@ -33,28 +33,43 @@ export function terrainMesh(size, seg, cx, cz, sink, mat) {
 }
 export function sandMaterial(repeat, scale) {
   const r = sandRipples(512), t = r.normal.clone(), q = r.rough.clone(); t.repeat.set(repeat, repeat); q.repeat.set(repeat, repeat); t.needsUpdate = q.needsUpdate = true;
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, roughnessMap: q, normalMap: t, normalScale: new THREE.Vector2(scale, scale), envMapIntensity: 0.55 });
-  // großräumige Windmuster: helle und dunkle Schleier über die Dünen, nur im Farbkanal
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.91, normalMap: t, normalScale: new THREE.Vector2(scale, scale), envMapIntensity: 0.55, emissive: 0x6a3c18, emissiveIntensity: 0.35 });   // warmes Streulicht vom Sand selbst (sonst wirken Schattenseiten oliv)
+  // Ohne sichtbare Kachelung: Normalkarten-Koordinaten großräumig verschoben (ein Zugriff), Rippel nur
+  // stellenweise kräftig, in der Ferne schwächer (kein Flimmern). Dazu sehr dezente, großflächige Farbvariation.
+  // Alle Rauschwerte sind großflächig (25–170 m) und werden darum pro Vertex statt pro Pixel berechnet -> im
+  // Pixel-Shader bleiben nur zwei Texturzugriffe.
+  const NOISE = 'float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(i), hh(i + vec2(1, 0)), f.x), mix(hh(i + vec2(0, 1)), hh(i + vec2(1, 1)), f.x), f.y); }';
   m.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;\nfloat hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(i), hh(i + vec2(1, 0)), f.x), mix(hh(i + vec2(0, 1)), hh(i + vec2(1, 1)), f.x), f.y); }')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec4 vSand;\n' + NOISE).replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+      { vec3 wp = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        vSand = vec4(vn(wp.xz * 0.006) * 0.6 + vn(wp.xz * 0.021 + 5.0) * 0.4, vn(wp.xz * 0.013) * 1.7,
+          (0.35 + 0.65 * smoothstep(0.2, 0.8, vn(wp.xz * 0.04 + 3.0))) * (1.0 - 0.75 * smoothstep(15.0, 150.0, distance(cameraPosition, wp))), vn(wp.xz * 0.011 + 9.0) * 1.7); }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vSand;')
       .replace('#include <color_fragment>', `#include <color_fragment>
-        vec2 w = vWP.xz * vec2(0.035, 0.012) + vec2(vn(vWP.xz * 0.01) * 3.0, 0.0);
-        float streak = vn(w) * 0.6 + vn(w * 2.7) * 0.4;
-        diffuseColor.rgb *= 0.95 + 0.1 * streak;`);
+        diffuseColor.rgb *= mix(vec3(0.97, 0.98, 1.01), vec3(1.03, 1.0, 0.96), vSand.x);`)
+      .replace('#include <normal_fragment_maps>', `
+        #ifdef USE_NORMALMAP_TANGENTSPACE
+          // ein einziger Texturzugriff; die Koordinaten werden großräumig (ca. 80 m) verschoben -> keine sichtbare Kachelung
+          vec3 mapN = texture2D(normalMap, vNormalMapUv + vSand.yw).xyz * 2.0 - 1.0;
+          mapN.xy *= normalScale * vSand.z;
+          normal = normalize(tbn * mapN);
+        #endif`);
   };
   return m;
 }
 
 // ---------- Sandstein: geschichtete Tafelberge und Türme
-const STRATA = [0xb4532f, 0xbf5f36, 0xc96c3e, 0xab4c2d, 0xd3804c, 0xb85a33, 0xc4663a, 0xa04529].map(C);
+// gedämpfte Schichten: weniger gesättigt, näher am Sandton, damit Fels und Düne zusammengehören
+const STRATA = [0xa9603f, 0xb46c47, 0xbe7a52, 0xa35b3c, 0xc78a5c, 0xae6745, 0xb9744b, 0x9a573a].map(C);
 function rockMat(repeat) { const r = rockStrata(256); r.normal.repeat.set(repeat, repeat); r.rough.repeat.set(repeat, repeat); return new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, roughnessMap: r.rough, normalMap: r.normal, normalScale: new THREE.Vector2(0.9, 0.9), envMapIntensity: 0.4 }); }
-function butte(R, Hh, layers, seed) {
+// kind: 'butte' (abgestuft), 'mesa' (Tafelberg, steil, flach), 'spire' (schlanke Felsnadel)
+function butte(R, Hh, layers, seed, kind = 'butte') {
+  const taper = kind === 'mesa' ? 0.14 : kind === 'spire' ? 0.62 : 0.32, rough = kind === 'spire' ? 0.5 : 0.34;
   const na = 30, pos = [], col = [], uv = [], cc = new THREE.Color();
   let y0 = 0; const rings = [];
   for (let l = 0; l <= layers; l++) {
-    const t = l / layers, r = R * (l === layers ? 0.0 : (1 - 0.32 * t) * (l % 2 ? 0.97 : 1)), y = l === layers ? Hh : Hh * (t ** 0.85);
-    rings.push({ y, pts: Array.from({ length: na }, (_, k) => { const a = (k / na) * Math.PI * 2, j = 0.74 + 0.34 * fbm1(a * 1.6 + seed + l * 0.15) + 0.07 * Math.sin(a * 11 + seed + l * 0.7) * (l % 3 ? 1 : 0.4); return [Math.cos(a) * r * j, Math.sin(a) * r * j]; }) });
+    const t = l / layers, r = R * (l === layers ? (kind === 'mesa' ? 0.0 : 0.0) : (1 - taper * t) * (l % 2 ? 0.97 : 1)), y = l === layers ? (kind === 'mesa' ? Hh * 1.01 : Hh) : Hh * (t ** (kind === 'mesa' ? 1 : 0.85));
+    rings.push({ y, pts: Array.from({ length: na }, (_, k) => { const a = (k / na) * Math.PI * 2, j = 0.74 + rough * fbm1(a * 1.6 + seed + l * 0.15) + 0.07 * Math.sin(a * 11 + seed + l * 0.7) * (l % 3 ? 1 : 0.4); return [Math.cos(a) * r * j, Math.sin(a) * r * j]; }) });
     // Sims: ein leicht zurückgesetzter Ring auf gleicher Höhe
     if (l > 0 && l < layers) rings.push({ y: y + 0.01, pts: rings[rings.length - 1].pts.map(([x, z]) => [x * 0.94, z * 0.94]) });
   }
@@ -82,11 +97,26 @@ function rockArch(span, Hh, R, seed) {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g;
 }
+// Schuttkegel/Sandschürze am Fuß: Übergang Fels -> Düne (Farbe läuft vom Fels in den Sand)
+function apron(R, sx, sz, seed) {
+  const na = 30, rings = [[1.0, 7, 0], [1.25, 3, 0.45], [1.6, 0.6, 0.85], [1.95, -3, 1]], pos = [], col = [], uv = [], rock = STRATA[seed % STRATA.length], sand = C(0xd6a36c), c = new THREE.Color();
+  const pt = (k, i) => { const a = (k / na) * Math.PI * 2, [f, y] = rings[i], j = 0.8 + 0.4 * fbm1(a * 1.6 + seed) + 0.12 * (hash1(k * 13 + i * 7 + seed) - 0.5); return [Math.cos(a) * R * f * j * sx, y, Math.sin(a) * R * f * j * sz]; };
+  for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < na; k++) {
+    const A = pt(k, i), B = pt((k + 1) % na, i), Cq = pt(k, i + 1), D = pt((k + 1) % na, i + 1);
+    for (const [q, w] of [[A, i], [Cq, i + 1], [B, i], [B, i], [Cq, i + 1], [D, i + 1]]) { c.copy(rock).lerp(sand, rings[w][2]); pos.push(...q); col.push(c.r, c.g, c.b); uv.push(q[0] / 8, q[2] / 8); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g;
+}
 export function buildRocks(scene) {
-  const parts = [], place = (g, x, z, rot = 0) => { g.rotateY(rot); g.translate(x, H(x, z) - 3, z); parts.push(g); };
-  for (const [x, z, R, Hh, L, s] of [[-430, -420, 110, 140, 7, 1], [-560, -330, 60, 190, 9, 2], [420, -560, 140, 120, 6, 3], [520, -470, 45, 165, 8, 4], [-900, -1150, 220, 260, 8, 5], [760, -1350, 260, 230, 7, 0], [-260, -1600, 160, 300, 9, 2], [180, -1900, 300, 210, 6, 1], [-1400, -800, 240, 220, 7, 3], [1250, -900, 200, 260, 8, 5]]) place(butte(R, Hh, L * 2, s), x, z, s);
+  const parts = [], place = (g, x, z, rot = 0, sx = 1, sz = 1) => { g.scale(sx, 1, sz); g.rotateY(rot); g.translate(x, H(x, z) - 3, z); parts.push(g); };
+  // jede Formation eigen: Tafelberg, gestufter Zeugenberg, Felsnadel, langgestreckter Rücken; Zweiergruppen mit Größenkontrast
+  for (const [x, z, R, Hh, L, s, kind, sx, sz] of [
+    [-430, -420, 110, 120, 5, 1, 'mesa', 1.5, 0.8], [-560, -330, 34, 170, 9, 2, 'spire', 1, 1], [-505, -372, 22, 105, 6, 6, 'spire', 1, 1],
+    [420, -560, 140, 110, 6, 3, 'butte', 1, 1], [520, -470, 45, 150, 8, 4, 'spire', 1.2, 0.9],
+    [-900, -1150, 220, 230, 5, 5, 'mesa', 1.8, 0.9], [760, -1350, 240, 230, 7, 0, 'butte', 1.4, 1], [-260, -1600, 160, 300, 9, 2, 'butte', 1, 1],
+    [180, -1900, 300, 190, 4, 1, 'mesa', 2.4, 0.7], [-1400, -800, 240, 220, 7, 3, 'butte', 1.2, 1], [1250, -900, 200, 260, 6, 5, 'mesa', 1.3, 1], [1060, -1080, 60, 240, 8, 7, 'spire', 1, 1],
+  ]) { place(butte(R, Hh, L * 2, s, kind), x, z, s, sx, sz); if (R > 30) place(apron(R, 1, 1, s), x, z, s, sx, sz); }
   place(rockArch(150, 95, 16, 7), -300, -760, 0.4);
-  const g = new THREE.BufferGeometry().copy(parts[0]); void g;
   const merged = mergeAll(parts), m = new THREE.Mesh(merged, rockMat(1)); m.castShadow = false; m.receiveShadow = true; scene.add(m);
   return m;
 }
@@ -133,10 +163,20 @@ export function buildWater(scene) {
   const wn = waterNormals(256), geo = new THREE.CircleGeometry(1, 96); geo.scale(LAKE.rx * 1.08, LAKE.rz * 1.08, 1);
   const hi = new Water(geo, { textureWidth: 1024, textureHeight: 1024, waterNormals: wn, sunDirection: SUN.clone(), sunColor: 0xffe8c8, waterColor: 0x0b7d78, distortionScale: 1.1, fog: true, alpha: 0.78 });
   hi.material.transparent = true; hi.rotation.x = -Math.PI / 2; hi.position.set(LAKE.x, WATER_Y, LAKE.z); hi.material.uniforms.size.value = 6; scene.add(hi);
-  const wn2 = wn.clone(); wn2.repeat.set(10, 14); wn2.needsUpdate = true;
-  const lo = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ color: 0x15998f, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.72, normalMap: wn2, normalScale: new THREE.Vector2(0.35, 0.35), clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.2 }));
+  // Günstiges Wasser: Farbe und Deckkraft nach Wassertiefe (flach hell und klar, tief dunkler und dichter),
+  // Reflexion nur über Fresnel und die Himmels-Umgebungskarte (nicht metallisch), sanft wandernde Wellen-Normalen
+  const wn2 = wn.clone(); wn2.repeat.set(9, 13); wn2.needsUpdate = true;
+  const rg = new THREE.RingGeometry(0, 1, 96, 14); rg.scale(LAKE.rx * 1.08, LAKE.rz * 1.08, 1);
+  const rp = rg.attributes.position, rc = new Float32Array(rp.count * 4), shallow = new THREE.Color(0x7fdccb), mid = new THREE.Color(0x26ac9f), deep = new THREE.Color(0x10777a), wc = new THREE.Color();
+  for (let i = 0; i < rp.count; i++) {
+    const x = LAKE.x + rp.getX(i), z = LAKE.z - rp.getY(i), d = Math.max(0, WATER_Y - H(x, z)), t = cl(d / 2.6);
+    wc.copy(shallow).lerp(mid, sm(cl(t / 0.45))).lerp(deep, sm(cl((t - 0.45) / 0.55)));
+    rc.set([wc.r, wc.g, wc.b, 0.25 + 0.68 * sm(cl(d / 1.6))], i * 4);
+  }
+  rg.setAttribute('color', new THREE.BufferAttribute(rc, 4));
+  const lo = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 0.1, metalness: 0, normalMap: wn2, normalScale: new THREE.Vector2(0.22, 0.22), envMapIntensity: 0.85, depthWrite: false }));
   lo.rotation.x = -Math.PI / 2; lo.position.copy(hi.position); lo.visible = false; scene.add(lo);
-  return { hi, lo, update(t) { hi.material.uniforms.time.value = t * 0.35; wn2.offset.set(t * 0.006, t * 0.004); } };
+  return { hi, lo, update(t) { hi.material.uniforms.time.value = t * 0.35; wn2.offset.set(t * 0.004 + Math.sin(t * 0.21) * 0.01, t * 0.003); } };
 }
 
 // ---------- Wolken und Staubschleier

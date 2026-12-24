@@ -24,13 +24,16 @@ export function normalTex(N, h, strength, rough) {
   const mk = (a) => { const t = new THREE.DataTexture(a, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.needsUpdate = true; return t; };
   return { normal: mk(d), rough: r ? mk(r) : null };
 }
-/** Windrippel im Sand: asymmetrische Wellen (flache Luv-, steile Leeseite), vom Rauschen verzogen, Stärke wechselt */
+/** Windrippel im Sand: feine, weiche Wellen (leicht asymmetrisch), vom Rauschen verzogen, Stärke wechselt fleckig.
+ *  Kein harter Sägezahn mehr: der erzeugte im Streiflicht dunkle Streifen. */
 export function sandRipples(N = 512) {
-  const warp = periodicNoise(3, 6), amp = periodicNoise(11, 5), fine = periodicNoise(29, 9);
+  const warp = periodicNoise(3, 8), amp = periodicNoise(11, 6), fine = periodicNoise(29, 9), br = periodicNoise(61, 7);
   return normalTex(N, (u, v) => {
-    const ph = 9 * v + 0.9 * warp(u, v) + 2 * u, f = ph - Math.floor(ph), saw = f < 0.72 ? f / 0.72 : 1 - (f - 0.72) / 0.28;
-    return saw * (0.7 + 0.3 * amp(u, v)) * 0.6 + fine(u * 4 % 1, v * 4 % 1) * 0.04;
-  }, 14, (hh, dx, dy) => 0.84 + 0.1 * Math.min(1, Math.hypot(dx, dy) * 0.4));
+    const ph = 15 * v + 1.3 * warp(u, v) + 2 * u + 0.35 * br((u * 2) % 1, (v * 2) % 1), f = ph - Math.floor(ph);
+    const w = Math.sin(Math.PI * 2 * f + 0.55 * Math.sin(Math.PI * 2 * f));      // weich, leicht schief
+    const a = 0.55 + 0.45 * amp(u, v);
+    return w * a * 0.35 + fine((u * 4) % 1, (v * 4) % 1) * 0.05;
+  }, 7, (hh, dx, dy) => 0.88 + 0.06 * Math.min(1, Math.hypot(dx, dy) * 0.5));
 }
 export function waterNormals(N = 256) { const a = periodicNoise(5, 12), b = periodicNoise(17, 12); return normalTex(N, (u, v) => a(u, v) + 0.5 * b((u * 2) % 1, (v * 2) % 1), 4).normal; }
 export function plaster(N = 256) { const a = periodicNoise(41, 14), b = periodicNoise(43, 10); return normalTex(N, (u, v) => a(u, v) * 0.6 + b((u * 3) % 1, (v * 3) % 1) * 0.4, 3, (hh) => 0.9 + hh * 0.08); }
@@ -56,8 +59,8 @@ export function cloudTex(seed) {
 export const hazeTex = () => canvasTex(512, 128, (x, w, h) => { for (let k = 0; k < 40; k++) { const px = Math.random() * w, py = 40 + Math.random() * 48, rw = 80 + Math.random() * 180, g = x.createRadialGradient(px, py, 0, px, py, rw); g.addColorStop(0, 'rgba(240,214,170,0.22)'); g.addColorStop(1, 'rgba(240,214,170,0)'); x.save(); x.translate(px, py); x.scale(1, 0.25); x.translate(-px, -py); x.fillStyle = g; x.fillRect(px - rw, py - rw, rw * 2, rw * 2); x.restore(); } });
 /** Boarddeck: Holzmaserung mit Grafik */
 export const deckTex = () => canvasTex(128, 512, (x, w, h) => {
-  x.fillStyle = '#c99a62'; x.fillRect(0, 0, w, h);
-  for (let i = 0; i < 60; i++) { x.strokeStyle = `rgba(120,80,40,${0.08 + Math.random() * 0.12})`; x.lineWidth = 1 + Math.random() * 2; x.beginPath(); const px = Math.random() * w; x.moveTo(px, 0); x.bezierCurveTo(px + 8, h / 3, px - 8, h * 2 / 3, px + 3, h); x.stroke(); }
-  x.fillStyle = '#d2462a'; x.fillRect(0, 60, w, 26); x.fillStyle = '#1e6fa8'; x.fillRect(0, 92, w, 10);
-  x.fillStyle = '#1b1208'; x.font = 'bold 36px sans-serif'; x.textAlign = 'center'; x.save(); x.translate(64, 300); x.rotate(-Math.PI / 2); x.fillText('WHITEOUT', 0, 12); x.restore();
+  // Deck im Outfit-Design: warmes Weiß, breites Terrakotta-Band, schmale Schieferlinie, ruhiger Schriftzug
+  x.fillStyle = '#e6dfd1'; x.fillRect(0, 0, w, h);
+  x.fillStyle = '#b85a32'; x.fillRect(0, 300, w, 120); x.fillStyle = '#4b5b64'; x.fillRect(0, 430, w, 12); x.fillRect(0, 70, w, 8);
+  x.fillStyle = '#4b5b64'; x.font = 'bold 30px sans-serif'; x.textAlign = 'center'; x.save(); x.translate(64, 190); x.rotate(-Math.PI / 2); x.fillText('WHITEOUT', 0, 10); x.restore();
 });
