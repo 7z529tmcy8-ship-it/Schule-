@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>WHITEOUT – Wellenlabor (Surf-Prototyp)</title>
+  <title>WHITEOUT – Atlantik Surf &amp; Kite</title>
   <style>
     html, body { margin: 0; height: 100%; background: #0b2a3a; overflow: hidden; font-family: -apple-system, system-ui, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
     canvas { display: block; }
@@ -33,19 +33,52 @@
     .wave-card i { position: absolute; left: 0; right: 0; bottom: 0; height: var(--h); background: linear-gradient(180deg, #4fd6c4, #0e6f86); clip-path: polygon(0 100%, 0 70%, 30% 40%, 52% 0, 60% 6%, 70% 45%, 100% 75%, 100% 100%); opacity: .9; }
     .wave-card:active, .wave-card:focus-visible { outline: 2px solid #fff; }
     .wave-card.hot { background: rgba(90, 30, 30, .65); }
+    #shore, #score { font: 600 13px system-ui; margin-top: 5px; }
+    #score { color: #ffe2aa; font-weight: 800; }
+    #wind { position: fixed; top: max(115px, calc(env(safe-area-inset-top) + 108px)); right: 12px; color: #fff; padding: 8px 11px; border-radius: 12px; background: rgba(5,20,30,.62); font: 700 13px system-ui; text-align: right; pointer-events: none; }
+    #wind-arrow { display: inline-block; width: 14px; height: 15px; background: #d3f0ef; clip-path: polygon(50% 0,100% 58%,65% 58%,65% 100%,35% 100%,35% 58%,0 58%); vertical-align: middle; margin-right: 5px; }
+    #kite-status { font: 500 11px system-ui; opacity: .8; margin-top: 3px; }
+    .hide #wind, .hide #score, .hide #shore { display: none; }
+    .sport-options { display:flex; justify-content:center; align-items:center; gap:8px; margin:0 0 16px; color:#d5e5e9; font:600 14px system-ui; }
+    .sport-options button { background:rgba(255,255,255,.09); border:1px solid #ffffff44; color:white; border-radius:10px; padding:10px 24px; cursor:pointer; font:700 14px system-ui; touch-action:manipulation; }
+    .sport-options button[aria-pressed=true] { background:#daf3ec; color:#154451; border-color:#daf3ec; }
+    #result { position:fixed; inset:0; display:none; place-items:center; z-index:12; background:rgba(4,22,34,.58); padding:16px; box-sizing:border-box; }
+    #result.open { display:grid; }
+    .result-box { width:min(440px,100%); background:rgba(10,36,49,.95); color:white; border:1px solid #ffffff35; border-radius:24px; padding:24px; box-sizing:border-box; box-shadow:0 20px 70px #001c2860; }
+    .result-box h2 { margin:0 0 4px; font-size:26px; }
+    .result-score { font:800 44px/1 system-ui; color:#fbd297; margin:15px 0 20px; }
+    .result-score small { font-size:14px; color:#e7edf0; }
+    .result-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; margin-bottom:22px; }
+    .result-grid div { background:#ffffff0b; border-radius:12px; padding:11px; }
+    .result-grid span { display:block; font-size:12px; color:#bad1d7; }
+    .result-grid b { display:block; font-size:19px; margin-top:3px; }
+    #result-next { width:100%; padding:13px; font:750 15px system-ui; color:#154451; background:#daf3ec; border:0; border-radius:12px; cursor:pointer; touch-action:manipulation; }
+    #result p { font-size:12px; color:#bad1d7; margin:12px 0 0; text-align:center; }
+    #fade { position:fixed; inset:0; background:#082733; opacity:0; z-index:15; pointer-events:none; transition:opacity .4s; }
+    #fade.show { opacity:1; pointer-events:auto; }
+    .kite-window { width:112px; height:112px; position:fixed; transform:translate(-50%,-50%); border:2px solid #ffffff88; border-radius:50%; pointer-events:none; background:#05273933; }
+    .kite-window::after { content:''; position:absolute; left:12%; right:12%; top:53%; border-top:1px solid #ffffff66; }
+    .kite-window em { position:absolute; width:12px; height:12px; border-radius:50%; background:#f6cb83; transform:translate(-50%,-50%); }
+    @media(max-width:600px) { #spd {font-size:36px;} #perf {font-size:10px;} #help {width:75%;font-size:11px;padding:7px 10px;} #cam-toggle,#wave-btn {font-size:12px;} #menu-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;} .wave-card{min-height:110px;padding:10px;} .wave-card b{font-size:17px;} }
     #menu-close { margin: 16px auto 0; display: block; color: #fff; background: none; border: 0; font: 600 14px system-ui; opacity: .8; cursor: pointer; }
   </style>
   <script type="importmap">{ "imports": { "three": "../../lib/three.module.min.js", "three/addons/": "../../lib/" } }</script>
 </head>
 <body>
-  <div id="hud"><div id="spd">0<small>km/h</small></div><div id="ride">Auf der Welle: 0 s</div><div id="energy"><i></i></div><div id="elab">WELLEN-ENERGIE</div></div>
+  <div id="hud"><div id="spd">0<small>km/h</small></div><div id="ride">Auf der Welle: 0 s</div><div id="energy"><i></i></div><div id="elab">WELLEN-ENERGIE</div><div id="shore"></div><div id="score"></div></div>
   <div id="msg"></div>
   <div id="perf"></div>
+  <div id="wind" hidden><div><span id="wind-arrow"></span><span id="wind-speed"></span></div><div id="kite-status"></div></div>
   <div id="help">Finger links/rechts ziehen oder A/D = carven · in der Luft wischen = drehen · vor der Bruchstelle bleiben · C = Kamera · H = Anzeigen</div>
   <button id="cam-toggle" type="button">Kamera: Hinten</button>
   <button id="wave-btn" type="button">Welle: <span id="wave-name">–</span></button>
-  <div id="menu"><div class="menu-box"><h1>WELLE WÄHLEN</h1><p>Wie groß darf es heute sein?</p><div id="menu-list"></div><button id="menu-close" type="button">Zurück</button></div></div>
+  <div id="menu"><div class="menu-box"><h1>ATLANTIK</h1><div class="sport-options"><span>Sportart</span><button type="button" data-sport="surf" aria-pressed="true">Surfen</button><button type="button" data-sport="kite" aria-pressed="false">Kite</button></div><div id="menu-list"></div><button id="menu-close" type="button">Zurück</button></div></div>
   <div id="dots"></div>
+  <div id="result"><section class="result-box"><h2>Ritt beendet</h2><div class="result-score"><span id="result-points">0</span> <small>Punkte</small></div>
+    <div class="result-grid"><div><span>Zeit</span><b id="result-time">–</b></div><div><span>Topspeed</span><b id="result-speed">–</b></div>
+    <div><span>Längste Luftzeit</span><b id="result-air">–</b></div><div><span>Sprünge</span><b id="result-jumps">–</b></div><div><span>Bestwert</span><b id="result-best">–</b></div></div>
+    <button id="result-next" type="button">Nächste Welle</button><p>Die nächste Welle startet automatisch.</p></section></div>
+  <div id="fade"></div>
   <script type="module" src="surf-main.js"></script>
 </body>
 </html>

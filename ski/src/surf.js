@@ -29,6 +29,7 @@ const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 
 export function createSurfer(F, opts = {}) {
   const C = { ...SURF, ...opts };
+  const coast=F.coast, kite=opts.kite || null;
   const P = {
     x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, t: 0, acc: 0,
     ground: true, air: 0, spin: 0, flip: 0, spinVel: 0, flipVel: 0, steerS: 0, speed: 0, rel: 0,
@@ -36,6 +37,7 @@ export function createSurfer(F, opts = {}) {
     nrm: [0, 1, 0], wave: null, xi: 0, part: 0, onFace: 0, lostT: 0, rideT: 0, events: [], maxRot: 0, trickIn: 0, sinceIn: 9,
   };
   const I = {}, g2 = [0, 0];
+  if(kite) P.kite=kite.state;
   function surf(x, z, t) {
     F.info(x, z, t, I); F.grad(x, z, t, g2);
     const hx = g2[0], hz = g2[1], l = Math.hypot(hx, 1, hz);
@@ -45,6 +47,13 @@ export function createSurfer(F, opts = {}) {
   /** ein fester Physikschritt */
   P.step = function (dt, inp) {
     const t = P.t;
+    if (P.rideEnded) { P.t += dt; return; }
+    const finish = coast && coast.distance(P.x,P.z) <= 120;
+    P.shoreFinish=!!finish;
+    if(kite) kite.step(P,inp,dt);
+    if(finish && (P.ground || P.crash>0)) {
+      shoreStep(dt,t); P.t+=dt; P.speed=Math.hypot(P.vx,P.vy,P.vz); return;
+    }
     if (P.crash > 0) { crashStep(dt, t); P.t += dt; return; }
     P.steerS += ((inp.steer ?? 0) - P.steerS) * Math.min(1, dt * 12);
     if (P.ground) waterStep(dt, inp, t); else airStep(dt, inp, t);
@@ -52,8 +61,27 @@ export function createSurfer(F, opts = {}) {
     P.speed = Math.hypot(P.vx, P.vy, P.vz);
     if (P.landDip > 0) P.landDip = Math.max(0, P.landDip - dt * 1.8);
     // Welle verloren (lange im Tal oder hinter dem Kamm) -> auf die nächste gute Welle setzen
-    if (P.crash <= 0) { if (P.onFace < 0.15) P.lostT += dt; else P.lostT = 0; if (P.lostT > C.lostT) { P.lostT = 0; P.placeOnWave(); P.events.push({ t: 'newWave' }); } }
+    if (P.crash <= 0 && !finish && !kite) { if (P.onFace < 0.15) P.lostT += dt; else P.lostT = 0; if (P.lostT > C.lostT) { P.lostT = 0; P.placeOnWave(); P.events.push({ t: 'newWave' }); } }
   };
+
+  // Last 120 m: dissipating whitewater, no abrupt respawn or beach collision.
+  function shoreStep(dt,t) {
+    const d=coast.distance(P.x,P.z), blend=clamp((120-d)/120);
+    const coastSpeed=F.c * (1-.42*blend);
+    const near=clamp(d/10); const target=1.2+(coastSpeed-1.2)*near;
+    P.crash=0; P.ground=true; P.air=0; P.flip=0; P.spin=0;
+    P.vx*=Math.exp(-dt*(.25+1.7*blend));
+    P.vz+=(target-P.vz)*(1-Math.exp(-dt*(.75+blend)));
+    const direction=Math.atan2(-P.vx,-Math.max(.5,P.vz)), dy=wrap(direction-P.yaw);
+    P.yaw+=dy*(1-Math.exp(-dt*2));
+    P.x+=P.vx*dt; P.z=Math.min(P.z+Math.max(0,P.vz)*dt,coast.shoreAt(P.x)-.25);
+    const h=F.height(P.x,P.z,t+dt); P.vy=(h-P.y)/dt; P.y=h;
+    F.grad(P.x,P.z,t+dt,g2); const inv=1/Math.hypot(g2[0],1,g2[1]); P.nrm=[-g2[0]*inv,inv,-g2[1]*inv];
+    P.white=coast.wash(P.x,P.z); P.pump=0; P.onFace*=Math.exp(-dt*.8);
+    if(coast.distance(P.x,P.z)<=1.5) {
+      P.vx=P.vy=P.vz=0; P.rideEnded=true; P.events.push({t:'rideEnd',rideT:P.rideT});
+    }
+  }
 
   function waterStep(dt, inp, t) {
     const S = surf(P.x, P.z, t);
@@ -63,6 +91,17 @@ export function createSurfer(F, opts = {}) {
     P.onFace += (face - P.onFace) * Math.min(1, dt * 4);
     // Schwerkraft, dann Bewegung auf die (bewegte) Oberfläche begrenzen: Normalgeschwindigkeit relativ zur Fläche = 0
     P.vy -= G * dt;
+    if(kite) {
+      const k=kite.state;
+      P.vx+=k.ax*dt; P.vy+=k.ay*dt; P.vz+=k.az*dt;
+      // Upward cable impulse is measured in the wind model. A powered send
+      // releases the water constraint, while normal wave takeoffs still work.
+      if(k.launch && P.speed>3) {
+        P.vy=Math.max(P.vy,S.ht+S.hx*P.vx+S.hz*P.vz+k.launchSpeed);
+        takeoff(S); return;
+      }
+      if(k.unsafePull) { wipeout('Vom Kite abgehoben'); return; }
+    }
     const vrn = P.vx * S.nx + P.vy * S.ny + P.vz * S.nz - S.ny * S.ht; P.vx -= vrn * S.nx; P.vy -= vrn * S.ny; P.vz -= vrn * S.nz;
     // relativ zum Wasser: Finne führt seitlich, Widerstand längs
     const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
@@ -74,7 +113,7 @@ export function createSurfer(F, opts = {}) {
     vf -= Math.sign(vf) * Math.min(Math.abs(vf), (C.dragL * Math.abs(vf) + C.dragQ * vf * vf) * dt);
     // Weißwasser (gebrochener Teil): bremst stark, kein Pumpen; tief im Weißwasser oben auf der Flanke reißt es den Fahrer mit (Wipeout); am Rand nur abprallen/bremsen
     const bf = I.w ? I.bf : 0; P.white = bf;
-    if (bf > 0.05) { vf -= Math.sign(vf) * Math.min(Math.abs(vf), C.foamDrag * bf * Math.abs(vf) * dt); if (bf > 0.8 && I.xi > -1 && I.xi < 0.45 * I.Lf) { P.vx = fx * vf + sx; P.vz = fz * vf + sz + S.U; wipeout('Von der Lippe erwischt!'); return; } }
+    if (bf > 0.05) { vf -= Math.sign(vf) * Math.min(Math.abs(vf), C.foamDrag * bf * Math.abs(vf) * dt); if ((coast ? I.peel : bf) > 0.8 && I.xi > -1 && I.xi < 0.45 * I.Lf) { P.vx = fx * vf + sx; P.vz = fz * vf + sz + S.U; wipeout('Von der Lippe erwischt!'); return; } }
     // Wave-Energy: aktives Carven (Pumpen) in der steilen oberen Flanke holt zusätzliche Energie aus der Welle
     const steep = Math.hypot(S.hx, S.hz), pocketK = I.w ? clamp((I.part - 0.3) / 0.4) * clamp(I.A / 1.4) : 0;
     P.pump = C.pump * Math.abs(P.steerS) * clamp(steep / 0.45) * pocketK * (1 - bf); vf += Math.sign(vf || 1) * P.pump * dt;
@@ -90,6 +129,9 @@ export function createSurfer(F, opts = {}) {
     if (Math.abs(inp.steer ?? 0) < 0.15 && I.w && face > 0.2) {
       const dir = Math.sign(P.vx || 1), want = P.pocketYaw(dir, I), d = wrap(want - P.yaw);
       P.yaw += Math.sign(d) * Math.min(Math.abs(d), C.trim * dt);
+    }
+    if(kite && Math.abs(inp.steer ?? 0)<.15 && (!I.w || face<=.2)) {
+      const d=wrap(kite.course(P)-P.yaw); P.yaw+=Math.sign(d)*Math.min(Math.abs(d),C.trim*dt);
     }
     // rückwärts rutschen: Board dreht um
     if (vf < -2.5) { P.yaw = wrap(P.yaw + Math.PI); P.events.push({ t: 'switch' }); }
@@ -109,12 +151,13 @@ export function createSurfer(F, opts = {}) {
   };
   function takeoff(S) {
     P.fromFace = P.onFace > 0.3; P.ground = false; P.air = 0; P.spin = 0; P.flip = 0; P.spinVel = 0; P.flipVel = 0; P.maxRot = 0; P.trickIn = 0; P.sinceIn = 9;
-    P.events.push({ t: 'takeoff', rel: P.vy - S.ht });
+    P.airHeight=0; P.events.push({ t: 'takeoff', rel: P.vy - S.ht, kite: !!kite });
   }
 
   function airStep(dt, inp, t) {
     P.air += dt; P.onFace *= 1 - Math.min(1, dt * 0.5);
     P.vy -= G * dt;
+    if(kite) {const k=kite.state; P.vx+=k.ax*dt; P.vy+=k.ay*dt; P.vz+=k.az*dt;}
     // von der Lippe abgesprungen: die Welle nimmt den Fahrer in Laufrichtung mit (Gischt/Lippe), damit er wieder vor dem Kamm landet
     if (P.fromFace) P.vz += (F.c - P.vz) * Math.min(1, C.airCarry * dt);
     const sp = Math.hypot(P.vx, P.vy, P.vz), d = 0.003 * sp * dt; P.vx -= P.vx * d; P.vy -= P.vy * d; P.vz -= P.vz * d;
@@ -127,7 +170,9 @@ export function createSurfer(F, opts = {}) {
     P.maxRot = Math.max(P.maxRot, Math.abs(P.spinVel) + Math.abs(P.flipVel));
     P.spin += P.spinVel * dt; P.yaw += P.spinVel * dt; P.flip += P.flipVel * dt;
     P.x += P.vx * dt; P.y += P.vy * dt; P.z += P.vz * dt;
+    if(coast&&coast.distance(P.x,P.z)<1.0){P.z=coast.shoreAt(P.x)-1.0;P.vz=Math.min(0,P.vz);P.vx*=Math.exp(-dt*1.6);}
     const h = F.height(P.x, P.z, t + dt), ht = F.dhdt(P.x, P.z, t + dt);
+    P.airHeight=Math.max(P.airHeight||0,P.y-h);
     // Landehilfe (wie Board): ohne Trickeingabe kurz vor dem Wasser sauber ausrichten – zur Fahrtrichtung RELATIV zum Wasser
     const tg = (P.y - h) / Math.max(1, ht - P.vy);
     if (tg < 0.4 && P.air > 0.25) {
@@ -159,7 +204,7 @@ export function createSurfer(F, opts = {}) {
     // Normalanteil (relativ) weg, Rest bleibt
     P.vx += vn * S.nx; P.vy += vn * S.ny; P.vz += vn * S.nz;
     P.landDip = Math.min(0.6, vn * 0.06 + (grade === 'unsicher' ? 0.25 : 0));
-    P.events.push({ t: 'land', air: P.air, spins, flips, dir: Math.sign(P.flip), grade, hard: vn, wobbly: grade === 'unsicher' });
+    P.events.push({ t: 'land', air: P.air, spins, flips, dir: Math.sign(P.flip), grade, height:P.airHeight||0, kite:!!kite, hard: vn, wobbly: grade === 'unsicher' });
     P.flip = 0; P.spin = 0;
   }
   function wipeout(why) {

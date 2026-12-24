@@ -90,9 +90,74 @@ folgen Ozean und Küste. Schnee- und Sand-Physik (`src/player.js`) sind unverän
 cd ski
 node --test tests/surf.test.mjs tests/surf-view.test.mjs
 ```
-15/15 grün im Test mit der vom veröffentlichten Projekt stammenden Original-`noise.js` und Three.js r160.
-Alle 12 ursprünglichen Tests bleiben unverändert, drei zusätzliche prüfen Rastergenauigkeit, steile obere Wand
-nach 38 s und Geometrie der sich überrollenden Lippe. Bei Seed 7 nach 38 s: Kamm ca. 1,4 m über dem Fahrer,
-obere Neigung bei 0,6 m vor Kamm ca. 0,60 m/m. Der Wasser-Shader kompiliert und linkt unter
-OpenGL ES; Wasser-Mesh und Shader wurden dort gerendert. Kein vollständiger End-to-End-Browser- oder
-iPad-Test möglich. `src/surf.js` und `src/player.js` nicht verändert.
+
+## Schritt 4: Atlantik-Küste und Kite
+
+Der aktuelle Einstieg `/ski/surf/` ist jetzt das Küstenlabor, mit separater Sport- und Wellenauswahl.
+Beispiel: `/ski/surf/?welle=gross&sport=kite`. Die isolierten Aufrufe von `createWaveField` und
+`createSurfer` ohne die neuen Optionen behalten das bisherige Laborverhalten.
+
+### Kamera
+- Die Standardansicht schaut in Weltkoordinaten stets nach +z, landwärts. Ausgangswerte Surf:
+  8 m hinter dem Fahrer, +3,5 m Höhe, Zielpunkt +14 m / +0,5 m, x-Verzögerung 1,5 s.
+  Der x-Versatz wird begrenzt, damit der Fahrer nicht herausfährt. Die Kamera blickt nie mit der
+  Board-Gier mit. Ihre Höhe erhält eine gedämpfte Anpassung und die Sicherheitsgrenze 1,2 m über Wasser.
+- Große Wellen erhöhen Höhe und Abstand; der Monster-FOV reagiert auf die Abfahrt. C und der
+  Kamera-Knopf schalten zur bisherigen Seitenperspektive.
+- Kite-Rückansicht: Ausgangswerte 12 m / +5 m, zusätzliche Bildausschnitt-Anpassung für Schirm und
+  Fahrer. Der Abstand kann insbesondere im Hochformat deutlich größer werden. In der optionalen
+  Seitenansicht ist der Schirm nicht garantiert vollständig sichtbar.
+
+### Küste und Auslaufen
+- `src/coast.js` definiert die gemeinsame gekrümmte Uferlinie, Landhöhe, Tiefe, Canyon, Shoaling
+  (1,0–1,6) und Weißwasseranteil. Startabstände 550 / 650 / 780 / 900 m (lokale Krümmung kann
+  diese leicht verändern). Wellen werden über der Rinne verstärkt; der Flankengrad wird zur
+  Sicherung der zeitlichen Stetigkeit begrenzt.
+- Die letzten 120 m bauen die Amplitude ab. Ein eigener Auslaufregler hält den Fahrer auf dem Wasser,
+  vermindert Querfahrt und Geschwindigkeit und stoppt ihn 1,5 m vor dem Ufer. Kein befahrbarer Strand.
+  Dieser Arcade-Auslauf ist bewusst keine vollständige Simulation der Brandungszone.
+- `surf/coast-view.js` erzeugt einen fiktiven atlantischen Ort: Sandsteinklippe, Leuchtturm/Festung,
+  Sichelstrand, Ortschaft, Promenade, Boote und grüne Hügel. Zwei zusammengeführte Vertexfarb-Meshes,
+  44.822 Dreiecke. Fernwasser reicht bis zur Küste, Shader schneidet Wasser an derselben Uferlinie ab.
+  Schaum und Gischt benutzen die bestehende Wasser- und Partikelpipeline. Monster besitzt dunkleren Himmel.
+
+### Kite
+- Neues `src/kite.js`: Grundwind 9–14 m/s, stetige Böen bis ±25 %, Richtung etwa 30° gegen +z.
+  Punktmodell mit 22-m-Leinen, Azimut ±80°, Höhe 5–85°. Scheinbarer Wind berücksichtigt die Schirm-
+  und Fahrerbewegung. Der Zug folgt der Leinenrichtung, ist auf 2700 N begrenzt, pro festem Schritt
+  maximal 2,7 % des Höchstwertes geändert. Die Finnenführung und bewegte Wasseroberfläche bleiben aktiv.
+- Die Parkhilfe hält ungefähr 45° / ±35°. Ein aktiver Send löst bei gemessenem vertikalem Zug einen
+  Absprung aus. Die Starthilfe stellt eine Mindest-Abhebegeschwindigkeit relativ zur Wasseroberfläche
+  bereit (6,1–7,2 m/s); Depower begrenzt Dauerauftrieb. Das ist eine spielbare Näherung, keine CFD- oder
+  Stoffsimulation. Kite-Zug wirkt auch in der Luft zusätzlich zur Wellenphysik; die relative Landung bleibt.
+- Bei Schirmwasserkontakt am Fensterrand: 2 s Zugabbau, danach automatische Wiederaufstieg-Hilfe.
+  Extremzug quer zum langsam fahrenden Board kann einen Wipeout auslösen.
+- `rider.js` ergänzt nur die Kite-Option: Twintip, Schlaufen, Trapez, Bar und Arme zur Bar per IK.
+  `surf/kite-view.js` zeichnet gewölbten Schirm mit fünf Streben und vier dynamisch durchhängenden Leinen.
+- Links auf Touchscreen Schirm horizontal/vertikal ziehen, rechts Board lenken bzw. in der Luft drehen.
+  Pfeile = Schirm, A/D = Board, W = kurzer Zugstoß. Die Windanzeige zeigt m/s, Richtung, Winkel und Zug.
+
+### Punkte und Ritt-Ende
+- `src/surf-score.js`: Punkte pro Physikschritt für Wellenzeit, Pocket, Weißwassernähe, Cutbacks,
+  Airs/Rotation sowie Kite-Höhe. Combo bis ×4, Rücksetzung bei Crash oder Wellenverlust.
+- Zeit, Topspeed, Punkte, längste Luftzeit, Sprünge und Bestwert in der Ergebnis-Karte. Bestwert lokal
+  nach Sportart und Wellengröße; nach sechs Sekunden oder per Knopf Überblende und nächste Welle.
+  `src/ride.js` erstellt die Session und setzt die Wertung beim nächsten Ritt zurück.
+
+### Gemessene Prüfung (Node-Simulation, keine echte iPad-Messung)
+- Alle 16 gelieferten bisherigen Surf-Tests und 16 neue Tests: **32/32 bestanden**, keine alte Testschwelle geändert.
+- Trimmen bis zum Ufer, Seed 7: Entspannt 79,3 s; Standard 85,8 s; Groß 89,6 s; Monster 90,0 s;
+  jeweils genau ein `rideEnd`, kein Sturz. Canyon-Maximum im Monster-Sampling 6,88 m gegenüber 4,39 m
+  neben der Rinne (Faktor 1,57). Gemessene Höhenänderungen im Küsten-Sampling unter 0,12 m/Schritt.
+- Rückkamera: 0° Gierabweichung beim Cutback, mindestens 1,2 m Wasserfreiheit. Kite-Kamera auf festen
+  Fensterextremen und 60 s dynamische Eingaben in Quer-/Hochformat geprüft.
+- Kite-Flachwasser: 60 s Fahrt ≥20 km/h, quer zum Wind >50 m nach 30 s. Send-Bot landet mindestens
+  fünf Sprünge mit mehr als 1,5 s Luftzeit in 90 s, ohne Sturz; die getesteten langen Sprünge ca. 2,0–2,2 s.
+  30/60/144 FPS gleiche Physikbahn, Zugänderung ≤3 %; Wasserfehler und Wiederaufstieg geprüft.
+- Szene per Node mit echter Geometrie, aber simuliertem DOM/Renderer initialisiert: zu Stichprobenzeiten
+  max. 40 sichtbare Mesh-/Material-/Linien-/Partikel-Batches und 109.784 Dreiecke (ohne GPU-Culling;
+  keine am Gerät gemessenen GPU-Draw-Calls). Küsten- und Wassergeometrie zusätzlich im Software-GL-Preview
+  geprüft; Wasser-GLSL kompiliert und gelinkt. Vergleich der Mesh-Geometrien des bisherigen
+  Snowboard- und Surfboard-Modells unverändert.
+- Nicht verfügbar: 65 Tests des Hauptspiels und echtes iPad/Browser-WebGL; keine Vercel-Veröffentlichung.
+  `player.js` bleibt unangetastet. Das Höhenfeld ist weiterhin keine befahrbare 3D-Tube.

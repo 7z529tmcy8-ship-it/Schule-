@@ -19,7 +19,7 @@ const vertex = /* glsl */ `
 const fragment = /* glsl */ `
   varying vec3 vWorld, vN;
   varying float vFoam, vCrest;
-  uniform float uTime, uGround, uCurl;
+  uniform float uTime, uGround, uCurl, uCoast, uShore, uHeadland;
   uniform vec3 uSun, uRider;
   uniform vec2 uDir;
   uniform vec4 uHole;
@@ -31,6 +31,13 @@ const fragment = /* glsl */ `
   void main() {
     if (vWorld.x > uHole.x && vWorld.x < uHole.z && vWorld.z > uHole.y && vWorld.z < uHole.w) discard;
     vec2 p = vWorld.xz;
+    float shoreDist=10000.;
+    if(uCoast>.5){
+      float a=(p.x-uHeadland)/125.;
+      float shore=uShore+18.*(1.-cos(p.x/185.))-72.*exp(-a*a)+10.*sin(p.x/370.);
+      shoreDist=shore-p.y;
+      if(shoreDist<0.) discard;
+    }
     float dist = length(cameraPosition - vWorld);
     float detail = 1.0-smoothstep(22.0,95.0,dist);
     vec3 n0 = normalize(vN);
@@ -63,6 +70,13 @@ const fragment = /* glsl */ `
     float pattern = mix(.70, smoothstep(.25,.72,lace*.67+ropes*.33),detail);
     float foam = clamp(vFoam*(.48+.85*pattern),0.,.98);
     foam = max(foam, vCrest * smoothstep(.72,.93,lace) * .14);
+    if(uCoast>.5){
+      // A thin advancing/receding foam edge aligned to the actual curved beach.
+      float run=shoreDist-(2.4+1.6*sin(uTime*1.1+p.x*.027));
+      float ribbon=exp(-run*run/.48);
+      float wash=(1.-smoothstep(8.,34.,shoreDist))*(.25+.23*sin(shoreDist*.6+uTime*1.7));
+      foam=max(foam,clamp((ribbon*.87+wash)*(.68+.32*pattern),0.,.94));
+    }
     // Short, connected board trail and contact darkening only while in contact.
     vec2 r = p-uRider.xz;
     float back = -dot(r,uDir), across = abs(dot(r,vec2(-uDir.y,uDir.x)));
@@ -77,17 +91,18 @@ const fragment = /* glsl */ `
     // The overturning edge has a thin green, back-lit body and an opaque aerated tip.
     if (uCurl > .5) c = mix(c,vec3(.06,.32,.27),.13*(1.-foam));
     vec3 fog = vec3(.35,.56,.64);
-    c = mix(c,fog,smoothstep(105.,730.,dist));
+    c = mix(c,fog,smoothstep(190.,1800.,dist));
     gl_FragColor = vec4(c,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
 `;
-function material(sun, curl = false) {
+function material(sun, curl = false, coast=null) {
   return new THREE.ShaderMaterial({
     side: curl ? THREE.DoubleSide : THREE.FrontSide,
     uniforms: {
       uTime: {value:0}, uGround: {value:0}, uCurl: {value:curl ? 1 : 0},
+      uCoast:{value:coast?1:0},uShore:{value:coast?.Z_SHORE||0},uHeadland:{value:coast?.headlandX||0},
       uSun: {value:sun}, uRider: {value:new THREE.Vector3()}, uDir: {value:new THREE.Vector2(1,0)},
       uHole: {value:new THREE.Vector4(1e9,1e9,-1e9,-1e9)}
     }, vertexShader:vertex, fragmentShader:fragment,
@@ -114,7 +129,7 @@ function mesh(scene, nx, nz, mat, winding = 1) {
   }};
 }
 function grid(scene,F,sun,nx,nz,dx,dz,sink) {
-  const mat=material(sun), o=mesh(scene,nx,nz,mat), H=new Float32Array((nx+1)*(nz+1));
+  const mat=material(sun,false,F.coast), o=mesh(scene,nx,nz,mat), H=new Float32Array((nx+1)*(nz+1));
   const stride=nx+1;
   o.m.name = sink ? "Surf: Fernraster" : "Surf: Nahraster";
   return { mat, rect:null, update(cx,cz,t) {
@@ -134,7 +149,7 @@ function grid(scene,F,sun,nx,nz,dx,dz,sink) {
   }};
 }
 function breakingLip(scene,F,sun) {
-  const nx=52,nz=13, o=mesh(scene,nx,nz,material(sun,true)), L={};
+  const nx=52,nz=13, o=mesh(scene,nx,nz,material(sun,true,F.coast)), L={};
   o.m.name = "Surf: bewegte Bruchlippe";
   return {mat:o.mat, update(P) {
     const w=P.wave;
@@ -148,7 +163,7 @@ function breakingLip(scene,F,sun) {
     for(let i=0;i<=nx;i++){
       const s=i/nx, x=front+w.bDir*(3-34*s);
       F.localAt(w.i,x,P.t,L);
-      const taper=grow*smooth(0,.14,s)*(1-smooth(.62,1,s));
+      const taper=grow*smooth(0,.14,s)*(1-smooth(.62,1,s))*(1-(L.shore||0));
 
       const startZ=L.zc-.28;
       const startY=F.height(x,startZ,P.t);
@@ -167,13 +182,13 @@ function breakingLip(scene,F,sun) {
 }
 export function createWaterView(scene,F,sun) {
   const near=grid(scene,F,sun,112,164,2.1,.36,0);
-  const far=grid(scene,F,sun,88,100,8,5,.11);
+  const far=F.coast?grid(scene,F,sun,100,110,26,12,.11):grid(scene,F,sun,88,100,8,5,.11);
   const lip=breakingLip(scene,F,sun);
   const mats=[near.mat,far.mat,lip.mat];
   const dir=new THREE.Vector2(1,0);
   return {update(P,camera){
     near.update(P.x-(P.wave?.bDir || 0)*33,P.z+2,P.t);
-    far.update(camera.position.x,camera.position.z,P.t);
+    far.update(camera.position.x,camera.position.z+(F.coast?420:0),P.t);
     const r=near.rect;
     far.mat.uniforms.uHole.value.set(r[0]+1.0,r[1]+.65,r[2]-1.0,r[3]-.65);
     const rx=P.vx,rz=P.vz-F.c*.65;

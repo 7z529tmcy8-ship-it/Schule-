@@ -22,6 +22,7 @@ export const WAVE_PRESETS = {
 };
 export function createWaveField(opts = {}) {
   const PR = WAVE_PRESETS[opts.preset] ?? WAVE_PRESETS.standard;
+  const coast = opts.coast ?? null;
   const seed = opts.seed ?? 7, c = opts.c ?? PR.c, spacing = opts.spacing ?? PR.spacing, z0 = opts.z0 ?? -160;
   const period = spacing / c, chop = opts.chop ?? 0.05, breaking = opts.breaking ?? true;   // breaking: false nur für Tests
   const cache = new Map();
@@ -58,7 +59,22 @@ export function createWaveField(opts = {}) {
     out.Lf = w.A * w.fK * (1.25 - 0.45 * s) * (1 + 0.6 * bf) * (1 + 0.35 * (1 - sh));   // hohe Sektion = steilere Flanke; Weißwasser flacher
     out.bf = bf; out.lip = Math.max(-0.75, w.lip - (1 - sh) * 5) * (1 - bf) + 2 * bf; // Schulter behält eine hohle obere Wand, Weißwasser rundet ab
     out.zc = z0 + c * a + w.bend * (fbm1(x / w.bendL + w.ph * 0.3) - 0.5) * 2;
-    out.Lb = w.Lb; return out;
+    out.Lb = w.Lb; out.peel = bf; out.shore = 0;
+    if (coast) {
+      // The shoaling factor follows the crest, not the observer. Broaden with height
+      // to avoid unrealistic temporal slopes; the beach disperses energy gently.
+      const k = coast.shoal(x, out.zc), wash = coast.wash(x, out.zc);
+      out.A *= k * (1 - 0.94 * wash);
+      out.Lf *= k * (1 + 0.35 * wash); out.Lb *= k;
+      out.bf = 1 - (1 - bf) * (1 - wash); out.shore = wash;
+      out.lip += (2 - out.lip) * wash;
+      // Bound the analytic steepness of the forward profile. At higher phase
+      // speeds and on a shoal, increase wavelength instead of moving a cliff
+      // through stationary riders faster than the fixed-step contact can resolve.
+      const deriv = Math.max(1.7,(2-out.lip)*(1+Math.max(0,-out.lip)*2.2));
+      out.Lf = Math.max(out.Lf, out.A*deriv / (10.4/c));
+    }
+    return out;
   }
   const L = { A: 0, Lf: 1, zc: 0, Lb: 1, bf: 0, lip: 1 };
   // Flanke: oben am steilsten (Lippe = Rampe), nach unten hohl auslaufend; eine schärfere Schulter kann lip < 0 haben.
@@ -75,13 +91,14 @@ export function createWaveField(opts = {}) {
     return u >= 1 ? 0 : (1 + Math.cos(Math.PI * u)) / 2;
   };
   /** Welle(n), die an z zur Zeit t liegen können */
-  const RK = Math.max(1, PR.A[0] / 2.7) * (PR.A[0] > 2.7 ? 1.3 : 1);   // große Wellen: längerer Rücken, breitere Flanke -> größerer Suchbereich
+  const RK = Math.max(1, PR.A[0] / 2.7) * (PR.A[0] > 2.7 ? 1.3 : 1) * (coast ? 2.8 : 1);   // große Wellen: längerer Rücken, breitere Flanke -> größerer Suchbereich
   function range(z, t) { const a = Math.floor((t - (z + 40 * RK - z0) / c) / period), b = Math.ceil((t - (z - 30 * RK - z0) / c) / period); return [Math.max(0, a), Math.max(0, b)]; }
   function height(x, z, t) {
     let h = 0; const [i0, i1] = range(z, t);
     for (let i = i0; i <= i1; i++) { const w = wave(i); if (t < w.t0 || t > w.t0 + w.life) continue; local(w, x, t, L); const xi = z - L.zc; if (xi > -L.Lb && xi < L.Lf) h += L.A * prof(xi, L.Lf, L.Lb, L.lip); }
     // feine, gleichmäßig laufende Kräuselung (sehr klein, stetig)
-    return h + chop * (Math.sin(x * 0.21 + t * 0.9) * Math.sin(z * 0.17 - t * 1.1) + 0.5 * Math.sin(x * 0.05 - z * 0.07 + t * 0.4));
+    h += chop * (Math.sin(x * 0.21 + t * 0.9) * Math.sin(z * 0.17 - t * 1.1) + 0.5 * Math.sin(x * 0.05 - z * 0.07 + t * 0.4));
+    return coast ? coast.surface(h, x, z) : h;
   }
   /** Render-Abtastung derselben Höhenfunktion, eine ganze z-Spalte pro Aufruf.
    *  Das lokale Profil jeder Welle nur einmal auswerten, statt für jeden Rasterpunkt.
@@ -114,23 +131,31 @@ export function createWaveField(opts = {}) {
         }
       }
     }
+    if (coast) for (let j = 0, k = offset; j < count; j++, k += stride) {
+      const z = z0 + j * dz, d = coast.distance(x,z);
+      H[k] = coast.surface(H[k],x,z);
+      // Foam sheet near beach; the narrow, travelling swash crests are still animated.
+      const swash = (0.32 + .35 * Math.sin(d * .24 + t * 1.15)**2) * coast.wash(x,z);
+      foam[k] = d > 0 ? Math.max(foam[k], swash * sm(clamp(d/3))) : 0;
+      if (crest) crest[k] *= 1 - coast.wash(x,z);
+    }
   }
   /** Welle, auf deren Profil der Punkt liegt (größter Beitrag): Abstand zum Kamm, Höhe, Flankenbreite */
   function info(x, z, t, out = {}) {
-    out.w = null; out.xi = 0; out.A = 0; out.Lf = 1; out.Lb = 1; out.part = 0; out.bf = 0; let best = 0; const [i0, i1] = range(z, t);
+    out.w = null; out.xi = 0; out.A = 0; out.Lf = 1; out.Lb = 1; out.part = 0; out.bf = 0; out.peel = 0; out.shore = 0; let best = 0; const [i0, i1] = range(z, t);
     for (let i = i0; i <= i1; i++) { const w = wave(i); if (t < w.t0 || t > w.t0 + w.life) continue; local(w, x, t, L); const xi = z - L.zc;
-      if (xi > -L.Lb - 4 && xi < L.Lf + 12) { const p = L.A * Math.max(prof(xi, L.Lf, L.Lb, L.lip), 0.02); if (p > best) { best = p; out.w = w; out.xi = xi; out.A = L.A; out.Lf = L.Lf; out.Lb = L.Lb; out.part = prof(xi, L.Lf, L.Lb, L.lip); out.bf = L.bf; } } }
+      if (xi > -L.Lb - 4 && xi < L.Lf + 12) { const p = L.A * Math.max(prof(xi, L.Lf, L.Lb, L.lip), 0.02); if (p > best) { best = p; out.w = w; out.xi = xi; out.A = L.A; out.Lf = L.Lf; out.Lb = L.Lb; out.part = prof(xi, L.Lf, L.Lb, L.lip); out.bf = L.bf; out.peel = L.peel; out.shore = L.shore; } } }
     return out;
   }
   const e = 0.25;
   return {
-    c, period, z0, height, info, wave, sampleColumn, preset: PR,
+    c, period, z0, height, info, wave, sampleColumn, preset: PR, coast,
     /** Steigung der Oberfläche */
     grad(x, z, t, out = [0, 0]) { out[0] = (height(x + e, z, t) - height(x - e, z, t)) / (2 * e); out[1] = (height(x, z + e, t) - height(x, z - e, t)) / (2 * e); return out; },
     /** Wie schnell sich die Oberfläche an festem Ort hebt/senkt (m/s) */
     dhdt(x, z, t) { const d = 1 / 240; return (height(x, z, t + d) - height(x, z, t - d)) / (2 * d); },
     /** Waagerechte Wassergeschwindigkeit in Laufrichtung (Orbitalbewegung): unter dem Kamm vorwärts, im Tal leicht rückwärts */
-    waterU(x, z, t, I) { const q = I ?? info(x, z, t, {}); if (!q.w) return 0; return c * ((0.62 + 0.25 * q.bf) * q.part - 0.06) * clamp(q.A / 1.6 + q.bf * 0.5); },   // Weißwasser schiebt stärker
+    waterU(x, z, t, I) { const q = I ?? info(x, z, t, {}); if (!q.w) return 0; return c * ((0.62 + 0.25 * q.bf) * q.part - 0.06) * clamp(q.A / 1.6 + q.bf * 0.5) * (coast ? 1-.7*coast.wash(x,z) : 1); },   // Weißwasser schiebt stärker
     /** Zeitpunkt, ab dem Welle i reitbar ist, und ihre Kammlage zur Zeit t (für Start und Neustart) */
     crestZ(i, x, t) { local(wave(i), x, t, L); return L.zc; },
     localAt(i, x, t, out = {}) { return Object.assign(out, local(wave(i), x, t, { A: 0, Lf: 1, zc: 0, Lb: 1, bf: 0, lip: 1 })); },

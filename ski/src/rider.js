@@ -21,7 +21,7 @@ function joint(a, b, L1, L2, dir, out) {
   return out.copy(a).addScaledVector(ax, x).addScaledVector(bend, h);
 }
 /** Board als Gitter: Taille, runde Spitzen, Nose/Tail hochgebogen. Gruppen: 0 Oberseite, 1 Unterseite, 2 Kante */
-function boardGeo(L, W, T, surf = false) {
+function boardGeo(L, W, T, surf = false, kite = false) {
   const nu = 6, nv = 40, pos = [], uv = [], idx = [], groups = [];
   let hw = (v) => { const a = Math.abs(v), e = 0.8; if (a <= e) return W / 2 * (1 - 0.06 * Math.cos(Math.PI * a / (2 * e))); const q = (a - e) / (1 - e); return W / 2 * 0.94 * Math.sqrt(Math.max(0, 1 - q * q)) + 0.004; };
   let yb = (v) => { const a = Math.abs(v); return a > 0.68 ? ((a - 0.68) / 0.32) ** 2 * 0.1 : 0; };
@@ -29,6 +29,10 @@ function boardGeo(L, W, T, surf = false) {
     // Surfboard: spitze Nose vorn (v = -1), breiteste Stelle knapp vor der Mitte, Squash-Tail; Nose-Rocker und leichter Tail-Kick
     hw = (v) => { const q = (v + 1) / 2; const w = q < 0.52 ? Math.max(0, 1 - ((0.52 - q) / 0.52) ** 2) ** 0.75 : 1 - 0.42 * ((q - 0.52) / 0.48) ** 2; return W / 2 * w + 0.004; };
     yb = (v) => { const q = (v + 1) / 2; return (q < 0.3 ? ((0.3 - q) / 0.3) ** 2 * 0.16 : 0) + (q > 0.86 ? ((q - 0.86) / 0.14) ** 2 * 0.04 : 0); };
+  }
+  if (kite) { // short symmetrical twintip, squared tips and symmetric rocker
+    hw = v => W/2*(1-.12*Math.abs(v)**8)+.004;
+    yb = v => Math.max(0,Math.abs(v)-.68)**2*.55;
   }
   const P = (u, v, top) => { const x = u * hw(v), z = v * L / 2; pos.push(x, yb(v) + (top ? T : 0), z); uv.push(u * 0.5 + 0.5, 0.5 - v * 0.5); return pos.length / 3 - 1; };
   for (const top of [1, 0]) {
@@ -49,8 +53,15 @@ function boardGeo(L, W, T, surf = false) {
   g.computeVertexNormals(); return g;
 }
 /** Board-Design: Oberseite mit Streifen und Logo, Nose klar erkennbar; Unterseite mit großem Pfeil zur Nose */
-function deckTex(base, surf = false) {
+function deckTex(base, surf = false, kite = false) {
   const c = document.createElement('canvas'); c.width = 128; c.height = 512; const x = c.getContext('2d');
+  if(kite){
+    x.fillStyle=base?'#247e87':'#e9dfce';x.fillRect(0,0,128,512);
+    x.fillStyle='#be593c';x.fillRect(0,0,128,100);x.fillRect(0,412,128,100);
+    x.fillStyle='#2aa99f';x.fillRect(10,125,108,14);x.fillRect(10,373,108,14);
+    if(!base){x.fillStyle='#35464b';x.fillRect(18,162,92,55);x.fillRect(18,295,92,55);}
+    const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
+  }
   if (surf) {
     // Surfboard: warmes Weiß, Holz-Stringer in der Mitte, türkiser Streifen, Pad am Tail; unten türkis mit weißem Band
     x.fillStyle = base ? '#2fb3a8' : '#f3efe6'; x.fillRect(0, 0, 128, 512);
@@ -77,16 +88,16 @@ const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const wrap = (a) => { a %= Math.PI * 2; if (a > Math.PI) a -= Math.PI * 2; if (a < -Math.PI) a += Math.PI * 2; return a; };
 
 export function createRider(scene, opts = {}) {
-  const SURFM = !!opts.surf;   // Surfmodus: Surfboard, Neopren, barfuß, ohne Helm/Brille
+  const KITM=!!opts.kite, SURFM = !!opts.surf || KITM;   // Surfmodus: Surfboard, Neopren, barfuß, ohne Helm/Brille
   const root = new THREE.Group(), pivot = new THREE.Group(), lean = new THREE.Group();
   root.add(pivot); pivot.position.y = 0.85; pivot.add(lean); lean.position.y = -0.85;
   scene.add(root);
   // ---- Board (≈ 88 % der Körpergröße): Taille, runde Spitzen, hochgebogen; Ober- und Unterseite mit eigenem Design
   const board = new THREE.Group(); lean.add(board);
-  const deck = SURFM ? boardGeo(2.05, 0.52, 0.065, true) : boardGeo(1.56, 0.31, 0.022);
-  const topMat = new THREE.MeshStandardMaterial({ map: deckTex(false, SURFM), roughness: SURFM ? 0.3 : 0.35, metalness: 0.05 }), baseMat = new THREE.MeshStandardMaterial({ map: deckTex(true, SURFM), roughness: 0.5 }), edgeMat = SURFM ? M(0xf3efe6, 0.35) : M(0x9aa3ad, 0.3, 0.8);
+  const deck = KITM ? boardGeo(1.42,.43,.045,false,true) : SURFM ? boardGeo(2.05, 0.52, 0.065, true) : boardGeo(1.56, 0.31, 0.022);
+  const topMat = new THREE.MeshStandardMaterial({ map: deckTex(false, SURFM,KITM), roughness: SURFM ? 0.3 : 0.35, metalness: 0.05 }), baseMat = new THREE.MeshStandardMaterial({ map: deckTex(true, SURFM,KITM), roughness: 0.5 }), edgeMat = SURFM ? M(0xf3efe6, 0.35) : M(0x9aa3ad, 0.3, 0.8);
   const bm = new THREE.Mesh(deck, [topMat, baseMat, edgeMat]); bm.castShadow = true; board.add(bm);
-  if (SURFM) {
+  if (SURFM && !KITM) {
     bm.position.z = -0.2;   // Nose weiter vorn, hinterer Fuß nahe am Tail
     // drei Finnen unter dem Tail, Leash zum hinteren Fuß
     const finM = M(0x1f3a44, 0.4);
@@ -99,7 +110,9 @@ export function createRider(scene, opts = {}) {
   for (const z of feet) {
     if (SURFM) {   // barfuß auf dem Deck, Füße quer zum Board
       const fg = new THREE.Group(); fg.position.z = z; fg.rotation.y = z < 0 ? -0.15 : 0.2; board.add(fg);
-      const skinF = M(0xc98e68, 0.7); fg.add(box(0.26, 0.06, 0.1, skinF, 0.01, 0.095, 0), box(0.1, 0.1, 0.09, skinF, -0.06, 0.15, 0)); continue;
+      const skinF = M(0xc98e68, 0.7); fg.add(box(0.26, 0.06, 0.1, skinF, 0.01, 0.095, 0), box(0.1, 0.1, 0.09, skinF, -0.06, 0.15, 0));
+      if(KITM)fg.add(box(.095,.06,.145,bind,.045,.15,0));
+      continue;
     }
     const fg = new THREE.Group(); fg.position.z = z; fg.rotation.y = z < 0 ? -0.21 : 0.26; board.add(fg);
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.02, 10), M(0x9aa3ad, 0.35, 0.7)); disc.position.y = 0.03; fg.add(disc);
@@ -124,6 +137,7 @@ export function createRider(scene, opts = {}) {
     torso.add(box(0.02, 0.5, 0.04, jacketD, 0.185, 0.25, 0.0));              // Reißverschluss
     const hood = new THREE.SphereGeometry(0.16, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.6); hood.scale(0.8, 0.7, 1.3); hood.translate(-0.12, 0.56, 0); if (!SURFM) torso.add(new THREE.Mesh(hood, jacket));
     torso.add(box(0.24, 0.1, 0.32, jacketD, 0.03, 0.6, 0)); }            // Kragen
+  if(KITM)torso.add(box(.42,.17,.48,F(0xb65a40),0,.06,0)); // hip harness
   const head = new THREE.Group();
   head.add(box(0.2, 0.13, 0.19, skin, 0.02, -0.01, 0));
   { const hg = new THREE.SphereGeometry(0.165, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.62); hg.scale(1.05, 1, 0.98); hg.translate(-0.01, 0.06, 0); const hm = new THREE.Mesh(hg, helmet); hm.castShadow = true; head.add(hm);
@@ -134,6 +148,10 @@ export function createRider(scene, opts = {}) {
   const hands = [box(0.13, 0.13, 0.13, glove), box(0.13, 0.13, 0.13, glove)];
   lean.add(...thigh, ...shin, ...cuffs, pelvis, torso, head, ...upper, ...fore, ...hands);
 
+  const bar=KITM?new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.59,8),M(0xe4cabb,.45)):null;
+  const barAxis=new THREE.Vector3(0,0,1), barPos=new THREE.Vector3(.35,1.3,0);
+  if(bar)lean.add(bar);
+  const localPull=new THREE.Vector3(), qWorld=new THREE.Quaternion();
   const S = { crouch: 0.2, edge: 0, brake: 0, visFlip: 0, sw: false, up: new THREE.Vector3(0, 1, 0), grab: 0, armT: 0, crashR: [0, 0, 0] };
   const qUp = new THREE.Quaternion(), qYaw = new THREE.Quaternion(), n = new THREE.Vector3();
   const A = new THREE.Vector3(), H = new THREE.Vector3(), K = new THREE.Vector3(), hip = new THREE.Vector3(), top = new THREE.Vector3(), sh = new THREE.Vector3(), el = new THREE.Vector3(), hd = new THREE.Vector3();
@@ -161,7 +179,7 @@ export function createRider(scene, opts = {}) {
       const side = S.sw ? -1 : 1;
       const tc = crash ? 0.9 : air ? 0.55 + Math.min(0.35, P.air * 0.5) : 0.18 + P.tuck * 0.45 + P.landDip * 1.4 + P.brake * 0.25;
       S.crouch = damp(S.crouch, Math.min(1, tc), P.landDip > 0.05 ? 18 : 7, dt);
-      S.edge = damp(S.edge, air || crash ? 0 : P.steerS * 0.4 * sf * side + P.brake * -0.22, 8, dt);
+      S.edge = damp(S.edge, air || crash ? 0 : P.steerS * 0.4 * sf * side + P.brake * -0.22 + (KITM && P.kite ? -Math.max(-.25,Math.min(.25,(P.kite.ax*Math.cos(P.yaw)-P.kite.az*Math.sin(P.yaw))*.035)):0), 8, dt);
       S.brake = damp(S.brake, P.brake, 6, dt);
       S.grab = damp(S.grab, air && P.air > 0.3 && !P.rail ? 1 : 0, 6, dt);
       S.rail = damp(S.rail ?? 0, P.rail ? 1 : 0, 12, dt);
@@ -185,16 +203,24 @@ export function createRider(scene, opts = {}) {
       head.position.copy(hd); head.rotation.set(0, 1.15 - S.brake * 0.4, -lf * 0.5);
       // Arme: Balance, beim Carven mitgehen, in der Luft Grab an der Kante
       const wob = Math.sin(t * 2.3) * 0.04 * sf;
+      if(bar){
+        barPos.set(top.x+.32,top.y-.20,0);
+        if(P.kite){lean.getWorldQuaternion(qWorld).invert();localPull.set(...P.kite.offset).applyQuaternion(qWorld);
+          barAxis.set(-localPull.z,0,localPull.x).normalize();if(barAxis.z<0)barAxis.negate();if(barAxis.lengthSq()<.01)barAxis.set(0,0,1);}
+        bar.position.copy(barPos);bar.quaternion.setFromUnitVectors(Y,barAxis);
+      }
       for (let i = 0; i < 2; i++) {
         const z = i ? 0.25 : -0.25, f = i ? 1 : -1;
         sh.set(top.x - 0.05, top.y - 0.08, z);
         const bal = new THREE.Vector3(0.14 + S.edge * 0.35, -0.42 + Math.abs(S.edge) * 0.22 + wob, z + f * (0.24 + S.edge * f * 0.08));
         const grabP = new THREE.Vector3(0.17, 0.2 + c * 0.05, i ? 0.12 : -0.15);
         hd.copy(sh).add(bal).lerp(grabP, S.grab * (i ? 0.4 : 1));
+        if(bar && !crash)hd.copy(barPos).addScaledVector(barAxis,f*.27);
         if (crash) hd.set(sh.x + 0.2, sh.y + 0.3, z * 2.2);
         joint(sh, hd, 0.31, 0.3, down, el); span(upper[i], sh, el); span(fore[i], el, hd); hands[i].position.copy(hd);
       }
     },
+    barPoint(side,out) { return lean.localToWorld(out.copy(barPos).addScaledVector(barAxis,side*.25)); },
     /** Weltposition eines Punktes am Board (lokal: x = Kante, z = Länge) */
     boardPoint(x, z, out) { return lean.localToWorld(out.set(x, 0.01, z)); },
     get edge() { return S.edge; },
