@@ -12,7 +12,7 @@ export function createInput(el) {
   const st = { mode: 'ski', steer: 0, flip: 0, tuck: false, brake: false, jump: false, active: false, carve: 0, spinImp: 0, flipImp: 0, hold: false, fingers: 0 };
   const touches = new Map(); let keys = new Set();
   const W = () => el.clientWidth, H = () => el.clientHeight, U = () => Math.min(W(), H()) * 0.12;
-  let airborne = false, lastOllie = 0, ignoreUntil = 0, steerId = null;
+  let airborne = false, ignoreUntil = 0, steerId = null;
   el.addEventListener('pointerdown', (e) => {
     const now = performance.now();
     touches.set(e.pointerId, { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, t0: now, lt: now, vy: 0, still: 0, hist: [[now, e.clientY]] });
@@ -24,24 +24,15 @@ export function createInput(el) {
     const now = performance.now(), dt = Math.max(1, now - t.lt) / 1000;
     t.vy = t.vy * 0.4 + ((e.clientY - t.y) / dt) * 0.6;
     t.x = e.clientX; t.y = e.clientY; t.lt = now; t.hist.push([now, t.y]); while (t.hist.length > 1 && now - t.hist[0][0] > 160) t.hist.shift();
-    // Ollie: kurzer, schneller Wisch nach unten (zum Spieler hin)
-    if (st.mode === 'board' && !airborne && now - lastOllie > 400) {
-      const drop = t.y - t.hist[0][1];
-      if (drop > U() * 0.45 && t.vy > U() * 4.5) {
-        lastOllie = now; ignoreUntil = now + 160; st.jump = clamp(t.vy / (U() * 14), 0.7, 1.3); t.hist = [[now, t.y]];
-        t.y0 = t.y;   // Lenkung bleibt, wo sie war (nur waagerecht zählt)
-      }
-    }
+    // Kein Springen per Wisch: abheben geht nur über das Gelände (Kicker, Kanten, Wellen) und das eigene Tempo
   });
   const up = (e) => {
     const t = touches.get(e.pointerId); if (!t) return; touches.delete(e.pointerId);
     if (e.pointerId === steerId) { steerId = touches.size ? [...touches.keys()][0] : null; if (steerId != null) { const n = touches.get(steerId); n.x0 = n.x - (t.x - t.x0); } }
     if (st.mode === 'board') return;
-    const dy = t.y - t.y0, dt = performance.now() - t.t0;
-    if (dy < -H() * 0.07 && dt < 380 && Math.abs(t.x - t.x0) < Math.abs(dy) * 1.2) st.jump = true;
   };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-  addEventListener('keydown', (e) => { keys.add(e.code); if (e.code === 'Space') { st.jump = st.mode === 'board' ? 1 : true; e.preventDefault(); } });
+  addEventListener('keydown', (e) => { keys.add(e.code); if (e.code === 'Space') e.preventDefault(); });
   addEventListener('keyup', (e) => keys.delete(e.code));
   addEventListener('blur', () => { keys = new Set(); touches.clear(); steerId = null; });
   // kein Zoomen/Scrollen im Browser

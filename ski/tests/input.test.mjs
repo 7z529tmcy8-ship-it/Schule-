@@ -20,8 +20,8 @@ test('Links ziehen = links carven, rechts = rechts, weich ansteigend', () => {
   k = down(); drag(k, 200, 0, 300); assert.ok(k.I.carve > 0.9);
   k = down(); drag(k, 4, 0, 100); assert.equal(k.I.carve, 0, 'tote Zone');
 });
-test('Kurz schnell nach unten wischen = Ollie, langsam nach unten nicht, nach oben nicht', () => {
-  let k = down(); drag(k, 0, 90, 64); assert.ok(k.I.jump >= 0.7, `jump ${k.I.jump}`);
+test('Kein Springen per Wisch: schnell, langsam, nach oben – nie ein Sprung', () => {
+  let k = down(); drag(k, 0, 90, 64); assert.ok(!k.I.jump, `jump ${k.I.jump}`);
   k = down(); drag(k, 0, 90, 900); assert.ok(!k.I.jump);
   k = down(); drag(k, 0, -90, 64); assert.ok(!k.I.jump);
 });

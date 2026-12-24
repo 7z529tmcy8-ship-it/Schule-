@@ -3,7 +3,7 @@
 const STEPS = [
   { t: 'Finger nach links ziehen', s: 'Das Board carvt nach links. Losfahren geht von selbst.', ok: (q) => q.in.carve < -0.5 && q.P.speed > 3 && (q.hold += q.dt) > 0.4 },
   { t: '…und nach rechts', s: 'Je weiter du ziehst, desto enger die Kurve.', ok: (q) => q.in.carve > 0.5 && q.P.speed > 3 && (q.hold += q.dt) > 0.4 },
-  { t: 'Kurz und schnell nach unten wischen', s: 'Ollie! Schanzen springst du ganz von selbst.', ok: (q) => q.ev.some((e) => e.t === 'jump') },
+  { t: 'Schanze anfahren', s: 'Gesprungen wird nur über Schanzen und Kanten. Je schneller, desto weiter.', ok: (q) => !q.P.ground && q.P.air > 0.3 },
   { t: 'In der Luft hoch oder runter wischen', s: 'Hoch = Frontflip, runter = Backflip.', ok: (q) => !q.P.ground && Math.abs(q.P.flip) > 1.4 },
   { t: 'In der Luft seitlich wischen', s: 'Drehung in diese Richtung. Finger still halten bremst sie.', ok: (q) => !q.P.ground && Math.abs(q.P.spin) > 2.2 },
   { t: 'Sauber landen', s: 'Ohne Trick landest du automatisch. Mit Trick: rechtzeitig Finger still halten.', ok: (q) => q.ev.some((e) => e.t === 'land' && e.air > 0.5 && (e.grade === 'sauber' || e.grade === 'perfekt')) },
