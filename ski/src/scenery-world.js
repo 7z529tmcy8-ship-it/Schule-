@@ -24,6 +24,7 @@ const lamp = new THREE.MeshStandardMaterial({ color: 0xfff1d0, emissive: 0xffd9a
 const water = new THREE.MeshStandardMaterial({ color: 0x173e6a, roughness: 0.08, metalness: 0.3, emissive: 0x06182e, emissiveIntensity: 0.6 });
 const river = new THREE.MeshStandardMaterial({ color: 0x2d6a8e, roughness: 0.1, metalness: 0.25, emissive: 0x0a2a3e, emissiveIntensity: 0.5 });
 const iceMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.05, flatShading: true });
+export const LIGHTS = [];   // Orte echter Lichtquellen für die Nacht (Flutlicht, Plätze, Kraftwerk)
 export const NIGHT = { glass, lamp, set(k) { glass.emissiveIntensity = 0.05 + k * 1.1; lamp.emissiveIntensity = 0.15 + k * 2.2; } };
 
 // ---------- Hintergrund: drei gestaffelte Ringe aus Ketten, dazu markante Einzelgipfel und Wolken unter den Gipfeln
@@ -144,6 +145,7 @@ function plaza(M, S) {
     const car = merge([boxG(1.9, 0.9, 4.3, cc, 0, 0.35), boxG(1.75, 0.75, 2.2, cc, 0, 1.25, -0.2), boxG(1.95, 0.35, 4.2, SNOWC, 0, 2.0, -0.2), boxG(2.0, 0.3, 1.5, SNOWC, 0, 1.25, 1.4)]); rot(car, yaw, x + ox, y0 - 0.1, z + oz); M.matte.push(car);
   }
   for (const [ox, oz] of [[5, 8], [-5, -8], [10, 6], [-3, 10]]) { M.metal.push(boxG(0.14, 4.2, 0.14, 0x2a2e36, x + ox, y0, z + oz)); const h = new THREE.BoxGeometry(0.5, 0.4, 0.5); h.translate(x + ox, y0 + 4.3, z + oz); M.lamp.push(h); }
+  LIGHTS.push({ x, y: y0 + 6, z, r: 45, c: 0xffd2a0 });
 }
 function buildResort(scene, colliders) {
   const M = { matte: [], glass: [], lamp: [], metal: [] }, signs = [];
@@ -190,6 +192,7 @@ function buildPark(scene, colliders) {
       pisteInfo(x, -z, PI); if (PI.d < 1) continue;
       M.metal.push(boxG(0.35, 14, 0.35, 0x8a9099, x, y - 0.3, z), boxG(2.4, 0.3, 0.6, 0x5a6068, x, y + 13.6, z));
       const h = new THREE.BoxGeometry(2.2, 0.8, 0.4); h.rotateX(-0.5); h.translate(x - Q.dz * -sd * 0.4, y + 13.2, z + Q.dx * -sd * 0.4); M.lamp.push(h);
+      LIGHTS.push({ x: x + Q.dz * sd * 6, y: y + 12, z: z - Q.dx * sd * 6, r: 70, c: 0xf2f4ff });
       colliders.push({ x, z, r: 0.5, top: y + 14, kind: 'pylon', msg: 'Flutlichtmast!' });
     }
     if (p.tables) for (const T of p.tables) { const Q = W.pose(p, T.t), y0 = H(Q.x, Q.z); for (const sd of [-1, 1]) { const off = T.W / 2 + 2.4, x = Q.x - Q.dz * sd * off, z = Q.z + Q.dx * sd * off, y = H(x, z); M.metal.push(boxG(0.08, 2.4, 0.08, 0x2a2e36, x, y, z)); M.matte.push(boxG(0.9, 0.6, 0.04, 0xff7a1a, x + 0.45, y + 1.7, z)); } void y0; }
@@ -271,6 +274,7 @@ function buildDam(scene, colliders) {
       if (H(x0, z0) < cr - 1.5) continue;
       const g = new THREE.BoxGeometry(L + 0.05, 1.1, 0.45); g.rotateY(Math.atan2(-(z1 - z0), x1 - x0)); g.translate((x0 + x1) / 2, cr + 0.55, (z0 + z1) / 2); M.matte.push(col(g, 0xb3b7bd));
     }
+    if (Math.round((a - D.a0) / 0.012) % 16 === 0) LIGHTS.push({ x: D.cx + Math.cos(a) * D.R, y: cr + 5, z: -(D.cs + Math.sin(a) * D.R), r: 40, c: 0xffe0b0 });
     if (Math.round((a - D.a0) / 0.012) % 4 === 0) { const x = D.cx + Math.cos(a) * (D.R - D.half + 0.8), z = -(D.cs + Math.sin(a) * (D.R - D.half + 0.8)); M.metal.push(boxG(0.14, 5, 0.14, 0x3a3f48, x, cr, z)); const l = new THREE.BoxGeometry(0.6, 0.25, 0.4); l.translate(x, cr + 5, z); M.lamp.push(l); colliders.push({ x, z, r: 0.25, top: cr + 5, kind: 'pylon', msg: 'Laterne!' }); }
   }
   // Senkrechte Fugen auf der Luftseite und zwei Einlauftürme auf der Wasserseite
@@ -303,6 +307,7 @@ function buildDam(scene, colliders) {
   for (const S of W.SITES.filter((o) => o.kind === 'kraftwerk' || o.kind === 'schalt')) {
     const big = S.kind === 'kraftwerk', w = big ? 26 : 12, d = big ? 14 : 8, hh = big ? 11 : 5, y = S.h - 0.3, c = Math.cos(S.yaw), s = Math.sin(S.yaw);
     const g = merge([boxG(w, hh, d, 0xa7abb1), boxG(w + 0.6, 0.5, d + 0.6, 0x5a6068, 0, hh), boxG(w, 0.4, d, SNOWC, 0, hh + 0.5), ...(big ? [boxG(w * 0.8, 1.4, 0.1, 0x2a2e36, 0, hh - 2.2, d / 2 + 0.05)] : [])]); rot(g, S.yaw, S.x, y, S.z); M.matte.push(g);
+    if (big) LIGHTS.push({ x: S.x + Math.sin(S.yaw) * 16, y: y + 9, z: S.z + Math.cos(S.yaw) * 16, r: 60, c: 0xffe2b0 });
     if (big) for (let i = 0; i < 6; i++) { const wn = new THREE.BoxGeometry(2.2, 3.2, 0.1); rot(wn, S.yaw, S.x + (-w / 2 + 2.5 + i * 4.2) * c + (d / 2 + 0.06) * s, y + 4.5, S.z - (-w / 2 + 2.5 + i * 4.2) * s + (d / 2 + 0.06) * c); M.lamp.push(wn); }
     if (!big) for (let i = 0; i < 4; i++) M.metal.push(boxG(0.3, 6, 0.3, 0x6a7078, S.x + (i - 1.5) * 2.5, y + 5, S.z + 3), boxG(2.2, 0.2, 0.2, 0x6a7078, S.x + (i - 1.5) * 2.5, y + 10.5, S.z + 3));
     colliders.push({ x: S.x, z: S.z, r: big ? 13 : 7, top: y + hh + 1, kind: 'haus', msg: 'Kraftwerk!' });

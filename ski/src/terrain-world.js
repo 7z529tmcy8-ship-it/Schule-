@@ -159,9 +159,9 @@ export const RIVER = [[880, 1760], [905, 1880], [945, 2000], [985, 2150], [1010,
 
 // ---------- Lifte (Talstation → Bergstation)
 export const LIFTS = [
-  { id: 'skygondel', name: 'Himmelshorn-Gondel', kind: 'gondola', a: [120, 2050], b: [70, 20], start: 'gipfel' },
-  { id: 'parklift', name: 'Park-Sessellift', kind: 'chair', a: [420, 1610], b: [380, 1000], start: 'park' },
-  { id: 'eisgondel', name: 'Gletschergondel', kind: 'gondola', a: [-150, 2040], b: [-1062, 398], start: 'eis' },
+  { id: 'skygondel', name: 'Himmelshorn-Gondel', kind: 'gondola', a: [98, 2098], b: [70, 20], start: 'gipfel' },
+  { id: 'parklift', name: 'Park-Sessellift', kind: 'chair', a: [252, 1628], b: [292, 1028], start: 'park' },
+  { id: 'eisgondel', name: 'Gletschergondel', kind: 'gondola', a: [-48, 2072], b: [-1062, 398], start: 'eis' },
   { id: 'dammgondel', name: 'Staumauerbahn', kind: 'gondola', a: [1090, 2470], b: [1060, 640], start: 'stausee' },
 ];
 

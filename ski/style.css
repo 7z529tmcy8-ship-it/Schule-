@@ -106,3 +106,25 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .travel .tr-rec { font-size: 12px; opacity: 0.7; }
 .h-lives[hidden] { display: none; }
 .maps button[hidden] { display: none; }
+.settings { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.set-row { display: flex; gap: 6px; align-items: center; }
+.set-row span { width: 82px; font-size: 12px; opacity: 0.75; text-align: right; margin-right: 4px; }
+.set-row button { padding: 7px 11px; border-radius: 10px; background: rgba(255, 255, 255, 0.12); font-size: 13px; font-weight: 700; }
+.set-row button.on { background: rgba(255, 74, 26, 0.35); box-shadow: inset 0 0 0 2px #ff4a1a; }
+.set-row[hidden] { display: none; }
+.photo { position: fixed; inset: 0; z-index: 6; touch-action: none; }
+.photo[hidden] { display: none; }
+.ph-bar { position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 14px; background: rgba(10, 20, 40, 0.6); backdrop-filter: blur(8px); font-size: 12px; flex-wrap: wrap; justify-content: center; max-width: 94vw; }
+.ph-bar button { padding: 7px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.15); font-weight: 700; font-size: 13px; }
+.ph-bar.hide > *:not(#phUi) { display: none; }
+.lift-hud { position: fixed; left: 50%; top: max(70px, calc(env(safe-area-inset-top) + 60px)); transform: translateX(-50%); z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 18px; border-radius: 14px; background: rgba(10, 20, 40, 0.55); backdrop-filter: blur(6px); pointer-events: none; }
+.lift-hud[hidden] { display: none; }
+.lift-hud b { font-size: 15px; } .lift-hud span { font-size: 12px; opacity: 0.8; }
+.map-scr { position: fixed; inset: 0; z-index: 7; background: #0d1626; display: flex; align-items: center; justify-content: center; gap: 18px; padding: 16px; }
+.map-scr[hidden] { display: none; }
+.map-scr canvas { height: min(92vh, 92vw * 1.1); max-width: 70vw; aspect-ratio: 0.9; border-radius: 14px; touch-action: none; }
+.map-side { display: flex; flex-direction: column; gap: 10px; max-width: 220px; }
+.map-side span { font-size: 13px; opacity: 0.75; }
+@media (max-aspect-ratio: 1/1) { .map-scr { flex-direction: column; } .map-scr canvas { max-width: 94vw; height: auto; width: 94vw; } }
+.lift-btn { position: fixed; left: 50%; bottom: max(90px, calc(env(safe-area-inset-bottom) + 80px)); transform: translateX(-50%); z-index: 4; padding: 12px 22px; border-radius: 16px; background: linear-gradient(180deg, #ff6a2a, #e8380e); font-weight: 900; font-size: 16px; box-shadow: 0 8px 24px rgba(232, 56, 14, 0.45); }
+.lift-btn[hidden] { display: none; }

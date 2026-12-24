@@ -48,7 +48,20 @@
     <div class="logo small">Pause</div>
     <button id="btnResume" class="go">Weiter</button>
     <div id="travel" class="travel" hidden></div>
+    <div id="settings" class="settings">
+      <div class="set-row" id="rowTime"><span>Tageszeit</span><button data-time="tag">Tag</button><button data-time="abend">Abend</button><button data-time="nacht">Nacht</button></div>
+      <div class="set-row" id="rowWeather"><span>Wetter</span><button data-weather="klar">Klar</button><button data-weather="schnee">Schneefall</button><button data-weather="nebel">Talnebel</button></div>
+      <div class="set-row"><span>Grafik</span><button data-gfx="0">Leicht</button><button data-gfx="1">Normal</button><button data-gfx="2">Schön</button></div>
+      <button id="btnMap" class="ghost small-btn">Weltkarte</button> <button id="btnPhoto" class="ghost small-btn">Fotomodus</button>
+    </div>
     <button id="btnQuit" class="ghost">Abfahrt beenden</button>
+  </div>
+
+  <button id="liftBtn" class="lift-btn" hidden>Lift fahren</button>
+  <div id="liftHud" class="lift-hud" hidden><b id="liftName">Gondel</b><span>Tippen zum Überspringen</span></div>
+  <div id="mapScr" class="map-scr" hidden><canvas id="mapCv"></canvas><div class="map-side"><b>Weltkarte</b><span>Entdeckte Startpunkte antippen für die Schnellreise.</span><button id="mapClose" class="ghost small-btn">Zurück</button></div></div>
+  <div id="photo" class="photo" hidden>
+    <div class="ph-bar"><span>Ziehen = drehen · zwei Finger / Mausrad = Abstand</span><label>Sichtfeld <input id="phFov" type="range" min="25" max="95" value="60"></label><button id="phTime">Tageszeit</button><button id="phUi">Leiste aus</button><button id="phExit">Fertig</button></div>
   </div>
 
   <div id="over" class="screen dim" hidden>

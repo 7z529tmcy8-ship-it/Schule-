@@ -3,7 +3,10 @@ import * as THREE from 'three';
 import { createWorld, createFarTerrain } from './world.js';
 import { createScenery as alpenScenery } from './scenery.js';
 import { createScenery as saharaScenery } from './scenery-sahara.js';
-import { createScenery as weltScenery } from './scenery-world.js';
+import { createScenery as weltScenery, NIGHT, LIGHTS } from './scenery-world.js';
+import { DETAIL } from './world.js';
+import { createLife } from './npc.js';
+import { polyAt } from './scenery.js';
 import { MAP, SAHARA, WELT } from './map.js';
 import * as TW from './terrain-world.js';
 import { THEME } from './theme.js';
@@ -35,6 +38,7 @@ const scenery = (WELT ? weltScenery : SAHARA ? saharaScenery : alpenScenery)(sce
 const vm = createViewModel(), spray = createSpray(scene), flakes = createFlakes(scene, THEME.flakes), drift = createDrift(scene, heightAt, THEME.driftN, SAHARA ? { color: THEME.drift, wind: 2.2, alpha: 1.5, lift: 0.6 } : {}), lines = createSpeedLines($('fx2d'));
 const input = createInput($('touch')), audio = createAudio();
 const rider = createRider(scene); rider.visible = false;
+const life = WELT ? createLife(scene) : null;
 const trails = createTrails(scene); trails.mesh?.material.uniforms.uC.value.set(THEME.trail); spray.mat.uniforms.uColor.value.set(THEME.spray);
 const vib = (p) => { try { navigator.vibrate?.(p); } catch { /* nicht unterstützt */ } };
 const tut = createTutorial($('tut'), () => { audio.trick(1); vib(20); });
@@ -215,6 +219,8 @@ function frame(now) {
   requestAnimationFrame(frame);
   let dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
   if (state === 'menu' || !P) { menuView(dt); return; }
+  if (state === 'lift') { liftView(dt); render(dt); return; }
+  if (state === 'photo') { photoView(); world.update(P.x, P.z, 1, Math.sin(photo.yaw), Math.cos(photo.yaw)); rider.update(0, P); render(0.0001); return; }
   if (state === 'run' && DBG.freeze) { world.update(P.x, P.z, 99, P.vx, P.vz); if (DBG.cam) { camera.position.set(...DBG.cam.pos); camera.lookAt(...DBG.cam.look); camera.fov = DBG.cam.fov ?? 60; camera.updateProjectionMatrix(); if (DBG.cam.world) world.update(DBG.cam.pos[0], DBG.cam.pos[2], 99, DBG.cam.look[0] - DBG.cam.pos[0], DBG.cam.look[2] - DBG.cam.pos[2]); } else if (thirdP()) { for (let i = 0; i < 8; i++) { rider.update(dt, P); updateCameraTP(dt); } } else updateCamera(dt); render(dt); return; }
   if (state === 'run') {
     input.update(!P.ground && !P.rail, dt);
@@ -262,7 +268,7 @@ function frame(now) {
     // Spur im Schnee (Board breit, Ski schmal), ausgerichtet quer zur Fahrtrichtung
     { const hv = Math.hypot(P.vx, P.vz) || 1, rx = -P.vz / hv, rz = P.vx / hv; trails.add(P.x, P.y, P.z, rx, rz, P.gearKey === 'board' ? 0.3 : 0.42, P.ground && !P.rail && P.crash <= 0 && P.speed > 2); }
     audio.update(P.speed, P.side + P.brake * 4, !P.ground, P.crash > 0);
-    world.update(P.x, P.z, 1, P.vx, P.vz);
+    world.update(P.x, P.z, 1, P.vx, P.vz); checkLift();
     if (recDirty && (time % 2) < dt) { saveRecs(); recDirty = false; }
     thirdP() ? updateCameraTP(dt) : updateCamera(dt);
     // HUD
@@ -279,12 +285,14 @@ function frame(now) {
 }
 const fmtT = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function render(dt) {
+  sky.tick(dt); nightTick(dt, P);
   const hor = sky.update(camera.position, Math.max(0, -P.z), tmpV.set(P.x, P.y, P.z));
   scenery.update(dt, time); spray.update(dt); flakes.update(dt, camera.position); drift.update(dt, camera.position);
-  const T = thirdP(); rider.visible = T;
+  if (life) { life.update(dt, time, camera.position.x, camera.position.z, [0.4, 0.7, 1][settings.gfx] ?? 0.7); life.nightLamps(sky.cur.k); }
+  const T = (thirdP() || state === 'photo') && state !== 'lift'; rider.visible = T;
   if (T) rider.update(dt, P); else vm.update(dt, camera, P, sky.sun.position.clone().sub(sky.sun.target.position).normalize(), sky.sun.color);
   renderer.clear(); renderer.render(scene, camera);
-  if (!T && P.crash <= 0) { renderer.clearDepth(); renderer.render(vm.scene, camera); }
+  if (!T && P.crash <= 0 && state !== 'lift' && state !== 'photo') { renderer.clearDepth(); renderer.render(vm.scene, camera); }
   flash = Math.max(0, flash - dt * (T ? 2.4 : 1.6));
   lines.draw(dt, T ? P.speed * 0.75 : P.speed, T ? flash * 0.5 : flash);
   void hor;
@@ -301,10 +309,143 @@ function menuView(dt) {
   camera.fov = 66; camera.updateProjectionMatrix();
   P.x = x; P.z = z; P.y = heightAt(x, z);
   world.update(x, z, 1);
-  sky.update(camera.position, 0, tmpV.set(x, P.y, z));
+  sky.tick(dt); nightTick(dt, P); sky.update(camera.position, 0, tmpV.set(x, P.y, z));
   scenery.update(dt, time); flakes.update(dt, camera.position);
   rider.visible = false; renderer.clear(); renderer.render(scene, camera); lines.draw(dt, 0, 0);
 }
+// ---------- Liftfahrt (Open World): an der Talstation langsam einfahren, Kabine fährt los; Tippen überspringt
+let ride = null;
+const LIFT_START = { skygondel: 'gipfel', parklift: 'park', eisgondel: 'eis', dammgondel: 'stausee' };
+let nearLift = null;
+function checkLift() {
+  if (!WELT || ride) return;
+  const L = P.crash <= 0 && P.speed < 14 ? scenery.lifts.find((o) => Math.hypot(o.a3[0] - P.x, o.a3[2] - P.z) < 44) : null;
+  if (L !== nearLift) { nearLift = L; $('liftBtn').hidden = !L; if (L) $('liftBtn').textContent = `${L.name} fahren`; }
+}
+$('liftBtn').addEventListener('click', (e) => { e.stopPropagation(); if (nearLift && state === 'run') { $('liftBtn').hidden = true; startRide(nearLift); nearLift = null; } });
+function startRide(L) {
+  const len = L.line.cum[L.line.cum.length - 1];
+  ride = { L, d: 0, len, v: len / (L.kind === 'gondola' ? 24 : 16), cam: new THREE.Vector3(), p: new THREE.Vector3() };
+  state = 'lift'; $('liftHud').hidden = false; $('liftName').textContent = L.name; rider.visible = false; input.reset(); audio.update(0, 0, false, false);
+  ride.cam.set(L.a3[0], L.a3[1] + 4, L.a3[2] + 12);
+}
+function endRide() {
+  if (!ride) return; const id = LIFT_START[ride.L.id] ?? 'gipfel'; ride = null; $('liftHud').hidden = true; state = 'run';
+  found.add(id); saveFound(); last = performance.now(); toSummit('Oben angekommen', id);
+}
+function liftView(dt) {
+  ride.d += ride.v * dt; if (ride.d >= ride.len - 6) { endRide(); return; }
+  const Ln = ride.L.line, yaw = polyAt(Ln.pts, Ln.cum, ride.d, -Ln.off, ride.p); ride.p.y -= Ln.hang - 1.2;
+  const fx = Math.sin(yaw), fz = Math.cos(yaw), want = tmpV.set(ride.p.x - fx * 9 + fz * 5, ride.p.y + 3.5, ride.p.z - fz * 9 - fx * 5);
+  ride.cam.lerp(want, Math.min(1, dt * 2)); camera.position.copy(ride.cam); camera.lookAt(ride.p.x + fx * 40, ride.p.y - 14, ride.p.z + fz * 40);
+  camera.fov = 62; camera.updateProjectionMatrix();
+  P.x = ride.p.x; P.z = ride.p.z; P.y = ride.p.y - 2; world.update(ride.p.x, ride.p.z, 1, fx, fz);
+}
+$('touch').addEventListener('pointerdown', () => { if (state === 'lift') endRide(); });
+// ---------- Weltkarte mit Schnellreise
+let mapImg = null;
+function drawMap() {
+  const cv = $('mapCv'), Wm = 360, Hm = 400; cv.width = Wm * 2; cv.height = Hm * 2; const x = cv.getContext('2d'); x.scale(2, 2);
+  const X0 = -1500, X1 = 1500, S0 = -650, S1 = 3050, sx = Wm / (X1 - X0), ss = Hm / (S1 - S0), mx = (wx) => (wx - X0) * sx, my = (s) => (s - S0) * ss;
+  if (!mapImg) {
+    const id = x.createImageData(Wm, Hm), D = 2;
+    const hs = new Float32Array((Wm / D + 1) * (Hm / D + 1)), nw = Wm / D + 1;
+    for (let j = 0; j <= Hm / D; j++) for (let i = 0; i <= Wm / D; i++) hs[j * nw + i] = heightAt(X0 + i * D / sx, -(S0 + j * D / ss));
+    for (let py = 0; py < Hm; py++) for (let px = 0; px < Wm; px++) {
+      const i = Math.min(nw - 2, Math.floor(px / D)), j = Math.min(Hm / D - 1, Math.floor(py / D)), h = hs[j * nw + i], dx = (hs[j * nw + i + 1] - h) / (D / sx), dz = (hs[(j + 1) * nw + i] - h) / (D / ss);
+      const lit = Math.max(0.35, Math.min(1.2, 0.85 - dx * 0.9 + dz * 0.6)), st = Math.hypot(dx, dz), wx = X0 + px / sx, s = S0 + py / ss;
+      let r = 236, g = 242, b = 250; if (st > 0.8) { r = 120; g = 126; b = 138; }
+      const S = TW.surface(wx, -s, {}); if (S.ice > 0.6 && h - S.floor < 180) { r = 190; g = 228; b = 240; }
+      if (Math.hypot((wx - TW.LAKE.x) / TW.LAKE.rx, (s - TW.LAKE.s) / TW.LAKE.rs) < 1 && h < TW.WL_DAM) { r = 40; g = 70; b = 130; }
+      const c = Math.round(h / 100); const k = (py * Wm + px) * 4; const contour = Math.round(heightAt(wx + 12, -s) / 100) !== c ? 0.86 : 1;
+      id.data[k] = r * lit * contour; id.data[k + 1] = g * lit * contour; id.data[k + 2] = b * lit * contour; id.data[k + 3] = 255;
+    }
+    mapImg = document.createElement('canvas'); mapImg.width = Wm; mapImg.height = Hm; mapImg.getContext('2d').putImageData(id, 0, 0);
+  }
+  x.imageSmoothingEnabled = true; x.drawImage(mapImg, 0, 0, Wm, Hm);
+  const COL = { blue: '#1f5fd6', red: '#d8262e', black: '#15161a', park: '#ff7a1a' };
+  for (const p of TW.PATHS) { x.strokeStyle = p.road ? '#555c66' : COL[p.diff]; x.lineWidth = p.road ? 1.5 : 2.2; x.beginPath(); for (let i = 0; i < p.x.length; i += 3) { const X = mx(p.x[i]), Y = my(-p.z[i]); i ? x.lineTo(X, Y) : x.moveTo(X, Y); } x.stroke(); }
+  x.setLineDash([3, 3]); x.strokeStyle = '#15161a'; x.lineWidth = 1.2; for (const L of TW.LIFTS) { x.beginPath(); x.moveTo(mx(L.a[0]), my(L.a[1])); x.lineTo(mx(L.b[0]), my(L.b[1])); x.stroke(); } x.setLineDash([]);
+  x.font = '700 11px system-ui'; x.textAlign = 'center';
+  for (const [rk, R] of Object.entries(TW.REGIONS)) { const S = TW.STARTS.filter((o) => o.region === rk), Q = TW.startPose(S[0].id); x.fillStyle = 'rgba(13,22,38,0.75)'; x.fillText(R.name.toUpperCase(), mx(Q.x), my(-Q.z) - 18); }
+  mapPts = TW.STARTS.map((S) => { const Q = startPoseCache(S.id); return { S, X: mx(Q.x), Y: my(-Q.z) }; });
+  for (const m of mapPts) { const on = found.has(m.S.id); x.fillStyle = on ? '#ff4a1a' : 'rgba(80,90,105,0.7)'; x.beginPath(); x.arc(m.X, m.Y, on ? 6 : 4, 0, 7); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 1.5; x.stroke(); if (on) { x.fillStyle = '#0d1626'; x.font = '600 10px system-ui'; x.fillText(m.S.name, m.X, m.Y + 16); } }
+  if (P) { const X = mx(P.x), Y = my(-P.z); x.save(); x.translate(X, Y); x.rotate(-P.yaw + Math.PI); x.fillStyle = '#ffd21a'; x.beginPath(); x.moveTo(0, -8); x.lineTo(5, 6); x.lineTo(-5, 6); x.closePath(); x.fill(); x.strokeStyle = '#0d1626'; x.stroke(); x.restore(); }
+}
+let mapPts = [];
+$('btnMap').addEventListener('click', () => { $('pause').hidden = true; $('mapScr').hidden = false; drawMap(); });
+$('mapClose').addEventListener('click', () => { $('mapScr').hidden = true; pauseOpen(); });
+$('mapCv').addEventListener('pointerdown', (e) => {
+  const r = e.target.getBoundingClientRect(), X = (e.clientX - r.left) / r.width * 360, Y = (e.clientY - r.top) / r.height * 400;
+  const hit = mapPts.find((m) => found.has(m.S.id) && Math.hypot(m.X - X, m.Y - Y) < 14); if (!hit) return;
+  $('mapScr').hidden = true; state = 'run'; last = performance.now(); input.reset(); toSummit('Schnellreise', hit.S.id);
+});
+// ---------- Einstellungen: Tageszeit, Wetter, Grafikstufe (gemerkt im Browser)
+const SET = 'whiteout-settings';
+const settings = { time: 'tag', weather: 'klar', gfx: touch ? 1 : 2 }; try { Object.assign(settings, JSON.parse(localStorage.getItem(SET) || '{}')); } catch { /* egal */ }
+const saveSet = () => { try { localStorage.setItem(SET, JSON.stringify(settings)); } catch { /* egal */ } };
+// Talnebel: flache Schwaden über den Talböden
+const valleyFog = [];
+if (WELT) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 64; const x = c.getContext('2d');
+  for (let k = 0; k < 14; k++) { const px = 16 + Math.random() * 96, py = 22 + Math.random() * 20, r = 12 + Math.random() * 20, g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, 'rgba(240,245,252,0.5)'); g.addColorStop(1, 'rgba(240,245,252,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 64); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  for (const [x0, s0, x1, s1] of [[60, 1950, 20, 2900], [940, 1880, 1010, 2950], [-700, 2000, -150, 2400]]) for (let i = 0; i < 9; i++) {
+    const f = i / 8, xx = x0 + (x1 - x0) * f + (Math.random() - 0.5) * 120, ss = s0 + (s1 - s0) * f, sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0.75, fog: true }));
+    sp.scale.set(320, 70, 1); sp.position.set(xx, heightAt(xx, -ss) + 22, -ss); sp.visible = false; scene.add(sp); valleyFog.push(sp);
+  }
+}
+// echte Lichter in der Nacht: wenige Punktlichter wandern zu den nächsten Lampen (Flutlicht, Platz, Kraftwerk, Mauer)
+const nightLights = WELT ? [0, 1, 2].map(() => { const l = new THREE.PointLight(0xffe0b0, 0, 70, 2); scene.add(l); return l; }) : [];
+let nightT = 0;
+function nightTick(dt, P0) {
+  if (!WELT) return; const k = sky.cur.k; NIGHT.set(k);
+  if ((nightT -= dt) > 0 || !P0) return; nightT = 0.4;
+  const near = LIGHTS.map((L) => [L, Math.hypot(L.x - P0.x, L.z - P0.z)]).sort((a, b) => a[1] - b[1]).slice(0, nightLights.length);
+  nightLights.forEach((l, i) => { const L = near[i]?.[0]; if (!L || k < 0.05 || near[i][1] > 220) { l.intensity = 0; return; } l.position.set(L.x, L.y, L.z); l.distance = L.r * 1.4; l.color.set(L.c); l.intensity = k * 1600; });
+}
+function applySettings() {
+  if (WELT) { sky.setTime(settings.time); sky.setWeather(settings.weather); flakes.mat.visible = settings.weather === 'schnee'; for (const f of valleyFog) f.visible = settings.weather === 'nebel'; }
+  const pr = [1, 1.4, 2][settings.gfx] ?? 1.4, sh = [512, 1024, 2048][settings.gfx] ?? 1024;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, pr)); if (sky.sun.shadow.mapSize.x !== sh) { sky.setShadowSize(sh); sky.sun.shadow.map?.dispose(); sky.sun.shadow.map = null; }
+  DETAIL.trees = [0.45, 0.8, 1][settings.gfx] ?? 0.8; resize();
+  document.querySelectorAll('[data-time]').forEach((b) => b.classList.toggle('on', b.dataset.time === settings.time));
+  document.querySelectorAll('[data-weather]').forEach((b) => b.classList.toggle('on', b.dataset.weather === settings.weather));
+  document.querySelectorAll('[data-gfx]').forEach((b) => b.classList.toggle('on', +b.dataset.gfx === settings.gfx));
+}
+document.querySelectorAll('[data-time]').forEach((b) => b.addEventListener('click', () => { settings.time = b.dataset.time; saveSet(); applySettings(); }));
+document.querySelectorAll('[data-weather]').forEach((b) => b.addEventListener('click', () => { settings.weather = b.dataset.weather; saveSet(); applySettings(); }));
+document.querySelectorAll('[data-gfx]').forEach((b) => b.addEventListener('click', () => { settings.gfx = +b.dataset.gfx; saveSet(); applySettings(); }));
+$('rowTime').hidden = !WELT; $('rowWeather').hidden = !WELT; $('btnPhoto').hidden = !WELT; $('btnMap').hidden = !WELT;
+// ---------- Fotomodus: freie Kamera um den Fahrer, Leiste ausblendbar, Sichtfeld und Tageszeit einstellbar
+const photo = { yaw: 0, pitch: 0.25, dist: 9, fov: 60, drag: null, pinch: 0 };
+function photoOpen() {
+  state = 'photo'; $('pause').hidden = true; $('hud').hidden = true; $('photo').hidden = false; $('touch').style.pointerEvents = 'none';
+  photo.yaw = P.yaw + Math.PI; photo.pitch = 0.25; photo.dist = 9; photo.fov = 60; $('phFov').value = 60;
+}
+function photoClose() { $('photo').hidden = true; $('hud').hidden = false; $('touch').style.pointerEvents = ''; pauseOpen(); }
+function photoView() {
+  const y = P.y + 1.1, c = Math.cos(photo.pitch), x = P.x + Math.sin(photo.yaw) * c * photo.dist, z = P.z + Math.cos(photo.yaw) * c * photo.dist;
+  camera.position.set(x, Math.max(heightAt(x, z) + 0.6, y + Math.sin(photo.pitch) * photo.dist), z); camera.lookAt(P.x, y, P.z);
+  camera.fov = photo.fov; camera.updateProjectionMatrix();
+}
+{ const el = $('photo'), pts = new Map();
+  el.addEventListener('pointerdown', (e) => { if (e.target.closest('.ph-bar')) return; pts.set(e.pointerId, [e.clientX, e.clientY]); el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointermove', (e) => {
+    const p0 = pts.get(e.pointerId); if (!p0) return;
+    if (pts.size === 1) { photo.yaw -= (e.clientX - p0[0]) * 0.008; photo.pitch = Math.max(-0.15, Math.min(1.35, photo.pitch + (e.clientY - p0[1]) * 0.006)); }
+    else { const [a, b] = [...pts.values()], d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); pts.set(e.pointerId, [e.clientX, e.clientY]); const [c2, d2] = [...pts.values()], d1 = Math.hypot(c2[0] - d2[0], c2[1] - d2[1]); photo.dist = Math.max(2.5, Math.min(60, photo.dist * d0 / (d1 || d0))); return; }
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+  });
+  const up = (e) => pts.delete(e.pointerId); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  el.addEventListener('wheel', (e) => { photo.dist = Math.max(2.5, Math.min(60, photo.dist * (1 + Math.sign(e.deltaY) * 0.1))); e.preventDefault(); }, { passive: false });
+  $('phFov').addEventListener('input', (e) => { photo.fov = +e.target.value; });
+  $('phTime').addEventListener('click', () => { const o = ['tag', 'abend', 'nacht']; settings.time = o[(o.indexOf(settings.time) + 1) % 3]; saveSet(); applySettings(); });
+  $('phUi').addEventListener('click', () => { const bar = document.querySelector('.ph-bar'); bar.classList.toggle('hide'); $('phUi').textContent = bar.classList.contains('hide') ? 'Leiste an' : 'Leiste aus'; });
+  $('phExit').addEventListener('click', photoClose);
+  $('btnPhoto').addEventListener('click', () => { if (P) photoOpen(); }); }
+applySettings();
+
 // ---------- Menüs
 function setGear(g) { gear = g; try { localStorage.setItem('gipfelrausch-gear', g); } catch { /* egal */ } document.querySelectorAll('[data-gear]').forEach((b) => b.classList.toggle('on', b.dataset.gear === g)); setCam(camMode); }
 function setCam(m) {
