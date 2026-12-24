@@ -34,8 +34,8 @@ export function sandColor(c, x, z, h, ny, onP, steep, ia, ja) {
   const r = (hash2(ia * 3, ja * 7) - 0.5) * 0.03; c[0] += r; c[1] += r; c[2] += r; return c;
 }
 // ---------- Farben: Open World – Pulver, Piste, Windharsch, Fels mit Schichten, Gletschereis, Beton, Ufer, Flussbett
-const WC = { powder: hex(0xeef4fd), groom: hex(0xf8fbff), shade: hex(0xa3bddf), crust: hex(0xdae3ef), rock1: hex(0x464a55), rock2: hex(0x666b77), warm: hex(0x6f655e),
-  ice1: hex(0x93dcea), ice2: hex(0x3d92c6), glac: hex(0xe3f1fa), conc: hex(0xa7abb1), conc2: hex(0x8f949b), road: hex(0xdde2e9), shore: hex(0x7d766b), bed: hex(0x3a414a) };
+const WC = { powder: hex(0xeef4fd), groom: hex(0xf8fbff), shade: hex(0xa3bddf), crust: hex(0xdae3ef), rock1: hex(0x4a4744), rock2: hex(0x6e6862), warm: hex(0x7a6b5e),
+  ice1: hex(0x8fd8e4), ice2: hex(0x2f86b8), glac: hex(0xdcedf7), conc: hex(0xa7abb1), conc2: hex(0x8f949b), road: hex(0xdde2e9), shore: hex(0x7d766b), bed: hex(0x3a414a) };
 const SF = {};
 export function weltColor(c, x, z, h, ny, onP, steep, ia, ja, road) {
   const S = TW.surface(x, z, SF), n1 = fbm2(x / 60, z / 60);
@@ -43,12 +43,12 @@ export function weltColor(c, x, z, h, ny, onP, steep, ia, ja, road) {
   mix(c, WC.crust, sm(clamp((h - 2480 - n1 * 120) / 220)) * (1 - onP) * 0.8);
   mix(c, WC.shade, steep * 0.28 + (hash2(ia * 3, ja * 7) - 0.5) * 0.03);
   // Gletscher: bläulicher Firn, an steilen Stellen blankes Eis mit Bändern
-  const ice = sm(clamp((S.ice - 0.5) / 0.3)) * (1 - sm(clamp((h - S.floor - 120) / 80)));
+  const ice = sm(clamp((S.ice - 0.5) / 0.3)) * (1 - sm(clamp((h - S.floor - 120) / 80))) * (1 - sm(clamp((-z - 1750) / 250)));
   if (ice > 0) { mix(c, WC.glac, ice * 0.55 * (1 - onP)); const f = clamp((0.86 - ny) / 0.22) * ice; if (f > 0) { set(tc, WC.ice1); mix(tc, WC.ice2, 0.35 + 0.35 * Math.sin(h * 0.55 + n1 * 4) + clamp((0.7 - ny) / 0.3) * 0.4); mix(c, tc, f); } }
   // Fels: dunkle Wände mit hellen Schichten, Schnee bleibt auf Bändern liegen
   // Fels: dunkle Wände mit hellen Schichten und Schneerinnen; auf Absätzen bleibt Schnee liegen
-  const streak = fbm2(x / 9 + z / 31, z / 9), rk = clamp((0.72 - ny + (streak - 0.5) * 0.3) / 0.15) * (1 - ice * 0.85) * (hash2(ia, ja) > 0.2 ? 1 : 0.7);
-  if (rk > 0) { set(tc, WC.rock1); mix(tc, WC.rock2, 0.5 + 0.5 * Math.sin(h * 0.32 + n1 * 5) + (streak - 0.5) * 0.6); mix(tc, WC.warm, S.dam * 0.5); mix(c, tc, rk * (streak > 0.62 ? 0.35 : 1)); }
+  const hiR = sm(clamp((h - S.floor - 140) / 260)), streak = fbm2(x / 9 + z / 31, z / 9), out = Math.abs(x) > 1500 || -z < -500 || -z > 3300, rk = clamp((0.72 + 0.09 * hiR - (out ? 0.16 : 0) - ny + (streak - 0.5) * 0.3) / 0.13) * (1 - ice * 0.85) * (hash2(ia, ja) > 0.2 ? 1 : 0.7);
+  if (rk > 0) { set(tc, WC.rock1); mix(tc, WC.rock2, 0.5 + 0.5 * Math.sin(h * 0.32 + n1 * 5) + (streak - 0.5) * 0.6); mix(tc, WC.warm, S.dam * 0.5); if (out) mix(tc, WC.shade, 0.35); mix(c, tc, rk * (streak > 0.62 ? 0.35 : 1)); }
   // Staumauer: Beton mit Fugen, Ufer-Streifen (abgesenkter Winterpegel), Flussbett
   if (S.damH > -1e8 && Math.abs(h - S.damH) < 0.7 && !road) { set(c, WC.conc); if (Math.floor(h / 3.2) % 2) mix(c, WC.conc2, 0.55); }
   if (S.lakeq < 1.3 && h < S.wl + 5 && h > S.wl - 3 && onP < 0.5) mix(c, WC.shore, 0.75 * (1 - sm(clamp((h - S.wl - 3) / 2))));
@@ -78,7 +78,9 @@ function weltForest(x, z, h) {
   if (S.lakeq < 1.3 || S.river < 12 || S.damH > -1e8) return 0;
   const tl = 2390 + (fbm2(x / 300, z / 300) - 0.5) * 140, f = sm(clamp((tl - h) / 110));
   const grp = sm(clamp((fbm2(x / 130 + 7, z / 130) - 0.36) / 0.18));
-  return f * grp * (S.ice > 0.4 ? 0.4 : 1);
+  // Dorf: Gebäude stehen frei, Bäume nur locker dazwischen
+  let vil = 1; for (const B of TW.SITES) { if (B.kind !== 'hotel' && B.kind !== 'chalet' && B.kind !== 'restaurant' && B.kind !== 'platz') continue; const d = Math.hypot(x - B.x, z - B.z); if (d < 70) vil = Math.min(vil, 0.15 + 0.85 * sm(clamp((d - 22) / 48))); }
+  return f * grp * vil * (S.ice > 0.4 ? 0.4 : 1);
 }
 
 const INFO = { d: 0, du: 0, w: 0, p: null, t: 0 };
@@ -93,7 +95,7 @@ export function computeChunk(cx, cz) {
     pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z;
     let nx = H[b - 1] - H[b + 1], ny = 2 * STEP, nz = H[b - NB] - H[b + NB]; const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
     nor[k * 3] = nx; nor[k * 3 + 1] = ny; nor[k * 3 + 2] = nz;
-    pisteInfo(x, -z, INFO); const onP = 1 - sm(clamp((INFO.d + 0.5) / 2.5)); pis[k] = onP;
+    pisteInfo(x, -z, INFO); const onP = 1 - sm(clamp((INFO.d + 0.5) / 2.5)); pis[k] = WELT && INFO.p?.road ? onP * 0.5 : onP;
     colorAt(c, x, z, h, ny, onP, clamp((0.94 - ny) / 0.28), i + cx * 977, j + cz * 613, !!INFO.p?.road && INFO.d < 0.5);
     col[k * 3] = c[0]; col[k * 3 + 1] = c[1]; col[k * 3 + 2] = c[2];
   }
@@ -177,7 +179,7 @@ export function transferList(d) { return [d.pos.buffer, d.nor.buffer, d.col.buff
 /** Grobes Gelände für die Fernsicht: liegt etwas tiefer und nimmt in Mulden den tiefsten Nachbarpunkt */
 export function computeFar() {
   let W, S0, S1, dx, cxf = (s) => center(s) - W / 2;
-  if (WELT) { W = TW.WORLD.x1 - TW.WORLD.x0 + 7000; S0 = TW.WORLD.s0 - 3200; S1 = TW.WORLD.s1 + 3200; dx = 45; cxf = () => TW.WORLD.x0 - 3500; }
+  if (WELT) { W = TW.WORLD.x1 - TW.WORLD.x0 + 7000; S0 = TW.WORLD.s0 - 3200; S1 = TW.WORLD.s1 + 4300; dx = 50; cxf = () => TW.WORLD.x0 - 3500; }
   else { W = 1000; S0 = -400; S1 = END + 1400; dx = 20; }
   const nx = Math.round(W / dx) + 1, ns = Math.round((S1 - S0) / dx) + 1, pos = new Float32Array(nx * ns * 3), col = new Float32Array(nx * ns * 3), c = [0, 0, 0];
   const snow = hex(0xeef4fd), forest = hex(0x2d4f45), rock = hex(0x5a5f6c);

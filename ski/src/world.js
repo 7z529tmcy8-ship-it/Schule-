@@ -9,24 +9,43 @@ export { CH, SEG };
 
 // ---------- Materialien
 export const sunDir = new THREE.Vector3(...THEME.sun).normalize();
-const uni = { uSun: { value: sunDir }, uSand: { value: THEME.sand ? 1 : 0 } };
+const uni = { uSun: { value: sunDir }, uSand: { value: THEME.sand ? 1 : 0 }, uWelt: { value: WELT ? 1 : 0 } };
 export const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0 });
 terrainMat.onBeforeCompile = (sh) => {
-  sh.uniforms.uSun = uni.uSun; sh.uniforms.uSand = uni.uSand;
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPiste;\nvarying float vPiste;\nvarying vec3 vWPos;')
-    .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvPiste = aPiste;\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPiste;\nvarying vec3 vWPos;\nuniform vec3 uSun;\nuniform float uSand;\nfloat h31(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }')
+  sh.uniforms.uSun = uni.uSun; sh.uniforms.uSand = uni.uSand; sh.uniforms.uWelt = uni.uWelt;
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPiste;\nvarying float vPiste;\nvarying vec3 vWPos;\nvarying vec3 vWN;')
+    .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvPiste = aPiste;\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normalize(mat3(modelMatrix) * objectNormal);');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPiste;\nvarying vec3 vWPos;\nvarying vec3 vWN;\nuniform vec3 uSun;\nuniform float uSand;\nuniform float uWelt;\nfloat h31(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }\nfloat h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vn2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }')
     .replace('#include <color_fragment>', `#include <color_fragment>
       float dc = distance(cameraPosition, vWPos);
       // präparierte Piste: feine Rillen in Fahrtrichtung, Breite der Raupe sichtbar
       float cord = 0.5 + 0.5 * sin(vWPos.x * 6.3 + sin(vWPos.z * 0.04) * 2.0);
       float lane = smoothstep(0.0, 0.08, abs(fract(vWPos.x / 4.6) - 0.5) - 0.44);
       float fadeN = smoothstep(140.0, 20.0, dc);
-      diffuseColor.rgb *= 1.0 - vPiste * (0.07 * cord + 0.05 * lane) * fadeN * (1.0 - uSand);
+      diffuseColor.rgb *= 1.0 - vPiste * (0.07 * cord + 0.05 * lane) * fadeN * (1.0 - uSand) * (1.0 - uWelt);
       // Tiefschnee bzw. Sand: vom Wind geformte Wellen (im Sand feiner und überall)
       float rip = sin(vWPos.x * 0.9 + vWPos.z * 0.5 + sin(vWPos.z * 0.13) * 3.0);
       float ripS = sin(vWPos.x * 2.1 + vWPos.z * 1.3 + sin(vWPos.z * 0.21 + vWPos.x * 0.05) * 2.6) * 0.7 + sin(vWPos.x * 0.6 - vWPos.z * 0.35) * 0.3;
-      diffuseColor.rgb *= 1.0 - mix((1.0 - vPiste) * 0.035 * rip, (0.075 - vPiste * 0.03) * ripS, uSand) * smoothstep(mix(90.0, 70.0, uSand), 8.0, dc);`)
+      diffuseColor.rgb *= 1.0 - mix((1.0 - vPiste) * 0.035 * rip, (0.075 - vPiste * 0.03) * ripS, uSand) * smoothstep(mix(90.0, 70.0, uSand), 8.0, dc) * (1.0 - uWelt);
+      if (uWelt > 0.5) {
+        // Open World: Rillen nur auf präparierten Pisten, quer zur Falllinie (Raupe fährt bergab); daneben weicher Naturschnee
+        vec2 fl = vWN.xz; float flen = length(fl); fl = flen > 0.02 ? fl / flen : vec2(0.0, 1.0);
+        float alongX = smoothstep(0.35, 0.65, abs(fl.x));
+        float cordW = mix(0.5 + 0.5 * sin(vWPos.x * 6.3), 0.5 + 0.5 * sin(vWPos.z * 6.3), alongX);
+        float laneW = mix(smoothstep(0.0, 0.08, abs(fract(vWPos.x / 4.6) - 0.5) - 0.44), smoothstep(0.0, 0.08, abs(fract(vWPos.z / 4.6) - 0.5) - 0.44), alongX);
+        float pst = smoothstep(0.55, 0.9, vPiste);
+        diffuseColor.rgb *= 1.0 - pst * (0.07 * cordW + 0.05 * laneW) * fadeN;
+        // Naturschnee: große weiche Mulden (bläulich), Windverwehungen in einer Richtung, feines Korn nur nah
+        vec2 q = vWPos.xz;
+        float mu = vn2(q / 38.0) * 0.6 + vn2(q / 13.0) * 0.4;
+        float dr = vn2(vec2(q.x * 0.07 + q.y * 0.03, q.y * 0.012 - q.x * 0.02));
+        float drift = smoothstep(0.55, 0.8, dr) * (1.0 - smoothstep(0.8, 0.95, dr));
+        float off = 1.0 - pst;
+        float fadeM = smoothstep(900.0, 60.0, dc);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.9, 0.94, 1.0), off * smoothstep(0.55, 0.2, mu) * 0.55 * fadeM);
+        diffuseColor.rgb *= 1.0 + off * drift * 0.035 * fadeM;
+        diffuseColor.rgb *= 1.0 - off * (vn2(q * 0.9) - 0.5) * 0.03 * smoothstep(60.0, 5.0, dc);
+      }`)
     // dezentes Funkeln, nur nah
     .replace('#include <dithering_fragment>', `#include <dithering_fragment>
       vec3 cell = floor(vWPos * 24.0); float hsh = h31(cell);
@@ -112,8 +131,22 @@ const MARKER = Object.fromEntries(Object.entries(DIFF).map(([k, c]) => [k, SAHAR
 // ---------- Mesh aus den berechneten Daten
 const N = SEG + 1;
 const IDX = (() => { const a = new Uint32Array(SEG * SEG * 6); let k = 0; for (let j = 0; j < SEG; j++) for (let i = 0; i < SEG; i++) { const p = j * N + i, b = p + 1, d = p + N, e = d + 1; a[k++] = p; a[k++] = d; a[k++] = b; a[k++] = b; a[k++] = d; a[k++] = e; } return new THREE.BufferAttribute(a, 1); })();
-// grobe Detailstufe für entfernte Stücke: jeder zweite Gitterpunkt (ein Viertel der Dreiecke)
-const IDX_LO = (() => { const H2 = SEG / 2, a = new Uint32Array(H2 * H2 * 6); let k = 0; for (let j = 0; j < SEG; j += 2) for (let i = 0; i < SEG; i += 2) { const p = j * N + i, b = p + 2, d = p + 2 * N, e = d + 2; a[k++] = p; a[k++] = d; a[k++] = b; a[k++] = b; a[k++] = d; a[k++] = e; } return new THREE.BufferAttribute(a, 1); })();
+// grobe Detailstufe für entfernte Stücke: jeder zweite Gitterpunkt (ein Viertel der Dreiecke). Am Rand bleiben alle
+// Randpunkte im Netz (Fächer um die Zellmitte), damit grobe und feine Nachbarn ohne Risse aneinanderstoßen.
+const IDX_LO = (() => {
+  const a = []; const v = (i, j) => j * N + i;
+  for (let j = 0; j < SEG; j += 2) for (let i = 0; i < SEG; i += 2) {
+    const border = i === 0 || j === 0 || i === SEG - 2 || j === SEG - 2;
+    if (!border) { const p = v(i, j), b = v(i + 2, j), d = v(i, j + 2), e = v(i + 2, j + 2); a.push(p, d, b, b, d, e); continue; }
+    const c = v(i + 1, j + 1), ring = [v(i, j)];
+    if (i === 0) ring.push(v(i, j + 1)); ring.push(v(i, j + 2));
+    if (j === SEG - 2) ring.push(v(i + 1, j + 2)); ring.push(v(i + 2, j + 2));
+    if (i === SEG - 2) ring.push(v(i + 2, j + 1)); ring.push(v(i + 2, j));
+    if (j === 0) ring.push(v(i + 1, j));
+    for (let k = 0; k < ring.length; k++) a.push(c, ring[k], ring[(k + 1) % ring.length]);
+  }
+  return new THREE.BufferAttribute(new Uint32Array(a), 1);
+})();
 const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pv = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tcol = new THREE.Color(), eul = new THREE.Euler();
 function meshChunk(d) {
   const g = new THREE.BufferGeometry();

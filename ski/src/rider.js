@@ -6,6 +6,8 @@ import { heightAt } from './terrain.js';
 const Y = new THREE.Vector3(0, 1, 0);
 const M = (c, r = 0.6, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
 function box(w, h, d, mat, x = 0, y = 0, z = 0) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; return m; }
+/** Weites, leicht konisches Glied (Baggy-Hose, Jackenärmel): Pivot unten, Einheitslänge, achteckig */
+function tlimb(r0, r1, mat, sx = 1, sz = 1) { const g = new THREE.CylinderGeometry(r1, r0, 1, 8, 2); g.translate(0, 0.5, 0); g.scale(sx, 1, sz); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > 0.3 && y < 0.7) { p.setX(i, p.getX(i) * 1.06); p.setZ(i, p.getZ(i) * 1.06); } } g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.castShadow = true; return m; }
 /** Glied mit Einheitslänge (Pivot unten), wird zwischen zwei Punkte gespannt */
 function limb(w, d, mat) { const g = new THREE.BoxGeometry(w, 1, d); g.translate(0, 0.5, 0); const m = new THREE.Mesh(g, mat); m.castShadow = true; return m; }
 const tv = new THREE.Vector3();
@@ -71,28 +73,37 @@ export function createRider(scene) {
   // Bindungen: Grundplatte, Highback hinter der Ferse, zwei Riemen; Boots fest darin
   const bind = M(0x22252b, 0.5), strap = M(0xff7a1a, 0.5), bootM = M(0x3a2a22, 0.7), sole = M(0x15161a, 0.8);
   const feet = [-0.26, 0.26];
+  // Duck-Stance: vordere Bindung +15°, hintere -12° gedreht; Grundplatte mit Drehscheibe
   for (const z of feet) {
-    board.add(box(0.27, 0.025, 0.2, bind, 0, 0.024, z), box(0.035, 0.24, 0.19, bind, -0.125, 0.04, z));
-    board.add(box(0.29, 0.035, 0.17, sole, 0.01, 0.045, z), box(0.27, 0.13, 0.15, bootM, 0.01, 0.075, z), box(0.15, 0.12, 0.14, bootM, -0.05, 0.2, z));
-    board.add(box(0.06, 0.03, 0.2, strap, 0.07, 0.17, z), box(0.04, 0.03, 0.21, strap, -0.03, 0.27, z));
+    const fg = new THREE.Group(); fg.position.z = z; fg.rotation.y = z < 0 ? -0.21 : 0.26; board.add(fg);
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.02, 10), M(0x9aa3ad, 0.35, 0.7)); disc.position.y = 0.03; fg.add(disc);
+    fg.add(box(0.28, 0.025, 0.21, bind, 0, 0.024, 0), box(0.035, 0.26, 0.2, bind, -0.13, 0.04, 0), box(0.12, 0.04, 0.015, bind, -0.07, 0.05, 0.1), box(0.12, 0.04, 0.015, bind, -0.07, 0.05, -0.1));
+    fg.add(box(0.3, 0.035, 0.17, sole, 0.01, 0.045, 0), box(0.28, 0.13, 0.155, bootM, 0.01, 0.075, 0), box(0.16, 0.13, 0.145, bootM, -0.05, 0.2, 0));
+    fg.add(box(0.07, 0.035, 0.215, strap, 0.08, 0.17, 0), box(0.045, 0.035, 0.22, strap, -0.03, 0.28, 0));
   }
   // ---- Körper: weite Jacke, Baggy-Hose, Helm mit Brille, Handschuhe
-  const jacket = M(0xff5a1a, 0.75), jacketD = M(0xc23f10, 0.8), pants = M(0x39414e, 0.85), pantsD = M(0x2c323c, 0.9), helmet = M(0xf2f4f6, 0.3, 0.1), goggle = M(0xffa22a, 0.1, 0.85), frame = M(0x15161a, 0.5), glove = M(0x1b1d22, 0.8), skin = M(0xe2a97f, 0.7);
-  const thigh = [limb(0.21, 0.22, pants), limb(0.21, 0.22, pants)], shin = [limb(0.19, 0.2, pants), limb(0.19, 0.2, pants)];
-  const cuffs = [box(0.24, 0.1, 0.24, pantsD), box(0.24, 0.1, 0.24, pantsD)];
-  const pelvis = box(0.28, 0.22, 0.42, pants);
-  const torso = new THREE.Group();   // Rumpf an einem Gelenk: wird zwischen Hüfte und Schulter ausgerichtet
-  { const j = limb(0.34, 0.48, jacket); j.scale.y = 0.58; torso.add(j);
-    torso.add(box(0.36, 0.08, 0.5, jacketD, 0, 0.02, 0));                  // Bund
-    torso.add(box(0.04, 0.2, 0.14, jacketD, 0.17, 0.2, 0.12));             // Tasche
-    torso.add(box(0.12, 0.14, 0.3, jacketD, -0.16, 0.48, 0));              // Kapuze hinten
-    torso.add(box(0.26, 0.08, 0.34, jacket, 0.02, 0.56, 0)); }             // Kragen
+  const F = (c, r = 0.8, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, flatShading: true });
+  const jacket = F(0xff5a1a, 0.78), jacketD = F(0x2b3340, 0.85), jacketL = F(0xffb02e, 0.75), pants = F(0x56606e, 0.9), pantsD = F(0x3c444f, 0.92), helmet = F(0xf0f2f4, 0.35, 0.1), goggle = F(0xff9a2a, 0.08, 0.9), frame = F(0x15161a, 0.5), glove = F(0x1b1d22, 0.85), skin = F(0xe2a97f, 0.7);
+  // Baggy-Hose: weite, nach unten ausgestellte Beine, Stoff staucht sich über den Boots
+  const thigh = [tlimb(0.135, 0.125, pants), tlimb(0.135, 0.125, pants)], shin = [tlimb(0.13, 0.15, pants), tlimb(0.13, 0.15, pants)];
+  const cuffs = [new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.17, 0.12, 8), pantsD), new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.17, 0.12, 8), pantsD)];
+  for (const c of cuffs) c.castShadow = true;
+  const pelvis = box(0.3, 0.24, 0.44, pants);
+  const torso = new THREE.Group();   // weite Jacke bis über die Hüfte, Kapuze, Reißverschluss, abgesetzte Schultern
+  { const g = new THREE.CylinderGeometry(0.2, 0.235, 0.66, 8, 2); g.translate(0, 0.25, 0); g.scale(0.85, 1, 1.18); const j = new THREE.Mesh(g, jacket); j.castShadow = true; torso.add(j);
+    const yoke = new THREE.CylinderGeometry(0.205, 0.2, 0.16, 8); yoke.translate(0, 0.5, 0); yoke.scale(0.88, 1, 1.2); torso.add(new THREE.Mesh(yoke, jacketD));
+    torso.add(box(0.42, 0.07, 0.56, jacketD, 0, -0.07, 0));                 // Bund
+    torso.add(box(0.02, 0.5, 0.04, jacketD, 0.185, 0.25, 0.0));              // Reißverschluss
+    const hood = new THREE.SphereGeometry(0.16, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.6); hood.scale(0.8, 0.7, 1.3); hood.translate(-0.12, 0.56, 0); torso.add(new THREE.Mesh(hood, jacket));
+    torso.add(box(0.24, 0.1, 0.32, jacketD, 0.03, 0.6, 0)); }            // Kragen
   const head = new THREE.Group();
-  head.add(box(0.22, 0.12, 0.2, skin, 0.01, 0, 0));
-  head.add(box(0.28, 0.21, 0.27, helmet, -0.01, 0.1, 0));
-  head.add(box(0.05, 0.1, 0.25, frame, 0.14, 0.08, 0), box(0.03, 0.075, 0.22, goggle, 0.17, 0.09, 0), box(0.24, 0.035, 0.29, frame, -0.02, 0.1, 0));
-  const upper = [limb(0.15, 0.15, jacket), limb(0.15, 0.15, jacket)], fore = [limb(0.14, 0.14, jacket), limb(0.14, 0.14, jacket)];
-  const hands = [box(0.13, 0.12, 0.12, glove), box(0.13, 0.12, 0.12, glove)];
+  head.add(box(0.2, 0.13, 0.19, skin, 0.02, -0.01, 0));
+  { const hg = new THREE.SphereGeometry(0.165, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.62); hg.scale(1.05, 1, 0.98); hg.translate(-0.01, 0.06, 0); const hm = new THREE.Mesh(hg, helmet); hm.castShadow = true; head.add(hm);
+    head.add(box(0.06, 0.035, 0.24, helmet, 0.15, 0.07, 0));                // Schirmkante
+    const band = new THREE.CylinderGeometry(0.172, 0.172, 0.07, 12, 1, true); band.translate(0, 0.06, 0); head.add(new THREE.Mesh(band, frame));   // Brillenband
+    const lens = new THREE.CylinderGeometry(0.178, 0.178, 0.085, 12, 1, true, -0.95, 1.9); lens.rotateY(Math.PI / 2); lens.translate(0.002, 0.065, 0); head.add(new THREE.Mesh(lens, goggle)); }
+  const upper = [tlimb(0.085, 0.08, jacket), tlimb(0.085, 0.08, jacket)], fore = [tlimb(0.08, 0.085, jacket), tlimb(0.08, 0.085, jacket)];
+  const hands = [box(0.13, 0.13, 0.13, glove), box(0.13, 0.13, 0.13, glove)];
   lean.add(...thigh, ...shin, ...cuffs, pelvis, torso, head, ...upper, ...fore, ...hands);
 
   const S = { crouch: 0.2, edge: 0, brake: 0, visFlip: 0, sw: false, up: new THREE.Vector3(0, 1, 0), grab: 0, armT: 0, crashR: [0, 0, 0] };
@@ -148,7 +159,7 @@ export function createRider(scene) {
       for (let i = 0; i < 2; i++) {
         const z = i ? 0.25 : -0.25, f = i ? 1 : -1;
         sh.set(top.x - 0.05, top.y - 0.08, z);
-        const bal = new THREE.Vector3(0.12 + S.edge * 0.4, -0.32 + Math.abs(S.edge) * 0.25 + wob, z + f * (0.4 + S.edge * f * 0.1));
+        const bal = new THREE.Vector3(0.14 + S.edge * 0.35, -0.42 + Math.abs(S.edge) * 0.22 + wob, z + f * (0.24 + S.edge * f * 0.08));
         const grabP = new THREE.Vector3(0.17, 0.2 + c * 0.05, i ? 0.12 : -0.15);
         hd.copy(sh).add(bal).lerp(grabP, S.grab * (i ? 0.4 : 1));
         if (crash) hd.set(sh.x + 0.2, sh.y + 0.3, z * 2.2);

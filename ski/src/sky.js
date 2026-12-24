@@ -27,7 +27,7 @@ export function createSky(scene) {
   const ring = new THREE.Mesh(mg, new THREE.ShaderMaterial({ fog: false, uniforms: { uHor: uni.uHor, uLo: uni.uLo, uHi: uni.uHi }, side: THREE.DoubleSide,
     vertexShader: 'attribute float aH; varying float vH; void main(){ vH = aH; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: 'uniform vec3 uHor, uLo, uHi; varying float vH; void main(){ vec3 c = mix(uLo, uHi, smoothstep(0.55, 0.8, vH)); gl_FragColor = vec4(mix(uHor, c, 0.55 * smoothstep(0.35, 1.0, vH)), 1.0); }' }));
-  ring.renderOrder = -1; ring.frustumCulled = false; scene.add(ring);
+  ring.renderOrder = -1; ring.frustumCulled = false; if (THEME.id !== 'welt') scene.add(ring);   // Open World: echte Ketten statt Band
 
   const hemi = new THREE.HemisphereLight(Lt.hemiSky, Lt.hemiGround, Lt.hemiI); scene.add(hemi);
   const sun = new THREE.DirectionalLight(Lt.sun, Lt.sunI); sun.castShadow = true;
@@ -39,8 +39,8 @@ export function createSky(scene) {
   const P0 = { zen: K.zen, hor: K.hor, sunC: K.sunC, lo: K.ringLo, hi: K.ringHi, sun: Lt.sun, sunI: Lt.sunI, hs: Lt.hemiSky, hg: Lt.hemiGround, hi2: Lt.hemiI, fog: THEME.fog[0], fn: THEME.fog[1], ff: THEME.fog[2], dir: [...THEME.sun], stars: 0, lamps: 0 };
   const PRESET = {
     tag: P0,
-    abend: { zen: 0x263a86, hor: 0xf3a56a, sunC: 0xffb06c, lo: [0.55, 0.42, 0.5], hi: [0.98, 0.78, 0.62], sun: 0xffb27a, sunI: 2.2, hs: 0x7184c4, hg: 0xd8b0a6, hi2: 0.62, fog: 0xd7a690, fn: 300, ff: 4600, dir: [0.78, 0.14, -0.6], stars: 0, lamps: 0.55 },
-    nacht: { zen: 0x020611, hor: 0x142242, sunC: 0x9fb2d8, lo: [0.08, 0.1, 0.18], hi: [0.2, 0.25, 0.38], sun: 0x9ab0e0, sunI: 0.55, hs: 0x2a3c66, hg: 0x1a2136, hi2: 0.5, fog: 0x0c1830, fn: 220, ff: 3600, dir: [-0.35, 0.55, -0.75], stars: 1, lamps: 1 },
+    abend: { zen: 0x263a86, hor: 0xf3a56a, sunC: 0xffb06c, lo: [0.55, 0.42, 0.5], hi: [0.98, 0.78, 0.62], sun: 0xffb27a, sunI: 2.2, hs: 0x7184c4, hg: 0xd8b0a6, hi2: 0.62, fog: 0xd7a690, fn: 300, ff: THEME.id === 'welt' ? 6800 : 4600, dir: [0.78, 0.14, -0.6], stars: 0, lamps: 0.55 },
+    nacht: { zen: 0x020611, hor: 0x142242, sunC: 0x9fb2d8, lo: [0.08, 0.1, 0.18], hi: [0.2, 0.25, 0.38], sun: 0x9ab0e0, sunI: 0.55, hs: 0x2a3c66, hg: 0x1a2136, hi2: 0.5, fog: 0x0c1830, fn: 220, ff: THEME.id === 'welt' ? 5200 : 3600, dir: [-0.35, 0.55, -0.75], stars: 1, lamps: 1 },
   };
   const cur = { k: 0 }, A = new THREE.Color(), B = new THREE.Color(), dirA = new THREE.Vector3(), dirB = new THREE.Vector3();
   let from = P0, to = P0, mix = 1, weather = 'klar', fogK = 1, fogT = 1;

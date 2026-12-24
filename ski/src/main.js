@@ -32,7 +32,7 @@ renderer.autoClear = false;
 $('game').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(74, 1, 0.08, WELT ? 7500 : 4800);
+const camera = new THREE.PerspectiveCamera(74, 1, 0.08, WELT ? 9000 : 4800);
 const sky = createSky(scene); sky.setShadowSize(touch ? 1024 : 2048);
 const scenery = (WELT ? weltScenery : SAHARA ? saharaScenery : alpenScenery)(scene), world = createWorld(scene, scenery.colliders); createFarTerrain(scene);
 const vm = createViewModel(), spray = createSpray(scene), flakes = createFlakes(scene, THEME.flakes), drift = createDrift(scene, heightAt, THEME.driftN, SAHARA ? { color: THEME.drift, wind: 2.2, alpha: 1.5, lift: 0.6 } : {}), lines = createSpeedLines($('fx2d'));

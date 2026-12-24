@@ -14,7 +14,7 @@ import { hash1, fbm2, fbm1 } from './noise.js';
 const H = (x, z) => groundH(x, z);
 const shade = (o) => { o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return o; };
 const ni = (g) => (g.index ? g.toNonIndexed() : g);
-const merge = (list) => mergeGeometries(list.map(ni));
+const merge = (list) => mergeGeometries(list.map((g) => { g = ni(g); if (g.attributes.uv) g.deleteAttribute('uv'); return g; }));
 const rot = (g, yaw, x, y, z) => { g.rotateY(yaw); g.translate(x, y, z); return g; };
 // Materialien: matt (Beton, Holz, Stein), Glas, Wasser, Eis, Leuchten für die Nacht
 const matte = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, metalness: 0 });
@@ -47,7 +47,13 @@ function buildRanges(scene) {
     const sp = new THREE.Sprite(m), k = 380 + hash1(i * 17) * 320; sp.scale.set(k, k * 0.38, 1);
     sp.position.set(Math.cos(a) * R, 2900 + hash1(i * 23) * 350, -(1250 + Math.sin(a) * R)); sp.userData.v = 1 + hash1(i) * 2.5; scene.add(sp); clouds.push(sp);
   }
-  return { clouds, update(dt) { for (const c of clouds) c.position.x += c.userData.v * dt; } };
+  // Wolkenbänke im Haupttal unterhalb der Welt: liegen zwischen den Ketten, man schaut von den Pisten darauf hinunter
+  for (let i = 0; i < 8; i++) {
+    const m = new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0.55 + hash1(i * 41) * 0.3, fog: true }), sp = new THREE.Sprite(m), k = 1000 + hash1(i * 43) * 500;
+    const x = -2600 + i * 680 + (hash1(i * 47) - 0.5) * 200, s = W.HAUPT.s + (hash1(i * 53) - 0.5) * 500;
+    sp.scale.set(k, k * 0.26, 1); sp.position.set(x, H(x, -s) + 140 + hash1(i * 59) * 120, -s); sp.userData.v = 0.6 + hash1(i * 61) * 1.2; scene.add(sp); clouds.push(sp);
+  }
+  return { clouds, update(dt) { for (const c of clouds) { c.position.x += c.userData.v * dt; if (c.position.x > 3400) c.position.x -= 6800; } } };
 }
 
 // ---------- Lifte: Stützen so hoch, dass das Seil überall mindestens 9 m über dem Gelände hängt
@@ -66,12 +72,18 @@ function liftPylons(L, spacing) {
   return { pylons: P.map((p) => ({ x: p.x, y: p.y, z: p.z, H: Math.min(60, p.H) })), a: [ax, ya, az], b: [bx, yb, bz] };
 }
 function liftStation(name, big) {
-  const g = new THREE.Group(), Wd = big ? 20 : 16, D = big ? 14 : 12;
-  g.add(new THREE.Mesh(merge([boxG(Wd, 4.6, D, 0x8f949b), boxG(Wd + 1.4, 0.5, D + 1.4, 0x3a3f48, 0, 9.6), boxG(Wd - 1.5, 0.6, D - 1.5, 0xf2f6fa, 0, 10.1),
-    ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => boxG(0.5, 5, 0.5, 0x2a2e36, a * (Wd / 2 - 0.4), 4.6, b * (D / 2 - 0.4))), boxG(7, 5, 7, 0x6a5a4a, -Wd / 2 - 3.2, 2.8, 0)]), matte));
-  const gl = new THREE.Mesh(new THREE.BoxGeometry(Wd - 0.8, 4.8, D - 0.8), glass); gl.position.y = 7; g.add(gl);
+  // Talstation/Bergstation: Natursteinsockel, Holzverkleidung, Glashalle, geschwungenes Pultdach mit Überstand und Schnee,
+  // verkleidetes Antriebshaus über dem Umlenkrad
+  const g = new THREE.Group(), Wd = big ? 20 : 16, D = big ? 14 : 12, parts = [];
+  parts.push(boxG(Wd, 4.6, D, 0x8d8a84), boxG(Wd + 0.2, 0.5, D + 0.2, 0x6b6862, 0, 4.4));
+  for (let i = 0; i < Math.floor(Wd / 1.4); i++) parts.push(boxG(0.18, 3.4, 0.2, 0x6b4a30, -Wd / 2 + 0.8 + i * 1.4, 0.6, D / 2 + 0.05));
+  for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) parts.push(boxG(0.6, 5.4, 0.6, 0x5a3c26, a * (Wd / 2 - 0.4), 4.6, b * (D / 2 - 0.4)));
+  for (let k = 0; k < 6; k++) { const t = k / 5, r = new THREE.BoxGeometry(Wd + 3, 0.4, (D + 3) / 6 + 0.05); r.translate(0, 10 + Math.sin(t * Math.PI) * 0.9 + t * 0.8, -(D + 3) / 2 + (k + 0.5) * (D + 3) / 6); parts.push(col(r, 0x3b3f47)); const sn = r.clone(); sn.translate(0, 0.35, 0); parts.push(col(sn, 0xf2f6fa)); }
+  parts.push(boxG(8, 2.2, 8, 0x2f343c, -Wd / 2 - 3.2, 10.2, 0), boxG(8.6, 0.4, 8.6, 0xf2f6fa, -Wd / 2 - 3.2, 12.4, 0), boxG(1, 5.6, 1, 0x2f343c, -Wd / 2 - 3.2, 4.6, 0));
+  g.add(new THREE.Mesh(merge(parts), matte));
+  const gl = new THREE.Mesh(new THREE.BoxGeometry(Wd - 0.8, 4.8, D - 0.8), glass); gl.position.y = 7.4; g.add(gl);
   const wheel = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 0.5, 20), new THREE.MeshStandardMaterial({ color: 0xd8262e, roughness: 0.4, metalness: 0.4 })); wheel.position.set(-Wd / 2 - 3.2, 9, 0); g.add(wheel);
-  const sign = textBoard(Math.min(14, name.length * 0.75 + 2), 1.6, [[name.toUpperCase(), '#ffffff', 54]], '#1d2b44'); sign.position.set(0, 11.4, D / 2 + 0.75); g.add(sign);
+  const sign = textBoard(Math.min(14, name.length * 0.75 + 2), 1.6, [[name.toUpperCase(), '#ffffff', 54]], '#3a2a1c'); sign.position.set(0, 3.2, D / 2 + 0.3); g.add(sign);
   return shade(g);
 }
 function buildLifts(scene, colliders) {
@@ -91,7 +103,20 @@ function buildLifts(scene, colliders) {
 // ---------- Architektur Resort Lärchenhof
 const WOOD = [0x7a5233, 0x8a5e3a, 0x6b4a30], STONE = [0x8d8a84, 0x7b7872, 0x9a958d], ROOF = 0x3b3f47, SNOWC = 0xf4f8fc;
 function addWin(list, w, h, x, y, z, yaw, cx, cz) { const g = new THREE.BoxGeometry(w, h, 0.12); rot(g, yaw, 0, 0, 0); g.translate(cx + x, y, cz + z); list.push(g); }
+// Modernes alpines Chalet: dunkler Holzkubus auf Steinsockel, große Glasfront, auskragende Terrasse, Flachdach mit Schnee
+function chaletModern(M, S, k) {
+  const { x, z, yaw } = S, y0 = S.h - 0.4, w = 10 + hash1(k) * 3, d = 8 + hash1(k * 3) * 2;
+  const c = Math.cos(yaw), s = Math.sin(yaw), at = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
+  const P = (g, lx, ly, lz) => { const [px, pz] = at(lx, lz); return rot(g, yaw, px, y0 + ly, pz); };
+  M.matte.push(P(boxG(w, 3.2, d, STONE[k % 3]), 0, -0.6, 0), P(boxG(w * 0.75, 3.2, d, 0x3a2a1e), -w * 0.12, 2.6, 0), P(boxG(w * 0.8, 0.4, d + 0.6, ROOF), -w * 0.12, 5.8, 0), P(boxG(w * 0.78, 0.35, d + 0.4, SNOWC), -w * 0.12, 6.2, 0));
+  M.matte.push(P(boxG(w + 1.4, 0.3, 3, 0x5a3c26), 0, 2.4, d / 2 + 1.5), P(boxG(w + 1.4, 0.2, 3, SNOWC), 0, 2.7, d / 2 + 1.5));
+  { const g = new THREE.BoxGeometry(w * 0.7, 2.6, 0.1); const [gx, gz] = at(-w * 0.12, d / 2 + 0.06); rot(g, yaw, gx, y0 + 4, gz); M.glass.push(g); const r = new THREE.BoxGeometry(w + 1.4, 0.9, 0.06); const [rx, rz] = at(0, d / 2 + 3); rot(r, yaw, rx, y0 + 3.1, rz); M.glass.push(r); }
+  { const g = new THREE.BoxGeometry(w * 0.85, 1.6, 0.1); const [gx, gz] = at(0, d / 2 + 0.06); rot(g, yaw, gx, y0 + 0.9, gz); M.glass.push(g); }
+  M.matte.push(P(boxG(0.8, 1.8, 0.8, STONE[(k + 1) % 3]), w * 0.25, 6.0, -d * 0.2));
+  S.top = y0 + 6.6; S.chimney = at(w * 0.25, -d * 0.2).concat(y0 + 7.8);
+}
 function chalet(M, S, k) {
+  if (k % 3 === 2) return chaletModern(M, S, k);
   const { x, z, yaw } = S, y0 = S.h - 0.4, w = 9 + hash1(k) * 3, d = 7 + hash1(k * 3) * 2.5, base = 2.6, up = 3 + (hash1(k * 5) > 0.5 ? 2.8 : 0);
   const c = Math.cos(yaw), s = Math.sin(yaw), at = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
   const P = (g, lx, ly, lz) => { const [px, pz] = at(lx, lz); return rot(g, yaw, px, y0 + ly, pz); };
@@ -122,6 +147,14 @@ function hotel(M, S, k) {
   const top = 3.2 + fl * fh;
   if (style === 2) { for (const sd of [-1, 1]) { const r = new THREE.BoxGeometry(w + 2, 0.4, d / 2 + 1.6); r.rotateX(sd * 0.42); M.matte.push(P(col(r, ROOF), 0, top + 1.5, sd * (d / 4 + 0.3))); const sn = new THREE.BoxGeometry(w + 1.9, 0.3, d / 2 + 1.4); sn.rotateX(sd * 0.42); M.matte.push(P(col(sn, SNOWC), 0, top + 1.78, sd * (d / 4 + 0.28))); } }
   else M.matte.push(P(boxG(w + 0.6, 0.5, d + 0.6, ROOF), 0, top, 0), P(boxG(w, 0.45, d, SNOWC), 0, top + 0.5, 0));
+  // Natursteinpfeiler an den Ecken, Holzlamellen, Eingangsdach, Sonnenterrasse mit Glasbrüstung, Kamine
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) M.matte.push(P(boxG(1.2, 3.2 + fl * fh - 0.4, 1.2, STONE[(k + 2) % 3]), sx * (w / 2 - 0.4), 3.2, sz * (d / 2 - 0.4)));
+  if (style === 0) for (let i = 0; i < Math.floor(w / 1.6); i++) M.matte.push(P(boxG(0.16, fl * fh - 0.6, 0.22, 0x5a3c26), -w / 2 + 1.4 + i * 1.6, 3.4, d / 2 + 0.05));
+  M.matte.push(P(boxG(6, 0.35, 3.2, 0x4a3524), 0, 3.4, d / 2 + 1.6), P(boxG(6.2, 0.25, 3.4, SNOWC), 0, 3.75, d / 2 + 1.6));
+  for (const sx of [-2.6, 2.6]) M.matte.push(P(boxG(0.3, 3.4, 0.3, 0x4a3524), sx, 0, d / 2 + 3));
+  M.matte.push(P(boxG(w * 0.9, 0.3, 5, 0x6b4a30), 0, 2.9, -d / 2 - 2.5));
+  { const g2 = new THREE.BoxGeometry(w * 0.9, 1.0, 0.06); const [gx, gz] = at(0, -d / 2 - 5); rot(g2, yaw, gx, y0 + 3.7, gz); M.glass.push(g2); }
+  for (const sx of [-0.3, 0.25]) M.matte.push(P(boxG(1.1, 2.4, 1.1, STONE[k % 3]), sx * w, top + (style === 2 ? 1.4 : 0.6), d * 0.1));
   // Schriftzug
   const names = ['ALPENGLÜHN', 'BERGKRISTALL', 'SKYLODGE', 'LÄRCHENHOF', 'GIPFELSTERN'];
   S.sign = { text: names[k % names.length], pos: at(0, d / 2 + 0.3), y: y0 + top - 0.9, yaw };
@@ -162,11 +195,18 @@ function buildResort(scene, colliders) {
     const st = boxG(T.W + 1.2, 1.4, T.T + 3.6, STONE[k % 3]); rot(st, yaw, Q.x, top - T.H - 1.6, Q.z); M.matte.push(st);
     for (const sd of [-1, 1]) { const win = new THREE.BoxGeometry(0.1, 1.2, 1.4); const lx = sd * (T.W / 2 + 0.25); rot(win, yaw, Q.x + Math.cos(yaw) * lx, top - 1.6, Q.z - Math.sin(yaw) * lx); M.glass.push(win); }
   });
-  // Fußgängerbrücke über die Dorfstraße (zwischen zwei Hotels, 6 m Durchfahrtshöhe)
-  { const p = pathById('dorf'), Q = W.pose(p, 120), y = H(Q.x, Q.z) + 6.2, L = p.w * 2 + 10, nx = -Q.dz, nz = Q.dx;
-    const deck = new THREE.BoxGeometry(L, 0.5, 3); deck.rotateY(Math.atan2(-nz, nx)); deck.translate(Q.x, y, Q.z); M.matte.push(col(deck, 0x7a5233));
-    for (const sd of [-1, 1]) { M.matte.push(boxG(0.8, y - H(Q.x + nx * sd * L / 2, Q.z + nz * sd * L / 2), 0.8, STONE[0], Q.x + nx * sd * L / 2, H(Q.x + nx * sd * L / 2, Q.z + nz * sd * L / 2), Q.z + nz * sd * L / 2)); colliders.push({ x: Q.x + nx * sd * L / 2, z: Q.z + nz * sd * L / 2, r: 0.8, top: y, kind: 'haus' }); }
-    const gl = new THREE.BoxGeometry(L, 1.1, 0.06); gl.rotateY(Math.atan2(-nz, nx)); for (const o of [-1.45, 1.45]) { const g2 = gl.clone(); g2.translate(Q.x + Q.dx * o, y + 0.8, Q.z + Q.dz * o); M.glass.push(g2); } }
+  // Fußgängerbrücke über die Dorfstraße: überdachte Holzbrücke auf Steinpfeilern, an beiden Enden Treppen zum Gehweg
+  { const p = pathById('dorf'), Q = W.pose(p, 120), y = H(Q.x, Q.z) + 6.2, L = p.w * 2 + 10, nx = -Q.dz, nz = Q.dx, yawB = Math.atan2(-nz, nx);
+    const deck = new THREE.BoxGeometry(L, 0.5, 3); deck.rotateY(yawB); deck.translate(Q.x, y, Q.z); M.matte.push(col(deck, 0x7a5233));
+    for (const o of [-1.45, 1.45]) for (let i = 0; i <= 6; i++) { const u = -L / 2 + (i / 6) * L; M.matte.push(boxG(0.22, 2.6, 0.22, 0x5a3c26, Q.x + nx * u + Q.dx * o, y + 0.25, Q.z + nz * u + Q.dz * o)); }
+    for (const sd of [-1, 1]) { const r = new THREE.BoxGeometry(L + 0.6, 0.25, 2.2); r.rotateX(sd * 0.5); r.rotateY(yawB); r.translate(Q.x + Q.dx * sd * 0.95, y + 3.2, Q.z + Q.dz * sd * 0.95); M.matte.push(col(r, ROOF)); const sn = r.clone(); sn.translate(0, 0.22, 0); M.matte.push(col(sn, SNOWC)); }
+    for (const sd of [-1, 1]) {
+      const ex = Q.x + nx * sd * L / 2, ez = Q.z + nz * sd * L / 2, g0 = H(ex, ez);
+      M.matte.push(boxG(1.4, y - g0, 3.2, STONE[0], ex, g0, ez)); colliders.push({ x: ex, z: ez, r: 1.6, top: y, kind: 'haus' });
+      const steps = Math.max(2, Math.ceil((y - g0) / 0.45));
+      for (let i = 0; i < steps; i++) { const u = L / 2 + 0.7 + i * 0.55 * 1, sx = Q.x + nx * sd * u, sz = Q.z + nz * sd * u, hy = y - (i + 1) * (y - H(sx, sz)) / steps; const st2 = new THREE.BoxGeometry(0.6, 0.25, 2.2); st2.rotateY(yawB); st2.translate(sx, Math.max(hy, H(sx, sz)), sz); M.matte.push(col(st2, 0x6b4a30)); }
+    }
+    const gl = new THREE.BoxGeometry(L, 1.1, 0.06); gl.rotateY(yawB); for (const o of [-1.45, 1.45]) { const g2 = gl.clone(); g2.translate(Q.x + Q.dx * o, y + 0.8, Q.z + Q.dz * o); M.glass.push(g2); } }
   const out = new THREE.Group();
   if (M.matte.length) out.add(new THREE.Mesh(merge(M.matte), matte));
   if (M.metal.length) out.add(new THREE.Mesh(merge(M.metal), metal));
@@ -212,46 +252,95 @@ function buildPark(scene, colliders) {
 const PI = { d: 0, du: 0, w: 0, p: null, t: 0 };
 
 // ---------- Ice Kingdom: Séracs, Eisbrücken, gefrorene Wasserfälle, Forschungsstation
-function serac(seed, s) {
-  const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position, c = new Float32Array(p.count * 3);
-  const sx = 0.6 + hash1(seed) * 0.8, sy = 0.9 + hash1(seed * 3) * 1.4, sz = 0.6 + hash1(seed * 5) * 0.7;
-  for (let i = 0; i < p.count; i++) {
-    let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const n = (fbm2(x * 1.7 + seed, z * 1.7 + y) - 0.5) * 0.7;
-    x = (x + n * 0.5) * sx; y = Math.max(-0.4, y + n) * sy; z = (z + n * 0.4) * sz; if (y > sy * 0.55) y = sy * 0.55 + (y - sy * 0.55) * 0.3;   // abgeflachte Oberkante mit Schnee
-    p.setXYZ(i, x * s, y * s, z * s);
+// Gitterfläche aus Spalten × Zeilen (flach schattiert, Farbe je Dreieck)
+function gridMesh(nc, nr, P, C) {
+  const pos = [], cl = [], v = [], cc = new THREE.Color();
+  const pt = (c, r) => P(c, r);
+  for (let c = 0; c < nc - 1; c++) for (let r = 0; r < nr - 1; r++) {
+    const a = pt(c, r), b = pt(c + 1, r), d = pt(c, r + 1), e = pt(c + 1, r + 1); if (!a || !b || !d || !e) continue;
+    C(c, r, cc);
+    for (const q of [a, d, b, b, d, e]) { pos.push(q[0], q[1], q[2]); cl.push(cc.r, cc.g, cc.b); }
   }
-  const ng = g.toNonIndexed(); ng.computeVertexNormals(); const q = ng.attributes.position, cc = new Float32Array(q.count * 3);
-  const top = new THREE.Color(0xf2f8fd), mid = new THREE.Color(0x8fd6e8), deep = new THREE.Color(0x2f80b8), tmp = new THREE.Color();
-  for (let i = 0; i < q.count; i += 3) { const y = (q.getY(i) + q.getY(i + 1) + q.getY(i + 2)) / 3 / (s * sy), ny = ng.attributes.normal.getY(i); if (ny > 0.65 && y > 0.25) tmp.copy(top); else tmp.copy(mid).lerp(deep, Math.max(0, Math.min(1, 0.55 - y * 0.6 + (hash1(seed + i) - 0.5) * 0.25))); for (let k = 0; k < 3; k++) cc.set([tmp.r, tmp.g, tmp.b], (i + k) * 3); }
-  ng.setAttribute('color', new THREE.BufferAttribute(cc, 3)); void c; return ng;
+  void v; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); g.computeVertexNormals(); return g;
 }
-function iceArch(span, Hh, R, seed) {
-  const pts = []; for (let k = 0; k <= 12; k++) { const a = Math.PI * k / 12; pts.push(new THREE.Vector3(-Math.cos(a) * span / 2, Math.sin(a) * Hh - 2, 0)); }
-  const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 26, R, 7, false).toNonIndexed(), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = (fbm2(x / 3 + seed, y / 3 + z) - 0.5) * R * 0.8; p.setXYZ(i, x + n * 0.4, y + n, z * 1.4 + n * 0.5); }
-  g.computeVertexNormals(); const c = new Float32Array(p.count * 3), a = new THREE.Color(0x9edcec), b = new THREE.Color(0x3d8fc4), w = new THREE.Color(0xf2f8fd), t = new THREE.Color();
-  for (let i = 0; i < p.count; i += 3) { const ny = g.attributes.normal.getY(i); t.copy(ny > 0.6 ? w : a).lerp(b, ny > 0.6 ? 0 : 0.5 + 0.5 * Math.sin(p.getY(i) * 0.7 + seed)); for (let k = 0; k < 3; k++) c.set([t.r, t.g, t.b], (i + k) * 3); }
-  g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g;
+// Eisfarben: tiefes Blau unten, Türkis, helle Schichtbänder, Schnee oben
+const ICE = { deep: new THREE.Color(0x24679c), blue: new THREE.Color(0x3a8fc0), turq: new THREE.Color(0x63c2da), pale: new THREE.Color(0xa9e0ec), band: new THREE.Color(0xdcecf2), snow: new THREE.Color(0xf2f7fb), dirt: new THREE.Color(0x8ea3ae) };
+function iceLayer(band, out) {
+  const b = band - Math.floor(band), k = Math.floor(band);
+  if (b < 0.1) return out.copy(k % 3 === 1 ? ICE.dirt : ICE.band);
+  return out.copy(k < 1 ? ICE.deep : k < 2 ? ICE.blue : k % 2 ? ICE.turq : ICE.pale).lerp(ICE.band, b > 0.85 ? 0.35 : 0);
 }
-function icefall(x, z, y, k) {
-  const parts = [];
-  for (let i = 0; i < 7; i++) { const h = 9 + hash1(k * 7 + i) * 9, r = 0.5 + hash1(k * 3 + i) * 0.7, g = new THREE.ConeGeometry(r, h, 6); g.rotateX(Math.PI); g.translate(x + (i - 3) * 1.1, y + h / 2 + 2, z + (hash1(i + k) - 0.5)); parts.push(col(g, i % 2 ? 0xbfeaf4 : 0x8fd2e6)); }
-  const cap = new THREE.SphereGeometry(4.6, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2); cap.scale(1.2, 0.5, 0.6); cap.translate(x, y + 18, z); parts.push(col(cap, 0xe9f5fb));
+// Gletscherwand entlang einer Route: geschichtete Eismasse vom Pistenrand bis zur Kante, Bruchspalten, überhängende Wächte
+function iceWall(p, sd, t0, t1, seed) {
+  const step = 4, nc = Math.floor((t1 - t0) / step) + 1, F = [0, 0.1, 0.22, 0.36, 0.5, 0.64, 0.78, 0.9, 1], nr = F.length + 2, Q = {};
+  const cols = [];
+  for (let c = 0; c < nc; c++) {
+    const t = t0 + c * step; W.pose(p, t, Q); const lx = -Q.dz * sd, lz = Q.dx * sd;
+    const ph = t / 17 + fbm1(t / 40 + seed) * 1.6, fc = ph - Math.floor(ph), rec = fc < 0.12 ? Math.sin(Math.PI * fc / 0.12) * 2.2 : 0;
+    const col = []; let top = 0;
+    for (let r = 0; r < F.length; r++) {
+      const f = F[r], o = p.w + 0.25 + f * 9.4 + (fbm2(t / 7 + seed, f * 4) - 0.5) * 1.3 * f + rec * (0.25 + 0.75 * f), y = H(Q.x + lx * o, Q.z + lz * o) + 0.05;
+      const oi = o - 0.5 * f; col.push([Q.x + lx * oi, y, Q.z + lz * oi]); top = y;
+    }
+    const lip = p.w + 8.4 + (fbm1(t / 9 + seed) - 0.5) * 1.6; col.push([Q.x + lx * lip, top + 1.3, Q.z + lz * lip]);
+    const cap = p.w + 13; col.push([Q.x + lx * cap, H(Q.x + lx * cap, Q.z + lz * cap) + 0.3, Q.z + lz * cap]);
+    cols.push(col);
+  }
+  return gridMesh(nc, nr, (c, r) => cols[c][r], (c, r, o) => { if (r >= F.length - 1) return o.copy(ICE.snow); const t = t0 + c * step; iceLayer(r * 0.62 + fbm1(t / 30 + seed) * 1.4, o); });
+}
+// Natürliche Eisbrücke: dicker, unregelmäßiger Bogen mit Schneeauflage und Eiszapfen
+function iceBridge(span, Hh, seed) {
+  // Querschnitt: Unterkante, ausgebauchte Flanke, Schneeauflage, andere Flanke; Bogen an den Füßen dicker und breiter
+  const n = 22, prof = [[-0.7, 0], [-1.15, 0.45], [-0.8, 1], [0, 1.12], [0.8, 1], [1.15, 0.45], [0.7, 0]], parts = [];
+  const pt = (k, j) => {
+    const a = Math.PI * k / n, x = -Math.cos(a) * span / 2, crown = Math.sin(a), th = 2.6 + (1 - crown) ** 2 * 6, wd = 3.0 + (1 - crown) ** 2 * 3.5;
+    const [u, v] = prof[j % prof.length], jit = fbm2(k * 0.9 + seed, j * 1.7) - 0.5;
+    return [x + jit * 0.8, crown * Hh - 1.5 + v * th + jit * 0.9, u * wd * (1 + jit * 0.25)];
+  };
+  parts.push(gridMesh(n + 1, prof.length + 1, pt, (k, j, o) => { if (j === 2 || j === 3) return o.copy(ICE.snow); if (j === 6) return o.copy(ICE.deep); iceLayer(1.2 + j * 0.3 + fbm1(k * 0.45 + seed) * 1.6, o); }));
+  for (let i = 0; i < 12; i++) { const k = 5 + Math.floor(hash1(seed + i) * (n - 10)), a = Math.PI * k / n, x = -Math.cos(a) * span / 2, y = Math.sin(a) * Hh - 1.6, h = 1.2 + hash1(seed * 3 + i) * 3.2, c = new THREE.ConeGeometry(0.25 + hash1(i) * 0.3, h, 5); c.rotateX(Math.PI); c.translate(x, y - h / 2, (hash1(seed * 7 + i) - 0.5) * 4); parts.push(col(c, 0xbfe9f3)); }
   return merge(parts);
 }
+// Gefrorener Wasserfall: Vorhang aus Eissäulen unter einem Eiswulst, unten ein Kegel aus Bruch-Eis
+function icefall(x, z, y, k, yaw) {
+  const parts = [];
+  for (let i = 0; i < 13; i++) {
+    const u = (i - 6) * 0.95, h = 7 + hash1(k * 7 + i) * 13 * (1 - Math.abs(u) / 9), r = 0.45 + hash1(k * 3 + i) * 0.75, g = new THREE.CylinderGeometry(r * 0.25, r, h, 6);
+    g.rotateX(Math.PI); g.translate(u, 19 - h / 2, (hash1(i + k) - 0.5) * 0.9); parts.push(col(g, i % 3 ? 0xbfeaf4 : 0x86cde3));
+  }
+  const cap = new THREE.IcosahedronGeometry(1, 1); cap.scale(7.5, 2.6, 2.4); cap.translate(0, 19.5, 0); parts.push(col(cap, 0xdff2f8));
+  const base = new THREE.ConeGeometry(5.5, 4.5, 7); base.translate(0, 2.2, 0.6); parts.push(col(base, 0xcdeef6));
+  const g = merge(parts); g.rotateY(yaw); g.translate(x, y, z); return g;
+}
+// Eisbruch: die Geländestufen bekommen Eiswände (Bänder, Spalten), oben liegt Schnee; dazu wenige große Tafel-Séracs
+function iceStepFaces(colliders) {
+  const L = [], xs = [];
+  for (let x = -1400; x <= -840; x += 6) xs.push(x);
+  for (let k = -6; k <= 7; k++) {
+    const sf = (x) => W.FALL.s0 + W.FALL.L * (k + 0.875 - 0.6 * fbm1(x / 70 + 3));
+    const cols = xs.map((x) => { const s = sf(x), d = H(x, -(s - 9)) - H(x, -(s + 9)); if (d < 7) return null; const c = []; for (let r = 0; r <= 6; r++) { const ss = s - 9 + r * 3, y = H(x, -ss); c.push([x + (fbm2(x / 8, r + k) - 0.5) * 1.2, y + 0.15, -(ss + 0.45 + (r > 0 && r < 6 ? (fbm2(x / 6 + k, r) - 0.4) * 1.4 : 0))]); } return c; });
+    L.push(gridMesh(xs.length, 7, (c, r) => cols[c] && cols[c + 0] ? cols[c][r] : null, (c, r, o) => { if (r === 0) return o.copy(ICE.snow); iceLayer((6 - r) * 0.55 + fbm1(xs[c] / 40 + k) * 1.2, o); }));
+    // Tafel-Séracs an der Abbruchkante
+    for (let i = 0; i < 4; i++) {
+      const x = -1340 + hash1(k * 31 + i) * 440, s = sf(x) - 14 - hash1(k * 7 + i) * 8; pisteInfo(x, s, PI); if (PI.d < 20) continue;
+      const d = H(x, -(s + 5)) - H(x, -(s + 23)); if (d < 9) continue;
+      const w = 12 + hash1(k + i * 5) * 10, h = 9 + hash1(k * 3 + i) * 9, g = new THREE.BoxGeometry(w, h, w * 0.85, 3, 3, 3), p = g.attributes.position;
+      for (let j = 0; j < p.count; j++) { const px = p.getX(j), py = p.getY(j), pz = p.getZ(j); p.setXYZ(j, px * (1 + (fbm2(px / 3 + k, pz / 3) - 0.5) * 0.3), py + (py > 0 ? (fbm2(px / 4, pz / 4 + i) - 0.5) * 1.6 : 0), pz * (1 + (fbm2(pz / 3, py / 3 + i) - 0.5) * 0.35)); }
+      const ng = g.toNonIndexed(); ng.computeVertexNormals(); const q = ng.attributes.position, c = new Float32Array(q.count * 3), tc = new THREE.Color();
+      for (let j = 0; j < q.count; j += 3) { const N = ng.attributes.normal, ny = N.getY(j); if (ny > 0.55) tc.copy(ICE.snow); else tc.copy(ICE.turq).lerp(ICE.pale, 0.45 + 0.35 * N.getX(j)).lerp(ICE.blue, Math.max(0, -N.getZ(j)) * 0.35); for (let m = 0; m < 3; m++) c.set([tc.r, tc.g, tc.b], (j + m) * 3); }
+      ng.setAttribute('color', new THREE.BufferAttribute(c, 3)); ng.rotateY((hash1(k * 11 + i) - 0.5) * 0.6); ng.translate(x, H(x, -s) + h / 2 - 1.2, -s); L.push(ng);
+      colliders.push({ x, z: -s, r: w * 0.45, top: H(x, -s) + h, kind: 'rock', msg: 'Eisblock!' });
+    }
+  }
+  return L;
+}
 function buildIce(scene, colliders) {
-  const L = [];
-  // Séracs am Eisbruch und auf den Rändern der Eisschlucht, abseits der Routen
-  let k = 0;
-  const place = (x, z, s) => { pisteInfo(x, -z, PI); if (PI.d < s * 1.6 + 4) return; const g = serac(k++, s); g.rotateY(hash1(k) * 6.28); g.translate(x, H(x, z) - s * 0.35, z); L.push(g); colliders.push({ x, z, r: s * 0.9, top: H(x, z) + s * 1.5, kind: 'rock', msg: 'Eisblock!' }); };
-  for (let i = 0; i < 70; i++) { const a = hash1(i * 13) * 6.28, r = Math.sqrt(hash1(i * 17)) * 220, x = -1120 + Math.cos(a) * r, s = 120 + Math.sin(a) * r * 0.9; place(x, -s, 3 + hash1(i) * 5); }
+  // Keine verstreuten Kristalle: zusammenhängende Gletscherwände, Eisbruch-Stufen, Eisbrücken, gefrorene Wasserfälle
+  const L = iceStepFaces(colliders);
   const sp = pathById('schlucht');
-  for (let t = 60; t < sp.len - 60; t += 26) for (const sd of [-1, 1]) { if (hash1(t * 3 + sd) < 0.35) continue; const Q = W.pose(sp, t), off = sp.w + 14 + hash1(t + sd * 7) * 10; place(Q.x - Q.dz * sd * off, Q.z + Q.dx * sd * off, 3 + hash1(t * 5 + sd) * 4); }
-  const ef = pathById('eisfeld');
-  for (let t = 80; t < ef.len - 80; t += 45) for (const sd of [-1, 1]) { if (hash1(t * 7 + sd) < 0.5) continue; const Q = W.pose(ef, t), off = ef.w + 30 + hash1(t + sd) * 60; place(Q.x - Q.dz * sd * off, Q.z + Q.dx * sd * off, 2.5 + hash1(t * 3 + sd) * 4); }
-  // Eisbrücken über der Schlucht (man fährt darunter durch) und gefrorene Wasserfälle an den Wänden
-  for (const [t, Hh] of [[420, 20], [820, 23]]) { const Q = W.pose(sp, t), span = sp.w * 2 + 14, g = iceArch(span, Hh, 2.6, t); g.rotateY(Q.yaw + Math.PI / 2); g.translate(Q.x, H(Q.x, Q.z), Q.z); L.push(g); for (const sd of [-1, 1]) colliders.push({ x: Q.x - Q.dz * sd * span / 2, z: Q.z + Q.dx * sd * span / 2, r: 2.6, top: H(Q.x, Q.z) + 8, kind: 'rock', msg: 'Eisbrücke!' }); }
-  for (const [t, sd] of [[260, 1], [600, -1], [1000, 1]]) { const Q = W.pose(sp, t), off = sp.w + 4, x = Q.x - Q.dz * sd * off, z = Q.z + Q.dx * sd * off; L.push(icefall(x, z, H(x, z) - 1, t)); }
+  for (const sd of [-1, 1]) L.push(iceWall(sp, sd, 30, sp.len - 30, sd > 0 ? 3 : 11));
+  for (const [t, Hh] of [[420, 21], [820, 24]]) { const Q = W.pose(sp, t), span = sp.w * 2 + 16, g = iceBridge(span, Hh, t); g.rotateY(Q.yaw); g.translate(Q.x, H(Q.x, Q.z), Q.z); L.push(g); for (const sd of [-1, 1]) colliders.push({ x: Q.x - Q.dz * sd * (span / 2 - 1), z: Q.z + Q.dx * sd * (span / 2 - 1), r: 3.5, top: H(Q.x, Q.z) + 9, kind: 'rock', msg: 'Eisbrücke!' }); }
+  for (const [t, sd] of [[260, 1], [600, -1], [1000, 1]]) { const Q = W.pose(sp, t), off = sp.w + 3.2, x = Q.x - Q.dz * sd * off, z = Q.z + Q.dx * sd * off; L.push(icefall(x, z, H(x, z) - 0.5, t, Q.yaw + Math.PI / 2)); }
   scene.add(shade(new THREE.Mesh(merge(L), iceMat)));
   // Forschungsstation: Container, Antenne, Kuppel, Solarpaneele
   const S = W.SITES.find((o) => o.kind === 'forschung'), y = S.h - 0.3, P = [];
@@ -277,10 +366,21 @@ function buildDam(scene, colliders) {
     if (Math.round((a - D.a0) / 0.012) % 16 === 0) LIGHTS.push({ x: D.cx + Math.cos(a) * D.R, y: cr + 5, z: -(D.cs + Math.sin(a) * D.R), r: 40, c: 0xffe0b0 });
     if (Math.round((a - D.a0) / 0.012) % 4 === 0) { const x = D.cx + Math.cos(a) * (D.R - D.half + 0.8), z = -(D.cs + Math.sin(a) * (D.R - D.half + 0.8)); M.metal.push(boxG(0.14, 5, 0.14, 0x3a3f48, x, cr, z)); const l = new THREE.BoxGeometry(0.6, 0.25, 0.4); l.translate(x, cr + 5, z); M.lamp.push(l); colliders.push({ x, z, r: 0.25, top: cr + 5, kind: 'pylon', msg: 'Laterne!' }); }
   }
-  // Senkrechte Fugen auf der Luftseite und zwei Einlauftürme auf der Wasserseite
-  for (let a = D.a0 + 0.06; a < D.a1; a += 0.09) for (let r = D.R - D.half - 2; r > D.R - 70; r -= 3) {
-    const x = D.cx + Math.cos(a) * r, z = -(D.cs + Math.sin(a) * r), y = H(x, z); if (Math.abs(y - (W.damCrest(a) - 1.6 * (D.R - D.half - r))) > 0.8) continue;
-    const g = new THREE.BoxGeometry(0.5, 3.4, 0.3); g.rotateY(-a + Math.PI / 2); g.rotateX(0); g.translate(x, y + 0.2, z); M.matte.push(col(g, 0x8f949b));
+  // Luftseite als eigene Betonhaut: Blöcke von je ~9 m Breite mit leicht wechselndem Farbton, dunkle Blockfugen,
+  // waagerechte Betonierfugen alle 3 m, Kalkfahnen unter den Entwässerungen; dazu Grundablässe mit gefrorenem Abfluss
+  { const da = 0.0125, nc = Math.floor((D.a1 - D.a0 - 0.04) / da) + 1, nr = 26, cols = [], cc = [0xb3b7bd, 0xaaaeb5, 0xb9bdc3, 0xa4a9b0].map((c) => new THREE.Color(c)), joint = new THREE.Color(0x7e838b), lift = new THREE.Color(0x9a9fa6), drip = new THREE.Color(0xc9ccd0), tc = new THREE.Color();
+    for (let c = 0; c < nc; c++) {
+      const a = D.a0 + 0.02 + c * da, cr = W.damCrest(a), col0 = [];
+      for (let r = 0; r < nr; r++) { const y = cr - 0.2 - r * 3, rho = D.R - D.half - (cr - y) / 1.6 - 0.25, x = D.cx + Math.cos(a) * rho, z = -(D.cs + Math.sin(a) * rho); col0.push(H(x, z) > y + 1.2 && r > 0 ? null : [x, Math.max(y, H(x, z) - 0.6), z]); }
+      cols.push(col0);
+    }
+    for (let c = 0; c < nc; c++) for (let r = 1; r < nr; r++) if (!cols[c][r] && cols[c][r - 1]) { const p = cols[c][r - 1]; cols[c][r] = [p[0], p[1] - 3, p[2]]; break; }
+    const face = gridMesh(nc, nr, (c, r) => cols[c][r], (c, r, o) => { const blk = Math.floor(c / 4); if (c % 4 === 0) return o.copy(joint); o.copy(cc[(blk * 7 + 3) % 4]); if (r % 1 === 0 && hash1(c * 13 + r) < 0.12) o.lerp(lift, 0.6); if (c % 4 === 2 && hash1(blk * 5) > 0.45 && r < 8) o.lerp(drip, 0.5); return tc.copy(o) && o; });
+    M.matte.push(face);
+    for (const a of [-1.62, -1.48, -1.34]) { const cr = W.damCrest(a), y = cr - 30, rho = D.R - D.half - 30 / 1.6 - 0.6, x = D.cx + Math.cos(a) * rho, z = -(D.cs + Math.sin(a) * rho);
+      const o = new THREE.BoxGeometry(3.2, 3.2, 1.2); o.rotateY(-a + Math.PI / 2); o.translate(x, y, z); M.matte.push(col(o, 0x2a2e36));
+      const lip = new THREE.BoxGeometry(4.4, 0.6, 2.6); lip.rotateY(-a + Math.PI / 2); lip.translate(x - Math.cos(a) * 1.2, y - 1.9, z + Math.sin(a) * 1.2); M.matte.push(col(lip, 0x9a9fa6));
+      for (let i = 0; i < 7; i++) { const h = 4 + hash1(i * 3 + a * 100) * 9, cg = new THREE.ConeGeometry(0.28 + hash1(i + a) * 0.3, h, 5); cg.rotateX(Math.PI); const u = (i - 3) * 0.55; cg.translate(x - Math.cos(a) * 1.6 - Math.sin(a) * u, y - 2.2 - h / 2, z + Math.sin(a) * 1.6 - Math.cos(a) * u); M.matte.push(col(cg, 0xcfeaf3)); } }
   }
   for (const a of [-1.85, -1.3]) { const x = D.cx + Math.cos(a) * (D.R + 16), z = -(D.cs + Math.sin(a) * (D.R + 16)), y = W.WL_DAM - 2; M.matte.push(boxG(7, W.damCrest(a) - y + 6, 7, 0xa7abb1, x, y, z), boxG(8, 0.6, 8, 0x5a6068, x, W.damCrest(a) + 4, z), boxG(2, 2.2, 0.2, 0x2a2e36, x, W.damCrest(a) + 1, z + 3.6)); colliders.push({ x, z, r: 4.5, top: W.damCrest(a) + 6, kind: 'haus' }); }
   // Stausee mit Eisrand, Fluss

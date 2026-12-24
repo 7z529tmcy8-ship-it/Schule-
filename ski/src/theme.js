@@ -27,10 +27,10 @@ const SAND = {
 // Open World: sonniger Wintertag – tiefblauer Himmel, heller Schnee, kühle bläuliche Schatten, klare Fernsicht
 const WELTT = {
   id: 'welt', sand: false,
-  sun: [0.52, 0.5, -0.69],
-  sky: { zen: 0x0e47b8, hor: 0xbcd6f4, sunC: 0xfff3e0, ringLo: [0.55, 0.64, 0.80], ringHi: [0.93, 0.96, 1.0] },
-  light: { hemiSky: 0x7fa6ea, hemiGround: 0xdfe8f6, hemiI: 0.9, sun: 0xfff1de, sunI: 2.9, exposure: 1.0 },
-  fog: [0xc2d8f2, 350, 5200],
+  sun: [0.56, 0.4, -0.72],
+  sky: { zen: 0x3a74d0, hor: 0xd2e3f6, sunC: 0xfff1dc, ringLo: [0.62, 0.7, 0.84], ringHi: [0.94, 0.96, 1.0] },
+  light: { hemiSky: 0x8aaae6, hemiGround: 0xd9e2f2, hemiI: 0.84, sun: 0xffefd8, sunI: 3.25, exposure: 1.0 },
+  fog: [0xc8dbf2, 450, 7800],
   spray: 0xffffff, trail: 0x8ea6c8, drift: 0xffffff, driftN: 260, flakes: 900,
   diff: { blue: 'Blaue Piste', red: 'Rote Piste', black: 'Schwarze Piste', park: 'Gravity Snowpark' },
   top: 'Startpunkt', finishMsg: '', menuPath: 'panorama', menuS: [80, 1500],

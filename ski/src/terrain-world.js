@@ -28,45 +28,64 @@ const V = {
 function trench(v, x, s) {
   const W = v.W(s), d = Math.abs(x - v.cx(s));
   if (d < W) { const q = d / W; return v.F(s) + 0.12 * W * q * q; }
+  // Talflanke: unten flach auslaufend, in der Mitte am steilsten (≈ 40°), oben eine breite Schulter statt einer Wand
   const e = d - W, g = v.gorge ? 1 + 1.6 * sm(clamp((s - 1630) / 50)) * sm(clamp((1820 - s) / 60)) : 1;
-  return v.F(s) + 0.12 * W + (0.26 * e + 0.0013 * e * e) * g;
+  return v.F(s) + 0.12 * W + (205 * sm(clamp(e / 430)) + 0.11 * e) * g;
 }
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
 const gauss = (x, s, cx, cs, r) => Math.exp(-((x - cx) ** 2 + (s - cs) ** 2) / (r * r));
 
 // ---------- Gipfel mit eigenen Silhouetten
 const PEAKS = [
-  // Himmelshorn: dreikantige Pyramide mit scharfen Graten (Wahrzeichen Sky Resort)
-  { x: -60, s: -520, H: 720, R: 520, kind: 'horn', ridges: 3, rot: 0.4 },
-  // Eisnadel: schlanke Felsnadel zwischen Resort und Gletscher
-  { x: -560, s: 620, H: 430, R: 340, kind: 'horn', ridges: 5, rot: 1.1 },
+  // Steigung der Flanken ist begrenzt (H/R klein genug): Gipfel mit Graten und Schultern statt hochgezogener Wände
+  // Himmelshorn: dreikantige Pyramide mit Graten, steht hinter dem Resort (Wahrzeichen Sky Resort)
+  { x: -60, s: -780, H: 780, R: 780, kind: 'horn', ridges: 3, rot: 0.4, sub: [[0.9, 0.5, 0.35]] },
+  // Eisnadel zwischen Resort und Gletscher
+  { x: -560, s: 640, H: 380, R: 430, kind: 'horn', ridges: 5, rot: 1.1 },
   // Eiskuppel: breiter Firndom über dem Gletscher
-  { x: -1080, s: -380, H: 520, R: 700, kind: 'dome' },
-  // Staumassiv (Tafelberg mit Felsbändern) und Wächter (zackig) – rahmen den Stausee
-  { x: 600, s: 1340, H: 330, R: 190, kind: 'mesa' },
-  { x: 1420, s: 1460, H: 560, R: 330, kind: 'horn', ridges: 5, rot: 0.2 },
-  // Ostturm und Nordwand im Hintergrund der Welt
-  { x: 980, s: -420, H: 640, R: 520, kind: 'horn', ridges: 3, rot: 2.0 },
-  { x: 420, s: -260, H: 380, R: 420, kind: 'ridge', rot: 0.3 },
-  { x: -1600, s: 1000, H: 520, R: 380, kind: 'horn', ridges: 4, rot: 0.7 },
-  { x: 1580, s: 2300, H: 460, R: 420, kind: 'mesa' },
-  { x: -1450, s: 2400, H: 420, R: 460, kind: 'dome' },
+  { x: -1080, s: -420, H: 560, R: 760, kind: 'dome' },
+  // Staumassiv am Westufer: gerundeter Rücken mit Felsbändern; Wächter am Ostrand
+  { x: 600, s: 1330, H: 230, R: 290, kind: 'horn', ridges: 4, rot: 0.9 },
+  { x: 1780, s: 1460, H: 620, R: 600, kind: 'horn', ridges: 5, rot: 0.2, sub: [[2.4, 0.55, 0.4]] },
+  // Ostturm und Nordrücken im Hintergrund der Welt
+  { x: 1000, s: -560, H: 700, R: 720, kind: 'horn', ridges: 3, rot: 2.0, sub: [[4.1, 0.5, 0.4]] },
+  { x: 420, s: -300, H: 360, R: 460, kind: 'ridge', rot: 0.3 },
+  { x: -1700, s: 1000, H: 560, R: 620, kind: 'horn', ridges: 4, rot: 0.7 },
+  { x: 1650, s: 2350, H: 520, R: 560, kind: 'horn', ridges: 4, rot: 1.6, sub: [[3.6, 0.5, 0.45]] },
+  { x: -1500, s: 2420, H: 440, R: 520, kind: 'dome' },
 ];
 function peakH(P, x, s) {
   const dx = x - P.x, ds = s - P.s, r = Math.hypot(dx, ds); if (r > P.R) return 0;
   const t = 1 - r / P.R, a = Math.atan2(ds, dx);
-  if (P.kind === 'dome') return P.H * t * t * (3 - 2 * t) * 0.9;
-  if (P.kind === 'mesa') {
-    // Tafelberg: Schuttfuß, darüber zwei Felsbänder, oben eine leicht gewölbte Hochfläche; Rinnen im Umriss
-    const tr = t + (fbm1(a * 3 + P.x * 0.01) - 0.5) * 0.18;
-    return P.H * (0.45 * sm(clamp(tr / 0.55)) + 0.3 * sm(clamp((tr - 0.42) / 0.12)) + 0.2 * sm(clamp((tr - 0.62) / 0.1)) + 0.05 * sm(clamp((tr - 0.75) / 0.25)));
-  }
-  if (P.kind === 'ridge') { const c = Math.cos(P.rot), sn = Math.sin(P.rot), u = (dx * c + ds * sn) / P.R, v = (-dx * sn + ds * c) / P.R, q = Math.max(0, 1 - Math.abs(v) * 1.4 - u * u); return P.H * q * q * (3 - 2 * q) * (0.8 + 0.2 * fbm1(u * 4 + 7)); }
-  const rid = 0.62 + 0.38 * Math.abs(Math.cos(((a + P.rot) * P.ridges) / 2)) ** 3;   // Grate
-  const e = t ** (1.25 + (1 - rid) * 0.9); return P.H * (e * 0.55 + sm(t) * e * 0.45) * (0.78 + 0.22 * rid);
+  if (P.kind === 'dome') return P.H * t * t * (3 - 2 * t) * 0.9 * (0.92 + 0.08 * fbm1(a * 2 + P.x * 0.01));
+  if (P.kind === 'ridge') { const c = Math.cos(P.rot), sn = Math.sin(P.rot), u = (dx * c + ds * sn) / P.R, v = (-dx * sn + ds * c) / P.R, q = Math.max(0, 1 - Math.abs(v) * 1.05 - u * u); return P.H * q * q * (3 - 2 * q) * (0.8 + 0.2 * fbm1(u * 4 + 7)); }
+  // Horn: Grate (Arêtes) laufen vom Gipfel herab, dazwischen Flanken; Fuß weich, Gipfel ≤ ca. 55°
+  const fr = sm(clamp(r / (P.R * 0.14))), rid = Math.abs(Math.cos(((a + P.rot) * P.ridges) / 2)) ** 2, wob = fbm1(a * 1.7 + P.s * 0.003);
+  const crag = 1 - Math.abs(2 * vnoise2(x / (P.R * 0.2) + P.x * 0.001, s / (P.R * 0.2)) - 1);   // Felsrippen und Rinnen in den Flanken
+  let e = P.H * t ** 1.45 * (0.86 + (0.2 * rid + 0.12 * wob - 0.12) * fr) + P.H * 0.05 * Math.sqrt(t) * (crag - 0.5) * fr;
+  // Vorgipfel: Schulter an einem Grat
+  if (P.sub) for (const [ang, dd, hh] of P.sub) { const sx = P.x + Math.cos(ang) * P.R * dd, ss = P.s + Math.sin(ang) * P.R * dd, q = 1 - Math.hypot(x - sx, s - ss) / (P.R * 0.32); if (q > 0) e = Math.max(e, P.H * hh * q ** 1.4 + P.H * (1 - dd) ** 1.45 * 0.6); }
+  return e;
 }
+// Gestaffelte Gebirgsketten jenseits der Welt: drei Ketten in wachsender Entfernung, jede mit eigenen Gipfeln;
+// nach Süden öffnet sich zuerst ein großes Haupttal, die Ketten stehen erst dahinter.
+const RANGES = [{ D: 700, A: 480, Wd: 700, L: 1000 }, { D: 1550, A: 880, Wd: 900, L: 1200 }, { D: 2550, A: 1300, Wd: 1100, L: 1400 }];
+function rangeH(eo, x, s) {
+  let best = 0;
+  for (let k = 0; k < RANGES.length; k++) {
+    const G = RANGES[k], u = Math.abs(eo - G.D) / G.Wd; if (u >= 1) continue;
+    const pm = sm(clamp((fbm2(x / G.L + k * 7.1, s / G.L - k * 3.3, 2) - 0.25) / 0.55));   // Gipfel und Scharten entlang der Kette
+    const jg = 1 - Math.abs(2 * vnoise2(x / (G.L * 0.35) + k * 5, s / (G.L * 0.35)) - 1);       // Felszacken auf dem Kamm
+    const hgt = G.A * (0.45 + 0.6 * pm + 0.12 * jg * jg) * (1 - u) ** 1.3;
+    best = best + Math.max(0, hgt - best) * 0.85;   // weiche Maximum-Bildung: Ketten bleiben als eigene Silhouetten lesbar
+  }
+  return best;
+}
+export const HAUPT = { s: 3950, D: 780, W: 1000 };   // Haupttal im Süden, quer zu den drei Tälern
 
 // ---------- Makro-Gelände (ohne Routen, Bauplätze, Wasser)
+/** Eisbruch: Stufen am Kopf des Eistals (Abstand L, Absatzhöhe bis ca. 30 m) */
+export const FALL = { s0: 40, L: 55 };
 export const WL_DAM = Math.round(V.dam.F(1400) - 2.5);   // Wasserspiegel Stausee
 export const LAKE = { x: 985, s: 1405, rx: 155, rs: 330, D: 18 };
 export const DAM = { cx: 975, cs: 1885, R: 182, crest0: WL_DAM + 22, crest1: WL_DAM + 9, half: 7, a0: -2.35, a1: -0.45 };
@@ -92,26 +111,24 @@ export function macroH(x, s) {
   let h = smin(smin(RW.a, RW.b, 90), RW.c, 90);
   // Pässe zwischen den Tälern
   h -= 190 * gauss(x, s, -560, 2080, 260) + 120 * gauss(x, s, -470, 230, 230) + 230 * gauss(x, s, 470, 2120, 300) + 120 * gauss(x, s, 430, 380, 250);
-  // Weltrand: außen steigt es weiter an (Hintergrundmassiv)
-  const ex = Math.max(0, Math.abs(x) - 1450), es = Math.max(0, WORLD.s0 + 250 - s), eb = Math.max(0, s - WORLD.s1 + 150);
-  const eo = Math.hypot(ex, es, eb * 0.8);
-  if (eo > 0) {
-    // jenseits der Welt: Bergmassiv mit gestaffelten Graten (ridged noise), wird mit der Entfernung höher und ruhiger
-    const r1 = 1 - Math.abs(2 * fbm2(x / 620 + 11, s / 620 - 4) - 1), r2 = 1 - Math.abs(2 * fbm2(x / 230 - 6, s / 230 + 2) - 1);
-    h += 380 * sm(clamp(eo / 500)) + (r1 * r1 * 700 + r2 * r2 * 170 - 300) * sm(clamp((eo - 150) / 700)) - 0.22 * Math.max(0, eo - 1400);
-  }
+  // Weltrand: Sockel und gestaffelte Ketten (Norden, Osten, Westen); im Süden zuerst das Haupttal, dahinter Ketten
+  const ex = Math.max(0, Math.abs(x) - 1450), es = Math.max(0, WORLD.s0 + 250 - s), eb = Math.max(0, s - (HAUPT.s + 350));
+  const eo = Math.hypot(ex, es, eb);
+  if (eo > 0) h += 200 * sm(clamp(eo / 700)) + rangeH(eo, x, s) + (fbm2(x / 300, s / 300) - 0.5) * 60 * sm(clamp(eo / 400));
+  const hv = Math.abs(s - HAUPT.s) / HAUPT.W; if (hv < 1) h -= HAUPT.D * sm(1 - hv);
   let pk = 0; for (const P of PEAKS) pk += peakH(P, x, s);
   if (pk > 0) h += pk * (0.9 + 0.2 * fbm2(x / 70 + 5, s / 70)) + (1 - Math.abs(2 * fbm2(x / 40, s / 40) - 1)) * Math.min(30, pk * 0.08);
   if (s > 1450 && s < 2350 && x > 380 && x < 1000) h = smin(h, corridorH(x, s), 30);
   // Gletscher: Eisbruch-Stufen am Kopf des Eistals (Wahrzeichen Ice Kingdom)
   const fall = RW.ice * gauss(x, s, -1120, 120, 230);
-  if (fall > 0.02) { const u = (s - 40) / 40 + 0.6 * fbm1(x / 70 + 3), fr = u - Math.floor(u); h += fall * 2.2 * 0.22 * 40 * (fr - sm(clamp((fr - 0.72) / 0.28))); }
+  if (fall > 0.02) { const u = (s - FALL.s0) / FALL.L + 0.6 * fbm1(x / 70 + 3), fr = u - Math.floor(u); h += fall * 2.2 * 15 * (fr - sm(clamp((fr - 0.75) / 0.25))); }
   // Felsiges Detail auf hohen, steilen Flanken; glatte Gletscher und Täler
   const floor = Math.min(RW.a, RW.b, RW.c), hi = sm(clamp((h - floor - 25) / 160));
   const glacier = RW.ice * (1 - hi);
-  const rid = 1 - Math.abs(2 * fbm2(x / 140, s / 140) - 1);
-  const rid2 = 1 - Math.abs(2 * fbm2(x / 55 + 3, s / 55 - 2) - 1);
-  h += (rid * rid - 0.35) * 60 * hi + (rid2 * rid2 - 0.35) * 16 * hi * (1 - glacier) + (fbm2(x / 240, s / 240) - 0.5) * 40 * (1 - glacier * 0.7) + (fbm2(x / 46, s / 46) - 0.5) * (5 + 8 * hi) * (1 - glacier * 0.6);
+  // Felsrippen und Rinnen nur dezent; große, ruhige Formen statt Oberflächenrauschen
+  const rid = 1 - Math.abs(2 * fbm2(x / 210, s / 210) - 1);
+  const rid2 = 1 - Math.abs(2 * fbm2(x / 70 + 3, s / 70 - 2) - 1);
+  h += (rid * rid - 0.35) * 22 * hi + (rid2 * rid2 - 0.35) * 7 * hi * (1 - glacier) + (fbm2(x / 260, s / 260) - 0.5) * 36 * (1 - glacier * 0.7) + (fbm2(x / 46, s / 46) - 0.5) * (2 + 3 * hi) * (1 - glacier * 0.6);
   return h;
 }
 
@@ -127,10 +144,10 @@ export const PATHS = [
   R('grat', 'Gratabfahrt', 'red', 'sky', 17, [[20, 150], [-150, 260], [-225, 470], [-170, 690], [-195, 900], [-150, 1150], [-105, 1390], [-85, 1600], [-50, 1770]], { blend: 20 }),
   R('parkein', 'Parkeinfahrt', 'blue', 'sky', 22, [[60, 930], [180, 990], [230, 1060]]),
   R('slopestyle', 'Gravity Slopestyle', 'park', 'sky', 19, [[230, 1060], [250, 1180], [225, 1300], [280, 1420], [262, 1540], [180, 1660], [70, 1760]], {
-    tables: [{ t: 70, H: 2.2, Lu: 10, T: 5, Ld: 15, W: 9 }, { t: 205, H: 3.6, Lu: 14, T: 8, Ld: 22, W: 11 }, { t: 345, H: 4.6, Lu: 16, T: 9, Ld: 26, W: 12 }],
+    tables: [{ t: 148, H: 2.5, Lu: 10, T: 4, Ld: 15, W: 9 }, { t: 205, H: 3.6, Lu: 14, T: 8, Ld: 22, W: 11 }, { t: 345, H: 5.0, Lu: 17, T: 9, Ld: 28, W: 12 }],
     rails: [[30, 16, -5, 'box'], [130, 20, 4, 'rail'], [280, 22, -4, 'rail'], [440, 18, 5, 'box']], bank: 1 }),
   R('bigair', 'Big Air', 'park', 'sky', 22, [[230, 1060], [262, 1160], [300, 1270], [312, 1400], [292, 1500], [262, 1560]], {
-    tables: [{ t: 200, H: 9, Lu: 26, T: 16, Ld: 56, W: 16 }] }),
+    tables: [{ t: 200, H: 9, Lu: 26, T: 16, Ld: 56, W: 16 }], minG: 0.16 }),
   R('pipe', 'Superpipe', 'park', 'sky', 15, [[180, 990], [140, 1090], [128, 1250], [135, 1400], [100, 1560], [40, 1700]], { pipe: { t0: 60, t1: 430, D: 5.6, W: 18 } }),
   R('dorf', 'Dorfstraße', 'blue', 'sky', 13, [[10, 1780], [30, 1870], [75, 1965], [70, 2075]], { road: 1, blend: 14 }),
   R('daecher', 'Dächer-Line', 'park', 'sky', 9, [[-50, 1770], [-95, 1860], [-100, 1950], [-60, 2060], [0, 2110]], {
@@ -203,6 +220,8 @@ function prep() {
     // Höhenprofil: Makro entlang der Mittellinie, kräftig geglättet; Anschlüsse an andere Routen übernehmen deren Höhe
     let h = new Float32Array(n); for (let i = 0; i < n; i++) h[i] = macroH(p.x[i], -p.z[i]);
     h = smoothArr(smoothArr(h, 14), 14);
+    // nie bergauf: Gefälle mindestens 2,5 %, Kuppen werden flach eingeschnitten
+    if (!p.lin) { for (let i = 1; i < n; i++) h[i] = Math.min(h[i], h[i - 1] - (p.minG ?? 0.025) * (p.t[i] - p.t[i - 1])); h = smoothArr(h, 5); }
     p.h = h;
   });
   { const u = PATHS.find((p) => p.id === 'ufer'); u.fix[2].h0 = damCrest(-0.62); u.fix[2].h1 = damCrest(-2.1); u.fix[1].h1 = damCrest(-0.62); u.fix[3].h0 = damCrest(-2.1); }
