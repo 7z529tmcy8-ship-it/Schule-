@@ -2,7 +2,7 @@
 // Erst wenn das hier gut funktioniert, kommen Ozean und Küste. Die Physik steckt komplett in ../src/surf.js und
 // ../src/wave.js (mit Tests); diese Datei zeichnet nur und verteilt die Eingaben.
 import * as THREE from 'three';
-import { createWaveField } from '../src/wave.js';
+import { createWaveField, WAVE_PRESETS } from '../src/wave.js';
 import { createSurfer, SURF } from '../src/surf.js';
 import { createRider } from '../src/rider.js';
 import { createInput } from '../src/input.js';
@@ -30,7 +30,9 @@ const sun = new THREE.DirectionalLight(0xfff1dc, 2.4);
 scene.add(sun, sun.target);
 
 // ---------- Wasser (eigenes Surf-Rendering, gleiche Geometrie wie die Physik)
-const F = createWaveField({ seed: 7 });
+// Welle aus der Adresse (?welle=entspannt|standard|gross|monster); ohne Angabe: Auswahlmenü, dahinter läuft die Standardwelle
+const PRESET = new URLSearchParams(location.search).get('welle'), PK = WAVE_PRESETS[PRESET] ? PRESET : 'standard', MENU = !WAVE_PRESETS[PRESET];
+const F = createWaveField({ seed: 7, preset: PK });
 const water = createWaterView(scene, F, SUN);
 
 // ---------- Spritzwasser beim Carven
@@ -51,7 +53,14 @@ const spray = (() => {
 })();
 
 // ---------- Fahrer, Eingabe
-const P = createSurfer(F); P.placeAt(0, 60);
+const P = createSurfer(F, WAVE_PRESETS[PK].surf || {}); P.placeAt(0, 60);
+// ---------- Wellenauswahl
+{ const menu = $('menu'), list = $('menu-list');
+  for (const [k, W] of Object.entries(WAVE_PRESETS)) { const b = document.createElement('button'); b.type = 'button'; b.className = 'wave-card' + (k === 'monster' ? ' hot' : '');
+    b.innerHTML = `<b>${W.name}</b><span>${W.info}</span><i style="--h:${Math.round(W.A[0] * 6 + 16)}px"></i>`; b.addEventListener('click', () => { location.search = `?welle=${k}`; }); list.append(b); }
+  if (MENU) { menu.classList.add('open'); $('menu-close').textContent = 'Einfach Standard nehmen'; } else $('wave-name').textContent = WAVE_PRESETS[PK].name;
+  $('wave-btn').addEventListener('click', () => menu.classList.add('open'));
+  $('menu-close').addEventListener('click', () => { if (!MENU) menu.classList.remove('open'); else location.search = '?welle=standard'; }); }
 const rider = createRider(scene, { surf: true }); rider.reset();
 const input = createInput(renderer.domElement); input.mode = 'board';
 const inp = { steer: 0, spinImp: 0, flipImp: 0, hold: false };
@@ -120,7 +129,7 @@ function frame(now) {
   const elapsed = Math.max(0, (now - last) / 1000), dt = Math.min(0.1, elapsed); last = now; fpsT += elapsed; fpsN++; ms += (elapsed * 1000 - ms) * 0.1;
   if (fpsT > 0.5) { fps = fpsN / fpsT; fpsT = 0; fpsN = 0; }
   if (!DBG.freeze) {
-    input.update(!P.ground, dt); inp.steer = input.steer; inp.spinImp += input.spinImp; inp.flipImp += input.flipImp; inp.hold = input.hold;
+    input.update(!P.ground, dt); if ($('menu').classList.contains('open')) { input.steer = 0; input.spinImp = 0; input.flipImp = 0; } inp.steer = input.steer; inp.spinImp += input.spinImp; inp.flipImp += input.flipImp; inp.hold = input.hold;
     P.advance(dt, inp); onEvents();
     if (P.ground && P.crash <= 0 && (Math.abs(P.steerS) > 0.35 || P.side > 2) && P.speed > 6) { const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), s = Math.sign(P.steerS || 1); carveCarry += dt * 85; const n = Math.floor(carveCarry); carveCarry -= n; spray.emit(P.x + fz * 0.3 * s, P.y + 0.1, P.z - fx * 0.3 * s, P.vx * 0.3 - fz * s * 3, 2.5, P.vz * 0.3 + fx * s * 3, n); }
   }

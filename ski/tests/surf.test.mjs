@@ -186,3 +186,16 @@ test('Auch nach 38 s Trimmen steht oberhalb des Fahrers noch eine erkennbare, st
   assert.ok(rise > 1.0, `Wellenkamm nur ${rise.toFixed(2)} m über Fahrer`);
   assert.ok(steep > 0.55, `obere Flanke zu flach: ${steep.toFixed(2)}`);
 });
+
+test('Wellenauswahl: jede Welle ist reitbar, Größe passt zur Beschreibung, keine Sprünge in der Höhe', async () => {
+  const { WAVE_PRESETS } = await import('../src/wave.js');
+  for (const [k, W] of Object.entries(WAVE_PRESETS)) {
+    const F = createWaveField({ preset: k }), P = createSurfer(F, W.surf || {}); P.placeAt(0, 60);
+    const ev = run(P, 40, null);
+    assert.ok(P.rideT > 35, `${k}: nur ${P.rideT.toFixed(1)} s`);
+    assert.ok(!ev.some((e) => e.t === 'crash'), `${k}: Sturz`);
+    for (let i = 2; i < 8; i++) { const w = F.wave(i); assert.ok(w.A >= W.A[0] - 1e-9 && w.A <= W.A[0] + W.A[1] + 1e-9, `${k}: Höhe ${w.A}`); }
+    let maxDh = 0; for (let t = 30; t < 90; t += 1) for (let z = -200; z < 500; z += 2) maxDh = Math.max(maxDh, Math.abs(F.height(0, z, t + H) - F.height(0, z, t)));
+    assert.ok(maxDh < 0.12, `${k}: ${maxDh.toFixed(3)} m pro Schritt`);
+  }
+});

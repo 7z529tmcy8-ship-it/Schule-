@@ -11,8 +11,18 @@ import { hash1, fbm1 } from './noise.js';
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 const sm = (t) => t * t * (3 - 2 * t);
 
+/** Wellen zur Auswahl. 'standard' ist die bisherige Welle (Grundlage aller Tests).
+ *  A = Grundhöhe [min, Spanne], fK = Flankenbreite/Höhe [min, Spanne], vp = Bruchgeschwindigkeit [min, Spanne],
+ *  c = Laufgeschwindigkeit, spacing = Abstand im Set; surf = angepasste Fahrwerte (härtere Landungen erlaubt usw.) */
+export const WAVE_PRESETS = {
+  entspannt: { name: 'Entspannt', info: '1,8–2,5 m · weich, viel Schulter', A: [1.8, 0.7], fK: [3.0, 0.8], vp: [6, 1.5], c: 7, spacing: 74 },
+  standard: { name: 'Standard', info: '2,7–3,5 m · hohle Wand', A: [2.7, 0.8], fK: [2.4, 0.8], vp: [7, 2], c: 7.5, spacing: 78 },
+  gross: { name: 'Groß', info: '4,2–5,2 m · steil und schnell', A: [4.2, 1.0], fK: [2.2, 0.6], vp: [8.5, 1.5], c: 9, spacing: 96, surf: { hardLand: 15.5, catchA: 4.2 } },
+  monster: { name: 'Monster', info: '6–7,5 m · nur für Profis', A: [6, 1.5], fK: [2.0, 0.5], vp: [10, 1.5], c: 10.5, spacing: 118, surf: { hardLand: 18, catchA: 5.5, pump: 9 } },
+};
 export function createWaveField(opts = {}) {
-  const seed = opts.seed ?? 7, c = opts.c ?? 7.5, spacing = opts.spacing ?? 78, z0 = opts.z0 ?? -160;
+  const PR = WAVE_PRESETS[opts.preset] ?? WAVE_PRESETS.standard;
+  const seed = opts.seed ?? 7, c = opts.c ?? PR.c, spacing = opts.spacing ?? PR.spacing, z0 = opts.z0 ?? -160;
   const period = spacing / c, chop = opts.chop ?? 0.05, breaking = opts.breaking ?? true;   // breaking: false nur für Tests
   const cache = new Map();
   /** Parameter der Welle Nr. i (fest, aus dem Startwert) */
@@ -21,13 +31,13 @@ export function createWaveField(opts = {}) {
     const r = (k) => hash1(seed * 977 + i * 131 + k * 17);
     w = {
       i, t0: i * period,
-      A: 2.7 + r(1) * 0.8,                    // Grundhöhe 2,7–3,5 m
-      fK: 2.4 + r(2) * 0.8,                   // Flankenbreite = A · fK (größer = flacher)
-      Lb: 20 + r(3) * 9,                      // Rückenlänge
+      A: PR.A[0] + r(1) * PR.A[1],            // Grundhöhe (Standard 2,7–3,5 m)
+      fK: PR.fK[0] + r(2) * PR.fK[1],         // Flankenbreite = A · fK (größer = flacher)
+      Lb: (20 + r(3) * 9) * Math.max(1, PR.A[0] / 2.7),   // Rückenlänge, bei großen Wellen länger
       life: 95 + r(4) * 30,                   // Lebensdauer in s
       lip: 0.3 + r(9) * 0.6,
       // Brechen: ab Alter bA an der Spitze xp, Bruchstelle läuft mit vp in Richtung bDir am Kamm entlang
-      bA: breaking ? 26 + r(10) * 10 : Infinity, xp: (r(11) - 0.5) * 120, vp: 7 + r(12) * 2, bDir: r(13) < 0.5 ? 1 : -1,
+      bA: breaking ? 26 + r(10) * 10 : Infinity, xp: (r(11) - 0.5) * 120, vp: PR.vp[0] + r(12) * PR.vp[1], bDir: r(13) < 0.5 ? 1 : -1,
       bend: 2 + r(5) * 4, bendL: 70 + r(6) * 50, sec: 45 + r(7) * 30, ph: r(8) * 100,
     };
     cache.set(i, w); if (cache.size > 64) cache.delete(cache.keys().next().value);
@@ -65,7 +75,8 @@ export function createWaveField(opts = {}) {
     return u >= 1 ? 0 : (1 + Math.cos(Math.PI * u)) / 2;
   };
   /** Welle(n), die an z zur Zeit t liegen können */
-  function range(z, t) { const a = Math.floor((t - (z + 40 - z0) / c) / period), b = Math.ceil((t - (z - 30 - z0) / c) / period); return [Math.max(0, a), Math.max(0, b)]; }
+  const RK = Math.max(1, PR.A[0] / 2.7) * (PR.A[0] > 2.7 ? 1.3 : 1);   // große Wellen: längerer Rücken, breitere Flanke -> größerer Suchbereich
+  function range(z, t) { const a = Math.floor((t - (z + 40 * RK - z0) / c) / period), b = Math.ceil((t - (z - 30 * RK - z0) / c) / period); return [Math.max(0, a), Math.max(0, b)]; }
   function height(x, z, t) {
     let h = 0; const [i0, i1] = range(z, t);
     for (let i = i0; i <= i1; i++) { const w = wave(i); if (t < w.t0 || t > w.t0 + w.life) continue; local(w, x, t, L); const xi = z - L.zc; if (xi > -L.Lb && xi < L.Lf) h += L.A * prof(xi, L.Lf, L.Lb, L.lip); }
@@ -113,7 +124,7 @@ export function createWaveField(opts = {}) {
   }
   const e = 0.25;
   return {
-    c, period, z0, height, info, wave, sampleColumn,
+    c, period, z0, height, info, wave, sampleColumn, preset: PR,
     /** Steigung der Oberfläche */
     grad(x, z, t, out = [0, 0]) { out[0] = (height(x + e, z, t) - height(x - e, z, t)) / (2 * e); out[1] = (height(x, z + e, t) - height(x, z - e, t)) / (2 * e); return out; },
     /** Wie schnell sich die Oberfläche an festem Ort hebt/senkt (m/s) */
