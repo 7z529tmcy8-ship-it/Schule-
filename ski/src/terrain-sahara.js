@@ -109,8 +109,8 @@ export function duneH(x, s, amp) {
   return a < ac ? H * (a / ac) ** ex : H * (0.5 + 0.5 * Math.cos(Math.PI * (a - ac) / (DUNE_D - ac)));
 }
 function bigDuneH(x, s) {
-  const u = x - center(s), q = s * 0.55 + u * 0.83 + 38 * Math.sin(u / 140 + s / 260), D = 170, k = Math.floor(q / D), a = q - k * D, ac = D * 0.72;
-  const H = 14 + 22 * hash1(k * 31 + 7) * (0.6 + 0.4 * fbm1(u / 300 + k));
+  const u = x - center(s), q = s * 0.55 + u * 0.83 + 38 * Math.sin(u / 140 + s / 260), D = 170, k = Math.floor(q / D), a = q - k * D, ac = D * 0.58;   // Leeseite breiter: höchstens ca. 40°
+  const H = 12 + 18 * hash1(k * 31 + 7) * (0.6 + 0.4 * fbm1(u / 300 + k));
   return a < ac ? H * sm(a / ac) ** 1.2 : H * (0.5 + 0.5 * Math.cos(Math.PI * (a - ac) / (D - ac)));
 }
 function featureH(p, s, du, w) {
@@ -149,7 +149,7 @@ export function groundH(x, z) {
   const amp = wd * sm(clamp((s - 50) / 70)) * (onAmp + (1.35 - onAmp) * offk) + (wt * 0.8 + wo * 0.3 + wv * 0.25) * offk;
   h += duneH(x, s, amp);
   // Riesendünen abseits der Linien (Dünengebirge und Tal): lange, geschwungene Kämme mit weicher Luv- und steiler Leeseite
-  const big = (wd * sm(clamp((s - 120) / 120)) + wt * 0.8) * sm(clamp((out - 14) / 45)) * (1 - wc);
+  const big = (wd * sm(clamp((s - 120) / 120)) + wt * 0.8) * sm(clamp((out - 28) / 75)) * (1 - wc);   // erst weiter weg von den Linien, weich ansteigend
   if (big > 0.01) h += bigDuneH(x, s) * big;
   if (I.p && I.d < 10) h += featureH(I.p, s, I.du, I.w);
   // Oase: See (flache Ufer) und Kanäle; auf der Linie selbst führen Brücken drüber

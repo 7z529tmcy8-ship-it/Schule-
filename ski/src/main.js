@@ -65,6 +65,7 @@ let recs = { speed: 0, air: 0, height: 0, dist: 0 }; try { recs = { ...recs, ...
 const saveFound = () => { try { localStorage.setItem(FOUND, JSON.stringify([...found])); } catch { /* egal */ } };
 const saveRecs = () => { try { localStorage.setItem(RECS, JSON.stringify(recs)); } catch { /* egal */ } };
 const DBG = { freeze: false };
+let stuckT = 0;
 const cam = { pitch: 0, roll: 0, eye: 1.6, fov: 74, yawOff: 0 };
 
 function newRun() {
@@ -226,6 +227,8 @@ function frame(now) {
     input.update(!P.ground && !P.rail, dt);
     acc += dt; const H = 1 / 120; let n = 0;
     while (acc >= H && n < 8) { P.step(H, input, world); acc -= H; n++; }
+    // Sahara: wer abseits der Linien in einer Düne stehen bleibt, wird nach kurzer Zeit auf die nächste Linie gesetzt
+    if (SAHARA && P.crash <= 0 && P.ground && P.speed < 1.2 && pisteInfo(P.x, -P.z, PI).d > 6) { stuckT += dt; if (stuckT > 2.5) { stuckT = 0; P.respawn(); popup('Zurück auf die Linie', 'In der Düne stecken geblieben', 'zone'); } } else stuckT = 0;
     handleEvents(dt);
     // Punkte fürs Fahren, Kombo läuft ab
     score += P.ground && P.crash <= 0 ? P.speed * dt * 1.2 : 0;
