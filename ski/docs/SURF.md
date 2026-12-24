@@ -161,3 +161,40 @@ Beispiel: `/ski/surf/?welle=gross&sport=kite`. Die isolierten Aufrufe von `creat
   Snowboard- und Surfboard-Modells unverändert.
 - Nicht verfügbar: 65 Tests des Hauptspiels und echtes iPad/Browser-WebGL; keine Vercel-Veröffentlichung.
   `player.js` bleibt unangetastet. Das Höhenfeld ist weiterhin keine befahrbare 3D-Tube.
+
+## Schritt 5: Optik, Performance und aufgeräumtes Spiel (Feedback der Screenshots)
+
+- **Spieloberfläche:** Während des Ritts nur ein kleiner Pause-Knopf, Fahrt-HUD und im Kite-Modus
+  der Wind. Wellenauswahl, Sportart, Kameraeinstellung und Steuerungsanleitung liegen im Start-/Pausenmenü.
+  FPS/Technikdaten sind beim Laden aus; sie können im Menü oder mit H eingeschaltet werden.
+  C wechselt die Kamera; Escape öffnet/schließt das Menü. Der Ritt pausiert vollständig, bis man fortsetzt.
+  Die pausierte Szene wird nur bei einer Änderung (Kamera, Auflösung, neues Menü) erneut gerendert.
+- **Kamera:** Die landwärts gerichtete Standardkamera sitzt näher und höher, blickt mehr auf die
+  abfallende Wasseroberfläche und behält die Küste im Ausschnitt. Ihre Welt-Gier bleibt unverändert.
+  Für den Blick auf die steile Vorderseite gibt es die breitere, aus dem Wellental blickende Ansicht
+  „Wellenwand“. Die feste Rückansicht kann die abgewandte Vorderwand naturgemäß nicht aus allen Positionen zeigen.
+  Der Kite benutzt weiterhin die dynamisch eingepasste Rückkamera.
+- **Küste:** Die Landhöhe der Landspitze wurde zum schroffen Sandsteinplateau mit lokalen Felsrippen
+  und steilem Meeresabbruch umgeformt. Uferlinie, Tiefe, Canyon, Shoaling und Wasserphysik bleiben identisch.
+  Die Küste bleibt in zwei zusammengeführten Meshes; einfache Lambert-Beleuchtung statt PBR.
+- **Wasser:** Unregelmäßige, entfernungsgefilterte Noise-Strukturen statt gleichförmiger Sinus-Rillen;
+  differenzierte Kamm-/Flankenfarben, zusätzliche Weißwasserdetails und Gischt am hohen Monster-Kamm.
+  Detailstruktur nur im Nahradius; der Shader verwendet einen arithmetischen Hash statt vieler Sinus-Hashes.
+  Wolken sind ebenfalls unregelmäßig. Fahrer und Kite sind durch helleren Himmel-/Sonnenanteil besser ausgeleuchtet.
+- **Grafikqualität:** Automatisch, sparsam oder scharf. Im Auto-Modus sinkt die interne Auflösung bei
+  anhaltend langsamen Frames stufenweise bis DPR 0,65; nach stabil schnellen Frames steigt sie wieder.
+  Auflösung ist bei DPR 1,5 begrenzt; MSAA aus. Die Qualität wirkt ausschließlich auf die Darstellung.
+  Im Küstenmodus bleibt das feine Raster um den Fahrer bei 2,1 m × 0,36 m, sein Bereich ist aber kleiner.
+  Nahe und ferne Wasserraster zusammen: 43.008 statt 58.736 Dreiecke. Das gesamte Szenenbudget sank
+  in den gleichen Stichproben auf maximal rund 97.000 Dreiecke (Node-Geometriezählung, keine GPU-Messung).
+
+### Prüfung, aktueller Stand
+- 36/36 verfügbare Surf-/Kite-/Darstellungstests grün (vier zusätzliche Tests für Grafikautomatik,
+  Felsplateau, Rastergenauigkeit und Kamerabildausschnitt; keine alten Testschwellen geändert).
+- Node-Szenencheck: Pause, Fortsetzen, Einstellungen und Ritt-Ende für beide Sportarten geprüft.
+  Geometrie im vollständigen Szenencheck: Surf 94.903, Kite 96.904 Dreiecke am geprüften 12-s-Punkt.
+  37 bzw. 40 Batches; die tatsächliche GPU-Zahl kann abweichen. Kein neues `player.js`, `surf.js`,
+  `wave.js`, `kite.js`, `ride.js` oder `rider.js` gegenüber der vorherigen Atlantik-Fassung verändert.
+- Wasser- und Himmel-GLSL in Software-GL kompiliert und gelinkt, Küsten-/Wasser-Vorschau intern geprüft.
+- Nicht am echten iPad getestet; keine Aussage über erreichte FPS. 65 Hauptspieltests fehlen weiterhin.
+  Keine Veröffentlichung auf Vercel.

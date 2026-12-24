@@ -16,25 +16,27 @@ class Batch {
   }
   box(w,h,d,x,y,z,col,ry=0){this.geo(new THREE.BoxGeometry(w,h,d),col,x,y,z,ry);}
   cylinder(r1,r2,h,x,y,z,col,n=10){this.geo(new THREE.CylinderGeometry(r1,r2,h,n),col,x,y,z);}
-  mesh(scene,name){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(this.c,3));g.computeVertexNormals();g.computeBoundingSphere();const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,flatShading:true,side:THREE.DoubleSide}));m.name=name;scene.add(m);return m;}
+  mesh(scene,name){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(this.c,3));g.computeVertexNormals();g.computeBoundingSphere();const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));m.name=name;scene.add(m);return m;}
 }
 export function createCoastView(scene,C,{seed=7}={}){
  const b=new Batch(), town=new Batch();
- const wet=rgb(0x9a8364), sand=rgb(0xe4c89d), stone=rgb(0xe0c5a1), rock=rgb(0xa78868), grass=rgb(0x718c48), hill=rgb(0x507547), paving=rgb(0x8e9a98);
+ const wet=rgb(0x9a8364), sand=rgb(0xe4c89d), stone=rgb(0xe4ccaa), rock=rgb(0x947452), grass=rgb(0x73934d), hill=rgb(0x507547), paving=rgb(0x8e9a98);
  const r=(i)=>hash1(seed*971+i*131);
  function color(x,s,h){
    if(s<3)return mix(wet,sand,smooth(-5,3,s));
    const cliff=C.cliffWeight(x), v=fbm1(x/40+s/27+seed);
-   if(cliff>.24 && s<22){
-     const layer=.50+.32*Math.sin(h*.46+v*1.9);return mix(stone,rock,layer*.72);
+   if(cliff>.18 && h>3 && s<30){
+     const strata=.50+.31*Math.sin(h*.36+v*2.6)+.14*Math.sin(h*.93+x*.046);
+     return mix(stone,rock,Math.max(0,Math.min(.93,strata)));
    }
+   if(cliff>.2&&h>15&&s<52)return mix(grass,stone,(1-smooth(20,46,s))*.65);
    if(s<45 && h<7)return mix(sand,grass,smooth(24,52,s)*(.4+.6*v));
    return mix(grass,hill,v*.64+smooth(230,800,s)*.25);
  }
  // Each cross-section follows the curved shoreline. Dense rows at the cliff face
  // and promenade, wide rows in the hills; no per-building draw calls.
- const xs=Array.from({length:321},(_,i)=>-2400+i*15);
- const ds=[-65,-34,-15,-6,0,3,7,12,18,25,34,44,55,70,88,108,130,155,185,220,260,305,355,410,470,540,620,710,820,950,1100,1280,1480];
+ const xs=[];for(let x=-2400;x<=2400;){xs.push(x);x+=Math.abs(x-C.headlandX)<200?5:18;}if(xs.at(-1)<2400)xs.push(2400);
+ const ds=[-65,-34,-15,-6,0,1.5,3,5,7,9,12,15,20,25,34,44,55,70,88,108,130,155,185,220,260,305,355,410,470,540,620,710,820,950,1100,1280,1480];
  const pts=xs.map(x=>ds.map(s=>{const z=C.shoreAt(x)+s,h=C.landHeight(x,z);return {p:[x,h,z],c:color(x,s,h)};}));
  for(let i=0;i<xs.length-1;i++)for(let j=0;j<ds.length-1;j++){
    const a=pts[i][j],d=pts[i+1][j],c=pts[i+1][j+1],e=pts[i][j+1];b.quad(a.p,e.p,c.p,d.p,a.c,e.c,c.c,d.c);

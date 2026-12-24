@@ -12,11 +12,12 @@ export function updateCameraState(S,P,F,dt,aspect=1.5){
  S.dir=ease(S.dir,heading,dt,.45);
  let wx,wy,wz,lx,ly,lz,fov=56;
  if(side){
-   const trough=I.w?Math.max(3.9,Math.min(5.8+large*.6,I.Lf*.56-I.xi)):5;
-   wx=P.x+S.dir*2.8;wz=P.z+trough;wy=F.height(wx,wz,P.t)+.52;
-   lx=P.x-S.dir*1.8;ly=P.y+.65;lz=P.z-.8;
+   const trough=I.w?Math.max(6,Math.min(11+large*.65,I.Lf-I.xi+1.4)):7;
+   wx=P.x+S.dir*(4.4+large*.55);wz=P.z+trough;wy=F.height(wx,wz,P.t)+1.55;
+   lx=P.x-S.dir*.8;ly=P.y+.85;lz=P.z-1.6;fov=56+Math.min(6,large*1.4);
  }else{
-   let back=(kite?12:8)+large*.7, height=(kite?5:3.5)+large*.44;
+   // A higher, nearer view reveals the drop ahead instead of looking across the crest.
+   let back=(kite?12:7.6)+large*(kite?.7:.40), height=(kite?5:4.7)+large*(kite?.44:.95);
    const shift=initial?P.x:ease(S.pos.x,P.x,dt,1.5);
    wx=clamp(shift,P.x-back*.36,P.x+back*.36);
    if(kite){
@@ -30,13 +31,13 @@ export function updateCameraState(S,P,F,dt,aspect=1.5){
    // Predict the crest's clearance before interpolation. A final safety floor
    // remains necessary for a sudden respawn or unusual moving surface.
    wy=Math.max(wy,F.height(wx,wz,P.t)+1.4,F.height(wx,wz+F.c*.22,P.t+.22)+1.3);
-   lx=wx; lz=P.z+14; ly=S.rideY+.5;
+   lx=wx; lz=P.z+14; ly=S.rideY+(kite?.5:.2-large*.10);
    if(kite){
      const k=kite.offset||[0,12,10], angR=Math.atan2(P.y+1-wy,Math.max(1,P.z-wz));
      const angK=Math.atan2(P.y+k[1]-wy,Math.max(1,P.z+k[2]-wz));
      ly=wy+Math.tan((angR+angK)*.5)*(lz-wz);
      fov=clamp(Math.abs(angK-angR)*180/Math.PI+25,66,84);
-   }else if(A>5.5) fov=56+8*clamp((A-5.5)/2,0,1)*clamp((P.vz-F.c+1.5)/4,0,1);
+   }else fov=58+7*clamp(large/3.5,0,1);
  }
  if(initial){Object.assign(S.pos,point(wx,wy,wz));Object.assign(S.look,point(lx,ly,lz));S.fov=fov;S.init=true;}
  S.pos.x=side?ease(S.pos.x,wx,dt,.23):wx;

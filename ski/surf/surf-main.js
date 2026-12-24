@@ -10,14 +10,17 @@ import { createCoastView } from './coast-view.js';
 import { createCameraState, updateCameraState } from './camera-view.js';
 import { createKiteView } from './kite-view.js';
 import { createKiteInput } from './kite-input.js';
+import { createGraphicsQuality } from './graphics-quality.js';
 
 const $ = (id) => document.getElementById(id);
 const query=new URLSearchParams(location.search),PRESET=query.get('welle'),PK=WAVE_PRESETS[PRESET]?PRESET:'standard',MENU=!WAVE_PRESETS[PRESET];
 const SPORT=query.get('sport')==='kite'?'kite':'surf', KITEM=SPORT==='kite', STORM=PK==='monster';
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.setSize(innerWidth, innerHeight);
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.outputColorSpace = THREE.SRGBColorSpace;
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+let storedQuality='auto';try{storedQuality=localStorage.getItem('whiteout-surf-quality')||'auto';}catch{}
+const quality=createGraphicsQuality(devicePixelRatio,storedQuality);
+renderer.setPixelRatio(quality.state.ratio); renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; renderer.outputColorSpace = THREE.SRGBColorSpace;
 // Der Wasser-Shader zeichnet Kontaktabdunklung und Boardspur selbst; kein teurer Schattenpass.
 renderer.shadowMap.enabled = false; renderer.info.autoReset = false;
 document.body.prepend(renderer.domElement);
@@ -26,21 +29,24 @@ const SKY_H = new THREE.Color(STORM?0x9caeb7:0xd9e6e9), SKY_Z = new THREE.Color(
 scene.fog = new THREE.Fog(STORM?0xa0b2bd:0xbacfd6, 230, 1950);
 
 // ---------- Himmel, Licht
-const SUN = new THREE.Vector3(-0.74, 0.35, 0.62).normalize();
+const SUN = new THREE.Vector3(-0.65, 0.62, -0.43).normalize();
 { const g = new THREE.SphereGeometry(2000, 32, 16), m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uH: { value: SKY_H }, uZ: { value: SKY_Z }, uS: { value: SUN }, uStorm:{value:STORM?1:0} },
     vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w; }',
     fragmentShader: `uniform vec3 uH,uZ,uS; uniform float uStorm; varying vec3 vD;
+      float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+      float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
       void main(){vec3 d=normalize(vD);float h=max(d.y,0.);vec3 c=mix(uH,uZ,pow(h,.55));float s=max(dot(d,uS),0.);
-      float cloud=.5+.22*sin(d.x*14.+d.z*8.+h*13.)+.16*sin(d.z*24.-d.x*13.+h*29.)+.10*sin(d.x*41.+d.z*27.);
-      float mask=smoothstep(.55,.78,cloud)*smoothstep(.10,.30,h)*(1.-smoothstep(.62,.95,h));
-      c=mix(c,mix(vec3(.84,.88,.90),vec3(.23,.29,.34),uStorm),mask*(.3+.36*uStorm));
+      vec2 uv=d.xz/max(.17,h+.21)*2.1;
+      float cloud=.68*n2(uv)+.32*n2(uv*2.7+vec2(7.5,2.1));
+      float mask=smoothstep(.46-.09*uStorm,.74,cloud)*smoothstep(.02,.15,h);
+      c=mix(c,mix(vec3(.84,.88,.90),vec3(.25,.32,.38),uStorm),mask*(.32+.36*uStorm));
       c+=vec3(1.,.88,.65)*(pow(s,630.)*1.6+pow(s,18.)*.23)*(1.-uStorm*.6);
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
       }` });
   const sky = new THREE.Mesh(g, m); sky.renderOrder = -1; sky.frustumCulled = false; scene.add(sky); scene.userData.sky = sky; }
-scene.add(new THREE.HemisphereLight(0xd2e6ef, 0x4f6966, STORM?.82:1.15));
-const sun = new THREE.DirectionalLight(0xfff1dc, 2.4);
+scene.add(new THREE.HemisphereLight(0xe4f3fa, 0x7d9690, STORM?1.55:1.65));
+const sun = new THREE.DirectionalLight(0xfff1dc, STORM?2.45:2.7);
 scene.add(sun, sun.target);
 
 // ---------- Ride, bathymetry and the two-batch coast
@@ -51,7 +57,7 @@ const kiteView=KITEM?createKiteView(scene):null;
 
 // ---------- Spritzwasser beim Carven
 const spray = (() => {
-  const N = 1100, pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), life = new Float32Array(N); let k = 0; pos.fill(-99);
+  const N = STORM?1400:900, pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), life = new Float32Array(N); let k = 0; pos.fill(-99);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const texels = new Uint8Array(16 * 16 * 4);
   for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) {
@@ -67,26 +73,45 @@ const spray = (() => {
 })();
 
 // ---------- Fahrer, input and menu
-let selectedSport=SPORT;
-const openMenu=()=>$('menu').classList.add('open');
-{ const menu=$('menu'),list=$('menu-list'),sportButtons=[...document.querySelectorAll('[data-sport]')];
-  const choose=(sport)=>{selectedSport=sport;for(const b of sportButtons)b.setAttribute('aria-pressed',String(b.dataset.sport===sport));};
+let selectedSport=SPORT, input=null, inp=null, debugShown=false, menuDirty=true;
+const inMenu=()=>$('menu').classList.contains('open');
+const setDebug=(show)=>{debugShown=!!show;$('perf').hidden=!debugShown;$('menu-debug').checked=debugShown;
+  if(debugShown)document.body.classList.add('debug-visible');else document.body.classList.remove('debug-visible');};
+function setMenu(open){
+  menuDirty=true;
+  if(open){$('menu').classList.add('open');document.body.classList.add('menu-open');}
+  else{$('menu').classList.remove('open');document.body.classList.remove('menu-open');}
+  input?.reset?.();if(inp){inp.steer=inp.spinImp=inp.flipImp=inp.kiteEl=inp.kiteAz=0;inp.hold=inp.kiteBoost=false;}
+  $('dots').innerHTML='';$('pause-btn').setAttribute('aria-expanded',String(open));
+  (open?$('menu-close'):$('pause-btn')).focus?.({preventScroll:true});
+}
+const openMenu=()=>setMenu(true);
+const rider=createRider(scene,KITEM?{kite:true}:{surf:true});rider.reset();
+input=KITEM?createKiteInput(renderer.domElement):createInput(renderer.domElement);input.mode='board';
+inp={steer:0,spinImp:0,flipImp:0,hold:false,kiteEl:0,kiteAz:0,kiteBoost:false};
+{
+  const list=$('menu-list'),sportButtons=[...document.querySelectorAll('[data-sport]')];
+  const choose=(sport)=>{selectedSport=sport;for(const b of sportButtons)b.setAttribute('aria-pressed',String(b.dataset.sport===sport));
+    $('help').textContent=sport==='kite'?'Touch: links Schirm lenken, rechts Board carven. Tastatur: Pfeile für den Kite, A/D fürs Board, W für Zugstoß. In der Luft wischen oder A/D zum Drehen.':'Touch: Finger links/rechts ziehen zum Carven; in der Luft wischen zum Drehen. Tastatur: A/D oder Pfeile. Vor der Bruchstelle bleiben.';
+    $('help').textContent+=' C: Kamera, H: Technikdaten, Esc: Pause.';
+  };
   choose(SPORT);for(const b of sportButtons)b.addEventListener('click',()=>choose(b.dataset.sport));
   const select=(k)=>{location.search='?welle='+k+'&sport='+selectedSport;};
   for(const [k,W] of Object.entries(WAVE_PRESETS)){
     const b=document.createElement('button');b.type='button';b.className='wave-card'+(k==='monster'?' hot':'');
     b.innerHTML=`<b>${W.name}</b><span>${W.info}</span><i style="--h:${Math.round(W.A[0]*6+16)}px"></i>`;
-    b.addEventListener('click',()=>select(k));list.append(b);
+    if(k===PK)b.setAttribute('aria-current','true');b.addEventListener('click',()=>select(k));list.append(b);
   }
-  $('wave-name').textContent=WAVE_PRESETS[PK].name+' · '+(KITEM?'Kite':'Surf');
   if(MENU){openMenu();$('menu-close').textContent='Standard starten';}
-  $('wave-btn').addEventListener('click',openMenu);
-  $('menu-close').addEventListener('click',()=>{if(MENU||selectedSport!==SPORT)select(PK);else menu.classList.remove('open');});
+  $('pause-btn').addEventListener('click',openMenu);
+  const resume=()=>{if(MENU||selectedSport!==SPORT)select(PK);else setMenu(false);};
+  $('menu-close').addEventListener('click',resume);
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.repeat){if(inMenu())resume();else openMenu();}});
+  $('graphics').value=quality.state.mode;
+  $('graphics').addEventListener('change',()=>{renderer.setPixelRatio(quality.setMode($('graphics').value));menuDirty=true;try{localStorage.setItem('whiteout-surf-quality',quality.state.mode);}catch{}});
+  $('menu-debug').addEventListener('change',()=>setDebug($('menu-debug').checked));
+  setDebug(false);
 }
-const rider=createRider(scene,KITEM?{kite:true}:{surf:true});rider.reset();
-const input=KITEM?createKiteInput(renderer.domElement):createInput(renderer.domElement);input.mode='board';
-const inp={steer:0,spinImp:0,flipImp:0,hold:false,kiteEl:0,kiteAz:0,kiteBoost:false};
-$('help').textContent=KITEM?'Links: Schirm · rechts: Board · Pfeiltasten: Kite · A/D: Carven · W: Zugstoß · C: Kamera':'Finger links/rechts ziehen oder A/D = carven · in der Luft wischen = drehen · C = Kamera · H = Anzeigen';
 $('wind').hidden=!KITEM;
 
 // ---------- Landward camera, optional side view
@@ -97,7 +122,7 @@ function updateCamera(dt){
   camera.lookAt(cam.look.x,cam.look.y,cam.look.z);
   if(Math.abs(camera.fov-cam.fov)>.02){camera.fov=cam.fov;camera.updateProjectionMatrix();}
 }
-function toggleCamera(){cam.mode=cam.mode==='seite'?'hinten':'seite';cam.init=false;$('cam-toggle').textContent=cam.mode==='seite'?'Kamera: Seite':'Kamera: Hinten';}
+function toggleCamera(){cam.mode=cam.mode==='seite'?'hinten':'seite';cam.init=false;$('cam-toggle').textContent=cam.mode==='seite'?'Wellenwand':'Hinten';}
 addEventListener('keydown',e=>{if(e.key.toLowerCase()==='c'&&!e.repeat)toggleCamera();});
 $('cam-toggle').addEventListener('click',toggleCamera);
 
@@ -136,14 +161,18 @@ function onEvents() {
 }
 
 // ---------- Schleife
-let carveCarry = 0, lipCarry = 0, cliffCarry=0;
+let carveCarry = 0, lipCarry = 0, cliffCarry=0, mistCarry=0;
 let last = performance.now(), fpsT = 0, fpsN = 0, fps = 0, ms = 0, rideShown = 0;
-addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'h') document.body.classList.toggle('hide'); });
-addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'h'&&!e.repeat) setDebug(!debugShown); });
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();menuDirty=true; });
 const DBG = { freeze: false };
 function frame(now) {
-  const elapsed = Math.max(0, (now - last) / 1000), dt = Math.min(0.1, elapsed); last = now; fpsT += elapsed; fpsN++; ms += (elapsed * 1000 - ms) * 0.1;
+  const elapsed = Math.max(0, (now - last) / 1000), paused=inMenu(), dt = paused?0:Math.min(0.1, elapsed); last = now;
+  // Frozen pause backdrop: do not resample thousands of water vertices each frame.
+  if(paused&&!menuDirty&&cam.init){requestAnimationFrame(frame);return;}menuDirty=false;
+  if(!paused){fpsT += elapsed; fpsN++; ms += (elapsed * 1000 - ms) * 0.1;}
   if (fpsT > 0.5) { fps = fpsN / fpsT; fpsT = 0; fpsN = 0; }
+  if(!paused&&!DBG.freeze&&!transition&&!P.rideEnded&&quality.sample(elapsed))renderer.setPixelRatio(quality.state.ratio);
   if(endT>0&&!$('menu').classList.contains('open')){endT-=elapsed;if(endT<=0)restart();}
   if (!DBG.freeze && !transition && !P.rideEnded && !$('menu').classList.contains('open')) {
     input.update(!P.ground, dt); inp.steer=input.steer;inp.spinImp+=input.spinImp;inp.flipImp+=input.flipImp;inp.hold=input.hold;
@@ -153,16 +182,22 @@ function frame(now) {
   }
   // Gischt an der rollenden Kante (mit der Zeit, nicht mit der Bildrate).
   if (!DBG.freeze || DBG.fx) {
-    lipCarry += dt * 165; const n = Math.floor(lipCarry); lipCarry -= n;
+    lipCarry += dt * (STORM?245:170); const n = Math.floor(lipCarry); lipCarry -= n;
     const w = P.wave, fr = w ? F.breakX(w.i, P.t) : null;
     if (fr != null && Math.abs(fr - P.x) < 100) {
       const age = P.t - w.t0 - w.bA;
       for (let j = 0; j < n && age > 0; j++) {
         const x = fr - w.bDir * (3 + Math.random() * 19), L = F.localAt(w.i, x, P.t);
         if (L.A < .4 || Math.random() > Math.min(1, age / 8)) continue;
-        spray.emit(x, F.height(x, L.zc, P.t) + .12, L.zc + .18, -w.bDir * 1.0, 1.1 + L.A * .48, F.c * .85, 1);
+        spray.emit(x, F.height(x, L.zc, P.t) + .12, L.zc + .18, -w.bDir * 1.0, 1.3 + L.A * .56, F.c * .85, 1);
       }
     }
+  }
+  // Wind tears small wisps from the actual high crest near the rider.
+  if(!DBG.freeze&&STORM&&P.wave&&P.onFace>.3){
+    mistCarry+=dt*45;const n=Math.floor(mistCarry);mistCarry-=n;
+    for(let j=0;j<n;j++){const x=P.x+(Math.random()-.5)*18,L=F.localAt(P.wave.i,x,P.t);
+      if(L.A>2.8&&L.shore<.4){const z=L.zc+.10;spray.emit(x,F.height(x,z,P.t)+.10,z,1.4,1.6+Math.random()*1.7,-2.8,1);}}
   }
   // Cliff impact spray reuses the same particle pool; no additional draw call.
   if(!DBG.freeze&&Math.abs(P.x-C.headlandX)<240&&C.distance(P.x,P.z)<220){
@@ -181,14 +216,14 @@ function frame(now) {
   if (Math.abs(P.rideT - rideShown) > 0.25) { rideShown = P.rideT; $('ride').textContent = `Auf der Welle: ${P.rideT.toFixed(0)} s`; }
   $('energy').firstChild.style.width = `${Math.round(Math.min(1, P.onFace * 0.6 + (P.pump || 0) / SURF.pump * 0.6) * 100)}%`;
   if (msgT > 0) { msgT -= dt; if (msgT <= 0) $('msg').style.opacity = 0; }
-  input.dots($('dots'),P.kite);
+  if(!paused)input.dots($('dots'),P.kite);
   $('shore').textContent=P.rideEnded?'Ufer erreicht':Math.round(Math.max(0,C.distance(P.x,P.z)))+' m bis zur Küste';
   $('score').textContent=Math.round(P.score.points).toLocaleString('de-DE')+' P · ×'+P.score.combo.toFixed(2).replace(/0+$/,'').replace(/\.$/,'');
   if(P.kite){$('wind-speed').textContent=P.kite.wind.speed.toFixed(1)+' m/s';$('wind-arrow').style.transform='rotate('+P.kite.wind.angle*180/Math.PI+'deg)';$('kite-status').textContent=P.kite.water?'Kite im Wasser':Math.round(P.kite.theta*180/Math.PI)+'° · '+Math.round(P.kite.force)+' N';}
 
   renderer.info.reset(); renderer.render(scene, camera);
-  const i = renderer.info.render; $('perf').textContent = `${fps.toFixed(0)} FPS · ${ms.toFixed(1)} ms\n${i.calls} Calls · ${Math.round(i.triangles / 1000)} k Dreiecke\nPhysik: fester Schritt 1/120 s\nWelle ${P.wave ? P.wave.i : '–'} · Lage ${P.xi.toFixed(1)} m`;
+  const i = renderer.info.render; if(debugShown)$('perf').textContent = `${fps.toFixed(0)} FPS · ${ms.toFixed(1)} ms · DPR ${quality.state.ratio.toFixed(2)}\n${i.calls} Calls · ${Math.round(i.triangles / 1000)} k Dreiecke\nPhysik: fester Schritt 1/120 s\nWelle ${P.wave ? P.wave.i : '–'} · Lage ${P.xi.toFixed(1)} m`;
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__surf = { get P(){return P;}, F, C, session, DBG, camera, renderer, SURF, coastView, step(n, steer = 0) { for (let k = 0; k < n; k++) P.step(SURF.step, { steer }); onEvents(); }, cam };
+window.__surf = { get P(){return P;}, F, C, session, DBG, camera, renderer, quality, inMenu, setMenu, SURF, coastView, step(n, steer = 0) { for (let k = 0; k < n; k++) P.step(SURF.step, { steer }); onEvents(); }, cam };

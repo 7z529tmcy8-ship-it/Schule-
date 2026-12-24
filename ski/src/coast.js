@@ -30,7 +30,13 @@ export function createCoast({preset='standard',startZ=60,seed=7}={}) {
     const s=z-shoreAt(x), c=cliffWeight(x);
     if(s<=0)return s*.15;
     const beach=Math.min(s*.095,6);
-    const cliff=(78+18*fbm1(x/160+seed))*c*smooth(1,20,s);
+    // The landform is a sandstone tableland rather than a Gaussian hill.
+    // The sea level and curved shoreline are unchanged; only dry land is shaped.
+    const lateral=Math.abs(x-headlandX+8*Math.sin(x*.058));
+    const plateau=1-smooth(88,168,lateral);
+    const face=smooth(1,12+2.6*Math.sin(x*.05),s);
+    const ledges=(2.0*Math.sin(x*.137)+2.5*Math.sin(x*.059+s*.19))*smooth(1,7,s)*(1-smooth(19,31,s));
+    const cliff=(82+12*fbm1(x/72+seed)+ledges)*plateau*face;
     const hills=smooth(65,480,s)*(20+55*fbm1(x/420+seed*3)+23*Math.sin(s/180+x/370)**2);
     return beach+cliff+hills;
   }

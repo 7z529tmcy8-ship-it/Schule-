@@ -23,7 +23,11 @@ const fragment = /* glsl */ `
   uniform vec3 uSun, uRider;
   uniform vec2 uDir;
   uniform vec4 uHole;
-  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  // Arithmetic hash avoids repeated trigonometric hashes at every water pixel.
+  float hash(vec2 p) {
+    vec3 q = fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
+    q += dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z);
+  }
   float noise(vec2 p) {
     vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
     return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
@@ -39,50 +43,59 @@ const fragment = /* glsl */ `
       if(shoreDist<0.) discard;
     }
     float dist = length(cameraPosition - vWorld);
-    float detail = 1.0-smoothstep(22.0,95.0,dist);
+    float detail = 1.0-smoothstep(18.0,66.0,dist);
     vec3 n0 = normalize(vN);
-    // Small travelling capillary ripples: shading only, no false change to collision height.
-    float warp = 3.2*noise(p*.43+vec2(uTime*.09,-uTime*.13));
-    float w1 = sin(dot(p,vec2(3.2,6.6))-uTime*4.2+warp*2.7);
-    float w2 = sin(dot(p,vec2(-5.3,4.7))+uTime*2.7+sin(p.y*.7)*2.1-warp*1.6);
-    float w3 = sin(dot(p,vec2(11.1,2.4))-uTime*3.1+warp*3.1);
-    vec3 n = normalize(n0 + detail*vec3(w1*.024+w2*.019+w3*.009,0.,w1*.038-w2*.021+w3*.008));
+    // Broad irregular swell shading. No evenly-spaced sinusoidal bands;
+    // distant water only gets a very low-frequency color field.
+    vec2 drift = vec2(uTime*.15,-uTime*.23);
+    float swell = noise(p*.18+drift);
+    float lace = .5, fine = .5;
+    vec3 n = n0;
+    if(detail>.015){
+      vec2 warp = vec2(swell-.5, .5-swell)*2.1;
+      float a = noise(p*vec2(.78,1.58)+warp+drift*1.7);
+      float b = noise(vec2(p.x*.62-p.y*.48,p.x*.36+p.y*.85)*2.4-warp+drift*.85);
+      lace = mix(a,b,.48);
+      fine = b;
+      n = normalize(n0+detail*vec3((a-.5)*.11,0.,(b-.5)*.13));
+    }
     if (!gl_FrontFacing) n = -n;
     vec3 v = normalize(cameraPosition-vWorld);
-    float steep = smoothstep(.06,.61,max(0.,n0.z));
-    float high = smoothstep(.2,2.8,vWorld.y);
-    // Dark trough, lighter water inside the rising face, bright translucent upper face.
-    vec3 base = mix(vec3(.003,.040,.075),vec3(.007,.15,.18),high);
-    base = mix(base,vec3(.008,.37,.27),steep*(.38+.62*high));
-    float longRip = sin(dot(p,vec2(.58,2.4))-uTime*1.6+sin(p.x*.31)*1.5);
-    float filigree = noise(p*vec2(1.7,3.1)+vec2(-uTime*.22,uTime*.37));
-    base *= .93 + .07*longRip*detail + .13*(filigree-.5)*detail;
-    float fr = .025+.42*pow(1.0-max(0.,dot(n,v)),4.0);
+    float steep = smoothstep(.06,.68,max(0.,n0.z));
+    float high = smoothstep(.1,4.1,vWorld.y);
+    vec3 base = mix(vec3(.002,.035,.063),vec3(.009,.17,.22),high);
+    base = mix(base,vec3(.009,.32,.26),steep*(.48+.52*high));
+    base *= .93+.12*swell+.14*(fine-.5)*detail;
+    float facing=1.0-max(0.,dot(n,v));
+    float fr = .035+.39*facing*facing*facing*facing;
     vec3 reflected = reflect(-v,n);
-    vec3 sky = mix(vec3(.20,.39,.49),vec3(.065,.25,.43),clamp(reflected.y,0.,1.));
-    base = mix(base,vec3(.029,.47,.34),vCrest*.68);
+    vec3 sky = mix(vec3(.19,.34,.43),vec3(.046,.18,.31),clamp(reflected.y,0.,1.));
+    base=mix(base,vec3(.037,.48,.37),vCrest*.60);
     vec3 c = mix(base,sky,fr);
     float sun = max(0.,dot(n,normalize(uSun+v)));
-    c += vec3(1.,.90,.69)*(pow(sun,95.)*.36+pow(sun,18.)*.047);
-    // Broken water follows the simulated peeling front; fine lace erodes the edge of the foam.
-    float lace = noise(p*vec2(2.4,4.1)+vec2(uTime*.24,-uTime*1.4));
-    float ropes = noise(p*vec2(.63,1.8)+vec2(-uTime*.15,-uTime*.7));
-    float pattern = mix(.70, smoothstep(.25,.72,lace*.67+ropes*.33),detail);
-    float foam = clamp(vFoam*(.48+.85*pattern),0.,.98);
-    foam = max(foam, vCrest * smoothstep(.72,.93,lace) * .14);
+    float glint=pow(sun,60.);
+    c += vec3(1.,.92,.76)*(glint*.25+pow(sun,14.)*.032);
+    // Actual breaking foam plus discontinuous white wisps on the crest.
+    float pattern = mix(.70,smoothstep(.22,.75,lace*.72+swell*.28),detail);
+    float foam = clamp(vFoam*(.51+.91*pattern),0.,.98);
+    float crestFoam=vCrest*high*smoothstep(.48,.81,mix(swell,lace,detail*.70));
+    foam = max(foam, crestFoam*(.22+.50*steep));
+    c=mix(c,vec3(.07,.53,.42),vCrest*high*.28);
     if(uCoast>.5){
       // A thin advancing/receding foam edge aligned to the actual curved beach.
       float run=shoreDist-(2.4+1.6*sin(uTime*1.1+p.x*.027));
-      float ribbon=exp(-run*run/.48);
-      float wash=(1.-smoothstep(8.,34.,shoreDist))*(.25+.23*sin(shoreDist*.6+uTime*1.7));
-      foam=max(foam,clamp((ribbon*.87+wash)*(.68+.32*pattern),0.,.94));
+      float ribbon=exp(-run*run/.85);
+      float wash=(1.-smoothstep(8.,38.,shoreDist))*(.19+.23*sin(shoreDist*.6+uTime*1.7+swell*2.8));
+      foam=mix(foam,foam*(.50+.50*swell),1.-smoothstep(24.,85.,shoreDist));
+      foam=max(foam,clamp((ribbon*.83+wash)*(.60+.40*pattern),0.,.94));
     }
     // Short, connected board trail and contact darkening only while in contact.
     vec2 r = p-uRider.xz;
     float back = -dot(r,uDir), across = abs(dot(r,vec2(-uDir.y,uDir.x)));
     float wake = smoothstep(-.1,.4,back)*(1.-smoothstep(2.4,5.5,back));
     float trailWidth = .12 + max(0.,back)*.065;
-    float wakeEdge = exp(-pow((across-trailWidth)/.065,2.));
+    float edge=(across-trailWidth)/.11;
+    float wakeEdge = exp(-edge*edge);
     float wakeCenter = 1.-smoothstep(.05,trailWidth,across);
     foam = max(foam,wake*uGround*(.48*wakeEdge+.16*wakeCenter)*(.34+.66*pattern));
     float contact = exp(-dot(r,r)*3.1)*uGround*(1.-uCurl);
@@ -181,13 +194,14 @@ function breakingLip(scene,F,sun) {
   }};
 }
 export function createWaterView(scene,F,sun) {
-  const near=grid(scene,F,sun,112,164,2.1,.36,0);
-  const far=F.coast?grid(scene,F,sun,100,110,26,12,.11):grid(scene,F,sun,88,100,8,5,.11);
+  // Preserve the collision-exact spacing around the rider, reduce coastal mesh extent.
+  const near=F.coast?grid(scene,F,sun,96,144,2.1,.36,0):grid(scene,F,sun,112,164,2.1,.36,0);
+  const far=F.coast?grid(scene,F,sun,80,96,32.5,13.75,.11):grid(scene,F,sun,88,100,8,5,.11);
   const lip=breakingLip(scene,F,sun);
   const mats=[near.mat,far.mat,lip.mat];
   const dir=new THREE.Vector2(1,0);
   return {update(P,camera){
-    near.update(P.x-(P.wave?.bDir || 0)*33,P.z+2,P.t);
+    near.update(P.x-(P.wave?.bDir || 0)*(F.coast?25:33),P.z+2,P.t);
     far.update(camera.position.x,camera.position.z+(F.coast?420:0),P.t);
     const r=near.rect;
     far.mat.uniforms.uHole.value.set(r[0]+1.0,r[1]+.65,r[2]-1.0,r[3]-.65);

@@ -3,7 +3,7 @@ import { KITE } from '../src/kite.js';
 // One canopy batch with five raised ribs, plus one line batch.
 export function createKiteView(scene){
  const group=new THREE.Group(), p=[],col=[];
- const terracotta=new THREE.Color(0xbf5b41),turq=new THREE.Color(0x269da2),cream=new THREE.Color(0xf4d4a3),dark=new THREE.Color(0x24414a);
+ const terracotta=new THREE.Color(0xe47857),turq=new THREE.Color(0x40b8b8),cream=new THREE.Color(0xf4d4a3),dark=new THREE.Color(0x345763);
  const point=(u,v)=>[u*4.15,-1.65*u*u+.48*Math.sin(v*Math.PI)*(1-.3*Math.abs(u)),(v-.48)*(2.65-1.10*Math.abs(u))+.25*u*u];
  function tri(a,b,c,co){p.push(...a,...b,...c);for(let j=0;j<3;j++)col.push(co.r,co.g,co.b);}
  function quad(a,b,c,d,co){tri(a,b,c,co);tri(a,c,d,co);}
@@ -22,7 +22,7 @@ export function createKiteView(scene){
  for(let i=0;i<36;i++)tube(point(-1+i/18,0),point(-1+(i+1)/18,0),.095,dark);
  for(const u of [-.8,-.4,0,.4,.8])for(let i=0;i<8;i++)tube(point(u,i/8),point(u,(i+1)/8),.065,cream);
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();
- const wing=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.7,flatShading:true}));group.add(wing);group.name='Kite: canopy';scene.add(group);
+ const wing=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.76,flatShading:true,emissive:0x274551,emissiveIntensity:.23}));group.add(wing);group.name='Kite: canopy';scene.add(group);
  const steps=10, lineArray=new Float32Array(4*steps*2*3), lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.BufferAttribute(lineArray,3).setUsage(THREE.DynamicDrawUsage));
  const lines=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0xe9ebd9,transparent:true,opacity:.75}));lines.frustumCulled=false;lines.name='Kite: four lines';scene.add(lines);
  const y=new THREE.Vector3(), x=new THREE.Vector3(), z=new THREE.Vector3(),basis=new THREE.Matrix4(),a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
