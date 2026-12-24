@@ -7,6 +7,7 @@ import { LAKE, CANALS, lakeLevel } from './terrain-sahara.js';
 import { propMat, boxG, col } from './world.js';
 import { ridge, peakMat, arch, signpost, textBoard } from './scenery.js';
 import { hash1, fbm2, sm, clamp } from './noise.js';
+import { waterNormals } from './sandtex.js';
 
 const at = (s, u) => { const x = center(s) + u, z = -s; return [x, groundH(x, z), z]; };
 const shade = (o) => { o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return o; };
@@ -26,7 +27,7 @@ function megaDune(len, wid, H, seed) {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
-const STRATA = [0xb5502e, 0xc9683a, 0xd88a4e, 0xa44a2e, 0xe0a56a, 0x8e3f2a].map((h) => new THREE.Color(h));
+const STRATA = [0xa9603f, 0xbe7a52, 0xc78a5c, 0xa35b3c, 0xd09a6a, 0x9a573a].map((h) => new THREE.Color(h));   // v2: gedämpfte Schichten
 function mesa(R, H, seed) {
   // Tafelberg: Schuttfuß, drei Felsstufen, flache Hochfläche; Schichtfarben nach Höhe
   const na = 40, nr = 9, pos = [], cl = [], c = new THREE.Color();
@@ -89,7 +90,7 @@ function buildArches(scene, colliders) {
 }
 
 // ---------- Kasbah-Dorf: Lehmbauten mit Flachdächern, Zinnen, Holzbalken, Bogentüren, Dachterrassen, Höfe, Marktstände
-const MUD = [0xd9a066, 0xc98a56, 0xe0b07a, 0xb97848, 0xd49862];
+const MUD = [0xd2a57a, 0xc4966b, 0xd8b088, 0xbb8d63, 0xcc9e72];   // v2: natürliche Ocker-/Lehmtöne statt Orange
 const DOORS = [0x2f6f8f, 0x3d7a4a, 0x7a3b22, 0x2a5a9a];
 function house(parts, x, y, z, yaw, L, D, H, c, sunk, k, fs = 1) {
   const cs = Math.cos(yaw), sn = Math.sin(yaw), P = (lx, ly, lz) => [x + lx * cs + lz * sn, y + ly, z - lx * sn + lz * cs];
@@ -178,10 +179,18 @@ function buildVillage(scene, colliders) {
 const PI = { d: 0, du: 0, w: 0, p: null };
 
 // ---------- Oase: See, Kanäle, Brücken
-const waterMat = new THREE.MeshStandardMaterial({ color: 0x2cc3bb, roughness: 0.06, metalness: 0.25, transparent: true, opacity: 0.9, emissive: 0x0b4a48, emissiveIntensity: 0.5 });
+// Wasser (v2): natürliches Türkis, nicht metallisch; Farbe nach Tiefe (Ufer hell und durchscheinend, Mitte dunkel), sanfte Wellen
+const wn = waterNormals(256); wn.repeat.set(9, 11);
+const lakeMat = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 0.14, metalness: 0, normalMap: wn, normalScale: new THREE.Vector2(0.22, 0.22), depthWrite: false });
+const waterMat = new THREE.MeshStandardMaterial({ color: 0x2aa99c, roughness: 0.14, metalness: 0, transparent: true, opacity: 0.86 });
+function lakeGeo(R) {
+  const g = new THREE.RingGeometry(0, R, 64, 12), p = g.attributes.position, c = new Float32Array(p.count * 4), sh = new THREE.Color(0x7fdccb), md = new THREE.Color(0x26ac9f), dp = new THREE.Color(0x10777a), t = new THREE.Color();
+  for (let i = 0; i < p.count; i++) { const r = Math.hypot(p.getX(i), p.getY(i)) / R; t.copy(dp).lerp(md, sm(clamp((r - 0.35) / 0.4))).lerp(sh, sm(clamp((r - 0.8) / 0.2))); c.set([t.r, t.g, t.b, 0.93 - 0.6 * sm(clamp((r - 0.82) / 0.18))], i * 4); }
+  g.setAttribute('color', new THREE.BufferAttribute(c, 4)); return g;
+}
 function buildOasis(scene, colliders) {
   const wl = lakeLevel(), cx = center(LAKE.s) + LAKE.u, cz = -LAKE.s;
-  const lake = new THREE.Mesh(new THREE.CircleGeometry(LAKE.R * 1.02, 48), waterMat); lake.rotation.x = -Math.PI / 2; lake.scale.set(1, 1 / 0.8, 1); lake.position.set(cx, wl, cz); lake.receiveShadow = true; scene.add(lake);
+  const lake = new THREE.Mesh(lakeGeo(LAKE.R * 1.02), lakeMat); lake.rotation.x = -Math.PI / 2; lake.scale.set(1, 1 / 0.8, 1); lake.position.set(cx, wl, cz); lake.receiveShadow = true; scene.add(lake);
   for (let gz = -LAKE.R / 0.8; gz <= LAKE.R / 0.8; gz += 8) for (let gx = -LAKE.R; gx <= LAKE.R; gx += 8) if (Math.hypot(gx, gz * 0.8) < LAKE.R * 0.88) colliders.push({ x: cx + gx, z: cz + gz, r: 5.5, top: wl + 1, kind: 'wasser', msg: 'Ins Wasser!' });
   const p = pathById('oase'), wood = [], rail = [];
   for (const C of CANALS) {
@@ -279,6 +288,7 @@ export function createScenery(scene) {
   zone(buildArches, 1100, 1950); zone(buildVillage, 2050, 2700); zone(buildOasis, 2600, 3300);
   updaters.push((time, cam) => { if (!cam) return; const sc = -cam.z; for (const [g, s0, s1] of cull) g.visible = sc > s0 - 1300 && sc < s1 + 500; });
   updaters.push(buildLife(scene, colliders));
+  updaters.push((time) => { wn.offset.set(time * 0.004 + Math.sin(time * 0.21) * 0.01, time * 0.003); });
   const sand = '#f3e3c3';
   for (const [s, w, c] of [[3, 'START', '#b8342a'], [END - 40, 'ZIEL', '#1f5fd6']]) { const [x, y, z] = at(s, 0), g = arch(w, c, 0x6a4a2c); g.position.set(x, y - 0.3, z); scene.add(g); for (const sd of [-1, 1]) colliders.push({ x: x + sd * 9, z, r: 0.5, top: y + 6.5, kind: 'schild' }); }
   { const [x, y, z] = at(1125, 0), g = arch('ROTER CANYON', '#9a3b22', 0x6a4a2c); g.position.set(x, y - 0.3, z); g.scale.set(1.5, 1, 1); scene.add(g); }

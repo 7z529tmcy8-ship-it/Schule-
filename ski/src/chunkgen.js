@@ -19,7 +19,7 @@ const A = { groom: hex(0xf7faff), powder: hex(0xeef4fd), blue: hex(0x9fb8da), ro
 // ---------- Farben: Sahara
 const SC = { sand: hex(0xeab96c), sand2: hex(0xf5d08e), packed: hex(0xdba862), lee: hex(0xd2934c), red: hex(0xae4f2e), red2: hex(0xc8703f), wet: hex(0x9c7a4c), grass: hex(0x6f9a3a), earth: hex(0xc79a68) };
 // Sandstein-Schichten: Rot, Orange, Braun, helle Bänder; Folge mit Rauschen verzogen
-const STRATA = [0xa8472a, 0xc4643a, 0xd98a50, 0x8f3d28, 0xe6b07a, 0xb65a34, 0x7a3524].map(hex);
+const STRATA = [0xa9603f, 0xb46c47, 0xc78a5c, 0x9a573a, 0xd6a272, 0xae6745, 0x8e5136].map(hex);   // v2: gedämpft, näher am Sand
 const tc = [0, 0, 0];
 export function sandColor(c, x, z, h, ny, onP, steep, ia, ja) {
   const s = -z, wc = wCanyon(s), wo = wOase(s), wv = wDorf(s);

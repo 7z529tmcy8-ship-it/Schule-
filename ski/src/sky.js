@@ -4,6 +4,7 @@ import { hash1 } from './noise.js';
 import { sunDir } from './world.js';
 import { THEME } from './theme.js';
 
+const STABLE = THEME.id === 'sahara', UP = new THREE.Vector3(0, 1, 0), LR = new THREE.Vector3(), LU = new THREE.Vector3(), SC = new THREE.Vector3();
 export function createSky(scene) {
   const K = THEME.sky, Lt = THEME.light, uni = { uZen: { value: new THREE.Color(K.zen) }, uHor: { value: new THREE.Color(K.hor) }, uSun: { value: sunDir }, uSunC: { value: new THREE.Color(K.sunC) }, uLo: { value: new THREE.Vector3(...K.ringLo) }, uHi: { value: new THREE.Vector3(...K.ringHi) }, uStars: { value: 0 } };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(4600, 32, 16), new THREE.ShaderMaterial({
@@ -32,7 +33,7 @@ export function createSky(scene) {
   const hemi = new THREE.HemisphereLight(Lt.hemiSky, Lt.hemiGround, Lt.hemiI); scene.add(hemi);
   const sun = new THREE.DirectionalLight(Lt.sun, Lt.sunI); sun.castShadow = true;
   const sc = sun.shadow.camera; sc.left = -50; sc.right = 50; sc.top = 50; sc.bottom = -50; sc.near = 10; sc.far = 420;
-  sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.6;
+  sun.shadow.bias = STABLE ? -0.0003 : -0.0006; sun.shadow.normalBias = 0.6;
   scene.add(sun, sun.target);
   scene.fog = new THREE.Fog(...THEME.fog);
   // Tageszeiten: Tag (Referenz), Abendrot, Nacht – weich überblendet
@@ -66,7 +67,13 @@ export function createSky(scene) {
     tick(dt) { if (mix < 1) { mix = Math.min(1, mix + dt * 0.6); apply(mix * mix * (3 - 2 * mix)); } if (Math.abs(fogK - fogT) > 0.001) { fogK += (fogT - fogK) * Math.min(1, dt * 1.5); apply(mix * mix * (3 - 2 * mix)); } },
     update(camPos, _dist, playerPos) {
       sky.position.copy(camPos); ring.position.set(camPos.x, camPos.y - 380, camPos.z);
-      sun.position.copy(playerPos).addScaledVector(sunDir, 220); sun.target.position.copy(playerPos);
+      if (STABLE) {
+        // Sahara (v2): Schattenmitte im Lichtraum auf ganze Texel einrasten -> Schattenkanten laufen beim Fahren nicht mehr
+        LR.crossVectors(UP, sunDir).normalize(); LU.crossVectors(sunDir, LR);
+        const c = sun.shadow.camera, tx = (c.right - c.left) / sun.shadow.mapSize.x, a = Math.round(playerPos.dot(LR) / tx) * tx, b = Math.round(playerPos.dot(LU) / tx) * tx;
+        SC.copy(LR).multiplyScalar(a).addScaledVector(LU, b).addScaledVector(sunDir, playerPos.dot(sunDir));
+        sun.shadow.normalBias = tx * 1.5; sun.position.copy(SC).addScaledVector(sunDir, 220); sun.target.position.copy(SC);
+      } else { sun.position.copy(playerPos).addScaledVector(sunDir, 220); sun.target.position.copy(playerPos); }
       return uni.uHor.value;
     },
   };

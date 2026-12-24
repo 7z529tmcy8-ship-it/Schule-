@@ -66,3 +66,19 @@ Für die einzelnen Stellen gibt es keine Vorher-Messung. Im Dorf liegt die Zahl 
 - Die Häuser sind aus Quadern gebaut (Low-Poly), ohne Innenräume. Die Innenhöfe sind nur angedeutet (Hofmauern mit Tor).
 - Die Sandwolken nutzen dieselben Partikel wie der Schnee-Spray.
 - Die Fernsicht wirkt am Horizont etwas milchig.
+
+## Optik-Update v2 (aus der Tech-Demo übernommen)
+
+Nur SAHARA SURF; Alpen und Open World unverändert. Steuerung, Physik, Gelände- und Dünenform, Strecken und Kollisionen unverändert.
+
+- Sand: feine Windrippel als Normalkarte in Weltkoordinaten (ein Texturzugriff, ohne anisotrope Filterung, nur bis 160 m),
+  Kachelung durch großräumig verschobene Koordinaten aufgelöst, fleckige Stärke; die alten Farbstreifen-Rippel sind entfernt;
+  warmes Streulicht vom Sand gegen oliv wirkende Schattenseiten (`src/world.js`, `src/sandtex.js`).
+- Schatten: Mitte im Lichtraum auf ganze Texel eingerastet, Normal-Bias passend zur Texelgröße (`src/sky.js`).
+- Wasser: See mit Tiefenfarbe (Ufer hell und durchscheinend, Mitte dunkel), nicht metallisch, sanfte, langsame Wellen; Kanäle ebenfalls nicht metallisch.
+- Fahrer: warmes Weiß, Schiefergrau, Terrakotta-Akzent, bronzene Brille.
+- Lehmhäuser natürlichere Ocker-/Lehmtöne, Sandsteinschichten gedämpft.
+
+Messung (SwiftShader, 1180×820, abwechselnd je zweimal, Median-Bildzeit): Oase alt 441/502 ms, neu 397/491 ms;
+Markt alt 411/438, neu 436/367; Düne nah alt 207/261, neu 255/245 → im Rahmen der Messschwankung gleich.
+Ein erster Versuch mit anisotroper Filterung war ca. 40 % langsamer und wurde verworfen. Auf echtem iPad nicht gemessen.

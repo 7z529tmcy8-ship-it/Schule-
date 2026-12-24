@@ -86,7 +86,7 @@ export function createRider(scene) {
   const F = (c, r = 0.8, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, flatShading: true });
   // Sahara: helle, lockere Leinenkleidung, Halstuch, Sonnenkappe statt Helm; sonst Winterjacke und Helm
   const SAND = THEME.id === 'sahara';
-  const jacket = F(SAND ? 0xefe4cc : 0xff5a1a, 0.85), jacketD = F(SAND ? 0xc0533a : 0x2b3340, 0.85), pants = F(SAND ? 0xb99a6e : 0x56606e, 0.9), pantsD = F(SAND ? 0x9a7c52 : 0x3c444f, 0.92), helmet = F(SAND ? 0xdcd2bc : 0xf0f2f4, 0.6, 0), goggle = F(SAND ? 0x2a8fd6 : 0xff9a2a, 0.08, 0.9), frame = F(0x15161a, 0.5), glove = F(SAND ? 0xc9a77c : 0x1b1d22, 0.85), skin = F(0xe2a97f, 0.7);
+  const jacket = F(SAND ? 0xe6dfd1 : 0xff5a1a, 0.85), jacketD = F(SAND ? 0xb85a32 : 0x2b3340, 0.85), pants = F(SAND ? 0x4b5b64 : 0x56606e, 0.9), pantsD = F(SAND ? 0x3e4c54 : 0x3c444f, 0.92), helmet = F(SAND ? 0xe6dfd1 : 0xf0f2f4, 0.6, 0), goggle = SAND ? F(0xc8923e, 0.14, 0.55) : F(0xff9a2a, 0.08, 0.9), frame = F(0x15161a, 0.5), glove = F(SAND ? 0x3a4046 : 0x1b1d22, 0.85), skin = F(0xe2a97f, 0.7);
   // Baggy-Hose: weite, nach unten ausgestellte Beine, Stoff staucht sich über den Boots
   const thigh = [tlimb(0.135, 0.125, pants), tlimb(0.135, 0.125, pants)], shin = [tlimb(0.13, 0.15, pants), tlimb(0.13, 0.15, pants)];
   const cuffs = [new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.17, 0.12, 8), pantsD), new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.17, 0.12, 8), pantsD)];

@@ -4,18 +4,21 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 import { THEME } from './theme.js';
 import { MAP, SAHARA, WELT } from './map.js';
+import { sandRipples } from './sandtex.js';
 import { CH, SEG, computeChunk, computeFar } from './chunkgen.js';
 export { CH, SEG };
 
 // ---------- Materialien
 export const sunDir = new THREE.Vector3(...THEME.sun).normalize();
-const uni = { uSun: { value: sunDir }, uSand: { value: THEME.sand ? 1 : 0 }, uWelt: { value: WELT ? 1 : 0 } };
+const uni = { uSun: { value: sunDir }, uSand: { value: THEME.sand ? 1 : 0 }, uWelt: { value: WELT ? 1 : 0 }, uRip: { value: THEME.sand ? (() => { const t = sandRipples(512).normal; t.anisotropy = 1; t.minFilter = THREE.LinearMipmapNearestFilter; return t; })() : null } };   // ohne anisotrope Filterung (in Software-Messung sehr teuer)
 export const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0 });
 terrainMat.onBeforeCompile = (sh) => {
-  sh.uniforms.uSun = uni.uSun; sh.uniforms.uSand = uni.uSand; sh.uniforms.uWelt = uni.uWelt;
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPiste;\nvarying float vPiste;\nvarying vec3 vWPos;\nvarying vec3 vWN;')
-    .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvPiste = aPiste;\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normalize(mat3(modelMatrix) * objectNormal);');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPiste;\nvarying vec3 vWPos;\nvarying vec3 vWN;\nuniform vec3 uSun;\nuniform float uSand;\nuniform float uWelt;\nfloat h31(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }\nfloat h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vn2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }')
+  sh.uniforms.uSun = uni.uSun; sh.uniforms.uSand = uni.uSand; sh.uniforms.uWelt = uni.uWelt; sh.uniforms.uRip = uni.uRip;
+  // Sand (v2): großräumige Rauschwerte pro Vertex (Verschiebung der Rippelkarte gegen Kachelung, fleckige Stärke)
+  const VN = 'float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vn2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }';
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPiste;\nvarying float vPiste;\nvarying vec3 vWPos;\nvarying vec3 vWN;\nvarying vec3 vSandW;\nuniform float uSand;\n' + VN)
+    .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvPiste = aPiste;\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normalize(mat3(modelMatrix) * objectNormal);\nvSandW = uSand > 0.5 ? vec3(vn2(vWPos.xz * 0.013) * 1.7, vn2(vWPos.xz * 0.011 + 9.0) * 1.7, 0.35 + 0.65 * smoothstep(0.2, 0.8, vn2(vWPos.xz * 0.04 + 3.0))) : vec3(0.0);');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPiste;\nvarying vec3 vWPos;\nvarying vec3 vWN;\nvarying vec3 vSandW;\nuniform sampler2D uRip;\nuniform vec3 uSun;\nuniform float uSand;\nuniform float uWelt;\nfloat h31(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }\nfloat h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vn2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }')
     .replace('#include <color_fragment>', `#include <color_fragment>
       float dc = distance(cameraPosition, vWPos);
       // präparierte Piste: feine Rillen in Fahrtrichtung, Breite der Raupe sichtbar
@@ -25,9 +28,7 @@ terrainMat.onBeforeCompile = (sh) => {
       diffuseColor.rgb *= 1.0 - vPiste * (0.07 * cord + 0.05 * lane) * fadeN * (1.0 - uSand) * (1.0 - uWelt);
       // Tiefschnee bzw. Sand: vom Wind geformte Wellen (im Sand feiner und überall)
       float rip = sin(vWPos.x * 0.9 + vWPos.z * 0.5 + sin(vWPos.z * 0.13) * 3.0);
-      vec2 rq = vWPos.xz + vec2(vn2(vWPos.xz * 0.07), vn2(vWPos.zx * 0.07 + 7.0)) * 7.0;   // Windrippel: unregelmäßig verzogen, Stärke wechselt
-      float ripS = sin(rq.x * 2.1 + rq.y * 1.3) * 0.7 * (0.45 + 0.55 * vn2(vWPos.xz * 0.12)) + sin(rq.x * 0.6 - rq.y * 0.35) * 0.3;
-      diffuseColor.rgb *= 1.0 - mix((1.0 - vPiste) * 0.035 * rip, (0.075 - vPiste * 0.03) * ripS, uSand) * smoothstep(mix(90.0, 70.0, uSand), 8.0, dc) * (1.0 - uWelt);
+      diffuseColor.rgb *= 1.0 - (1.0 - uSand) * (1.0 - vPiste) * 0.035 * rip * smoothstep(90.0, 8.0, dc) * (1.0 - uWelt);   // Sand: Rippel jetzt als Normalkarte (unten), keine Farbstreifen mehr
       if (uWelt > 0.5) {
         // Open World: Rillen nur auf präparierten Pisten, quer zur Falllinie (Raupe fährt bergab); daneben weicher Naturschnee
         vec2 fl = vWN.xz; float flen = length(fl); fl = flen > 0.02 ? fl / flen : vec2(0.0, 1.0);
@@ -47,6 +48,17 @@ terrainMat.onBeforeCompile = (sh) => {
         diffuseColor.rgb *= 1.0 + off * drift * 0.035 * fadeM;
         diffuseColor.rgb *= 1.0 - off * (vn2(q * 0.9) - 0.5) * 0.03 * smoothstep(60.0, 5.0, dc);
       }`)
+    // Sand: feine Windrippel als Normalkarte in Weltkoordinaten (ein Texturzugriff), nah kräftiger, fern ausgeblendet
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      float dR = distance(cameraPosition, vWPos);
+      if (uSand > 0.5 && dR < 160.0) {
+        vec3 tn = texture2D(uRip, vWPos.xz / 3.7 + vSandW.xy).xyz * 2.0 - 1.0;
+        float kR = 0.36 * vSandW.z * (1.0 - smoothstep(15.0, 160.0, dR));
+        vec3 Nw = normalize(vWN), Tw = normalize(vec3(1.0, 0.0, 0.0) - Nw * Nw.x), Bw = cross(Nw, Tw);
+        normal = normalize((viewMatrix * vec4(normalize(Nw + (Tw * tn.x + Bw * tn.y) * kR), 0.0)).xyz);
+      }`)
+    // Sand: warmes Streulicht vom Sand selbst, damit Schattenseiten nicht oliv wirken
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n      totalEmissiveRadiance += uSand * vec3(0.049, 0.016, 0.003);')
     // dezentes Funkeln, nur nah
     .replace('#include <dithering_fragment>', `#include <dithering_fragment>
       vec3 cell = floor(vWPos * 24.0); float hsh = h31(cell);
