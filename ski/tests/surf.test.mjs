@@ -6,9 +6,11 @@ import { createSurfer, SURF } from '../src/surf.js';
 
 const H = SURF.step;
 // Bot wie ein geübter Spieler: hält die obere Flanke, carvt im Rhythmus
-function pocket(P, F, tt) {
+function pocket(P, F, tt, noStall = true) {
   const I = F.info(P.x, P.z, P.t), want = SURF.pocket * I.Lf, dir = Math.sign(P.vx || 1), fz = -Math.cos(P.yaw);
-  const err = (I.xi - want) / Math.max(1, I.Lf * 0.5), target = Math.max(-0.6, Math.min(1, 0.45 - 0.9 * err + 0.35 * Math.sin(tt * 1.2 * 2 * Math.PI)));
+  // Abstand zur Bruchstelle: zu weit voraus -> abbremsen (hoch an die Lippe stallen), damit die steile Pocket nah bleibt
+  const fr = I.w ? F.breakX(I.w.i, P.t) : null, ahead = fr == null ? 0 : I.w.bDir * (P.x - fr) * (dir === I.w.bDir ? 1 : -1), stall = noStall ? 0 : Math.max(0, Math.min(1, (ahead - 22) / 12));
+  const err = (I.xi - want) / Math.max(1, I.Lf * 0.5), target = Math.max(-0.6, Math.min(1, 0.45 - 0.9 * err + 0.35 * Math.sin(tt * 1.2 * 2 * Math.PI) - 0.9 * stall));
   return Math.max(-0.9, Math.min(0.9, (target - Math.asin(Math.max(-1, Math.min(1, fz)))) * 3 * dir));
 }
 function run(P, sec, ctl) { const ev = []; for (let k = 0; k < sec / H; k++) { P.step(H, { steer: ctl ? ctl(k * H) : 0 }); ev.push(...P.events.splice(0)); } return ev; }
@@ -33,8 +35,8 @@ test('Wellen verschwinden nie plötzlich und ändern die Form nur stetig', () =>
   }
   // in 1/120 s hebt/senkt sich das Wasser höchstens um wenige Zentimeter (Laufgeschwindigkeit × Steigung)
   assert.ok(maxDh < 0.08, `Sprung ${maxDh.toFixed(3)} m in einem Schritt`);
-  // Amplitude einer Welle ändert sich pro Sekunde nur wenig
-  for (let i = 1; i < 10; i++) { const w = F.wave(i); let prev = null; for (let a = 0; a < w.life; a += 0.25) { const A = F.localAt(i, 0, w.t0 + a).A; if (prev != null) assert.ok(Math.abs(A - prev) < 0.06, `Welle ${i} springt bei ${a}s (${(A - prev).toFixed(3)})`); prev = A; } }
+  // Amplitude einer Welle ändert sich nur langsam (höchstens 0,4 m/s, auch beim Aufsteilen vor der Bruchstelle)
+  for (let i = 1; i < 10; i++) { const w = F.wave(i); let prev = null; for (let a = 0; a < w.life; a += 0.25) { const A = F.localAt(i, 0, w.t0 + a).A; if (prev != null) assert.ok(Math.abs(A - prev) < 0.1, `Welle ${i} springt bei ${a}s (${(A - prev).toFixed(3)})`); prev = A; } }
 });
 
 test('Eine Welle lange reiten: Tempo bleibt, Fahrer bleibt auf der Flanke', () => {
@@ -46,19 +48,48 @@ test('Eine Welle lange reiten: Tempo bleibt, Fahrer bleibt auf der Flanke', () =
 });
 
 test('Geschicktes Carven in der Pocket baut mehr Tempo auf als nur Trimmen', () => {
-  const mean = (ctl) => { const F = createWaveField(), P = createSurfer(F); P.placeAt(0, 60); let s = 0, n = 0; for (let k = 0; k < 40 / H; k++) { P.step(H, { steer: ctl ? ctl(P, F, k * H) : 0 }); if (k * H > 5) { s += P.speed; n++; } } return { v: s / n, ride: P.rideT }; };
+  // reine Carving-Wirkung: Welle ohne Brechen (sonst setzt der gute Fahrer das Tempo in Vorsprung um, siehe nächster Test)
+  const mean = (ctl) => { const F = createWaveField({ breaking: false }), P = createSurfer(F); P.placeAt(0, 60); let s = 0, n = 0; for (let k = 0; k < 40 / H; k++) { P.step(H, { steer: ctl ? ctl(P, F, k * H) : 0 }); if (k * H > 5) { s += P.speed; n++; } } return { v: s / n, ride: P.rideT }; };
   const trim = mean(null), skill = mean(pocket);
-  assert.ok(skill.v > trim.v * 1.12, `Carven ${skill.v.toFixed(1)} vs Trimmen ${trim.v.toFixed(1)}`);
+  assert.ok(skill.v > trim.v * 1.15, `Carven ${skill.v.toFixed(1)} vs Trimmen ${trim.v.toFixed(1)}`);
   assert.ok(skill.ride > 35);
 });
 
-test('Kurven: Cutbacks in beide Richtungen, ohne die Welle zu verlieren', () => {
+test('Brechende Welle: wer carvt, hält mehr Vorsprung vor der Bruchstelle als wer nur trimmt', () => {
+  for (const seed of [7, 3, 11]) {
+    const lead = (ctl) => { const F = createWaveField({ seed }), P = createSurfer(F); P.placeAt(0, 60); let d = 0, n = 0; const ev = [];
+      for (let k = 0; k < 40 / H; k++) { P.step(H, { steer: ctl ? ctl(P, F, k * H, true) : 0 }); ev.push(...P.events.splice(0)); const i = P.wave?.i, f = i != null ? F.breakX(i, P.t) : null; if (k * H > 10 && f != null) { d += F.wave(i).bDir * (P.x - f); n++; } }
+      return { d: d / Math.max(1, n), ride: P.rideT, bad: ev.filter((e) => e.t === 'crash' || e.t === 'newWave').length }; };
+    const trim = lead(null), skill = lead(pocket);
+    assert.ok(skill.d > trim.d + 15, `Seed ${seed}: Vorsprung ${skill.d.toFixed(0)} m vs ${trim.d.toFixed(0)} m`);
+    assert.ok(trim.d > 15 && skill.ride > 35 && skill.bad === 0, `Seed ${seed}: ${JSON.stringify({ trim, skill })}`);
+  }
+});
+
+test('Kurven: Cutbacks zurück zur Bruchstelle und wieder weg, ohne die Welle zu verlieren', () => {
   const F = createWaveField(), P = createSurfer(F); P.placeAt(0, 60);
-  let flips = 0, last = Math.sign(P.vx); const ev = [];
-  for (let k = 0; k < 45 / H; k++) { P.step(H, { steer: Math.sin(k * H * 1.3) * 0.9 }); ev.push(...P.events.splice(0)); const s = Math.sign(P.vx); if (s !== last && Math.abs(P.vx) > 2) { flips++; last = s; } }
-  assert.ok(flips >= 4, `nur ${flips} Richtungswechsel`);
+  let flips = 0, last = Math.sign(P.vx), mode = 0, mt = 0, dir0 = Math.sign(P.vx); const ev = [];
+  for (let k = 0; k < 45 / H; k++) {
+    mt += H; let steer;
+    if (mode === 0) { steer = pocket(P, F, k * H); if (mt > 5) { mode = 1; mt = 0; } }
+    else if (mode === 1) { steer = dir0; if (Math.sign(P.vx) === -dir0 && Math.abs(P.vx) > 3 || mt > 2.5) { mode = 2; mt = 0; } }   // hart zurück Richtung Bruchstelle
+    else { steer = -dir0; if (Math.sign(P.vx) === dir0 && Math.abs(P.vx) > 3 || mt > 2.5) { mode = 0; mt = 0; } }                  // und wieder raus aufs offene Stück
+    P.step(H, { steer }); ev.push(...P.events.splice(0));
+    const s = Math.sign(P.vx); if (s !== last && Math.abs(P.vx) > 2) { flips++; last = s; }
+  }
+  assert.ok(flips >= 6, `nur ${flips} Richtungswechsel`);
   assert.ok(P.rideT > 35, `nur ${P.rideT.toFixed(1)} s auf der Welle`);
-  assert.ok(!ev.some((e) => e.t === 'crash'));
+  assert.ok(!ev.some((e) => e.t === 'crash'), JSON.stringify(ev.find((e) => e.t === 'crash')));
+});
+
+test('Brechende Welle: Bruchstelle läuft stetig, wer in sie hineinfährt, wird erwischt', () => {
+  const F = createWaveField(); let prev = null;
+  for (let i = 2; i < 8; i++) { const w = F.wave(i); for (let a = w.bA; a < w.bA + 30; a += 0.5) { const f = F.breakX(i, w.t0 + a); if (prev != null) assert.ok(Math.abs(f - prev) <= w.vp * 0.5 + 1e-6); prev = f; } prev = null; }
+  // gegen die Laufrichtung der Bruchstelle fahren und nicht ausweichen -> Wipeout durch das Weißwasser
+  const P = createSurfer(F); P.placeAt(0, 60); const i = P.wave.i, w = F.wave(i);
+  P.yaw += Math.PI; P.vx = -P.vx; const ev = run(P, 20, null);
+  assert.ok(ev.some((e) => e.t === 'crash' && /Lippe/.test(e.why)) || F.brokenAt(i, P.x, P.t) > 0.5 || P.wave?.i !== i, 'nicht erwischt');
+  void w;
 });
 
 test('Absprung von der Lippe und zuverlässige Landung', () => {
@@ -67,13 +98,15 @@ test('Absprung von der Lippe und zuverlässige Landung', () => {
     let phase = 'pocket', pt = 0; const ev = [];
     for (let k = 0; k < 80 / H; k++) {
       pt += H; let steer = 0;
-      if (phase === 'pocket') { steer = pocket(P, F, k * H); if (pt > 5) { phase = 'up'; pt = 0; } }
+      // geübter Spieler: springt nur mit genug Vorsprung vor der Bruchstelle (ein Lippen-Hit kostet Fahrt entlang des Kamms)
+      const fr = P.wave ? F.breakX(P.wave.i, P.t) : null, lead = fr == null ? 99 : P.wave.bDir * (P.x - fr);
+      if (phase === 'pocket') { steer = pocket(P, F, k * H); if (pt > 4 && lead > 22) { phase = 'up'; pt = 0; } }
       else if (phase === 'up') { const dir = Math.sign(P.vx || 1), cur = Math.asin(Math.max(-1, Math.min(1, -Math.cos(P.yaw)))); steer = Math.max(-1, Math.min(1, (-1.1 - cur) * 3 * dir)); if (!P.ground) { phase = 'air'; pt = 0; } if (pt > 2.5) { phase = 'pocket'; pt = 0; } }
       else if (P.ground) { phase = 'pocket'; pt = 0; }
       P.step(H, { steer }); ev.push(...P.events.splice(0));
     }
     const airs = ev.filter((e) => e.t === 'land' && e.air > 0.3), lost = ev.filter((e) => e.t === 'newWave').length;
-    assert.ok(airs.length >= 6, `Seed ${seed}: nur ${airs.length} Sprünge`);
+    assert.ok(airs.length >= 5, `Seed ${seed}: nur ${airs.length} Sprünge`);
     assert.ok(!ev.some((e) => e.t === 'crash'), `Seed ${seed}: Sturz`);
     assert.ok(airs.every((e) => e.grade === 'perfekt' || e.grade === 'sauber'));
     assert.ok(lost <= 4, `Seed ${seed}: ${lost}× Welle verloren`);

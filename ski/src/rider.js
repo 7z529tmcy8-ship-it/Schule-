@@ -21,10 +21,15 @@ function joint(a, b, L1, L2, dir, out) {
   return out.copy(a).addScaledVector(ax, x).addScaledVector(bend, h);
 }
 /** Board als Gitter: Taille, runde Spitzen, Nose/Tail hochgebogen. Gruppen: 0 Oberseite, 1 Unterseite, 2 Kante */
-function boardGeo(L, W, T) {
+function boardGeo(L, W, T, surf = false) {
   const nu = 6, nv = 40, pos = [], uv = [], idx = [], groups = [];
-  const hw = (v) => { const a = Math.abs(v), e = 0.8; if (a <= e) return W / 2 * (1 - 0.06 * Math.cos(Math.PI * a / (2 * e))); const q = (a - e) / (1 - e); return W / 2 * 0.94 * Math.sqrt(Math.max(0, 1 - q * q)) + 0.004; };
-  const yb = (v) => { const a = Math.abs(v); return a > 0.68 ? ((a - 0.68) / 0.32) ** 2 * 0.1 : 0; };
+  let hw = (v) => { const a = Math.abs(v), e = 0.8; if (a <= e) return W / 2 * (1 - 0.06 * Math.cos(Math.PI * a / (2 * e))); const q = (a - e) / (1 - e); return W / 2 * 0.94 * Math.sqrt(Math.max(0, 1 - q * q)) + 0.004; };
+  let yb = (v) => { const a = Math.abs(v); return a > 0.68 ? ((a - 0.68) / 0.32) ** 2 * 0.1 : 0; };
+  if (surf) {
+    // Surfboard: spitze Nose vorn (v = -1), breiteste Stelle knapp vor der Mitte, Squash-Tail; Nose-Rocker und leichter Tail-Kick
+    hw = (v) => { const q = (v + 1) / 2; const w = q < 0.52 ? Math.max(0, 1 - ((0.52 - q) / 0.52) ** 2) ** 0.75 : 1 - 0.42 * ((q - 0.52) / 0.48) ** 2; return W / 2 * w + 0.004; };
+    yb = (v) => { const q = (v + 1) / 2; return (q < 0.3 ? ((0.3 - q) / 0.3) ** 2 * 0.16 : 0) + (q > 0.86 ? ((q - 0.86) / 0.14) ** 2 * 0.04 : 0); };
+  }
   const P = (u, v, top) => { const x = u * hw(v), z = v * L / 2; pos.push(x, yb(v) + (top ? T : 0), z); uv.push(u * 0.5 + 0.5, 0.5 - v * 0.5); return pos.length / 3 - 1; };
   for (const top of [1, 0]) {
     const base = pos.length / 3;
@@ -44,8 +49,17 @@ function boardGeo(L, W, T) {
   g.computeVertexNormals(); return g;
 }
 /** Board-Design: Oberseite mit Streifen und Logo, Nose klar erkennbar; Unterseite mit großem Pfeil zur Nose */
-function deckTex(base) {
+function deckTex(base, surf = false) {
   const c = document.createElement('canvas'); c.width = 128; c.height = 512; const x = c.getContext('2d');
+  if (surf) {
+    // Surfboard: warmes Weiß, Holz-Stringer in der Mitte, türkiser Streifen, Pad am Tail; unten türkis mit weißem Band
+    x.fillStyle = base ? '#2fb3a8' : '#f3efe6'; x.fillRect(0, 0, 128, 512);
+    if (!base) { x.fillStyle = '#b07a48'; x.fillRect(62, 0, 4, 512); x.fillStyle = '#2fb3a8'; x.fillRect(0, 150, 128, 16); x.fillStyle = '#e07a3a'; x.fillRect(0, 168, 128, 6);
+      x.fillStyle = '#2a2f33'; x.fillRect(14, 30, 100, 90); x.fillStyle = '#3b4248'; for (let k = 0; k < 6; k++) x.fillRect(14, 36 + k * 14, 100, 5);
+      x.fillStyle = '#1f3a44'; x.font = 'bold 30px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.save(); x.translate(64, 330); x.rotate(-Math.PI / 2); x.fillText('WHITEOUT', 0, 0); x.restore(); }
+    else { x.fillStyle = '#f3efe6'; x.fillRect(0, 230, 128, 40); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  }
   if (!base) {
     x.fillStyle = '#1d3f8f'; x.fillRect(0, 0, 128, 512);
     x.fillStyle = '#2f6fd6'; for (let i = -4; i < 12; i++) { x.save(); x.translate(0, i * 60); x.rotate(-0.5); x.fillRect(-40, 0, 260, 18); x.restore(); }
@@ -62,20 +76,31 @@ function deckTex(base) {
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const wrap = (a) => { a %= Math.PI * 2; if (a > Math.PI) a -= Math.PI * 2; if (a < -Math.PI) a += Math.PI * 2; return a; };
 
-export function createRider(scene) {
+export function createRider(scene, opts = {}) {
+  const SURFM = !!opts.surf;   // Surfmodus: Surfboard, Neopren, barfuß, ohne Helm/Brille
   const root = new THREE.Group(), pivot = new THREE.Group(), lean = new THREE.Group();
   root.add(pivot); pivot.position.y = 0.85; pivot.add(lean); lean.position.y = -0.85;
   scene.add(root);
   // ---- Board (≈ 88 % der Körpergröße): Taille, runde Spitzen, hochgebogen; Ober- und Unterseite mit eigenem Design
   const board = new THREE.Group(); lean.add(board);
-  const deck = boardGeo(1.56, 0.31, 0.022);
-  const topMat = new THREE.MeshStandardMaterial({ map: deckTex(false), roughness: 0.35, metalness: 0.05 }), baseMat = new THREE.MeshStandardMaterial({ map: deckTex(true), roughness: 0.5 }), edgeMat = M(0x9aa3ad, 0.3, 0.8);
+  const deck = SURFM ? boardGeo(2.05, 0.52, 0.065, true) : boardGeo(1.56, 0.31, 0.022);
+  const topMat = new THREE.MeshStandardMaterial({ map: deckTex(false, SURFM), roughness: SURFM ? 0.3 : 0.35, metalness: 0.05 }), baseMat = new THREE.MeshStandardMaterial({ map: deckTex(true, SURFM), roughness: 0.5 }), edgeMat = SURFM ? M(0xf3efe6, 0.35) : M(0x9aa3ad, 0.3, 0.8);
   const bm = new THREE.Mesh(deck, [topMat, baseMat, edgeMat]); bm.castShadow = true; board.add(bm);
+  if (SURFM) {
+    bm.position.z = -0.2;   // Nose weiter vorn, hinterer Fuß nahe am Tail
+    // drei Finnen unter dem Tail, Leash zum hinteren Fuß
+    const finM = M(0x1f3a44, 0.4);
+    for (const [fx, fz, sc] of [[0, 0.86, 1], [-0.15, 0.74, 0.8], [0.15, 0.74, 0.8]]) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.08 * sc, 0, 0, 0.06 * sc, 0, -0.12 * sc, 0.07 * sc], 3)); g.computeVertexNormals(); const f = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x1f3a44, roughness: 0.4, side: THREE.DoubleSide })); f.position.set(fx, 0.005, fz - 0.2); board.add(f); void finM; }
+  }
   // Bindungen: Grundplatte, Highback hinter der Ferse, zwei Riemen; Boots fest darin
   const bind = M(0x22252b, 0.5), strap = M(0xff7a1a, 0.5), bootM = M(0x3a2a22, 0.7), sole = M(0x15161a, 0.8);
   const feet = [-0.26, 0.26];
   // Duck-Stance: vordere Bindung +15°, hintere -12° gedreht; Grundplatte mit Drehscheibe
   for (const z of feet) {
+    if (SURFM) {   // barfuß auf dem Deck, Füße quer zum Board
+      const fg = new THREE.Group(); fg.position.z = z; fg.rotation.y = z < 0 ? -0.15 : 0.2; board.add(fg);
+      const skinF = M(0xc98e68, 0.7); fg.add(box(0.26, 0.06, 0.1, skinF, 0.01, 0.095, 0), box(0.1, 0.1, 0.09, skinF, -0.06, 0.15, 0)); continue;
+    }
     const fg = new THREE.Group(); fg.position.z = z; fg.rotation.y = z < 0 ? -0.21 : 0.26; board.add(fg);
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.02, 10), M(0x9aa3ad, 0.35, 0.7)); disc.position.y = 0.03; fg.add(disc);
     fg.add(box(0.28, 0.025, 0.21, bind, 0, 0.024, 0), box(0.035, 0.26, 0.2, bind, -0.13, 0.04, 0), box(0.12, 0.04, 0.015, bind, -0.07, 0.05, 0.1), box(0.12, 0.04, 0.015, bind, -0.07, 0.05, -0.1));
@@ -85,8 +110,8 @@ export function createRider(scene) {
   // ---- Körper: weite Jacke, Baggy-Hose, Helm mit Brille, Handschuhe
   const F = (c, r = 0.8, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, flatShading: true });
   // Sahara: helle, lockere Leinenkleidung, Halstuch, Sonnenkappe statt Helm; sonst Winterjacke und Helm
-  const SAND = THEME.id === 'sahara';
-  const jacket = F(SAND ? 0xe6dfd1 : 0xff5a1a, 0.85), jacketD = F(SAND ? 0xb85a32 : 0x2b3340, 0.85), pants = F(SAND ? 0x4b5b64 : 0x56606e, 0.9), pantsD = F(SAND ? 0x3e4c54 : 0x3c444f, 0.92), helmet = F(SAND ? 0xe6dfd1 : 0xf0f2f4, 0.6, 0), goggle = SAND ? F(0xc8923e, 0.14, 0.55) : F(0xff9a2a, 0.08, 0.9), frame = F(0x15161a, 0.5), glove = F(SAND ? 0x3a4046 : 0x1b1d22, 0.85), skin = F(0xe2a97f, 0.7);
+  const SAND = THEME.id === 'sahara' && !SURFM;
+  const jacket = SURFM ? F(0x1f3a44, 0.75) : F(SAND ? 0xe6dfd1 : 0xff5a1a, 0.85), jacketD = SURFM ? F(0x2fb3a8, 0.7) : F(SAND ? 0xb85a32 : 0x2b3340, 0.85), pants = SURFM ? F(0x1f3a44, 0.75) : F(SAND ? 0x4b5b64 : 0x56606e, 0.9), pantsD = SURFM ? F(0xc98e68, 0.7) : F(SAND ? 0x3e4c54 : 0x3c444f, 0.92), helmet = SURFM ? F(0x3b2a1e, 0.9) : F(SAND ? 0xe6dfd1 : 0xf0f2f4, 0.6, 0), goggle = SAND ? F(0xc8923e, 0.14, 0.55) : F(0xff9a2a, 0.08, 0.9), frame = F(0x15161a, 0.5), glove = SURFM ? F(0xc98e68, 0.7) : F(SAND ? 0x3a4046 : 0x1b1d22, 0.85), skin = F(0xe2a97f, 0.7);
   // Baggy-Hose: weite, nach unten ausgestellte Beine, Stoff staucht sich über den Boots
   const thigh = [tlimb(0.135, 0.125, pants), tlimb(0.135, 0.125, pants)], shin = [tlimb(0.13, 0.15, pants), tlimb(0.13, 0.15, pants)];
   const cuffs = [new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.17, 0.12, 8), pantsD), new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.17, 0.12, 8), pantsD)];
@@ -97,14 +122,14 @@ export function createRider(scene) {
     const yoke = new THREE.CylinderGeometry(0.205, 0.2, 0.16, 8); yoke.translate(0, 0.5, 0); yoke.scale(0.88, 1, 1.2); torso.add(new THREE.Mesh(yoke, jacketD));
     torso.add(box(0.42, 0.07, 0.56, jacketD, 0, -0.07, 0));                 // Bund
     torso.add(box(0.02, 0.5, 0.04, jacketD, 0.185, 0.25, 0.0));              // Reißverschluss
-    const hood = new THREE.SphereGeometry(0.16, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.6); hood.scale(0.8, 0.7, 1.3); hood.translate(-0.12, 0.56, 0); torso.add(new THREE.Mesh(hood, jacket));
+    const hood = new THREE.SphereGeometry(0.16, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.6); hood.scale(0.8, 0.7, 1.3); hood.translate(-0.12, 0.56, 0); if (!SURFM) torso.add(new THREE.Mesh(hood, jacket));
     torso.add(box(0.24, 0.1, 0.32, jacketD, 0.03, 0.6, 0)); }            // Kragen
   const head = new THREE.Group();
   head.add(box(0.2, 0.13, 0.19, skin, 0.02, -0.01, 0));
   { const hg = new THREE.SphereGeometry(0.165, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.62); hg.scale(1.05, 1, 0.98); hg.translate(-0.01, 0.06, 0); const hm = new THREE.Mesh(hg, helmet); hm.castShadow = true; head.add(hm);
-    head.add(box(0.06, 0.035, 0.24, helmet, 0.15, 0.07, 0));                // Schirmkante
-    const band = new THREE.CylinderGeometry(0.172, 0.172, 0.07, 12, 1, true); band.translate(0, 0.06, 0); head.add(new THREE.Mesh(band, frame));   // Brillenband
-    const lens = new THREE.CylinderGeometry(0.178, 0.178, 0.085, 12, 1, true, -0.95, 1.9); lens.rotateY(Math.PI / 2); lens.translate(0.002, 0.065, 0); head.add(new THREE.Mesh(lens, goggle)); }
+    if (!SURFM) head.add(box(0.06, 0.035, 0.24, helmet, 0.15, 0.07, 0));                // Schirmkante
+    const band = new THREE.CylinderGeometry(0.172, 0.172, 0.07, 12, 1, true); band.translate(0, 0.06, 0); if (!SURFM) head.add(new THREE.Mesh(band, frame));   // Brillenband
+    const lens = new THREE.CylinderGeometry(0.178, 0.178, 0.085, 12, 1, true, -0.95, 1.9); lens.rotateY(Math.PI / 2); lens.translate(0.002, 0.065, 0); if (!SURFM) head.add(new THREE.Mesh(lens, goggle)); }
   const upper = [tlimb(0.085, 0.08, jacket), tlimb(0.085, 0.08, jacket)], fore = [tlimb(0.08, 0.085, jacket), tlimb(0.08, 0.085, jacket)];
   const hands = [box(0.13, 0.13, 0.13, glove), box(0.13, 0.13, 0.13, glove)];
   lean.add(...thigh, ...shin, ...cuffs, pelvis, torso, head, ...upper, ...fore, ...hands);

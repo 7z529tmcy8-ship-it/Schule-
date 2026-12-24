@@ -15,10 +15,11 @@ export const SURF = {
   dragL: 0.05,        // linearer Wasserwiderstand (1/s)
   dragQ: 0.0065,      // quadratischer Wasserwiderstand (1/m)
   turn: 2.3,          // Lenkrate (rad/s) bei mittlerem Tempo
-  pump: 5.0,          // Zusatzschub beim aktiven Carven in der Pocket (m/s² bei voller Lenkung und steiler Flanke)
+  pump: 8.0,          // Zusatzschub beim aktiven Carven in der Pocket (m/s² bei voller Lenkung und steiler Flanke)
   trim: 1.1,          // Trimmhilfe ohne Lenkeingabe (rad/s): Board dreht sanft auf die Linie, die die Flanke hält
   pocket: 0.32,       // Ziel-Lage auf der Flanke (Anteil der Flankenbreite unterhalb des Kamms)
   catchA: 3.2,        // Anpaddel-Hilfe (m/s²), wenn eine Flanke unter dem Fahrer ankommt und er zu langsam ist
+  foamDrag: 1.4,      // Bremsen im Weißwasser (1/s bei voll gebrochen)
   airCarry: 1.6,      // wie stark die Welle einen von der Lippe abgesprungenen Fahrer in Laufrichtung mitnimmt (1/s)
   hardLand: 13,       // Aufprall relativ zur Oberfläche, ab dem man stürzt (m/s)
   lostT: 6,           // so lange ohne Welle (im Tal oder hinter dem Kamm), dann Hilfe: auf die nächste Welle setzen
@@ -58,7 +59,7 @@ export function createSurfer(F, opts = {}) {
     const S = surf(P.x, P.z, t);
     P.nrm[0] = S.nx; P.nrm[1] = S.ny; P.nrm[2] = S.nz; P.wave = I.w; P.xi = I.xi; P.part = I.part;
     // auf der Flanke? (vor dem Kamm, nicht im flachen Tal)
-    const face = I.w && I.xi > -1.5 && I.xi < I.Lf ? clamp(I.A / 1.2) * clamp(1 - I.xi / I.Lf + 0.15) : 0;
+    const face = I.w && I.xi > -1.5 && I.xi < I.Lf ? clamp(I.A / 0.8) * clamp(1 - I.xi / I.Lf + 0.15) : 0;
     P.onFace += (face - P.onFace) * Math.min(1, dt * 4);
     // Schwerkraft, dann Bewegung auf die (bewegte) Oberfläche begrenzen: Normalgeschwindigkeit relativ zur Fläche = 0
     P.vy -= G * dt;
@@ -71,9 +72,12 @@ export function createSurfer(F, opts = {}) {
     // Carven: ein Teil der seitlichen Bewegungsenergie geht in Vorwärtsfahrt über (Kante/Finne lenkt um) – nie mehr Energie als vorher
     const s1 = side0 * k; vf = Math.sign(vf || 1) * Math.sqrt(vf * vf + C.carve * (side0 * side0 - s1 * s1));
     vf -= Math.sign(vf) * Math.min(Math.abs(vf), (C.dragL * Math.abs(vf) + C.dragQ * vf * vf) * dt);
+    // Weißwasser (gebrochener Teil): bremst stark, kein Pumpen; tief im Weißwasser oben auf der Flanke reißt es den Fahrer mit (Wipeout); am Rand nur abprallen/bremsen
+    const bf = I.w ? I.bf : 0; P.white = bf;
+    if (bf > 0.05) { vf -= Math.sign(vf) * Math.min(Math.abs(vf), C.foamDrag * bf * Math.abs(vf) * dt); if (bf > 0.8 && I.xi > -1 && I.xi < 0.45 * I.Lf) { P.vx = fx * vf + sx; P.vz = fz * vf + sz + S.U; wipeout('Von der Lippe erwischt!'); return; } }
     // Wave-Energy: aktives Carven (Pumpen) in der steilen oberen Flanke holt zusätzliche Energie aus der Welle
     const steep = Math.hypot(S.hx, S.hz), pocketK = I.w ? clamp((I.part - 0.3) / 0.4) * clamp(I.A / 1.4) : 0;
-    P.pump = C.pump * Math.abs(P.steerS) * clamp(steep / 0.45) * pocketK; vf += Math.sign(vf || 1) * P.pump * dt;
+    P.pump = C.pump * Math.abs(P.steerS) * clamp(steep / 0.45) * pocketK * (1 - bf); vf += Math.sign(vf || 1) * P.pump * dt;
     // Anpaddeln: Flanke kommt an, Fahrer ist langsamer als die Welle -> Schub in Laufrichtung (endet von selbst auf der Flanke)
     const behind = F.c - P.vz;
     if (I.w && I.xi > 0.2 * I.Lf && I.xi < I.Lf + 8 && behind > 1.5 && Math.abs(vf) < 9) { const a = C.catchA * clamp((behind - 1.5) / 4) * dt; rz += a; vf += a * fz; }
@@ -171,10 +175,12 @@ export function createSurfer(F, opts = {}) {
   /** auf die obere Flanke der besten Welle setzen, mit Fahrt entlang des Kamms */
   P.placeOnWave = function (dir) {
     const i = F.bestWave(P.x, P.z, P.t); if (i < 0) return false;
-    dir = dir ?? Math.sign(P.vx || 1);
+    const w = F.wave(i), fr = F.breakX(i, P.t);
+    dir = w.bDir;   // mit der Bruchstelle im Rücken fahren
+    if (fr != null && w.bDir * (P.x - fr) < 20) P.x = fr + w.bDir * 28;   // im Weißwasser oder knapp davor? -> deutlich vor die Bruchstelle
     const Lw = F.localAt(i, P.x, P.t); P.z = Lw.zc + C.pocket * Lw.Lf; P.y = F.height(P.x, P.z, P.t);
     P.wave = F.wave(i); P.ground = true; P.air = 0; P.crash = 0; P.flip = 0; P.spin = 0; P.spinVel = 0; P.flipVel = 0; P.landDip = 0; P.lostT = 0;
-    const sp = 9, ang = 0.35, hx = dir * Math.cos(ang), hz = Math.sin(ang);
+    const sp = 11, ang = 0.35, hx = dir * Math.cos(ang), hz = Math.sin(ang);
     P.yaw = Math.atan2(-hx, -hz); P.vx = hx * sp; P.vz = F.c; P.vy = 0; P.steerS = 0; P.onFace = 1; P.speed = Math.hypot(P.vx, P.vz);
     return true;
   };

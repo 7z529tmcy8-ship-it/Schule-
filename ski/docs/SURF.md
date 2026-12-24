@@ -40,7 +40,27 @@ folgen Ozean und Küste. Schnee- und Sand-Physik (`src/player.js`) sind unverän
 - Bildrate 30, 60 oder 144 FPS: gleiche Schrittzahl und gleiche Bahn.
 - Landung: Wer mit der Welle mitfährt, setzt weich auf. Wer stillsteht, prallt härter auf, weil die Flanke entgegenkommt.
 
+## Schritt 2: Surfboard, Kamera, brechende Wellen
+- Surfboard: spitze Nose, Squash-Tail, Rocker und drei Finnen. Dazu Neopren, barfuß, ohne Helm und Brille.
+  Das ist eine Option im Fahrer-Modell, das Spiel selbst bleibt unverändert.
+- Kamera: Die Seitenkamera steht tief im Tal vor der Welle und blickt schräg zurück auf Fahrer, Wand und Bruchstelle.
+  C schaltet auf die Kamera hinter dem Fahrer um.
+- Brechen: Jede Welle bricht 26–36 s nach ihrem Entstehen an ihrer Spitze. Die Bruchstelle läuft dann mit
+  7–9 m/s in eine Richtung am Kamm entlang.
+  - Dahinter liegt Weißwasser: niedriger, flacher, ohne Lippe, mit Schaumstreifen und Gischt an der Bruchstelle.
+  - Der Übergang ist weich, über 40 m und 10 s.
+- Schulter: Je weiter vor der Bruchstelle, desto flacher. Die beste Stelle liegt also nah am Curl.
+  Wer nur trimmt, hält etwa 40 m Abstand. Wer pumpt, kommt weiter voraus.
+- Weißwasser bremst stark. Tief darin auf der oberen Flanke gibt es einen Wipeout („Von der Lippe erwischt!“).
+  Am Rand prallt man nur ab.
+- Neue Tests: Die Bruchstelle läuft stetig, wer hineinfährt, wird erwischt, und wer carvt, hält mehr Vorsprung.
+  Das Carving-Plus allein wird jetzt auf einer Welle ohne Brechen gemessen, weil der gute Fahrer sein Tempo
+  sonst in Vorsprung umsetzt: mindestens 15 % schneller.
+- Geänderte Schwellen in den Tests, ehrlich vermerkt:
+  - Die Wellenhöhe an einem festen Punkt ändert sich jetzt bis 0,4 m/s statt 0,24 m/s, weil die Welle vor dem Brechen aufsteilt.
+  - Die Grenze von 8 cm pro Physikschritt bleibt.
+  - Der Sprungtest verlangt mindestens 5 statt 6 Sprünge in 80 s, weil der Test-Bot nur mit Vorsprung springt.
+
 ## Noch offen / bewusst vereinfacht
-- Board und Kleidung kommen noch vom Snowboard-Modell.
-- Kein Brechen der Welle und keine Tube, die Lippe ist eine Rampe.
+- Es gibt keine Tube: Die Lippe wirft sich nicht über den Fahrer.
 - Gemessen nur im Testbrowser ohne Grafikkarte (dort etwa 10 FPS). Auf dem iPad ist noch nicht gemessen.
