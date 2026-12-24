@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>WHITEOUT Tech Demo – Sahara Oasis</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: -apple-system, system-ui, sans-serif; touch-action: none; }
+    canvas { display: block; }
+    #hud { position: fixed; left: 12px; top: 12px; color: #fff; font: 600 12px/1.5 ui-monospace, Menlo, monospace; background: rgba(10, 14, 20, .55); padding: 8px 10px; border-radius: 10px; pointer-events: none; white-space: pre; }
+    #bar { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 96vw; }
+    #bar button { font: 700 13px system-ui, sans-serif; color: #fff; background: rgba(10, 14, 20, .6); border: 1px solid rgba(255, 255, 255, .25); border-radius: 999px; padding: 8px 13px; cursor: pointer; }
+    #bar button.on { background: #e9a23b; color: #1d1206; border-color: #e9a23b; }
+    #title { position: fixed; right: 14px; top: 12px; color: #fff; text-align: right; font: 800 15px system-ui, sans-serif; letter-spacing: .08em; text-shadow: 0 1px 8px rgba(0, 0, 0, .5); pointer-events: none; }
+    #title small { display: block; font-weight: 600; letter-spacing: 0; opacity: .8; }
+    .hide #hud, .hide #bar, .hide #title { display: none; }
+    #load { position: fixed; inset: 0; display: grid; place-items: center; color: #fff; font: 700 16px system-ui; background: #1b1309; }
+  </style>
+  <script type="importmap">{ "imports": { "three": "../../lib/three.module.min.js" } }</script>
+</head>
+<body>
+  <div id="load">Tech-Demo lädt …</div>
+  <div id="hud"></div>
+  <div id="title">WHITEOUT TECH DEMO<small>Sahara Oasis</small></div>
+  <div id="bar">
+    <button data-p="extreme">Extreme</button><button data-p="optimized">Optimized</button>
+    <button data-c="1">Panorama</button><button data-c="2">Bodennah</button><button data-c="3">Oase</button><button data-c="follow">Folgen</button><button data-c="free">Frei</button>
+    <button id="dof">Tiefenschärfe</button><button id="hide">Anzeigen aus (H)</button>
+  </div>
+  <script type="module" src="demo.js"></script>
+</body>
+</html>

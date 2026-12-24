@@ -1,0 +1,33 @@
+// Tech-Demo „Sahara Oasis“: Geländeform als reine Funktion (Szene, Platzierung und Fahrer nutzen dieselbe Höhe).
+// Koordinaten in Metern. Der Fahrer fährt im Vordergrund (z ≈ +10 … −28) die Leeseite einer Düne hinab Richtung Oase.
+import { fbm2, vnoise2, hash1 } from '../src/noise.js';
+
+export const sm = (t) => t * t * (3 - 2 * t);
+export const cl = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
+export const WATER_Y = -0.35;
+export const LAKE = { x: 12, z: -128, rx: 50, rz: 74 };
+export const KASBAH = { x: 26, z: -236, r: 70 };
+/** Abstand zum See (1 = Uferlinie) */
+export const lakeQ = (x, z) => Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz) + (fbm2(x / 30, z / 30) - 0.5) * 0.12;
+
+export function H(x, z) {
+  // Becken der Oase: Ränder steigen weich an
+  const rb = Math.hypot((x - 12) / 170, (z + 140) / 210);
+  let h = 34 * sm(cl((rb - 0.5) / 1.0)) + 0.012 * Math.max(0, Math.hypot(x, z + 140) - 400);
+  // Hauptdüne: Kamm hinter dem Fahrer, weite Leeseite zur Oase hinunter (die Abfahrt), lange Luvseite dahinter
+  const zc = 16 + 6 * Math.sin(x / 37) + 3 * Math.sin(x / 13 + 1), hr = 21 * Math.exp(-(((x - 4) / 140) ** 2)), d = z - zc;
+  h += d < 0 ? hr * Math.max(0, 1 - (-d / 72)) ** 1.35 : hr * Math.max(0, 1 - d / 150) ** 1.15;
+  // Dünenfelder ringsum: geschwungene Kämme, mit der Entfernung höher
+  const q = x * 0.62 + z * 0.78 + 34 * Math.sin(x / 95 + z / 260), D = 150, k = Math.floor(q / D), a = (q - k * D) / D;
+  const prof = a < 0.74 ? sm(a / 0.74) ** 1.35 : 0.5 + 0.5 * Math.cos(Math.PI * (a - 0.74) / 0.26);
+  const far = sm(cl((rb - 0.75) / 0.7)) * (1 - Math.exp(-((x - 4) ** 2 + (z - 10) ** 2) / (90 ** 2)));
+  h += prof * (12 + 30 * hash1(k * 13 + 5)) * far * (0.6 + 0.4 * fbm2(x / 400, z / 400));
+  // sanftes Wellen im Sand
+  h += (fbm2(x / 38, z / 38) - 0.5) * 2.6 + (vnoise2(x / 11, z / 11) - 0.5) * 0.35;
+  // Kasbah-Platz eingeebnet
+  const kd = Math.hypot(x - KASBAH.x, z - KASBAH.z); if (kd < KASBAH.r + 40) { const w = 1 - sm(cl((kd - KASBAH.r) / 40)); h += (2.2 - h) * w; }
+  // See: flaches Ufer, türkisfarbener Grund
+  const lq = lakeQ(x, z); if (lq < 1.6) { const bed = WATER_Y - 2.6 * (1 - Math.min(1, lq) ** 2) - 0.25; h = lq < 1 ? Math.min(h, bed + (lq > 0.85 ? (lq - 0.85) * 2 : 0)) : bed + 0.25 + (h - bed - 0.25) * sm((lq - 1) / 0.6); }
+  return h;
+}
+export function normalAt(x, z, e = 0.4) { const hx = H(x + e, z) - H(x - e, z), hz = H(x, z + e) - H(x, z - e), l = Math.hypot(hx, 2 * e, hz); return [-hx / l, 2 * e / l, -hz / l]; }
