@@ -125,7 +125,8 @@ export function createRider(scene) {
       t += dt;
       const air = !P.ground && P.crash <= 0 && !P.rail, crash = P.crash > 0, sf = Math.min(1, P.speed / 12);
       // Ausrichtung: am Boden nach der Hangneigung, in der Luft nach oben
-      if (P.ground) { const e = 0.6, hx = heightAt(P.x + e, P.z) - heightAt(P.x - e, P.z), hz = heightAt(P.x, P.z + e) - heightAt(P.x, P.z - e); n.set(-hx, 2 * e, -hz).normalize(); } else n.set(0, 1, 0);
+      if (P.ground && P.nrm) n.set(P.nrm[0], P.nrm[1], P.nrm[2]);   // Surfmodus: Normale der bewegten Wasseroberfläche
+      else if (P.ground) { const e = 0.6, hx = heightAt(P.x + e, P.z) - heightAt(P.x - e, P.z), hz = heightAt(P.x, P.z + e) - heightAt(P.x, P.z - e); n.set(-hx, 2 * e, -hz).normalize(); } else n.set(0, 1, 0);
       S.up.lerp(n, 1 - Math.exp(-(P.ground ? 14 : 4) * dt)).normalize();
       qUp.setFromUnitVectors(Y, S.up); qYaw.setFromAxisAngle(Y, P.yaw + (S.sw ? Math.PI : 0));
       root.position.set(P.x, P.y, P.z); root.quaternion.multiplyQuaternions(qUp, qYaw);
