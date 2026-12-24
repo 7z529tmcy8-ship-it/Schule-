@@ -27,17 +27,18 @@ export function createCoast({preset='standard',startZ=60,seed=7}={}) {
     const d=distance(x,z); return h*smooth(0,16,d)-.02*(1-smooth(0,7,d));
   };
   function landHeight(x,z) {
-    const s=z-shoreAt(x), c=cliffWeight(x);
+    const s=z-shoreAt(x);
     if(s<=0)return s*.15;
-    const beach=Math.min(s*.095,6);
-    // The landform is a sandstone tableland rather than a Gaussian hill.
-    // The sea level and curved shoreline are unchanged; only dry land is shaped.
-    const lateral=Math.abs(x-headlandX+8*Math.sin(x*.058));
-    const plateau=1-smooth(88,168,lateral);
-    const face=smooth(1,12+2.6*Math.sin(x*.05),s);
-    const ledges=(2.0*Math.sin(x*.137)+2.5*Math.sin(x*.059+s*.19))*smooth(1,7,s)*(1-smooth(19,31,s));
-    const cliff=(82+12*fbm1(x/72+seed)+ledges)*plateau*face;
-    const hills=smooth(65,480,s)*(20+55*fbm1(x/420+seed*3)+23*Math.sin(s/180+x/370)**2);
+    // Durchgehende Steilküste: schmaler Strandsaum am Fuß, dann senkrechte Sandsteinwand mit Absätzen,
+    // oben ein Plateau mit sanften Hügeln. Am Kap (Landspitze) am höchsten und am steilsten.
+    // Wasserlinie und Uferverlauf bleiben unverändert, nur das trockene Land ist geformt.
+    const lateral=Math.abs(x-headlandX+8*Math.sin(x*.058)), cape=1-smooth(88,168,lateral);
+    const foot=1+(4.5+2.5*Math.sin(x*.021))*(1-cape), width=11+4*(1-cape)+2.6*Math.sin(x*.05);
+    const beach=Math.min(s*.095,.6);
+    const top=cape*(82+12*fbm1(x/72+seed))+(1-cape)*(46+34*fbm1(x/260+seed*2)+6*Math.sin(x/90));
+    const ledges=(2.0*Math.sin(x*.137)+2.5*Math.sin(x*.059+s*.19))*smooth(foot,foot+6,s)*(1-smooth(foot+18,foot+30,s));
+    const cliff=(top+ledges)*smooth(foot,foot+width,s);
+    const hills=smooth(65,480,s)*(14+40*fbm1(x/420+seed*3)+18*Math.sin(s/180+x/370)**2);
     return beach+cliff+hills;
   }
   return {Z_SHORE,canyonX:CANYON_X,headlandX,shoreAt,distance,depth,shoal,wash,surface,landHeight,cliffWeight};
