@@ -32,7 +32,7 @@ renderer.autoClear = false;
 $('game').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(74, 1, 0.08, WELT ? 9000 : 4800);
+const camera = new THREE.PerspectiveCamera(74, 1, 0.08, WELT ? 9000 : SAHARA ? 9000 : 4800);
 const sky = createSky(scene); sky.setShadowSize(touch ? 1024 : 2048);
 const scenery = (WELT ? weltScenery : SAHARA ? saharaScenery : alpenScenery)(scene), world = createWorld(scene, scenery.colliders); createFarTerrain(scene);
 const vm = createViewModel(), spray = createSpray(scene), flakes = createFlakes(scene, THEME.flakes), drift = createDrift(scene, heightAt, THEME.driftN, SAHARA ? { color: THEME.drift, wind: 2.2, alpha: 1.5, lift: 0.6 } : {}), lines = createSpeedLines($('fx2d'));
@@ -252,7 +252,7 @@ function frame(now) {
       if (thirdP()) {
         // Schnee an der belasteten Boardkante (hinten stärker), seitlich und nach hinten weggeschleudert
         const k = (slip > 1.2 ? Math.min(6, Math.floor(slip * 0.6)) : (P.speed > 14 && Math.random() < 0.5 ? 1 : 0)) + (P.powder > 0.3 && P.speed > 6 ? 2 : 0);
-        if (SAHARA && slip > 2 && Math.random() < 0.35) spray.emit(P.x, P.y + 0.3, P.z, P.vx * 0.2, 0.8, P.vz * 0.2, 1.6, 1, 1.6, 1.6);   // Sandwolke hinter dem Board
+        if (SAHARA && slip > 1.2 && Math.random() < 0.3 + Math.min(0.5, slip * 0.06)) spray.emit(P.x, P.y + 0.3, P.z, P.vx * 0.15, 0.6 + slip * 0.05, P.vz * 0.15, 1.8, slip > 5 ? 2 : 1, 2.4, 2.2);   // Sandwolke hinter dem Board, beim harten Carven dichter
         if (k) {
           const sg = Math.sign(rider.edge || 0.001), o0 = rider.boardPoint(0, 0, tv0), o1 = rider.boardPoint(1, 0, tv1).sub(o0).normalize();
           for (const [z, n] of [[0.55, k], [-0.45, Math.ceil(k / 2)]]) {
@@ -287,7 +287,7 @@ const fmtT = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart
 function render(dt) {
   sky.tick(dt); nightTick(dt, P);
   const hor = sky.update(camera.position, Math.max(0, -P.z), tmpV.set(P.x, P.y, P.z));
-  scenery.update(dt, time); spray.update(dt); flakes.update(dt, camera.position); drift.update(dt, camera.position);
+  scenery.update(dt, time, camera.position); spray.update(dt); flakes.update(dt, camera.position); drift.update(dt, camera.position);
   if (life) { life.update(dt, time, camera.position.x, camera.position.z, [0.4, 0.7, 1][settings.gfx] ?? 0.7); life.nightLamps(sky.cur.k); }
   const T = (thirdP() || state === 'photo') && state !== 'lift'; rider.visible = T;
   if (T) rider.update(dt, P); else vm.update(dt, camera, P, sky.sun.position.clone().sub(sky.sun.target.position).normalize(), sky.sun.color);
@@ -310,7 +310,7 @@ function menuView(dt) {
   P.x = x; P.z = z; P.y = heightAt(x, z);
   world.update(x, z, 1);
   sky.tick(dt); nightTick(dt, P); sky.update(camera.position, 0, tmpV.set(x, P.y, z));
-  scenery.update(dt, time); flakes.update(dt, camera.position);
+  scenery.update(dt, time, camera.position); flakes.update(dt, camera.position);
   rider.visible = false; renderer.clear(); renderer.render(scene, camera); lines.draw(dt, 0, 0);
 }
 // ---------- Liftfahrt (Open World): an der Talstation langsam einfahren, Kabine fährt los; Tippen überspringt
@@ -485,7 +485,7 @@ $('btnPause').addEventListener('click', (e) => { e.stopPropagation(); if (state 
 $('btnResume').addEventListener('click', () => { state = 'run'; $('pause').hidden = true; last = performance.now(); input.reset(); });
 $('btnQuit').addEventListener('click', () => { tut.stop(); $('pause').hidden = true; lives = 0; gameOver(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'run') pauseOpen(); });
-window.__ski = { rider, setCam, toSummit, get P() { return P; }, get state() { return state; }, input, camera, scene, renderer, start, world, DBG };
+window.__ski = { colliders: scenery.colliders, rider, setCam, toSummit, get P() { return P; }, get state() { return state; }, input, camera, scene, renderer, start, world, DBG };
 requestAnimationFrame(frame);
 // Ladebild ausblenden, sobald die ersten Bilder gezeichnet sind (mindestens 1,2 s sichtbar)
 { const L = document.getElementById('loading'), t0 = performance.now(); let n = 0;

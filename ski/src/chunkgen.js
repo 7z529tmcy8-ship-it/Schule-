@@ -4,7 +4,7 @@ import { groundH, center, pisteInfo, PATHS, END, pose } from './terrain.js';
 import { SAHARA, WELT } from './map.js';
 import { layout, GONDOLA, CHAIR } from './layout.js';
 import { hash2, sm, clamp, fbm2 } from './noise.js';
-import { LAKE as SL, CANALS, wCanyon, wOase, wDorf, wTal, lakeLevel } from './terrain-sahara.js';
+import { LAKE as SL, CANALS, wCanyon, wOase, wDorf, wTal, lakeLevel, baseH as sBase } from './terrain-sahara.js';
 import * as TW from './terrain-world.js';
 
 export const CH = 96, SEG = 64, STEP = CH / SEG;
@@ -17,13 +17,18 @@ const set = (o, b) => { o[0] = b[0]; o[1] = b[1]; o[2] = b[2]; return o; };
 // ---------- Farben: Alpen
 const A = { groom: hex(0xf7faff), powder: hex(0xeef4fd), blue: hex(0x9fb8da), rock: hex(0x4a4c55) };
 // ---------- Farben: Sahara
-const SC = { sand: hex(0xe7b86e), sand2: hex(0xf0cc8c), packed: hex(0xd6a35e), lee: hex(0xcf9452), red: hex(0xae4f2e), red2: hex(0xc8703f), wet: hex(0xa98352), grass: hex(0x7d8f3c), earth: hex(0xc79a68) };
+const SC = { sand: hex(0xeab96c), sand2: hex(0xf5d08e), packed: hex(0xdba862), lee: hex(0xd2934c), red: hex(0xae4f2e), red2: hex(0xc8703f), wet: hex(0x9c7a4c), grass: hex(0x6f9a3a), earth: hex(0xc79a68) };
+// Sandstein-Schichten: Rot, Orange, Braun, helle Bänder; Folge mit Rauschen verzogen
+const STRATA = [0xa8472a, 0xc4643a, 0xd98a50, 0x8f3d28, 0xe6b07a, 0xb65a34, 0x7a3524].map(hex);
 const tc = [0, 0, 0];
 export function sandColor(c, x, z, h, ny, onP, steep, ia, ja) {
   const s = -z, wc = wCanyon(s), wo = wOase(s), wv = wDorf(s);
   set(c, SC.sand); mix(c, SC.sand2, fbm2(x / 70, z / 70) * 0.9); mix(c, SC.lee, steep * 0.75); mix(c, SC.packed, onP * 0.55 * (1 - wv)); mix(c, SC.earth, onP * wv * 0.6);
-  const rk = clamp((0.86 - ny) / 0.2) * Math.max(wc, clamp((0.62 - ny) / 0.15) * 0.6);
-  if (rk > 0) { set(tc, SC.red); mix(tc, SC.red2, 0.5 + 0.5 * Math.sin(h * 0.85 + fbm2(x / 30, z / 30) * 3)); mix(c, tc, rk); }
+  // Felsplateaus im Canyon: oben blanker Sandstein mit Sandflecken, Wände in Schichten
+  const plat = wc * sm(clamp((h - sBase(s) - 9) / 6)) * sm(clamp((fbm2(x / 22, z / 22) - 0.32) / 0.2)) * 0.85;
+  const rk = Math.max(plat, clamp((0.86 - ny) / 0.2) * Math.max(wc, clamp((0.62 - ny) / 0.15) * 0.6));
+  if (rk > 0) { const b = h * 0.42 + fbm2(x / 40, z / 40) * 2.2, k = Math.floor(b), f = b - k, A = STRATA[((k % 7) + 7) % 7], B = STRATA[(((k + 1) % 7) + 7) % 7];
+    set(tc, A); mix(tc, B, sm(clamp((f - 0.8) / 0.2))); if (ny > 0.8) mix(tc, SC.sand, 0.3); mix(c, tc, rk); }
   if (wo > 0) {
     const u = x - center(s), dl = Math.hypot(u - SL.u, (s - SL.s) * 0.8) / SL.R, wl = lakeLevel();
     let wet = h < wl + 1.2 ? 1 - sm(clamp((h - wl) / 1.2)) : 0;
@@ -65,12 +70,14 @@ function colorAt(c, x, z, h, ny, onP, steep, ia, ja, road) {
 }
 
 // ---------- Wald
-export function forestAt(s) { if (SAHARA) return wOase(s) * 0.5 + wTal(s) * 0.05 * (s < 3500 ? 1 : 0); return sm(clamp((s - 1950) / 350)) * (s > END - 120 ? 0.5 : 1) + (s > 1150 && s < 1950 ? 0.12 : 0); }
+export function forestAt(s) { if (SAHARA) return wOase(s) * 0.85 + wTal(s) * 0.05 * (s < 3500 ? 1 : 0); return sm(clamp((s - 1950) / 350)) * (s > END - 120 ? 0.5 : 1) + (s > 1150 && s < 1950 ? 0.12 : 0); }
 function palmOk(x, s) {
   const u = x - center(s), dl = Math.hypot(u - SL.u, (s - SL.s) * 0.8) / SL.R;
   if (dl < 1.08) return 0; for (const C of CANALS) if (Math.abs(s - C.s) < C.w + 1.6 && u > C.u0 - 3 && u < C.u1 + 3) return 0;
-  const near = Math.max(1 - sm(clamp((dl - 1.1) / 1.4)), ...CANALS.map((C) => (u > C.u0 && u < C.u1 ? 1 - sm(clamp((Math.abs(s - C.s) - 2) / 14)) : 0)));
-  return 0.2 + 0.8 * near;
+  const near = Math.max(1 - sm(clamp((dl - 1.1) / 2.0)), ...CANALS.map((C) => (u > C.u0 && u < C.u1 ? 1 - sm(clamp((Math.abs(s - C.s) - 2) / 16)) : 0)));
+  // Palmenhaine: dichte Gruppen am Wasser, dazwischen Lichtungen
+  const grove = sm(clamp((fbm2(x / 38, s / 38) - 0.38) / 0.16));
+  return (0.12 + 0.88 * near) * (0.3 + 0.7 * grove);
 }
 // Open World: Baumgrenze bei etwa 2.380 m (mit Schwankung), Waldgruppen und Lichtungen, kein Wald auf Gletscher und Wasser
 function liftDist(x, z) { let best = 1e9; for (const L of TW.LIFTS) { const ax = L.a[0], az = -L.a[1], bx = L.b[0] - ax, bz = -L.b[1] - az, l2 = bx * bx + bz * bz, u = clamp(((x - ax) * bx + (z - az) * bz) / l2); best = Math.min(best, Math.hypot(x - ax - bx * u, z - az - bz * u)); } return best; }
@@ -141,9 +148,9 @@ export function computeChunk(cx, cz) {
     pisteInfo(x, s, INFO); if (INFO.d < 5) continue;
     const sl = slopeAt(x, z);
     if (WELT) { const S = TW.surface(x, z, SF); if (S.lakeq < 1.2 || S.damH > -1e8) continue; if (hash2(ix + 7, iz + 7) > (sl > 0.8 ? 0.14 : 0.006) * (S.ice > 0.6 ? 0.3 : 1)) continue; }
-    else if (SAHARA) { const wc = wCanyon(s); if (hash2(ix + 7, iz + 7) > (sl > 0.6 ? 0.18 * wc : 0.02 * wc + 0.004)) continue; }
+    else if (SAHARA) { const wc = wCanyon(s); if (hash2(ix + 7, iz + 7) > (sl > 0.9 ? 0.03 * wc : sl > 0.25 ? 0.08 * wc : 0.01 * wc + 0.003)) continue; }   // Felsbrocken am Wandfuß, kaum in der Wand
     else if (hash2(ix + 7, iz + 7) > (sl > 0.6 ? 0.5 : forestAt(s) < 0.3 ? 0.035 : 0.012)) continue;
-    const s2 = 0.8 + hash2(ix, iz) * (sl > 0.6 ? 2.8 : 1.6); rocks.push(x, hAt(x, z) - s2 * 0.3, z, s2, hash2(ix + 3, iz) * 6);
+    const s2 = 0.8 + hash2(ix, iz) * (sl > 0.6 ? (SAHARA ? 1.4 : 2.8) : 1.6); rocks.push(x, hAt(x, z) - s2 * (SAHARA && sl > 0.6 ? 0.6 : 0.3), z, s2, hash2(ix + 3, iz) * 6);
     colliders.push({ x, z, r: s2 * 0.85, top: hAt(x, z) + s2, kind: 'rock' });
   }
   // Markierungen am Pistenrand

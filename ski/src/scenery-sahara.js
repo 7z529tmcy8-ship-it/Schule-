@@ -6,94 +6,174 @@ import { baseH, center, groundH, pathById, pathX, rails, END, pisteInfo } from '
 import { LAKE, CANALS, lakeLevel } from './terrain-sahara.js';
 import { propMat, boxG, col } from './world.js';
 import { ridge, peakMat, arch, signpost, textBoard } from './scenery.js';
-import { hash1, fbm2 } from './noise.js';
+import { hash1, fbm2, sm, clamp } from './noise.js';
 
 const at = (s, u) => { const x = center(s) + u, z = -s; return [x, groundH(x, z), z]; };
 const shade = (o) => { o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return o; };
 
-// ---------- Hintergrund: rostrote Atlas-Ketten weit draußen, davor riesige Sanddünen
-const ROCK_PAL = { snow: 0xd7a066, shade: 0xc28a52, rock: 0xa65538, dark: 0x7e3d2a };
-const DUNE_PAL = { snow: 0xf1c987, shade: 0xe1ab66, rock: 0xd59d5a, dark: 0xc68d4d };
+// ---------- Hintergrund: geschwungene Riesendünen (weiche Luvseite, scharfer Kamm, steile Leeseite) und dahinter
+// geschichtete Sandstein-Tafelberge statt spitzer Pyramiden
+const bgMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
+const mesaMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true });
+function megaDune(len, wid, H, seed) {
+  const nu = 30, nv = 16, pos = [], cl = [], idx = [], c = new THREE.Color(), lit = new THREE.Color(0xf2c98a), lee = new THREE.Color(0xd9984f), crest = new THREE.Color(0xf7dba6);
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+    const u = (i / nu - 0.5) * len, v = (j / nv - 0.5) * wid, vc = wid * 0.12 * Math.sin(u / len * 5 + seed) + wid * 0.06 * Math.sin(u / len * 13 + seed * 2);
+    const env = sm(clamp(1 - Math.abs(u) / (len / 2))) ** 0.6, Hl = H * (0.75 + 0.25 * Math.sin(u / len * 7 + seed * 3)) * env;
+    const d = v - vc, h = d < 0 ? Hl * Math.max(0, 1 - (-d / (wid * 0.55)) ** 1.6) : Hl * Math.max(0, 1 - (d / (wid * 0.2)) ** 1.15);
+    pos.push(u, h, v); const k = d < 0 ? 0 : clamp(d / (wid * 0.06)); c.copy(lit).lerp(lee, k * 0.7); if (Math.abs(d) < wid * 0.015) c.copy(crest); cl.push(c.r, c.g, c.b);
+    if (i < nu && j < nv) { const q = j * (nu + 1) + i; idx.push(q, q + nu + 1, q + 1, q + 1, q + nu + 1, q + nu + 2); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+const STRATA = [0xb5502e, 0xc9683a, 0xd88a4e, 0xa44a2e, 0xe0a56a, 0x8e3f2a].map((h) => new THREE.Color(h));
+function mesa(R, H, seed) {
+  // Tafelberg: Schuttfuß, drei Felsstufen, flache Hochfläche; Schichtfarben nach Höhe
+  const na = 40, nr = 9, pos = [], cl = [], c = new THREE.Color();
+  const P = (k, r) => { const a = (k / na) * Math.PI * 2, rad = R * (r / nr) * (0.8 + 0.3 * fbm2(Math.cos(a) * 1.5 + seed, Math.sin(a) * 1.5)), t = 1 - r / nr;
+    const hh = H * (0.25 * sm(clamp(t / 0.35)) + 0.3 * sm(clamp((t - 0.35) / 0.1)) + 0.25 * sm(clamp((t - 0.55) / 0.08)) + 0.2 * sm(clamp((t - 0.72) / 0.06)));
+    return [Math.cos(a) * rad, hh, Math.sin(a) * rad]; };
+  for (let k = 0; k < na; k++) for (let r = 0; r < nr; r++) {
+    const A = P(k, r), B = P(k + 1, r), C = P(k, r + 1), D = P(k + 1, r + 1);
+    const y = (A[1] + D[1]) / 2 / H; c.copy(STRATA[Math.floor((y * 9 + hash1(seed + k * 0)) ) % STRATA.length]); if (y > 0.97) c.set(0xd99a5e);
+    for (const q of [A, B, C, B, D, C]) { pos.push(...q); cl.push(c.r, c.g, c.b); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); g.computeVertexNormals(); return g;
+}
 function buildRanges(scene) {
   const base = (s) => baseH(Math.max(-100, Math.min(END, s)));
-  let seed = 101;
-  // [Abstand, Höhe min, Höhe max, Länge, Breite, Palette, Schwelle, Zacken]
-  const layers = [[520, 110, 210, 1100, 620, DUNE_PAL, 0.2, 0.15], [900, 200, 340, 1500, 900, DUNE_PAL, 0.2, 0.2], [1700, 480, 820, 2000, 1200, ROCK_PAL, 0.78, 1.2], [2500, 700, 1100, 2400, 1400, ROCK_PAL, 0.8, 1.4]];
-  layers.forEach(([u0, hMin, hMax, len, wid, pal, thr, jag], li) => {
-    for (let s = -900 + li * 260; s < END + 1400; s += len * 0.8) for (const side of [-1, 1]) {
-      const H = hMin + hash1(seed * 3) * (hMax - hMin), u = side * (u0 + hash1(seed * 5) * 200), m = new THREE.Mesh(ridge(len, wid, H, seed, pal, thr, jag), peakMat);
-      m.position.set(center(s) + u, base(s) - 50, -s); m.rotation.y = (hash1(seed * 9) - 0.5) * 0.6; scene.add(m); seed++;
-    }
-  });
-  // Riesendüne hinter dem Start und Dünen am Talende
-  for (const [s, u, len, wid, H] of [[-520, 0, 900, 700, 260], [-380, -380, 700, 500, 180], [-420, 420, 800, 600, 200], [END + 650, 0, 1400, 700, 170]]) {
-    const m = new THREE.Mesh(ridge(len, wid, H, seed++, DUNE_PAL, 0.2, 0.15), peakMat); m.position.set(center(s) + u, base(s) - 45, -s); m.rotation.y = Math.PI / 2 + (hash1(seed) - 0.5) * 0.4; scene.add(m);
+  let seed = 101; const dunes = [], mesas = [];
+  // zwei Reihen Riesendünen, Kämme schräg zur Abfahrt; dahinter Tafelberge in Gruppen
+  for (const [u0, H0, len] of [[380, 70, 900], [700, 130, 1300]]) for (let s = -700 + (u0 > 500 ? 400 : 0); s < END + 1300; s += len * 0.7) for (const side of [-1, 1]) {
+    const H = H0 * (0.7 + 0.6 * hash1(seed * 3)), u = side * (u0 + hash1(seed * 5) * 180), g = megaDune(len, len * 0.45, H, seed);
+    g.rotateY(0.35 * side + (hash1(seed * 9) - 0.5) * 0.4); g.translate(center(s) + u, base(s) - 8, -s); dunes.push(g); seed++;
   }
+  for (let s = -400; s < END + 1600; s += 520) for (const side of [-1, 1]) {
+    if (hash1(seed * 7) < 0.25) { seed++; continue; }
+    const R = 160 + hash1(seed * 3) * 200, H = 120 + hash1(seed * 11) * 180, u = side * (1250 + hash1(seed * 5) * 900), g = mesa(R, H, seed);
+    g.translate(center(s) + u, base(s) - 20, -s); mesas.push(g); seed++;
+  }
+  // Riesendüne hinter dem Start und Dünen am Talende
+  for (const [s, u, len, H] of [[-560, 0, 1100, 240], [-420, -420, 800, 170], [-460, 430, 900, 190], [END + 700, 0, 1500, 160]]) { const g = megaDune(len, len * 0.5, H, seed++); g.rotateY(Math.PI / 2 * 0 + (hash1(seed) - 0.5) * 0.3); g.translate(center(s) + u, base(s) - 30, -s); dunes.push(g); }
+  scene.add(new THREE.Mesh(mergeGeometries(dunes), bgMat));
+  const m = new THREE.Mesh(mergeGeometries(mesas), mesaMat); scene.add(m);
 }
 
 // ---------- Natürliche Steinbögen
-const archMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true });
+const archMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true, side: THREE.DoubleSide });
 function rockArch(span, H, R, seed) {
-  const pts = []; for (let k = 0; k <= 12; k++) { const t = k / 12, a = Math.PI * t; pts.push(new THREE.Vector3(-Math.cos(a) * span / 2, Math.sin(a) * H - 3 + (t < 0.15 || t > 0.85 ? 0 : 0), 0)); }
-  const g0 = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 28, R, 7, false), g = g0.toNonIndexed(), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = (fbm2(x / 3 + seed, y / 3 + z) - 0.5) * R * 0.7; p.setXYZ(i, x + n * 0.6, y + n, z * (1.15 + 0.3 * Math.abs(x) / span) + n * 0.5); }
-  g.computeVertexNormals();
-  const cl = new Float32Array(p.count * 3), a = new THREE.Color(0xb4532f), b = new THREE.Color(0xd07a44), c = new THREE.Color();
-  for (let i = 0; i < p.count; i += 3) { c.copy(a).lerp(b, 0.5 + 0.5 * Math.sin(p.getY(i) * 0.9 + seed)); for (let k = 0; k < 3; k++) cl.set([c.r, c.g, c.b], (i + k) * 3); }
-  g.setAttribute('color', new THREE.BufferAttribute(cl, 3)); return g;
+  // natürlicher Sandsteinbogen: unregelmäßiger, dicker Querschnitt, Füße breit und tief im Boden, oben abgeflacht,
+  // Schichtfarben nach Höhe, einzelne Ausbrüche an der Unterseite
+  const n = 24, prof = [[-1, 0.1], [-1.25, 0.55], [-0.85, 1], [0, 1.1], [0.9, 0.95], [1.2, 0.5], [0.95, 0.05], [0, -0.1]], np = prof.length;
+  const ring = [];
+  for (let k = 0; k <= n; k++) {
+    const t = k / n, a = Math.PI * t, crown = Math.sin(a), foot = 1 - crown, x = -Math.cos(a) * span / 2 * (1 + foot * 0.15);
+    const yc = Math.sin(a) ** 0.8 * H - 4 * foot ** 2 - 2, th = R * (1.1 + foot ** 1.5 * 2.4) * (0.85 + 0.3 * fbm2(t * 3 + seed, 1)), wd = R * (1.5 + foot ** 1.5 * 2.2);
+    ring.push(prof.map(([u, v], j) => { const jit = fbm2(t * 5 + j * 1.7, seed + j) - 0.5; return [x + jit * R * 0.5, yc + (v - 0.5) * th + jit * R * 0.6, u * wd * (1 + jit * 0.35)]; }));
+  }
+  const pos = [], cl = [], c = new THREE.Color();
+  for (let k = 0; k < n; k++) for (let j = 0; j < np; j++) {
+    const A = ring[k][j], B = ring[k + 1][j], C = ring[k][(j + 1) % np], D = ring[k + 1][(j + 1) % np];
+    const y = (A[1] + D[1]) / 2, band = Math.floor(y / 1.6 + fbm2(k * 0.3, seed) * 2); c.copy(STRATA[((band % STRATA.length) + STRATA.length) % STRATA.length]); if (j === 3 && k > 3 && k < n - 3) c.lerp(new THREE.Color(0xe2b27a), 0.4);
+    for (const q of [A, C, B, B, C, D]) { pos.push(...q); cl.push(c.r, c.g, c.b); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); g.computeVertexNormals(); return g;
 }
 function buildArches(scene, colliders) {
   for (const [id, s, H, extra] of [['tor', 1150, 15, 10], ['schlucht', 1390, 12, 5], ['schlucht', 1700, 13, 5], ['plateau', 1600, 13, 6], ['schlucht', 1880, 11, 5]]) {
     const p = pathById(id), x = pathX(p, s), z = -s, w = p.w(s), span = 2 * w + extra * 2, y = groundH(x, z);
     const yaw = Math.atan2(-(pathX(p, s + 5) - pathX(p, s - 5)), 10);
-    const m = new THREE.Mesh(rockArch(span, H, 1.6 + span * 0.03, s), archMat); m.position.set(x, y, z); m.rotation.y = yaw; m.castShadow = true; m.receiveShadow = true; scene.add(m);
+    const m = new THREE.Mesh(rockArch(span, H, 2.4 + span * 0.055, s), archMat); m.position.set(x, y, z); m.rotation.y = yaw; m.castShadow = true; m.receiveShadow = true; scene.add(m);
     for (const sd of [-1, 1]) colliders.push({ x: x + Math.cos(yaw) * sd * span / 2, z: z - Math.sin(yaw) * sd * span / 2, r: 2.2, top: y + 6, kind: 'rock', msg: 'Felsbogen!' });
   }
 }
 
-// ---------- Verlassenes Dorf: Lehmhäuser mit Flachdächern entlang der Gassen, manche halb im Sand versunken
-const MUD = [0xd8b98a, 0xcfa776, 0xc99a68, 0xe0c49a, 0xbf8f5c];
+// ---------- Kasbah-Dorf: Lehmbauten mit Flachdächern, Zinnen, Holzbalken, Bogentüren, Dachterrassen, Höfe, Marktstände
+const MUD = [0xd9a066, 0xc98a56, 0xe0b07a, 0xb97848, 0xd49862];
+const DOORS = [0x2f6f8f, 0x3d7a4a, 0x7a3b22, 0x2a5a9a];
 function house(parts, x, y, z, yaw, L, D, H, c, sunk, k, fs = 1) {
   const cs = Math.cos(yaw), sn = Math.sin(yaw), P = (lx, ly, lz) => [x + lx * cs + lz * sn, y + ly, z - lx * sn + lz * cs];
-  const add = (w, h, d, color, lx, ly, lz) => { const g = boxG(w, h, d, color); g.rotateY(yaw); const [px, py, pz] = P(lx, ly, lz); g.translate(px, py, pz); parts.push(g); };
-  add(D, H, L, c, 0, 0, 0);                                                       // Körper (D quer zur Gasse, L entlang)
-  const tc = new THREE.Color(c).multiplyScalar(0.88).getHex();
-  add(D + 0.3, 0.5, 0.3, tc, 0, H, L / 2); add(D + 0.3, 0.5, 0.3, tc, 0, H, -L / 2); add(0.3, 0.5, L, tc, D / 2, H, 0); add(0.3, 0.5, L, tc, -D / 2, H, 0);   // Dachbrüstung
-  const face = (D / 2 + 0.02) * -fs;   // Fenster und Tür zur Gasse hin
-  for (let i = 0; i < Math.max(1, Math.floor(L / 3.2)); i++) {
-    const lz = -L / 2 + 1.6 + i * 3.2; if (lz > L / 2 - 1) break;
-    if (H > 4.5) add(0.08, 0.7, 0.55, 0x3a2a1e, face, H - 1.6, lz);
-    if (!sunk) add(0.08, i === 1 ? 2.0 : 0.6, i === 1 ? 1.0 : 0.5, i === 1 ? 0x6b4425 : 0x3a2a1e, face, i === 1 ? 0 : 1.5, lz);
+  const add = (w, h, d, color, lx, ly, lz, g0) => { const g = g0 ?? boxG(w, h, d, color); g.rotateY(yaw); const [px, py, pz] = P(lx, ly, lz); g.translate(px, py, pz); parts.push(g); return g; };
+  const tc = new THREE.Color(c).multiplyScalar(0.86).getHex(), lc = new THREE.Color(c).lerp(new THREE.Color(0xf3dcb4), 0.35).getHex();
+  // Körper: unten breiter (Stampflehm), oben leicht eingezogen
+  add(D + 0.4, H * 0.5, L + 0.4, c, 0, 0, 0); add(D, H * 0.5 + 0.02, L, c, 0, H * 0.5 - 0.02, 0);
+  // Brüstung, bei Türmen und jedem dritten Haus mit gestuften Zinnen
+  const crenel = H > 5.5 || k % 3 === 0;
+  add(D + 0.3, 0.6, 0.3, tc, 0, H, L / 2); add(D + 0.3, 0.6, 0.3, tc, 0, H, -L / 2); add(0.3, 0.6, L, tc, D / 2, H, 0); add(0.3, 0.6, L, tc, -D / 2, H, 0);
+  if (crenel) { for (let t = -L / 2 + 0.45; t < L / 2; t += 1.1) for (const sd of [-1, 1]) add(0.36, 0.6, 0.5, tc, sd * D / 2, H + 0.6, t); for (let t = -D / 2 + 0.45; t < D / 2; t += 1.1) for (const sd of [-1, 1]) add(0.5, 0.6, 0.36, tc, t, H + 0.6, sd * L / 2); }
+  // Holzbalken-Köpfe unter dem Dach zur Gasse hin, Zierband
+  const face = (D / 2 + 0.02) * -fs;
+  for (let t = -L / 2 + 0.6; t < L / 2 - 0.3; t += 0.9) add(0.5, 0.16, 0.16, 0x5a3a22, face - 0.12 * fs, H - 0.55, t);
+  add(0.06, 0.3, L * 0.9, lc, face - 0.02 * fs, H - 1.1, 0);
+  // Bogentür mit Rahmen und kleine Fenster mit Gittern
+  const nd = Math.max(1, Math.floor(L / 3.4));
+  for (let i = 0; i < nd; i++) {
+    const lz = -L / 2 + 1.7 + i * 3.4; if (lz > L / 2 - 1) break;
+    if (!sunk && i === Math.floor(nd / 2)) {
+      add(0.1, 2.7, 1.7, lc, face, 0, lz); add(0.12, 2.0, 1.1, DOORS[k % DOORS.length], face - 0.02 * fs, 0.05, lz);
+      const ar = new THREE.CylinderGeometry(0.55, 0.55, 0.14, 10, 1, false, 0, Math.PI); ar.rotateX(Math.PI / 2); ar.rotateY(Math.PI / 2); add(0, 0, 0, 0, face - 0.03 * fs, 2.05, lz, col(ar, DOORS[k % DOORS.length]));
+    } else {
+      add(0.1, 1.0, 0.85, lc, face, 1.3, lz); add(0.12, 0.75, 0.6, 0x2a1d14, face - 0.02 * fs, 1.42, lz);
+      for (const o of [-0.15, 0.15]) add(0.16, 0.75, 0.05, 0x6b4a2c, face - 0.05 * fs, 1.42, lz + o);
+    }
+    if (H > 4.5) { add(0.1, 0.9, 0.75, lc, face, H - 2.4, lz + 0.4); add(0.12, 0.7, 0.5, 0x2a1d14, face - 0.02 * fs, H - 2.3, lz + 0.4); }
   }
-  if (hash1(k * 7) > 0.75) add(0.9, 1.2, 0.9, tc, D * 0.2, H, L * 0.25);   // Treppenaufgang aufs Dach
+  // Dachterrasse: Teppich über der Brüstung, Pflanzkübel, Wassertonne, manchmal ein Sonnensegel
+  if (!sunk && hash1(k * 7) > 0.45) {
+    add(0.05, 1.1, 1.4, [0xb8342a, 0x1f5fa8, 0xd98a1a][k % 3], face - 0.08 * fs, H - 0.55, (hash1(k) - 0.5) * L * 0.5);
+    add(0.6, 0.6, 0.6, 0x9a5a32, -face * 0.5, H + 0.05, L * 0.3); add(0.7, 0.7, 0.7, 0x4f7f2e, -face * 0.5, H + 0.6, L * 0.3);
+    if (hash1(k * 9) > 0.5) { add(0.08, 2.2, 0.08, 0x5a3a22, 0, H, -L * 0.3); add(0.08, 2.2, 0.08, 0x5a3a22, -face, H, -L * 0.3); const sail = boxG(D * 0.9, 0.05, 2.6, 0xf2e6cc); sail.rotateX(0.15); add(0, 0, 0, 0, -face * 0.5, H + 2.2, -L * 0.3, sail); }
+  }
+  if (hash1(k * 7) > 0.75) add(0.9, 1.2, 0.9, tc, D * 0.2, H, L * 0.25);   // Treppenhaus aufs Dach
+}
+// Kasbah-Turm: verjüngt, mit Ornamentband und Zinnen
+function tower(parts, x, y, z, H, c) {
+  const tc = new THREE.Color(c).multiplyScalar(0.85).getHex(), lc = new THREE.Color(c).lerp(new THREE.Color(0xf3dcb4), 0.35).getHex();
+  for (let i = 0; i < 4; i++) { const w = 7.6 - i * 0.5; parts.push(boxG(w, H / 4 + 0.05, w, c, x, y - 1 + i * H / 4, z)); }
+  parts.push(boxG(6.4, 0.8, 6.4, lc, x, y - 1 + H - 2.2, z), boxG(6.6, 0.6, 6.6, tc, x, y - 1 + H, z));
+  for (let i = 0; i < 4; i++) for (const sd of [-1, 1]) parts.push(boxG(0.9, 1.3, 0.9, tc, x + (i - 1.5) * 1.9, y - 1 + H + 0.6, z + sd * 3), boxG(0.9, 1.3, 0.9, tc, x + sd * 3, y - 1 + H + 0.6, z + (i - 1.5) * 1.9));
+  for (let i = 0; i < 4; i++) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const w = 7.6 - Math.min(3, Math.floor((3 + i * 3) / (H / 4))) * 0.5; parts.push(boxG(dz ? 0.5 : 0.1, 0.9, dz ? 0.1 : 0.5, 0x2a1d14, x + dx * (w / 2 + 0.02), y + 2.5 + i * 3, z + dz * (w / 2 + 0.02))); }
+}
+// Marktstand: Pfosten, schräges Stoffdach mit Streifen, Tisch mit Waren (Gewürzkegel, Körbe, Töpfe)
+function stall(parts, x, y, z, yaw, k) {
+  const cs = Math.cos(yaw), sn = Math.sin(yaw), add = (g, lx, ly, lz) => { g.rotateY(yaw); g.translate(x + lx * cs + lz * sn, y + ly, z - lx * sn + lz * cs); parts.push(g); };
+  for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add(boxG(0.1, a > 0 ? 2.2 : 2.6, 0.1, 0x5a3a22), a * 0.8, 0, b * 1.2);
+  const cl = [[0xb8342a, 0xf2e6cc], [0x1f5fa8, 0xf2e6cc], [0xd98a1a, 0x7a2a1a]][k % 3];
+  for (let i = 0; i < 5; i++) { const g = boxG(1.9, 0.05, 0.52, cl[i % 2]); g.rotateZ(0.2); add(g, 0, 2.35, -1.05 + i * 0.52); }
+  add(boxG(1.4, 0.8, 2.2, 0x7a5233), 0, 0, 0);
+  for (let i = 0; i < 4; i++) { const cn = new THREE.ConeGeometry(0.22, 0.32, 8); cn.translate(0, 0.96, 0); add(col(cn, [0xc4461e, 0xe0a020, 0x8a6a2a, 0x6a8a2a][(i + k) % 4]), (i % 2 - 0.5) * 0.6, 0, -0.75 + i * 0.5); }
+  const pot = new THREE.CylinderGeometry(0.25, 0.18, 0.4, 8); pot.translate(0, 0.2, 0); add(col(pot, 0xa0522d), -1.1, 0, 0.6);
 }
 function buildVillage(scene, colliders) {
-  const parts = MUD.map(() => []), prow = (pid, side, gap, D0, s0, s1, sunkP, k0) => {
-    const p = pathById(pid); let s = s0, k = k0;
+  const parts = [], prow = (pid, side, gap, D0, s0, s1, sunkP, k0, stalls) => {
+    const p = pathById(pid); let s = s0, k = k0, prev = null;
     while (s < s1) {
       const L = 6 + hash1(k * 3) * 6, D = D0 + hash1(k * 5) * 2.5, sc = s + L / 2, w = p.w(sc), u = p.off(sc) + side * (w + gap + D / 2);
       const x = center(sc) + u, z = -sc, yaw = Math.atan2(-(pathX(p, sc + 4) - pathX(p, sc - 4)), 8);
       pisteInfo(x, sc, PI);
       if (PI.d > D / 2 + 0.6 || PI.p === p) {
         let y = Infinity; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) y = Math.min(y, groundH(x + a * D / 2, z + b * L / 2));
-        const sunk = hash1(k * 11) < sunkP, H = (hash1(k * 13) > 0.55 ? 6.2 : 3.6) + hash1(k) * 0.8, ci = Math.floor(hash1(k * 17) * MUD.length);
-        house(parts[ci], x, y - (sunk ? 1.8 + hash1(k * 19) * 1.4 : 0.5), z, yaw, L, D, H, MUD[ci], sunk, k, side);
+        const sunk = hash1(k * 11) < sunkP, H = (hash1(k * 13) > 0.55 ? 6.4 : 3.8) + hash1(k) * 1.4, ci = Math.floor(hash1(k * 17) * MUD.length);
+        house(parts, x, y - (sunk ? 1.8 + hash1(k * 19) * 1.4 : 0.5), z, yaw, L, D, H, MUD[ci], sunk, k, side);
         for (let t = -L / 2 + D / 2; t <= L / 2 - D / 2 + 0.01; t += Math.max(1, D / 2)) colliders.push({ x: x + Math.sin(yaw) * t, z: z + Math.cos(yaw) * t, r: D / 2, top: y + H, kind: 'haus', msg: 'Hauswand!' });
+        // Hofmauer zwischen zwei Häusern: geschlossene Gassenfront, mit Tor
+        if (prev && !sunk && s - prev.e < 4.6 && s - prev.e > 0.8) { const ms = (prev.e + s) / 2, mu = p.off(ms) + side * (w + gap + 0.4), mx = center(ms) + mu, my = groundH(mx, -ms); const wall = boxG(0.5, 2.6, s - prev.e + 0.4, MUD[ci]); wall.rotateY(yaw); wall.translate(mx, my - 0.3, -ms); parts.push(wall); const gate = boxG(0.12, 1.9, 1.2, DOORS[(k + 1) % 4]); gate.rotateY(yaw); gate.translate(mx - side * 0.27 * Math.cos(yaw), my - 0.2, -ms); parts.push(gate); for (let t = prev.e; t <= s + 0.01; t += 0.9) { const wx = center(t) + p.off(t) + side * (w + gap + 0.4); colliders.push({ x: wx, z: -t, r: 0.45, top: my + 2.3, kind: 'haus', msg: 'Hofmauer!' }); } }
+        if (stalls && !sunk && hash1(k * 29) > 0.4) { const su = p.off(sc) + side * (w + 1.8), sx = center(sc) + su; stall(parts, sx, groundH(sx, z) - 0.05, z, yaw + (side > 0 ? Math.PI / 2 : -Math.PI / 2), k); colliders.push({ x: sx, z, r: 1.1, top: groundH(sx, z) + 2.4, kind: 'haus', msg: 'Marktstand!' }); }
       }
-      s += L + 1.4 + hash1(k * 23) * 3.2; k++;
+      prev = { e: s + L }; s += L + 1.4 + hash1(k * 23) * 3.2; k++;
     }
   };
-  prow('gasse', 1, 1.2, 6, 2090, 2645, 0.08, 1); prow('gasse', -1, 1.2, 6, 2095, 2645, 0.08, 400);
-  prow('seitengasse', -1, 1.2, 6, 2110, 2620, 0.25, 800);
-  prow('daecher', 1, 2.5, 7, 2110, 2620, 0.6, 1200);
+  prow('gasse', 1, 3.6, 6, 2090, 2645, 0.06, 1, true); prow('gasse', -1, 3.6, 6, 2095, 2645, 0.06, 400, true);
+  prow('seitengasse', -1, 1.2, 6, 2110, 2620, 0.2, 800);
+  prow('daecher', 1, 2.5, 7, 2110, 2620, 0.55, 1200);
   // Häuser, deren Flachdächer die Dächer-Line bilden: Sand weht bis aufs Dach, das Dach ist die Landefläche
   for (const T of pathById('daecher').tables) {
     const p = pathById('daecher'), sc = T.s + T.T / 2, x = pathX(p, sc), z = -sc, top = groundH(x, z), yaw = Math.atan2(-(pathX(p, sc + 4) - pathX(p, sc - 4)), 8);
-    house(parts[3], x, top - T.H - 2.6, z, yaw, T.T + 1.2, T.W - 0.4, T.H + 2.52, MUD[3], true, 77);
+    house(parts, x, top - T.H - 2.6, z, yaw, T.T + 1.2, T.W - 0.4, T.H + 2.52, MUD[3], true, 77);
   }
-  // Wehrturm (Kasbah) am Dorfrand
-  { const [x, y, z] = at(2330, -58), p = []; p.push(boxG(8, 14, 8, 0xc99a68, x, y - 1, z), boxG(9, 0.6, 9, 0xb58457, x, y + 13, z)); for (let i = 0; i < 4; i++) for (const sd of [-1, 1]) p.push(boxG(1, 1.2, 1, 0xb58457, x + (i - 1.5) * 2.2, y + 13.6, z + sd * 4), boxG(1, 1.2, 1, 0xb58457, x + sd * 4, y + 13.6, z + (i - 1.5) * 2.2)); for (let i = 0; i < 3; i++) p.push(boxG(0.1, 1.1, 0.6, 0x3a2a1e, x - 4.03, y + 4 + i * 3, z)); parts[0].push(...p); colliders.push({ x, z, r: 5, top: y + 14, kind: 'haus', msg: 'Hauswand!' }); }
-  parts.forEach((list) => { if (list.length) scene.add(shade(new THREE.Mesh(mergeGeometries(list), propMat))); });
+  // Kasbah-Türme am Dorfrand und an der Dorfmitte
+  for (const [ss, uu, H] of [[2330, -62, 16], [2140, 58, 13], [2560, 64, 15]]) { const [x, y, z] = at(ss, uu); tower(parts, x, y, z, H, MUD[(ss / 10) % 5 | 0]); colliders.push({ x, z, r: 4.2, top: y + H, kind: 'haus', msg: 'Hauswand!' }); }
+  scene.add(shade(new THREE.Mesh(mergeGeometries(parts.map((g) => { g = g.index ? g.toNonIndexed() : g; if (g.attributes.uv) g.deleteAttribute('uv'); return g; })), propMat)));
 }
 const PI = { d: 0, du: 0, w: 0, p: null };
 
@@ -126,6 +206,19 @@ function buildOasis(scene, colliders) {
     }
   }
   scene.add(shade(new THREE.Mesh(mergeGeometries([...wood, ...rail]), propMat)));
+  // Lehmhäuser und Steg am Seeufer, Gemüsegärten, geparkte Geländewagen
+  { const hp = [];
+    for (const [ss, uu, yaw, k] of [[2862, -192, 0.3, 3], [2905, -200, -0.2, 5], [2960, -197, 0.1, 8], [3005, -186, 0.5, 11], [2790, 92, -0.4, 14], [3080, 96, 0.3, 17]]) {
+      const x = center(ss) + uu, z = -ss; pisteInfo(x, ss, PI); if (PI.d < 8) continue;
+      const y = Math.min(groundH(x - 3, z - 3), groundH(x + 3, z + 3), groundH(x - 3, z + 3), groundH(x + 3, z - 3));
+      house(hp, x, y - 0.4, z, yaw, 7 + (k % 3), 6, k % 2 ? 4.2 : 6.2, MUD[k % 5], false, k, uu < 0 ? -1 : 1); colliders.push({ x, z, r: 4, top: y + 6, kind: 'haus', msg: 'Hauswand!' });
+    }
+    const jx = center(2985) + LAKE.u + LAKE.R * 0.85, jz = -2985;
+    for (let i = 0; i < 9; i++) { const b = boxG(1.6, 0.14, 0.5, i % 2 ? 0x8a6238 : 0x7a5530); b.translate(jx - i * 1.1 * 0 - 0.5, wl + 0.45, jz + i * 0.55); b.rotateY(0); hp.push(b); }
+    scene.add(shade(new THREE.Mesh(mergeGeometries(hp.map((g) => { g = g.index ? g.toNonIndexed() : g; if (g.attributes.uv) g.deleteAttribute('uv'); return g; })), propMat)));
+    const JG = [jeepGeo(0xd8cdb0), jeepGeo(0x4d6b3a), jeepGeo(0xb8342a)];
+    for (const [ss, uu, yaw, k] of [[2820, 70, 1.0, 0], [2835, 76, 1.3, 1], [3110, 72, -0.6, 2], [2700, -64, 0.4, 1]]) { const x = center(ss) + uu, z = -ss; pisteInfo(x, ss, PI); if (PI.d < 5) continue; const y = groundH(x, z), m = new THREE.Mesh(JG[k], propMat); m.position.set(x, y - 0.15, z); m.rotation.y = yaw; scene.add(shade(m)); colliders.push({ x, z, r: 2.2, top: y + 2, kind: 'haus', msg: 'Geländewagen!' }); }
+  }
   // Palmstämme als Rails
   const logs = [];
   for (const R of rails()) {
@@ -180,9 +273,11 @@ function buildLife(scene, colliders) {
 export function createScenery(scene) {
   const colliders = [], updaters = [];
   buildRanges(scene);
-  buildArches(scene, colliders);
-  buildVillage(scene, colliders);
-  buildOasis(scene, colliders);
+  // Abschnitte nur zeichnen, wenn sie in Reichweite liegen (Blick geht talwärts: weit voraus, kurz zurück)
+  const cull = [];
+  const zone = (fn, s0, s1) => { const g = new THREE.Group(); scene.add(g); fn(g, colliders); cull.push([g, s0, s1]); };
+  zone(buildArches, 1100, 1950); zone(buildVillage, 2050, 2700); zone(buildOasis, 2600, 3300);
+  updaters.push((time, cam) => { if (!cam) return; const sc = -cam.z; for (const [g, s0, s1] of cull) g.visible = sc > s0 - 1300 && sc < s1 + 500; });
   updaters.push(buildLife(scene, colliders));
   const sand = '#f3e3c3';
   for (const [s, w, c] of [[3, 'START', '#b8342a'], [END - 40, 'ZIEL', '#1f5fd6']]) { const [x, y, z] = at(s, 0), g = arch(w, c, 0x6a4a2c); g.position.set(x, y - 0.3, z); scene.add(g); for (const sd of [-1, 1]) colliders.push({ x: x + sd * 9, z, r: 0.5, top: y + 6.5, kind: 'schild' }); }
@@ -198,5 +293,5 @@ export function createScenery(scene) {
   const flags = [];
   for (const id of ['freestyle', 'tal', 'plateau']) for (const T of pathById(id).tables) { const x = pathX(pathById(id), T.s); for (const sd of [-1, 1]) { const fx = x + sd * (T.W / 2 + 2.2), y = groundH(fx, -T.s); flags.push(boxG(0.08, 2.2, 0.08, 0x4a3420, fx, y, -T.s), boxG(0.9, 0.6, 0.04, 0xd9701a, fx + 0.45, y + 1.5, -T.s)); } }
   scene.add(new THREE.Mesh(mergeGeometries(flags), propMat));
-  return { colliders, update(dt, time) { for (const u of updaters) u(time); } };
+  return { colliders, update(dt, time, cam) { for (const u of updaters) u(time, cam); } };
 }

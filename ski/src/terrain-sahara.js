@@ -79,7 +79,7 @@ export function pisteInfo(x, s, out = INFO) {
 }
 
 // ---------- Oase: See und Bewässerungskanäle mit Brücken
-export const LAKE = { s: 2930, u: -98, R: 44, D: 2.6 };
+export const LAKE = { s: 2930, u: -110, R: 58, D: 3.0 };
 export const CANALS = [2760, 2960, 3140].map((s) => ({ s, w: 2.2, D: 1.3, u0: -56, u1: 90 }));
 
 // ---------- Formen im Sand
@@ -108,6 +108,11 @@ export function duneH(x, s, amp) {
   const H = amp * (2.4 + 2.6 * hash1(k * 17 + 5)), ex = 2.2 + 0.6 * hash1(k * 3 + 1);
   return a < ac ? H * (a / ac) ** ex : H * (0.5 + 0.5 * Math.cos(Math.PI * (a - ac) / (DUNE_D - ac)));
 }
+function bigDuneH(x, s) {
+  const u = x - center(s), q = s * 0.55 + u * 0.83 + 38 * Math.sin(u / 140 + s / 260), D = 170, k = Math.floor(q / D), a = q - k * D, ac = D * 0.72;
+  const H = 14 + 22 * hash1(k * 31 + 7) * (0.6 + 0.4 * fbm1(u / 300 + k));
+  return a < ac ? H * sm(a / ac) ** 1.2 : H * (0.5 + 0.5 * Math.cos(Math.PI * (a - ac) / (D - ac)));
+}
 function featureH(p, s, du, w) {
   let h = 0;
   if (p.tables) for (const T of p.tables) h += tableH(T, s, du);
@@ -130,7 +135,12 @@ export function groundH(x, z) {
   const wd = wDune(s), wc = wCanyon(s), wv = wDorf(s), wo = wOase(s), wt = wTal(s);
   // neben den Linien steigt es an: in den Dünen und im Tal sanft, im Canyon als steile Felswand
   h += (0.01 * Math.min(out, 60) ** 1.5 + 0.12 * Math.max(0, out - 60)) * (1 - wc * 0.6);
-  if (wc > 0) h += wc * (30 * sm(clamp((out - 1) / 16)) + 0.25 * Math.max(0, out - 16) + (fbm2(x / 18, z / 18) - 0.5) * 7 * offk + (fbm2(x / 7, z / 7) - 0.5) * 1.6 * offk);
+  if (wc > 0) {
+    // Canyonwände in Felsstufen (Simse), Höhe wechselt entlang der Strecke (enge Passagen, offene Weiten), seitliche Schluchten als Kerben
+    const Hw = 30 * (0.55 + 0.75 * fbm1(s / 230 + 4)), notch = sm(clamp((fbm1(s / 70 + 9) - 0.62) / 0.12)) * sm(clamp((out - 10) / 10)) * (1 - sm(clamp((out - 70) / 30)));
+    const f = sm(clamp((out - 1) / 18)) * 4, st = Math.floor(f) + sm(clamp(((f - Math.floor(f)) - 0.45) / 0.55));
+    h += wc * ((Hw * st / 4 + 0.25 * Math.max(0, out - 16)) * (1 - 0.7 * notch) + (fbm2(x / 18, z / 18) - 0.5) * 6 * offk + (fbm2(x / 7, z / 7) - 0.5) * 1.2 * offk);
+  }
   const au = Math.abs(u); if (au > 230) { const d = au - 230; h += 0.16 * d + 22 * sm(clamp(d / 120)); }
   h += (fbm2(x / 240, z / 240) - 0.5) * 46 * sm(clamp((out - 30) / 90)) * (1 - wc);
   h += (fbm2(x / 46, z / 46) - 0.5) * (0.4 + 1.8 * offk) * (1 - wc * 0.5);
@@ -138,6 +148,9 @@ export function groundH(x, z) {
   const onAmp = I.p?.dunes ?? (s < 1120 && s > 60 ? 0.3 : 0);
   const amp = wd * sm(clamp((s - 50) / 70)) * (onAmp + (1.35 - onAmp) * offk) + (wt * 0.8 + wo * 0.3 + wv * 0.25) * offk;
   h += duneH(x, s, amp);
+  // Riesendünen abseits der Linien (Dünengebirge und Tal): lange, geschwungene Kämme mit weicher Luv- und steiler Leeseite
+  const big = (wd * sm(clamp((s - 120) / 120)) + wt * 0.8) * sm(clamp((out - 14) / 45)) * (1 - wc);
+  if (big > 0.01) h += bigDuneH(x, s) * big;
   if (I.p && I.d < 10) h += featureH(I.p, s, I.du, I.w);
   // Oase: See (flache Ufer) und Kanäle; auf der Linie selbst führen Brücken drüber
   if (wo > 0) {

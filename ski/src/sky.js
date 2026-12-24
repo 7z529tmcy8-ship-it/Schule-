@@ -27,7 +27,7 @@ export function createSky(scene) {
   const ring = new THREE.Mesh(mg, new THREE.ShaderMaterial({ fog: false, uniforms: { uHor: uni.uHor, uLo: uni.uLo, uHi: uni.uHi }, side: THREE.DoubleSide,
     vertexShader: 'attribute float aH; varying float vH; void main(){ vH = aH; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: 'uniform vec3 uHor, uLo, uHi; varying float vH; void main(){ vec3 c = mix(uLo, uHi, smoothstep(0.55, 0.8, vH)); gl_FragColor = vec4(mix(uHor, c, 0.55 * smoothstep(0.35, 1.0, vH)), 1.0); }' }));
-  ring.renderOrder = -1; ring.frustumCulled = false; if (THEME.id !== 'welt') scene.add(ring);   // Open World: echte Ketten statt Band
+  ring.renderOrder = -1; ring.frustumCulled = false; if (THEME.id === 'alpen') scene.add(ring);   // Open World: echte Ketten statt Band
 
   const hemi = new THREE.HemisphereLight(Lt.hemiSky, Lt.hemiGround, Lt.hemiI); scene.add(hemi);
   const sun = new THREE.DirectionalLight(Lt.sun, Lt.sunI); sun.castShadow = true;

@@ -15,11 +15,11 @@ const ALPEN = {
 const SAND = {
   id: 'sahara', sand: true,
   // warmer, klarer Nachmittag: Sonne tiefer, lange Schatten
-  sun: [0.58, 0.34, -0.74],
-  sky: { zen: 0x1d7ae6, hor: 0xf4e2c0, sunC: 0xffe2b0, ringLo: [0.78, 0.55, 0.40], ringHi: [0.93, 0.78, 0.58] },
-  light: { hemiSky: 0xa9c6ec, hemiGround: 0xe6c08a, hemiI: 0.85, sun: 0xffe1b8, sunI: 3.0, exposure: 0.95 },
-  fog: [0xf0d9b2, 260, 4000],
-  spray: 0xe2bc82, trail: 0xa87a45, drift: 0xf0d2a0, driftN: 360, flakes: 0,
+  sun: [0.55, 0.46, -0.7],
+  sky: { zen: 0x1565d8, hor: 0xd9e6ee, sunC: 0xfff0d0, ringLo: [0.78, 0.55, 0.40], ringHi: [0.93, 0.78, 0.58] },
+  light: { hemiSky: 0x9cc2f0, hemiGround: 0xe8b47a, hemiI: 0.95, sun: 0xffe6c2, sunI: 3.1, exposure: 0.95 },
+  fog: [0xe8d9bc, 700, 8500],
+  spray: 0xe8c48e, trail: 0x9a6a3a, drift: 0xf0d2a0, driftN: 360, flakes: 0,
   diff: { blue: 'Leichte Linie', red: 'Schwere Linie', black: 'Expertenlinie', park: 'Freestyle' },
   top: 'Große Düne', finishMsg: 'Mit dem Jeep wieder hoch', menuPath: 'welle', menuS: [120, 900],
   tag: 'Sahara Surf: von der Riesendüne bis ins Wüstental.',

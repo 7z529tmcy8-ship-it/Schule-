@@ -25,7 +25,8 @@ terrainMat.onBeforeCompile = (sh) => {
       diffuseColor.rgb *= 1.0 - vPiste * (0.07 * cord + 0.05 * lane) * fadeN * (1.0 - uSand) * (1.0 - uWelt);
       // Tiefschnee bzw. Sand: vom Wind geformte Wellen (im Sand feiner und überall)
       float rip = sin(vWPos.x * 0.9 + vWPos.z * 0.5 + sin(vWPos.z * 0.13) * 3.0);
-      float ripS = sin(vWPos.x * 2.1 + vWPos.z * 1.3 + sin(vWPos.z * 0.21 + vWPos.x * 0.05) * 2.6) * 0.7 + sin(vWPos.x * 0.6 - vWPos.z * 0.35) * 0.3;
+      vec2 rq = vWPos.xz + vec2(vn2(vWPos.xz * 0.07), vn2(vWPos.zx * 0.07 + 7.0)) * 7.0;   // Windrippel: unregelmäßig verzogen, Stärke wechselt
+      float ripS = sin(rq.x * 2.1 + rq.y * 1.3) * 0.7 * (0.45 + 0.55 * vn2(vWPos.xz * 0.12)) + sin(rq.x * 0.6 - rq.y * 0.35) * 0.3;
       diffuseColor.rgb *= 1.0 - mix((1.0 - vPiste) * 0.035 * rip, (0.075 - vPiste * 0.03) * ripS, uSand) * smoothstep(mix(90.0, 70.0, uSand), 8.0, dc) * (1.0 - uWelt);
       if (uWelt > 0.5) {
         // Open World: Rillen nur auf präparierten Pisten, quer zur Falllinie (Raupe fährt bergab); daneben weicher Naturschnee
