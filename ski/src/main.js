@@ -29,7 +29,7 @@ renderer.autoClear = false;
 $('game').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(74, 1, 0.08, 4800);
+const camera = new THREE.PerspectiveCamera(74, 1, 0.08, WELT ? 7500 : 4800);
 const sky = createSky(scene); sky.setShadowSize(touch ? 1024 : 2048);
 const scenery = (WELT ? weltScenery : SAHARA ? saharaScenery : alpenScenery)(scene), world = createWorld(scene, scenery.colliders); createFarTerrain(scene);
 const vm = createViewModel(), spray = createSpray(scene), flakes = createFlakes(scene, THEME.flakes), drift = createDrift(scene, heightAt, THEME.driftN, SAHARA ? { color: THEME.drift, wind: 2.2, alpha: 1.5, lift: 0.6 } : {}), lines = createSpeedLines($('fx2d'));
@@ -188,6 +188,9 @@ function updateCameraTP(dt) {
   if (isGallery(PI.p, PI.t)) { want.y = Math.min(want.y, P.y + 3.4); want.x += (P.x - want.x) * 0.35; want.z += (P.z - want.z) * 0.35; }
   // Sichtlinie zum Fahrer frei halten: liegt Schnee dazwischen, Kamera anheben und näher ran
   for (let k = 0; k < 8 && blocked(P, want); k++) { want.y += 0.8; want.x += (P.x - want.x) * 0.12; want.z += (P.z - want.z) * 0.12; }
+  // nicht in Häusern, Stationen oder Bäumen landen: näher ran und etwas höher, bis die Kamera frei ist
+  const inObj = (c) => world.colliders(c.x, c.z).some((o) => o.kind !== 'wasser' && Math.hypot(o.x - c.x, o.z - c.z) < o.r + 0.6 && c.y < o.top + 0.5);
+  for (let k = 0; k < 8 && inObj(want); k++) { want.x += (P.x - want.x) * 0.18; want.z += (P.z - want.z) * 0.18; want.y += 0.35; }
   const gy = heightAt(want.x, want.z) + 1.3; if (want.y < gy) want.y = gy;
   if (!tp.init) { tp.pos.copy(want); tp.look.set(P.x + fx * 7, P.y + 0.6, P.z + fz * 7); tp.init = true; }
   tp.pos.x += (want.x - tp.pos.x) * dampK(5.5 - a * 2, dt); tp.pos.z += (want.z - tp.pos.z) * dampK(5.5 - a * 2, dt);
@@ -212,7 +215,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   let dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
   if (state === 'menu' || !P) { menuView(dt); return; }
-  if (state === 'run' && DBG.freeze) { world.update(P.x, P.z, 99); if (thirdP()) { for (let i = 0; i < 8; i++) { rider.update(dt, P); updateCameraTP(dt); } } else updateCamera(dt); render(dt); return; }
+  if (state === 'run' && DBG.freeze) { world.update(P.x, P.z, 99, P.vx, P.vz); if (DBG.cam) { camera.position.set(...DBG.cam.pos); camera.lookAt(...DBG.cam.look); camera.fov = DBG.cam.fov ?? 60; camera.updateProjectionMatrix(); if (DBG.cam.world) world.update(DBG.cam.pos[0], DBG.cam.pos[2], 99, DBG.cam.look[0] - DBG.cam.pos[0], DBG.cam.look[2] - DBG.cam.pos[2]); } else if (thirdP()) { for (let i = 0; i < 8; i++) { rider.update(dt, P); updateCameraTP(dt); } } else updateCamera(dt); render(dt); return; }
   if (state === 'run') {
     input.update(!P.ground && !P.rail, dt);
     acc += dt; const H = 1 / 120; let n = 0;

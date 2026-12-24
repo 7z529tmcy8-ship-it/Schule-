@@ -39,11 +39,11 @@ const PEAKS = [
   // Himmelshorn: dreikantige Pyramide mit scharfen Graten (Wahrzeichen Sky Resort)
   { x: -60, s: -520, H: 720, R: 520, kind: 'horn', ridges: 3, rot: 0.4 },
   // Eisnadel: schlanke Felsnadel zwischen Resort und Gletscher
-  { x: -560, s: 620, H: 520, R: 300, kind: 'horn', ridges: 4, rot: 1.1 },
+  { x: -560, s: 620, H: 430, R: 340, kind: 'horn', ridges: 5, rot: 1.1 },
   // Eiskuppel: breiter Firndom über dem Gletscher
   { x: -1080, s: -380, H: 520, R: 700, kind: 'dome' },
   // Staumassiv (Tafelberg mit Felsbändern) und Wächter (zackig) – rahmen den Stausee
-  { x: 600, s: 1340, H: 380, R: 175, kind: 'mesa' },
+  { x: 600, s: 1340, H: 330, R: 190, kind: 'mesa' },
   { x: 1420, s: 1460, H: 560, R: 330, kind: 'horn', ridges: 5, rot: 0.2 },
   // Ostturm und Nordwand im Hintergrund der Welt
   { x: 980, s: -420, H: 640, R: 520, kind: 'horn', ridges: 3, rot: 2.0 },
@@ -56,7 +56,11 @@ function peakH(P, x, s) {
   const dx = x - P.x, ds = s - P.s, r = Math.hypot(dx, ds); if (r > P.R) return 0;
   const t = 1 - r / P.R, a = Math.atan2(ds, dx);
   if (P.kind === 'dome') return P.H * t * t * (3 - 2 * t) * 0.9;
-  if (P.kind === 'mesa') return P.H * sm(clamp(t / 0.42)) * (0.92 + 0.08 * Math.sin(a * 5 + P.x)) - P.H * 0.06 * sm(clamp((t - 0.5) / 0.5)) + P.H * 0.07 * Math.round(sm(clamp(t / 0.42)) * 4) / 4;
+  if (P.kind === 'mesa') {
+    // Tafelberg: Schuttfuß, darüber zwei Felsbänder, oben eine leicht gewölbte Hochfläche; Rinnen im Umriss
+    const tr = t + (fbm1(a * 3 + P.x * 0.01) - 0.5) * 0.18;
+    return P.H * (0.45 * sm(clamp(tr / 0.55)) + 0.3 * sm(clamp((tr - 0.42) / 0.12)) + 0.2 * sm(clamp((tr - 0.62) / 0.1)) + 0.05 * sm(clamp((tr - 0.75) / 0.25)));
+  }
   if (P.kind === 'ridge') { const c = Math.cos(P.rot), sn = Math.sin(P.rot), u = (dx * c + ds * sn) / P.R, v = (-dx * sn + ds * c) / P.R, q = Math.max(0, 1 - Math.abs(v) * 1.4 - u * u); return P.H * q * q * (3 - 2 * q) * (0.8 + 0.2 * fbm1(u * 4 + 7)); }
   const rid = 0.62 + 0.38 * Math.abs(Math.cos(((a + P.rot) * P.ridges) / 2)) ** 3;   // Grate
   const e = t ** (1.25 + (1 - rid) * 0.9); return P.H * (e * 0.55 + sm(t) * e * 0.45) * (0.78 + 0.22 * rid);
@@ -64,7 +68,7 @@ function peakH(P, x, s) {
 
 // ---------- Makro-Gelände (ohne Routen, Bauplätze, Wasser)
 export const WL_DAM = Math.round(V.dam.F(1400) - 2.5);   // Wasserspiegel Stausee
-export const LAKE = { x: 985, s: 1385, rx: 150, rs: 300, D: 18 };
+export const LAKE = { x: 985, s: 1405, rx: 155, rs: 330, D: 18 };
 export const DAM = { cx: 975, cs: 1885, R: 182, crest0: WL_DAM + 22, crest1: WL_DAM + 9, half: 7, a0: -2.35, a1: -0.45 };
 // Seitental westlich der Mauer: vom Seeufer über einen Sattel steil hinunter ins Tal unter dem Damm (Route Druckleitung)
 const CORR = { pts: [[745, 1600], [662, 1700], [622, 1840], [680, 1960], [740, 2080], [840, 2210]], h0: WL_DAM + 8, grade: 0.42, w: 22 };
@@ -89,9 +93,15 @@ export function macroH(x, s) {
   // Pässe zwischen den Tälern
   h -= 190 * gauss(x, s, -560, 2080, 260) + 120 * gauss(x, s, -470, 230, 230) + 230 * gauss(x, s, 470, 2120, 300) + 120 * gauss(x, s, 430, 380, 250);
   // Weltrand: außen steigt es weiter an (Hintergrundmassiv)
-  const ex = Math.max(0, Math.abs(x) - 1450), es = Math.max(0, WORLD.s0 + 250 - s);
-  h += 0.55 * ex + 0.0011 * ex * ex + 0.45 * es;
-  for (const P of PEAKS) h += peakH(P, x, s);
+  const ex = Math.max(0, Math.abs(x) - 1450), es = Math.max(0, WORLD.s0 + 250 - s), eb = Math.max(0, s - WORLD.s1 + 150);
+  const eo = Math.hypot(ex, es, eb * 0.8);
+  if (eo > 0) {
+    // jenseits der Welt: Bergmassiv mit gestaffelten Graten (ridged noise), wird mit der Entfernung höher und ruhiger
+    const r1 = 1 - Math.abs(2 * fbm2(x / 620 + 11, s / 620 - 4) - 1), r2 = 1 - Math.abs(2 * fbm2(x / 230 - 6, s / 230 + 2) - 1);
+    h += 380 * sm(clamp(eo / 500)) + (r1 * r1 * 700 + r2 * r2 * 170 - 300) * sm(clamp((eo - 150) / 700)) - 0.22 * Math.max(0, eo - 1400);
+  }
+  let pk = 0; for (const P of PEAKS) pk += peakH(P, x, s);
+  if (pk > 0) h += pk * (0.9 + 0.2 * fbm2(x / 70 + 5, s / 70)) + (1 - Math.abs(2 * fbm2(x / 40, s / 40) - 1)) * Math.min(30, pk * 0.08);
   if (s > 1450 && s < 2350 && x > 380 && x < 1000) h = smin(h, corridorH(x, s), 30);
   // Gletscher: Eisbruch-Stufen am Kopf des Eistals (Wahrzeichen Ice Kingdom)
   const fall = RW.ice * gauss(x, s, -1120, 120, 230);
@@ -112,7 +122,8 @@ function damPt(a) { return [DAM.cx + Math.cos(a) * DAM.R, DAM.cs + Math.sin(a) *
 export const PATHS = [
   // ===== Sky Resort
   R('gipfel', 'Himmelshorn-Gipfel', 'blue', 'sky', 40, [[-10, -40], [10, 40], [20, 150]], { blend: 30 }),
-  R('panorama', 'Panorama', 'blue', 'sky', 30, [[20, 150], [-40, 330], [40, 540], [-10, 740], [60, 930], [30, 1120], [-30, 1320], [0, 1500], [-30, 1650], [10, 1780]], { blend: 26 }),
+  R('panorama', 'Panorama', 'blue', 'sky', 30, [[20, 150], [-40, 330], [40, 540], [-10, 740], [60, 930], [30, 1120], [-30, 1320], [0, 1500], [-30, 1650], [10, 1780]], { blend: 26,
+    tables: [{ t: 640, H: 2.6, Lu: 12, T: 6, Ld: 20, W: 11 }, { t: 1060, H: 3.4, Lu: 14, T: 8, Ld: 24, W: 12 }] }),
   R('grat', 'Gratabfahrt', 'red', 'sky', 17, [[20, 150], [-150, 260], [-225, 470], [-170, 690], [-195, 900], [-150, 1150], [-105, 1390], [-85, 1600], [-50, 1770]], { blend: 20 }),
   R('parkein', 'Parkeinfahrt', 'blue', 'sky', 22, [[60, 930], [180, 990], [230, 1060]]),
   R('slopestyle', 'Gravity Slopestyle', 'park', 'sky', 19, [[230, 1060], [250, 1180], [225, 1300], [280, 1420], [262, 1540], [180, 1660], [70, 1760]], {

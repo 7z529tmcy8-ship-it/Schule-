@@ -30,7 +30,7 @@ export const NIGHT = { glass, lamp, set(k) { glass.emissiveIntensity = 0.05 + k 
 const SNOWPAL = { snow: 0xf3f7fc, shade: 0xbfd0e8, rock: 0x555d6e, dark: 0x3c4352 };
 function buildRanges(scene) {
   const cx = 0, cs = 1250; let seed = 301;
-  for (const [R0, n, hMin, hMax, len, wid, jag] of [[3300, 12, 900, 1500, 2800, 1700, 0.6], [4200, 14, 1200, 1900, 3200, 2000, 0.75]]) {
+  for (const [R0, n, hMin, hMax, len, wid, jag] of []) {
     for (let k = 0; k < n; k++) {
       const a = (k / n) * Math.PI * 2 + hash1(seed) * 0.3, R = R0 + (hash1(seed * 7) - 0.5) * 300;
       const x = cx + Math.cos(a) * R * 1.05, s = cs + Math.sin(a) * R * 1.15, Hh = hMin + hash1(seed * 3) * (hMax - hMin);
@@ -280,8 +280,17 @@ function buildDam(scene, colliders) {
   }
   for (const a of [-1.85, -1.3]) { const x = D.cx + Math.cos(a) * (D.R + 16), z = -(D.cs + Math.sin(a) * (D.R + 16)), y = W.WL_DAM - 2; M.matte.push(boxG(7, W.damCrest(a) - y + 6, 7, 0xa7abb1, x, y, z), boxG(8, 0.6, 8, 0x5a6068, x, W.damCrest(a) + 4, z), boxG(2, 2.2, 0.2, 0x2a2e36, x, W.damCrest(a) + 1, z + 3.6)); colliders.push({ x, z, r: 4.5, top: W.damCrest(a) + 6, kind: 'haus' }); }
   // Stausee mit Eisrand, Fluss
-  const lk = new THREE.Mesh(new THREE.CircleGeometry(1, 64), water); lk.rotation.x = -Math.PI / 2; lk.scale.set(W.LAKE.rx * 1.02, W.LAKE.rs * 1.02, 1); lk.position.set(W.LAKE.x, W.WL_DAM, -W.LAKE.s); lk.receiveShadow = true; scene.add(lk);
-  const rim = new THREE.Mesh(new THREE.RingGeometry(0.93, 1.0, 64), new THREE.MeshStandardMaterial({ color: 0xe8f1f8, roughness: 0.7, transparent: true, opacity: 0.85 })); rim.rotation.x = -Math.PI / 2; rim.scale.set(W.LAKE.rx * 1.02, W.LAKE.rs * 1.02, 1); rim.position.set(W.LAKE.x, W.WL_DAM + 0.04, -W.LAKE.s); scene.add(rim);
+  // Seefläche: Ellipse, an der Mauer abgeschnitten (sonst hinge Wasser über dem Tal unterhalb)
+  { const pos = [W.LAKE.x, W.WL_DAM, -W.LAKE.s], idx = [], N = 96;
+    for (let i = 0; i <= N; i++) {
+      const a = (i / N) * Math.PI * 2; let x = W.LAKE.x + Math.cos(a) * W.LAKE.rx * 1.02, s = W.LAKE.s + Math.sin(a) * W.LAKE.rs * 1.02;
+      const dx = x - D.cx, ds = s - D.cs, rho = Math.hypot(dx, ds); if (rho < D.R + D.half - 0.5) { const k = (D.R + D.half - 0.5) / rho; x = D.cx + dx * k; s = D.cs + ds * k; }
+      pos.push(x, W.WL_DAM, -s); if (i) idx.push(0, i, i + 1);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const lk = new THREE.Mesh(g, water); lk.receiveShadow = true; scene.add(lk); }
+  // Eisrand am Ufer: dünner heller Streifen, nur dort, wo das Ufer nicht die Mauer ist
+  { const rim = new THREE.Mesh(new THREE.RingGeometry(0.94, 1.0, 96, 1, Math.PI * 1.08, Math.PI * 1.84), new THREE.MeshStandardMaterial({ color: 0xe8f1f8, roughness: 0.7, transparent: true, opacity: 0.85 })); rim.rotation.x = -Math.PI / 2; rim.scale.set(W.LAKE.rx * 1.02, W.LAKE.rs * 1.02, 1); rim.position.set(W.LAKE.x, W.WL_DAM + 0.04, -W.LAKE.s); scene.add(rim); }
   for (let gz = -W.LAKE.rs; gz <= W.LAKE.rs; gz += 9) for (let gx = -W.LAKE.rx; gx <= W.LAKE.rx; gx += 9) if (Math.hypot(gx / W.LAKE.rx, gz / W.LAKE.rs) < 0.9) { const x = W.LAKE.x + gx, z = -(W.LAKE.s + gz); if (H(x, z) < W.WL_DAM - 0.5) colliders.push({ x, z, r: 6, top: W.WL_DAM + 1, kind: 'wasser', msg: 'Ins Wasser!' }); }
   { const pos = [], idx = []; let n = 0;
     for (let i = 0; i < W.RIVER.length - 1; i++) {
