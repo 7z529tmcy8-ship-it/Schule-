@@ -57,7 +57,7 @@ const input = createInput(renderer.domElement); input.mode = 'board';
 const inp = { steer: 0, spinImp: 0, flipImp: 0, hold: false };
 
 // ---------- Kamera: vom Wellental aus schräg auf die tatsächliche, reitbare Vorderseite.
-const cam = { pos: new THREE.Vector3(), look: new THREE.Vector3(), init: false, mode: 'seite', dir: 0 };
+const cam = { pos: new THREE.Vector3(), look: new THREE.Vector3(), init: false, mode: 'hinten', dir: 0, ang: 0 };
 const want = new THREE.Vector3(), look = new THREE.Vector3(), cameraInfo = {};
 function updateCamera(dt) {
   F.info(P.x, P.z, P.t, cameraInfo);
@@ -71,9 +71,17 @@ function updateCamera(dt) {
     want.y = F.height(want.x, want.z, P.t) + .52;
     look.set(P.x - cam.dir * 1.8, P.y + .65, P.z - .8);
   } else {
-    want.set(P.x - cam.dir * 7.5, 0, P.z + toTrough);
-    want.y = F.height(want.x, want.z, P.t) + 2.0;
-    look.set(P.x + cam.dir * 3.8, P.y + .55, P.z - .5);
+    // Verfolgerkamera wie beim Snowboard: hinter dem Fahrer, leicht erhöht, Blick in Fahrtrichtung.
+    // Richtung = Bewegung relativ zur Welle (sonst zeigt die Kamera wegen der Wellenbewegung schräg zum Strand);
+    // bei wenig Fahrt nach der Boardrichtung. Winkel weich nachgeführt, damit Cutbacks nicht ruckeln.
+    const rx = P.vx, rz = P.vz - F.c, rs = Math.hypot(rx, rz);
+    const target = rs > 2 ? Math.atan2(rx, rz) : Math.atan2(-Math.sin(P.yaw), -Math.cos(P.yaw));
+    if (!cam.init) cam.ang = target;
+    let d = target - cam.ang; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.ang += d * (1 - Math.exp(-3 * dt));
+    const ux = Math.sin(cam.ang), uz = Math.cos(cam.ang);
+    want.set(P.x - ux * 6.5, 0, P.z - uz * 6.5);
+    want.y = Math.max(P.y, F.height(want.x, want.z, P.t)) + 2.3;
+    look.set(P.x + ux * 5, P.y + 0.9, P.z + uz * 5);
   }
   if (!cam.init) { cam.pos.copy(want); cam.look.copy(look); cam.init = true; }
   cam.pos.lerp(want, 1 - Math.exp(-4.4 * dt)); cam.look.lerp(look, 1 - Math.exp(-6 * dt));
@@ -83,7 +91,7 @@ function updateCamera(dt) {
 }
 function toggleCamera() {
   cam.mode = cam.mode === 'seite' ? 'hinten' : 'seite';
-  $('cam-toggle').textContent = cam.mode === 'seite' ? 'Kamera: Seite' : 'Kamera: Verfolgung';
+  $('cam-toggle').textContent = cam.mode === 'seite' ? 'Kamera: Seite' : 'Kamera: Hinten';
 }
 addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'c' && !e.repeat) toggleCamera(); });
 $('cam-toggle').addEventListener('click', toggleCamera);
