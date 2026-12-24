@@ -37,6 +37,7 @@ export function sandColor(c, x, z, h, ny, onP, steep, ia, ja) {
 const WC = { powder: hex(0xeef4fd), groom: hex(0xf8fbff), shade: hex(0xa3bddf), crust: hex(0xdae3ef), rock1: hex(0x4a4744), rock2: hex(0x6e6862), warm: hex(0x7a6b5e),
   ice1: hex(0x8fd8e4), ice2: hex(0x2f86b8), glac: hex(0xdcedf7), conc: hex(0xa7abb1), conc2: hex(0x8f949b), road: hex(0xdde2e9), shore: hex(0x7d766b), bed: hex(0x3a414a) };
 const SF = {};
+let FAR = false;   // Fern-Gelände: keine feinen Farbmuster (sonst Streifen durch das grobe Raster)
 export function weltColor(c, x, z, h, ny, onP, steep, ia, ja, road) {
   const S = TW.surface(x, z, SF), n1 = fbm2(x / 60, z / 60);
   set(c, WC.powder); mix(c, road ? WC.road : WC.groom, onP);
@@ -47,7 +48,7 @@ export function weltColor(c, x, z, h, ny, onP, steep, ia, ja, road) {
   if (ice > 0) { mix(c, WC.glac, ice * 0.55 * (1 - onP)); const f = clamp((0.86 - ny) / 0.22) * ice; if (f > 0) { set(tc, WC.ice1); mix(tc, WC.ice2, 0.35 + 0.35 * Math.sin(h * 0.55 + n1 * 4) + clamp((0.7 - ny) / 0.3) * 0.4); mix(c, tc, f); } }
   // Fels: dunkle Wände mit hellen Schichten, Schnee bleibt auf Bändern liegen
   // Fels: dunkle Wände mit hellen Schichten und Schneerinnen; auf Absätzen bleibt Schnee liegen
-  const hiR = sm(clamp((h - S.floor - 140) / 260)), streak = fbm2(x / 9 + z / 31, z / 9), out = Math.abs(x) > 1500 || -z < -500 || -z > 3300, rk = clamp((0.72 + 0.09 * hiR - (out ? 0.16 : 0) - ny + (streak - 0.5) * 0.3) / 0.13) * (1 - ice * 0.85) * (hash2(ia, ja) > 0.2 ? 1 : 0.7);
+  const hiR = sm(clamp((h - S.floor - 140) / 260)), streak = FAR ? 0.5 : fbm2(x / 9 + z / 31, z / 9), out = Math.abs(x) > 1500 || -z < -500 || -z > 3300, rk = clamp((0.72 + 0.09 * hiR - (out ? 0.26 : 0) - ny + (streak - 0.5) * 0.3) / 0.13) * (1 - ice * 0.85) * (hash2(ia, ja) > 0.2 ? 1 : 0.7);
   if (rk > 0) { set(tc, WC.rock1); mix(tc, WC.rock2, 0.5 + 0.5 * Math.sin(h * 0.32 + n1 * 5) + (streak - 0.5) * 0.6); mix(tc, WC.warm, S.dam * 0.5); if (out) mix(tc, WC.shade, 0.35); mix(c, tc, rk * (streak > 0.62 ? 0.35 : 1)); }
   // Staumauer: Beton mit Fugen, Ufer-Streifen (abgesenkter Winterpegel), Flussbett
   if (S.damH > -1e8 && Math.abs(h - S.damH) < 0.7 && !road) { set(c, WC.conc); if (Math.floor(h / 3.2) % 2) mix(c, WC.conc2, 0.55); }
@@ -179,6 +180,7 @@ export function transferList(d) { return [d.pos.buffer, d.nor.buffer, d.col.buff
 /** Grobes Gelände für die Fernsicht: liegt etwas tiefer und nimmt in Mulden den tiefsten Nachbarpunkt */
 export function computeFar() {
   let W, S0, S1, dx, cxf = (s) => center(s) - W / 2;
+  FAR = true;
   if (WELT) { W = TW.WORLD.x1 - TW.WORLD.x0 + 7000; S0 = TW.WORLD.s0 - 3200; S1 = TW.WORLD.s1 + 4300; dx = 50; cxf = () => TW.WORLD.x0 - 3500; }
   else { W = 1000; S0 = -400; S1 = END + 1400; dx = 20; }
   const nx = Math.round(W / dx) + 1, ns = Math.round((S1 - S0) / dx) + 1, pos = new Float32Array(nx * ns * 3), col = new Float32Array(nx * ns * 3), c = [0, 0, 0];
@@ -197,5 +199,6 @@ export function computeFar() {
     else { const f = forestAt(s) * sm(clamp((INFO.d - 4) / 12)) * 0.75; set(c, snow); mix(c, forest, f); mix(c, rock, clamp((Math.abs(gx) - 0.55) / 0.3) * 0.6); }
     col[k * 3] = c[0]; col[k * 3 + 1] = c[1]; col[k * 3 + 2] = c[2];
   }
+  FAR = false;
   return { nx, ns, pos, col };
 }

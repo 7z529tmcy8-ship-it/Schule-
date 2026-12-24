@@ -143,6 +143,10 @@ function hotel(M, S, k) {
     M.matte.push(P(boxG(ww + 0.2, 0.22, dd + 2.2, 0xd9dde2), sh * 0.3, 3.2 + f * fh + fh - 0.1, -sh * 0.4 + 0.9));   // Balkonplatte
     const g = new THREE.BoxGeometry(ww - 1.4, fh * 0.62, 0.1); const [gx, gz] = at(sh * 0.3, -sh * 0.4 + dd / 2 - 0.15); rot(g, yaw, gx, y0 + 3.2 + f * fh + fh * 0.48, gz); M.glass.push(g);
     const r = new THREE.BoxGeometry(ww - 0.6, 0.9, 0.06); const [rx, rz] = at(sh * 0.3, -sh * 0.4 + dd / 2 + 1.9); rot(r, yaw, rx, y0 + 3.2 + f * fh + fh + 0.4, rz); M.glass.push(r);
+    // Rückseite und Stirnseiten: Fensterreihen mit Holzrahmen statt leerer Wände
+    const nw = Math.floor((ww - 2) / 2.6);
+    for (let i = 0; i < nw; i++) { const lx = sh * 0.3 - (ww - 2) / 2 + 1.3 + i * 2.6, [wx, wz] = at(lx, -sh * 0.4 - dd / 2 + 0.12); const g2 = new THREE.BoxGeometry(1.5, fh * 0.55, 0.1); rot(g2, yaw, wx, y0 + 3.2 + f * fh + fh * 0.45, wz); M.glass.push(g2); M.matte.push(P(boxG(1.8, 0.16, 0.3, 0x4a3524), lx, 3.2 + f * fh + fh * 0.16, -sh * 0.4 - dd / 2 - 0.05)); }
+    for (const sx of [-1, 1]) for (let i = 0; i < 2; i++) { const lz = -sh * 0.4 - dd / 4 + i * dd / 2.4, [wx, wz] = at(sh * 0.3 + sx * (ww / 2 - 0.08), lz); const g3 = new THREE.BoxGeometry(0.1, fh * 0.55, 1.4); rot(g3, yaw, wx, y0 + 3.2 + f * fh + fh * 0.45, wz); M.glass.push(g3); }
   }
   const top = 3.2 + fl * fh;
   if (style === 2) { for (const sd of [-1, 1]) { const r = new THREE.BoxGeometry(w + 2, 0.4, d / 2 + 1.6); r.rotateX(sd * 0.42); M.matte.push(P(col(r, ROOF), 0, top + 1.5, sd * (d / 4 + 0.3))); const sn = new THREE.BoxGeometry(w + 1.9, 0.3, d / 2 + 1.4); sn.rotateX(sd * 0.42); M.matte.push(P(col(sn, SNOWC), 0, top + 1.78, sd * (d / 4 + 0.28))); } }
@@ -320,17 +324,6 @@ function iceStepFaces(colliders) {
     const sf = (x) => W.FALL.s0 + W.FALL.L * (k + 0.875 - 0.6 * fbm1(x / 70 + 3));
     const cols = xs.map((x) => { const s = sf(x), d = H(x, -(s - 9)) - H(x, -(s + 9)); if (d < 7) return null; const c = []; for (let r = 0; r <= 6; r++) { const ss = s - 9 + r * 3, y = H(x, -ss); c.push([x + (fbm2(x / 8, r + k) - 0.5) * 1.2, y + 0.15, -(ss + 0.45 + (r > 0 && r < 6 ? (fbm2(x / 6 + k, r) - 0.4) * 1.4 : 0))]); } return c; });
     L.push(gridMesh(xs.length, 7, (c, r) => cols[c] && cols[c + 0] ? cols[c][r] : null, (c, r, o) => { if (r === 0) return o.copy(ICE.snow); iceLayer((6 - r) * 0.55 + fbm1(xs[c] / 40 + k) * 1.2, o); }));
-    // Tafel-Séracs an der Abbruchkante
-    for (let i = 0; i < 4; i++) {
-      const x = -1340 + hash1(k * 31 + i) * 440, s = sf(x) - 14 - hash1(k * 7 + i) * 8; pisteInfo(x, s, PI); if (PI.d < 20) continue;
-      const d = H(x, -(s + 5)) - H(x, -(s + 23)); if (d < 9) continue;
-      const w = 12 + hash1(k + i * 5) * 10, h = 9 + hash1(k * 3 + i) * 9, g = new THREE.BoxGeometry(w, h, w * 0.85, 3, 3, 3), p = g.attributes.position;
-      for (let j = 0; j < p.count; j++) { const px = p.getX(j), py = p.getY(j), pz = p.getZ(j); p.setXYZ(j, px * (1 + (fbm2(px / 3 + k, pz / 3) - 0.5) * 0.3), py + (py > 0 ? (fbm2(px / 4, pz / 4 + i) - 0.5) * 1.6 : 0), pz * (1 + (fbm2(pz / 3, py / 3 + i) - 0.5) * 0.35)); }
-      const ng = g.toNonIndexed(); ng.computeVertexNormals(); const q = ng.attributes.position, c = new Float32Array(q.count * 3), tc = new THREE.Color();
-      for (let j = 0; j < q.count; j += 3) { const N = ng.attributes.normal, ny = N.getY(j); if (ny > 0.55) tc.copy(ICE.snow); else tc.copy(ICE.turq).lerp(ICE.pale, 0.45 + 0.35 * N.getX(j)).lerp(ICE.blue, Math.max(0, -N.getZ(j)) * 0.35); for (let m = 0; m < 3; m++) c.set([tc.r, tc.g, tc.b], (j + m) * 3); }
-      ng.setAttribute('color', new THREE.BufferAttribute(c, 3)); ng.rotateY((hash1(k * 11 + i) - 0.5) * 0.6); ng.translate(x, H(x, -s) + h / 2 - 1.2, -s); L.push(ng);
-      colliders.push({ x, z: -s, r: w * 0.45, top: H(x, -s) + h, kind: 'rock', msg: 'Eisblock!' });
-    }
   }
   return L;
 }
