@@ -1,4 +1,4 @@
-# Surfmodus – Schritt 1: Wellenlabor
+# Surfmodus – Wellenlabor
 
 Aufruf: `/ski/surf/` (eigene Seite, noch nicht im Spielmenü). Erst wenn eine einzelne Welle sicher funktioniert,
 folgen Ozean und Küste. Schnee- und Sand-Physik (`src/player.js`) sind unverändert.
@@ -6,16 +6,18 @@ folgen Ozean und Küste. Schnee- und Sand-Physik (`src/player.js`) sind unverän
 ## Dateien
 - `src/wave.js` – Wellenfeld (ohne Grafik, in Node testbar)
 - `src/surf.js` – Surf-Physik mit festem Zeitschritt
-- `surf/` – Darstellung (Wasser-Raster nah/fern, Fahrer, Kamera, Anzeige)
-- `tests/surf.test.mjs` – 10 Tests
+- `surf/surf-main.js` – Fahrer, Kamera, Anzeige und Eingabe
+- `surf/water-view.js` – Wasser-Raster, Wassershader und überrollende Bruchlippe
+- `tests/surf.test.mjs` – 14 Physik-/Höhenfeld-Tests
+- `tests/surf-view.test.mjs` – Mesh-Regressionstest (mit vorhandener Three.js-Datei)
 
 ## Wellen
 - Asymmetrisches Profil statt Sinus: kurze Flanke vorn, oben am steilsten (Lippe), nach unten hohl auslaufend
   `(1 − t)² (1 + lip·t)`; langer, flacher Rücken `(1 + cos πu) / 2`.
-- Jede Welle eigen (Startwert): Höhe 1,7–2,5 m, Flankenbreite, Lippenschärfe, Rückenlänge, Kammbiegung, Sektionen
+- Jede Welle eigen (Startwert): Grundhöhe 2,7–3,5 m, Flankenbreite, Lippenschärfe, Rückenlänge, Kammbiegung, Sektionen
   entlang des Kamms (hohe Stellen sind steiler, flache zum Carven).
 - Keine Sprünge: Wellen wachsen über 20 s an, laufen 95–125 s, klingen über 18 s ab; Formwerte wandern nur langsam.
-  Test: höchstens 8 cm Höhenänderung pro Physikschritt, Amplitude ändert sich höchstens 6 cm pro 0,25 s.
+  Test: höchstens 8 cm Höhenänderung pro Physikschritt, Amplitude ändert sich testweise höchstens 10 cm pro 0,25 s.
 
 ## Physik (vereinfachtes Wave-Energy-System)
 - Fester Schritt 1/120 s über einen Akkumulator (`advance`), unabhängig von der Bildrate.
@@ -29,7 +31,7 @@ folgen Ozean und Küste. Schnee- und Sand-Physik (`src/player.js`) sind unverän
 - Kein Steckenbleiben im Tal: Kommt eine Flanke an und der Fahrer ist langsamer als die Welle, hilft das
   Anpaddeln. Nach 6 s ohne Welle wird er auf die nächste gute Welle gesetzt.
 
-## Testergebnisse (Simulation ohne Grafik)
+## Frühere Testergebnisse (Ausgangsstand, Simulation ohne Grafik)
 - Trimmen allein: über 40 s auf einer Welle, etwa 12–13 m/s.
 - Pocket-Carven: mindestens 12 % schneller als Trimmen, gemessen etwa 14–16 m/s gegen 12,4–13,2 m/s.
 - Cutbacks in beide Richtungen: mindestens 4 Richtungswechsel, über 35 s auf der Welle, kein Sturz.
@@ -62,5 +64,35 @@ folgen Ozean und Küste. Schnee- und Sand-Physik (`src/player.js`) sind unverän
   - Der Sprungtest verlangt mindestens 5 statt 6 Sprünge in 80 s, weil der Test-Bot nur mit Vorsprung springt.
 
 ## Noch offen / bewusst vereinfacht
-- Es gibt keine Tube: Die Lippe wirft sich nicht über den Fahrer.
-- Gemessen nur im Testbrowser ohne Grafikkarte (dort etwa 10 FPS). Auf dem iPad ist noch nicht gemessen.
+- Es gibt noch keine spielbare Tube. Die Bruchlippe rollt sich als sichtbares Mesh nach vorn, aber die Kontaktphysik bleibt ein Höhenfeld.
+- Bisheriger Stand: etwa 10 FPS im Testbrowser ohne Grafikkarte. Für die neue Version liegt noch kein Browser-/iPad-FPS-Wert vor.
+
+## Schritt 3: sichtbare Wellenwand, Wasseroptik und Curl
+- Grundhöhe 2,7–3,5 m statt 1,7–2,5 m und weniger verbreiterte Schulter.
+- Die Schulter fällt weiterhin ab, wird aber im oberen Viertel durch ein monotones, stetiges
+  Profil deutlich hohler. Profil, Kontakt, Sprünge und Landungen benutzen dieselbe Höhenfunktion.
+- Weißwasser blendet über 55 m / 12 s ein (statt 40 m / 10 s), damit die höhere Welle
+  die bisherige Stetigkeitsgrenze von 8 cm/Physikschritt einhält.
+- Sekundäre Bruchlippe: räumliches, mit der Bruchstelle wanderndes Curl-Mesh, das am Kamm beginnt
+  und sich nach vorn überrollt. Nur Darstellung, noch keine separate Kollisionsfläche/Tube.
+- Wasser-Shader: animierte kleinräumige Normalen, Blickwinkelreflexion, grün-türkiser Kamm,
+  Schaum nach Bruchgrad, feine Boardspur und runde Spritzwasserpartikel. Durchscheinende
+  Farbe ist ein Shader-Effekt, kein refraktives Volumenwasser.
+- Seitenkamera aus der unteren Vorderseite der Welle, stabilisierte Richtung, echte
+  Wasserfreiheit. C bzw. der Touch-Button schaltet zur Verfolgerperspektive.
+- Höhe für jedes Raster spaltenweise aus demselben Wellenfeld; keine vereinfachte
+  Kollisionsgeometrie. Fernraster bleibt im Nahbereich ausgespart. Schattenpass im Wellenlabor
+  deaktiviert, durch Kontaktabdunklung ersetzt. FPS-Anzeige nutzt die echte Framezeit (bisher
+  war sie durch den Physik-Zeitschrittkappungswert bei sehr langsamen Bildern verfälscht).
+
+### Prüfung
+```sh
+cd ski
+node --test tests/surf.test.mjs tests/surf-view.test.mjs
+```
+15/15 grün im Test mit der vom veröffentlichten Projekt stammenden Original-`noise.js` und Three.js r160.
+Alle 12 ursprünglichen Tests bleiben unverändert, drei zusätzliche prüfen Rastergenauigkeit, steile obere Wand
+nach 38 s und Geometrie der sich überrollenden Lippe. Bei Seed 7 nach 38 s: Kamm ca. 1,4 m über dem Fahrer,
+obere Neigung bei 0,6 m vor Kamm ca. 0,60 m/m. Der Wasser-Shader kompiliert und linkt unter
+OpenGL ES; Wasser-Mesh und Shader wurden dort gerendert. Kein vollständiger End-to-End-Browser- oder
+iPad-Test möglich. `src/surf.js` und `src/player.js` nicht verändert.

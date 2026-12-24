@@ -16,9 +16,11 @@
     #msg small { display: block; font-size: 15px; font-weight: 700; opacity: .85; }
     #perf { position: fixed; right: 12px; top: max(12px, env(safe-area-inset-top)); color: #fff; font: 600 12px/1.5 ui-monospace, Menlo, monospace; background: rgba(5, 20, 30, .55); padding: 7px 10px; border-radius: 10px; pointer-events: none; white-space: pre; }
     #help { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); color: #fff; font: 600 13px system-ui; background: rgba(5, 20, 30, .5); padding: 8px 14px; border-radius: 999px; pointer-events: none; text-align: center; max-width: 92vw; }
+    #cam-toggle { position: fixed; right: 12px; bottom: max(66px, calc(env(safe-area-inset-bottom) + 48px)); color: #fff; background: rgba(5, 20, 30, .65); border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 10px 14px; font: 600 13px system-ui; touch-action: manipulation; cursor: pointer; }
+    #cam-toggle:focus-visible { outline: 2px solid #fff; }
     #dots b, #dots i { position: fixed; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; pointer-events: none; }
     #dots b { border: 2px solid rgba(255, 255, 255, .5); } #dots i { background: rgba(255, 255, 255, .7); }
-    .hide #perf, .hide #help { display: none; }
+    .hide #perf, .hide #help, .hide #cam-toggle { display: none; }
   </style>
   <script type="importmap">{ "imports": { "three": "../../lib/three.module.min.js", "three/addons/": "../../lib/" } }</script>
 </head>
@@ -27,6 +29,7 @@
   <div id="msg"></div>
   <div id="perf"></div>
   <div id="help">Finger links/rechts ziehen oder A/D = carven · in der Luft wischen = drehen · vor der Bruchstelle bleiben · C = Kamera · H = Anzeigen</div>
+  <button id="cam-toggle" type="button">Kamera: Seite</button>
   <div id="dots"></div>
   <script type="module" src="surf-main.js"></script>
 </body>

@@ -158,3 +158,31 @@ test('Landung rechnet mit der Geschwindigkeit relativ zur bewegten Oberfläche',
   assert.ok(still > withWave + 1.5, `stillstehend ${still.toFixed(2)} vs mitfahrend ${withWave.toFixed(2)} m/s`);
   assert.ok(withWave < 3, `mitfahrend ${withWave.toFixed(2)} m/s`);
 });
+
+// Neue Regressionen: Physik und Darstellung dürfen sich nicht voneinander lösen.
+test('Render-Spalten stimmen mit der physikalischen Höhe überein', () => {
+  const F = createWaveField(), n = 181, stride = 3, offset = 1;
+  const h = new Float32Array(n * stride), foam = new Float32Array(n * stride), crest = new Float32Array(n * stride);
+  for (const t of [0, 20, 60, 98, 144, 250]) for (const x of [-145, 0, 45, 250]) {
+    const z0 = -160, dz = 3.8;
+    F.sampleColumn(x, z0, dz, n, t, h, foam, offset, stride, crest);
+    for (let j = 0; j < n; j++) {
+      const k = offset + j * stride;
+      assert.ok(Math.abs(h[k] - F.height(x, z0 + j * dz, t)) < 1e-5, `Höhe weicht ab an ${x}/${z0+j*dz}/${t}`);
+      assert.ok(foam[k] >= 0 && foam[k] <= 1);
+      assert.ok(crest[k] >= 0 && crest[k] <= 1);
+    }
+  }
+});
+
+test('Auch nach 38 s Trimmen steht oberhalb des Fahrers noch eine erkennbare, steile Wand', () => {
+  const F = createWaveField(), P = createSurfer(F);
+  P.placeAt(0, 60); run(P, 38, null);
+  const w = F.info(P.x, P.z, P.t).w;
+  assert.ok(w);
+  const L = F.localAt(w.i, P.x, P.t);
+  const rise = F.height(P.x, L.zc, P.t) - P.y;
+  const steep = -F.grad(P.x, L.zc + 0.6, P.t)[1];
+  assert.ok(rise > 1.0, `Wellenkamm nur ${rise.toFixed(2)} m über Fahrer`);
+  assert.ok(steep > 0.55, `obere Flanke zu flach: ${steep.toFixed(2)}`);
+});
