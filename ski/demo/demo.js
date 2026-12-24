@@ -10,7 +10,7 @@ import { BokehPass } from './addons/postprocessing/BokehPass.js';
 import { ShaderPass } from './addons/postprocessing/ShaderPass.js';
 import { OutputPass } from './addons/postprocessing/OutputPass.js';
 import { OrbitControls } from './addons/controls/OrbitControls.js';
-import { H, normalAt, cl, sm } from './land.js';
+import { H, normalAt, cl, sm, meshH, showH, NEARG } from './land.js';
 import { SUN, terrainMesh, sandMaterial, buildRocks, buildRanges, buildSky, buildWater, buildClouds } from './scene.js';
 import { WIND, buildPalms, buildPlants, buildKasbah, buildFootprints } from './props.js';
 import { createRider } from './rider.js';
@@ -32,11 +32,11 @@ buildSky(scene, renderer);
 // ---------- Gelände in drei Stufen: Nahbereich (Fahrer), Oasenbecken, Weite; jede Stufe liegt unter der feineren
 const inBox = (x, z, x0, x1, z0, z1, m) => sm(cl(Math.min(x - x0, x1 - x, z - z0, z1 - z) / m));
 const NEAR = [-70, 70, -100, 40], MID = [-308, 332, -460, 180];
-const sinkMid = (x, z) => 0.5 * inBox(x, z, NEAR[0] + 4, NEAR[1] - 4, NEAR[2] + 4, NEAR[3] - 4, 6);
-const sinkFar = (x, z) => 1.4 * inBox(x, z, MID[0] + 12, MID[1] - 12, MID[2] + 12, MID[3] - 12, 20);
+const sinkMid = (x, z) => 2.5 * inBox(x, z, NEAR[0] + 4, NEAR[1] - 4, NEAR[2] + 4, NEAR[3] - 4, 6);
+const sinkFar = (x, z) => 6 * inBox(x, z, MID[0] + 12, MID[1] - 12, MID[2] + 12, MID[3] - 12, 20);
 const matNear = sandMaterial(38, 0.42), matMid = sandMaterial(170, 0.3), matFar = sandMaterial(600, 0.18);
 const T = {
-  nearHi: terrainMesh(140, 310, 0, -30, () => 0, matNear), nearLo: terrainMesh(140, 120, 0, -30, () => 0, matNear),
+  nearHi: terrainMesh(NEARG.size, NEARG.seg.hi, NEARG.cx, NEARG.cz, () => 0, matNear), nearLo: terrainMesh(NEARG.size, NEARG.seg.lo, NEARG.cx, NEARG.cz, () => 0, matNear),
   midHi: terrainMesh(640, 256, 12, -140, sinkMid, matMid), midLo: terrainMesh(640, 110, 12, -140, sinkMid, matMid),
   far: terrainMesh(7000, 220, 12, -900, sinkFar, matFar),
 };
@@ -45,7 +45,8 @@ T.far.receiveShadow = false;
 const rocks = buildRocks(scene), ranges = buildRanges(scene), water = buildWater(scene), clouds = buildClouds(scene);
 const palms = buildPalms(scene), kasbah = buildKasbah(scene);
 // Fahrlinie: S-Kurven die Leeseite hinab
-const PATH_L = 36, pathAt = (t, o = {}) => { o.x = -1 + 4.4 * Math.sin(t / 5.3) + 1.2 * Math.sin(t / 2.1); o.z = 7 - t; o.y = H(o.x, o.z); return o; };
+let nearSeg = NEARG.seg.hi;   // Raster des sichtbaren Nah-Geländes (Fahrer steht genau darauf)
+const PATH_L = 36, pathAt = (t, o = {}) => { o.x = -1 + 4.4 * Math.sin(t / 5.3) + 1.2 * Math.sin(t / 2.1); o.z = 7 - t; o.y = meshH(o.x, o.z, nearSeg); return o; };
 const avoid = (x, z) => { if (z < 10 && z > -32 && Math.abs(x - pathAt(7 - z).x) < 3.5) return true; return false; };
 const plants = buildPlants(scene, avoid), prints = buildFootprints(scene);
 const rider = createRider(scene);
@@ -57,7 +58,7 @@ const trail = (() => {
   for (let i = 0; i < n; i++) {
     const t = (i / (n - 1)) * PATH_L; pathAt(t, q); pathAt(t + 0.05, q2); const dx = q2.x - q.x, dz = q2.z - q.z, l = Math.hypot(dx, dz), rx = -dz / l, rz = dx / l;
     const curv = (pathAt(t + 1).x - 2 * q.x + pathAt(t - 1).x), w = 0.17 + Math.min(0.12, Math.abs(curv) * 0.25);   // in Kurven breiter (Board rutscht)
-    for (let k = 0; k < 3; k++) { const o = (k - 1) * w, x = q.x + rx * o, z = q.z + rz * o; pos.set([x, H(x, z) + 0.025, z], (i * 3 + k) * 3); side[i * 3 + k] = k - 1; }
+    for (let k = 0; k < 3; k++) { const o = (k - 1) * w, x = q.x + rx * o, z = q.z + rz * o; pos.set([x, showH(x, z) + 0.03, z], (i * 3 + k) * 3); side[i * 3 + k] = k - 1; }
     if (i) for (let k = 0; k < 2; k++) { const a = (i - 1) * 3 + k, b = a + 1, c = a + 3, d = a + 4; idx.push(a, c, b, b, c, d); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aS', new THREE.BufferAttribute(side, 1)); g.setIndex(idx);
@@ -115,7 +116,7 @@ function buildComposer(w, h, pr) {
 let profile = 'extreme', dof = false;
 const vignette = document.createElement('div'); vignette.style.cssText = 'position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(30,18,6,0.28) 100%)'; document.body.appendChild(vignette);
 function applyProfile(p) {
-  profile = p; const X = p === 'extreme';
+  profile = p; const X = p === 'extreme'; nearSeg = X ? NEARG.seg.hi : NEARG.seg.lo;
   T.nearHi.visible = X; T.nearLo.visible = !X; T.midHi.visible = X; T.midLo.visible = !X;
   palms.hi.forEach((m) => (m.visible = X)); palms.lo.forEach((m) => (m.visible = !X));
   water.hi.visible = X; water.lo.visible = !X;
@@ -161,12 +162,12 @@ const q = new URLSearchParams(location.search);
 if (q.get('cam')) camMode = '-';
 
 // ---------- Schleife
-const clock = new THREE.Clock(); let time = 0, rideT = 0, fps = 60, ms = 16, lastNow = performance.now();
+const clock = new THREE.Clock(); let holdT = false, time = 0, rideT = 0, fps = 60, ms = 16, lastNow = performance.now();
 const tmp = {}, tmp2 = {}, v = new THREE.Vector3(), up = new THREE.Vector3(), edgeP = new THREE.Vector3();
 function frame() {
   const now = performance.now(), real = now - lastNow; lastNow = now; const dt = Math.min(0.05, clock.getDelta()); time += dt; WIND.t.value = time;
   // Fahrer: fährt die Linie hinab, danach von vorn
-  rideT += dt * 8.2; if (rideT > PATH_L) rideT = 0;
+  if (!holdT) rideT += dt * 8.2; if (rideT > PATH_L) rideT = 0;
   pathAt(rideT, tmp); pathAt(rideT + 0.6, tmp2); R.fwd.set(tmp2.x - tmp.x, 0, tmp2.z - tmp.z).normalize(); R.right.set(-R.fwd.z, 0, R.fwd.x); R.pos.set(tmp.x, tmp.y, tmp.z);
   const yaw = Math.atan2(-R.fwd.x, -R.fwd.z), curv = pathAt(rideT + 1.5).x - 2 * tmp.x + pathAt(rideT - 1.5).x, n = normalAt(tmp.x, tmp.z);
   rider.update(dt, R.pos, yaw, up.set(n[0], n[1], n[2]), cl(curv * 1.4, -1, 1), 0.35 + Math.abs(curv) * 0.6);
@@ -194,5 +195,5 @@ function frame() {
 applyProfile(q.get('p') === 'optimized' ? 'optimized' : 'extreme');
 setCam(q.get('c') || '2'); blend = 1;
 $('load').remove();
-window.__demo = { snap() { blend = 1; }, get ms() { return ms; }, sun, water, T, palms, scene, get passes() { return { gtao, bloom, bokeh, grade }; }, setCam, applyProfile, camera, renderer, R, get profile() { return profile; }, setDof(on) { if (dof !== on) $('dof').click(); } };
+window.__demo = { hold(t) { holdT = t != null; if (t != null) rideT = t; }, snap() { blend = 1; }, get ms() { return ms; }, sun, water, T, palms, scene, get passes() { return { gtao, bloom, bokeh, grade }; }, setCam, applyProfile, camera, renderer, R, get profile() { return profile; }, setDof(on) { if (dof !== on) $('dof').click(); } };
 requestAnimationFrame(frame);

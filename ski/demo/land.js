@@ -31,3 +31,15 @@ export function H(x, z) {
   return h;
 }
 export function normalAt(x, z, e = 0.4) { const hx = H(x + e, z) - H(x - e, z), hz = H(x, z + e) - H(x, z - e), l = Math.hypot(hx, 2 * e, hz); return [-hx / l, 2 * e / l, -hz / l]; }
+
+/** Höhe genau so, wie das Nah-Gelände sie zeigt (gleiches Raster und gleiche Dreiecksteilung wie PlaneGeometry),
+ *  damit Fahrer und Spuren nie im Netz versinken: size/seg/Mitte wie in demo.js */
+export const NEARG = { size: 140, cx: 0, cz: -30, seg: { hi: 310, lo: 120 } };
+export function meshH(x, z, seg) {
+  const step = NEARG.size / seg, x0 = NEARG.cx - NEARG.size / 2, z0 = NEARG.cz - NEARG.size / 2, fx = (x - x0) / step, fz = (z - z0) / step;
+  const ix = Math.floor(fx), iz = Math.floor(fz); if (ix < 0 || iz < 0 || ix >= seg || iz >= seg) return H(x, z);
+  const u = fx - ix, v = fz - iz, X = (i) => x0 + i * step, Z = (j) => z0 + j * step;
+  const a = H(X(ix), Z(iz)), b = H(X(ix), Z(iz + 1)), d = H(X(ix + 1), Z(iz)), c = H(X(ix + 1), Z(iz + 1));
+  return u + v <= 1 ? a + (d - a) * u + (b - a) * v : c + (b - c) * (1 - u) + (d - c) * (1 - v);
+}
+export const showH = (x, z) => Math.max(H(x, z), meshH(x, z, NEARG.seg.hi), meshH(x, z, NEARG.seg.lo));

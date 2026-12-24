@@ -1,7 +1,7 @@
 // Tech-Demo: Dattelpalmen (Wind in den Wedeln), Wüstenpflanzen, Kasbah aus Lehm mit Putzstruktur, Fußspuren.
 import * as THREE from 'three';
 import { mergeGeometries } from '../../lib/BufferGeometryUtils.js';
-import { H, LAKE, KASBAH, lakeQ, WATER_Y, normalAt } from './land.js';
+import { H, LAKE, KASBAH, lakeQ, WATER_Y, normalAt, showH } from './land.js';
 import { hash1, fbm2 } from '../src/noise.js';
 import { plaster } from './tex.js';
 
@@ -171,7 +171,7 @@ export function buildFootprints(scene, path) {
   for (let i = 0; i < 40; i++) {
     const t = i / 39, x = -26 + t * 26 + Math.sin(t * 5) * 1.5, z = 20 - t * 12, ang = Math.atan2(26, -12), sd = i % 2 ? 1 : -1, px = x + Math.cos(ang) * 0.18 * sd, pz = z - Math.sin(ang) * 0.18 * sd;
     const [nx, ny, nz] = normalAt(px, pz), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(nx, ny, nz));
-    for (const [rx, rz, cc, dy] of [[0.17, 0.34, c1, 0.012], [0.12, 0.28, c0, 0.02]]) { const d = new THREE.CircleGeometry(1, 10); d.rotateX(-Math.PI / 2); d.scale(rx, 1, rz); d.rotateY(-ang + Math.PI / 2 + (hash1(i) - 0.5) * 0.2); d.applyQuaternion(q); d.translate(px, H(px, pz) + dy, pz); g.push(col(d, cc.getHex())); }
+    for (const [rx, rz, cc, dy] of [[0.17, 0.34, c1, 0.012], [0.12, 0.28, c0, 0.02]]) { const d = new THREE.CircleGeometry(1, 10); d.rotateX(-Math.PI / 2); d.scale(rx, 1, rz); d.rotateY(-ang + Math.PI / 2 + (hash1(i) - 0.5) * 0.2); d.applyQuaternion(q); d.translate(px, showH(px, pz) + dy, pz); g.push(col(d, cc.getHex())); }
   }
   void path;
   const m = new THREE.Mesh(mergeGeometries(clean(g)), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, transparent: true, opacity: 0.75 })); m.receiveShadow = true; scene.add(m); return m;
