@@ -112,6 +112,8 @@ const MARKER = Object.fromEntries(Object.entries(DIFF).map(([k, c]) => [k, SAHAR
 // ---------- Mesh aus den berechneten Daten
 const N = SEG + 1;
 const IDX = (() => { const a = new Uint32Array(SEG * SEG * 6); let k = 0; for (let j = 0; j < SEG; j++) for (let i = 0; i < SEG; i++) { const p = j * N + i, b = p + 1, d = p + N, e = d + 1; a[k++] = p; a[k++] = d; a[k++] = b; a[k++] = b; a[k++] = d; a[k++] = e; } return new THREE.BufferAttribute(a, 1); })();
+// grobe Detailstufe für entfernte Stücke: jeder zweite Gitterpunkt (ein Viertel der Dreiecke)
+const IDX_LO = (() => { const H2 = SEG / 2, a = new Uint32Array(H2 * H2 * 6); let k = 0; for (let j = 0; j < SEG; j += 2) for (let i = 0; i < SEG; i += 2) { const p = j * N + i, b = p + 2, d = p + 2 * N, e = d + 2; a[k++] = p; a[k++] = d; a[k++] = b; a[k++] = b; a[k++] = d; a[k++] = e; } return new THREE.BufferAttribute(a, 1); })();
 const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pv = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tcol = new THREE.Color(), eul = new THREE.Euler();
 function meshChunk(d) {
   const g = new THREE.BufferGeometry();
@@ -141,7 +143,7 @@ function meshChunk(d) {
     const n = a.length / 3; if (!n || !MARKER[k]) continue; const im = new THREE.InstancedMesh(MARKER[k], propMat, n);
     for (let i = 0; i < n; i++) { m4.makeTranslation(a[i * 3], a[i * 3 + 1] - 0.1, a[i * 3 + 2]); im.setMatrixAt(i, m4); } im.castShadow = true; group.add(im);
   }
-  return { group, colliders: d.colliders, lod, cx: d.cx, cz: d.cz };
+  return { group, colliders: d.colliders, lod, cx: d.cx, cz: d.cz, geo: g, lo: false };
 }
 
 // ---------- Hintergrund-Rechner
@@ -197,7 +199,10 @@ export function createWorld(scene, staticColliders = []) {
       }
       const cx = Math.floor(x / CH), cz = Math.floor(z / CH);
       // Wald-Detail nach Entfernung: nah alle Bäume, weiter weg nur ein Teil (spart Dreiecke auf Tablets)
-      for (const c of live.values()) { const d = Math.max(Math.abs(c.cx - cx), Math.abs(c.cz - cz)); const f = d <= 1 ? 1 : d === 2 ? 0.55 : 0.3; for (const im of c.lod) im.count = Math.ceil(im.userData.full * f * DETAIL.trees); }
+      for (const c of live.values()) {
+        const d = Math.max(Math.abs(c.cx - cx), Math.abs(c.cz - cz)); const f = d <= 1 ? 1 : d === 2 ? (WELT ? 0.45 : 0.55) : (WELT ? 0.2 : 0.3); for (const im of c.lod) im.count = Math.ceil(im.userData.full * f * DETAIL.trees);
+        const lo = WELT && d >= 3; if (lo !== c.lo) { c.lo = lo; c.geo.setIndex(lo ? IDX_LO : IDX); }
+      }
       for (const [k, c] of live) if (!wanted.has(k)) {
         const [i, j] = k.split(',').map(Number), d = Math.max(Math.abs(i - cx), Math.abs(j - cz));
         if (WELT ? d <= 5 : !(Math.abs(i - cx) > 3 || j - cz > 2 || cz - j > 5)) { c.group.visible = WELT ? d <= 4 : c.group.visible; continue; }

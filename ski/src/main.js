@@ -267,7 +267,7 @@ function frame(now) {
     }
     // Spur im Schnee (Board breit, Ski schmal), ausgerichtet quer zur Fahrtrichtung
     { const hv = Math.hypot(P.vx, P.vz) || 1, rx = -P.vz / hv, rz = P.vx / hv; trails.add(P.x, P.y, P.z, rx, rz, P.gearKey === 'board' ? 0.3 : 0.42, P.ground && !P.rail && P.crash <= 0 && P.speed > 2); }
-    audio.update(P.speed, P.side + P.brake * 4, !P.ground, P.crash > 0);
+    audio.update(P.speed, P.side + P.brake * 4, !P.ground, P.crash > 0, P.ice ?? 0, P.powder ?? 0, WELT && isGallery(PI.p, PI.t) ? 1 : 0);
     world.update(P.x, P.z, 1, P.vx, P.vz); checkLift();
     if (recDirty && (time % 2) < dt) { saveRecs(); recDirty = false; }
     thirdP() ? updateCameraTP(dt) : updateCamera(dt);
@@ -460,7 +460,7 @@ $('btnCam').addEventListener('click', (e) => { e.stopPropagation(); setCam(camMo
 document.querySelectorAll('[data-gear]').forEach((b) => b.addEventListener('click', () => setGear(b.dataset.gear)));
 // Karte wählen: merkt sich die Wahl und lädt neu (jede Karte baut ihre eigene Welt)
 // Open World erst im Menü zeigen, wenn sie fertig ist (bis dahin nur über ?map=welt erreichbar)
-const SHOW_WORLD = false;
+const SHOW_WORLD = true;
 document.querySelectorAll('[data-map]').forEach((b) => {
   b.hidden = b.dataset.map === 'welt' && !SHOW_WORLD && MAP !== 'welt';
   b.classList.toggle('on', b.dataset.map === MAP);

@@ -3,7 +3,7 @@
 let id = 'alpen';
 try {
   const q = globalThis.location ? new URLSearchParams(globalThis.location.search).get('map') : null;
-  id = q || globalThis.process?.env?.WHITEOUT_MAP || (globalThis.document ? globalThis.localStorage?.getItem('whiteout-map') : null) || 'alpen';
+  id = q || globalThis.process?.env?.WHITEOUT_MAP || (globalThis.document ? globalThis.localStorage?.getItem('whiteout-map') || 'welt' : null) || 'alpen';
 } catch { /* egal */ }
 export const MAP = ['sahara', 'welt'].includes(id) ? id : 'alpen';
 export const SAHARA = MAP === 'sahara';

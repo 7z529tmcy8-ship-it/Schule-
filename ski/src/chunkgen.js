@@ -102,7 +102,7 @@ export function computeChunk(cx, cz) {
   const colliders = [], trees = {}, L = layout();
   const addTree = (type, x, y, z, s, a, tint) => { (trees[type] ??= []).push(x, y, z, s, a, tint); };
   // Bäume
-  const G = WELT ? 3.6 : 4.2;
+  const G = WELT ? 4.3 : 4.2;
   for (let gz = 0; gz < CH; gz += G) for (let gx = 0; gx < CH; gx += G) {
     const ix = Math.round((x0 + gx) / G), iz = Math.round((z0 + gz) / G), r = hash2(ix, iz);
     const x = x0 + gx + (hash2(ix + 5, iz) - 0.5) * G * 0.85, z = z0 + gz + (hash2(ix, iz + 5) - 0.5) * G * 0.85, s = -z;

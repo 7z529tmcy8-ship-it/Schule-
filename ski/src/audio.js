@@ -1,6 +1,6 @@
 // Töne selbst erzeugt: Fahrtwind, Kanten-Rauschen, Landung, Sturz, Tor, Trick.
 export function createAudio() {
-  let ac = null, wind, windF, carve, carveF, master;
+  let ac = null, wind, windF, carve, carveF, master, echo, echoG, rumble, rumbleF;
   function init() {
     if (ac) return; ac = new (window.AudioContext || window.webkitAudioContext)();
     master = ac.createGain(); master.gain.value = 0.8; master.connect(ac.destination);
@@ -9,6 +9,10 @@ export function createAudio() {
     const src = (f) => { const s = ac.createBufferSource(); s.buffer = buf; s.loop = true; s.start(0, Math.random()); return s; };
     windF = ac.createBiquadFilter(); windF.type = 'lowpass'; windF.frequency.value = 400; wind = ac.createGain(); wind.gain.value = 0; src().connect(windF).connect(wind).connect(master);
     carveF = ac.createBiquadFilter(); carveF.type = 'bandpass'; carveF.frequency.value = 2600; carveF.Q.value = 0.8; carve = ac.createGain(); carve.gain.value = 0; src().connect(carveF).connect(carve).connect(master);
+    // tiefes Rauschen für Tiefschnee, Hall für die Lawinengalerie
+    rumbleF = ac.createBiquadFilter(); rumbleF.type = 'lowpass'; rumbleF.frequency.value = 260; rumble = ac.createGain(); rumble.gain.value = 0; src().connect(rumbleF).connect(rumble).connect(master);
+    echo = ac.createDelay(1); echo.delayTime.value = 0.16; echoG = ac.createGain(); echoG.gain.value = 0; const fb = ac.createGain(); fb.gain.value = 0.42;
+    carve.connect(echo); wind.connect(echo); echo.connect(fb).connect(echo); echo.connect(echoG).connect(master);
   }
   const env = (node, a, d, peak) => { const t = ac.currentTime; node.gain.setValueAtTime(0, t); node.gain.linearRampToValueAtTime(peak, t + a); node.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
   function tone(f, d, type = 'sine', v = 0.25, slide = 0) { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; if (slide) o.frequency.exponentialRampToValueAtTime(f * slide, ac.currentTime + d); o.connect(g).connect(master); env(g, 0.005, d, v); o.start(); o.stop(ac.currentTime + d + 0.05); }
@@ -16,10 +20,14 @@ export function createAudio() {
   return {
     init, get ready() { return !!ac; },
     resume() { ac?.resume?.(); },
-    update(speed, slip, air, crash) {
+    /** surf: 0 Piste, 1 Eis; powder 0..1; hall 0/1 (Galerie) */
+    update(speed, slip, air, crash, surf = 0, powder = 0, hall = 0) {
       if (!ac) return; const t = ac.currentTime;
       const w = Math.min(1, speed / 40); wind.gain.setTargetAtTime((0.05 + w * w * 0.55) * (air ? 1.25 : 1) * (crash ? 0.4 : 1), t, 0.1); windF.frequency.setTargetAtTime(300 + speed * 45 + (air ? 500 : 0), t, 0.1);
-      carve.gain.setTargetAtTime(air || crash ? 0 : Math.min(0.45, slip * 0.05 + w * 0.08), t, 0.05); carveF.frequency.setTargetAtTime(1800 + slip * 220, t, 0.05);
+      // Eis klingt heller und kratziger, Tiefschnee dumpfer und weicher
+      carve.gain.setTargetAtTime(air || crash ? 0 : Math.min(0.5, (slip * 0.05 + w * 0.08) * (1 + surf * 0.6) * (1 - powder * 0.55)), t, 0.05); carveF.frequency.setTargetAtTime((1800 + slip * 220) * (1 + surf * 0.8) * (1 - powder * 0.35), t, 0.05);
+      rumble.gain.setTargetAtTime(air || crash ? 0 : powder * Math.min(0.5, w * 0.7), t, 0.1);
+      echoG.gain.setTargetAtTime(hall ? 0.55 : 0, t, 0.2); windF.frequency.setTargetAtTime((300 + speed * 45 + (air ? 500 : 0)) * (hall ? 0.6 : 1), t, 0.1);
     },
     land(h) { burst(0.25, 500, Math.min(0.9, 0.3 + h * 0.03)); tone(70, 0.25, 'sine', 0.5, 0.5); },
     crash() { burst(0.9, 900, 0.9); tone(110, 0.6, 'square', 0.15, 0.3); },
