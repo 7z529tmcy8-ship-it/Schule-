@@ -29,30 +29,39 @@ test('Surf-Touch: links/rechts halten, loslassen, beide Seiten, kein Kreis, kein
   const layer={innerHTML:'unberührt'};s.dots(layer);assert.equal(layer.innerHTML,'unberührt');
  }finally{globalThis.addEventListener=oldAdd;globalThis.document=oldDoc;}
 });
-test('Richtungswechsel auf der ungebrochenen Standardwelle: neue Seite in 2 s, Tempo über 35 km/h',()=>{
+test('Lenken wie Snowboard: Start gerade zur Küste, rechts = Rechtskurve, loslassen = Linie halten, Cutback zurück',()=>{
  const F=createWaveField({breaking:false}),P=createSurfer(F,{holdMode:true});P.placeAt(0,60);
+ assert.ok(Math.abs(P.vx)<.01,'Start fährt nicht von allein zur Seite');
  const ev=[];let min=Infinity;
  const run=(s,t)=>{for(let k=0;k<t/H;k++){P.step(H,{steer:s});min=Math.min(min,P.speed*3.6);ev.push(...P.events.splice(0));}};
- run(0,3);run(1,2.5);assert.ok(P.vx>5);const right=P.x;
- run(-1,2.5);assert.ok(P.vx<-5);assert.ok(P.x<right);
- run(1,2.5);assert.ok(P.vx>4);run(0,2);assert.ok(P.vx>3);
- assert.ok(min>35,`min ${min} km/h`);assert.ok(!ev.some(e=>['crash','newWave'].includes(e.t)));
+ run(0,1);assert.ok(Math.abs(P.vx)<1,`ohne Eingabe seitlich ${P.vx}`);
+ run(1,1.1);assert.ok(P.vx<-4,`Rechtskurve (von hinten gesehen nach rechts = -x): ${P.vx}`);
+ run(0,3);assert.ok(P.vx<-4,'losgelassen bleibt die Linie');
+ run(-1,3);assert.ok(P.vx>3,`Cutback nach links: ${P.vx}`);
+ run(0,2);assert.ok(P.vx>3);
+ assert.ok(min>15,`min ${min} km/h`);   // 180°-Cutback die Flanke hinauf kostet kurz Tempoassert.ok(!ev.some(e=>['crash','newWave'].includes(e.t)));
 });
-test('Gehaltene Taste auf Flachwasser: kein Kreisdrehen und keine künstliche Beschleunigung',()=>{
+test('Gehaltene Taste: das Board dreht weiter (Lenkung stoppt nicht) und erzeugt keine Energie',()=>{
  const P={vx:-11,vz:0,vy:0,yaw:Math.PI/2,rideDir:-1,turnRate:0};
- const F={c:0},I={w:null},S={U:0,hx:0,hz:0,ht:0};let last=11;
+ const F={c:0},I={w:null},S={U:0,hx:0,hz:0,ht:0};let last=11,turned=0,prev=Math.atan2(P.vz,P.vx);
  for(let k=0;k<8/H;k++){
   steerHold(P,F,I,S,SURF,H,{steer:1});const speed=Math.hypot(P.vx,P.vz);assert.ok(speed<=last+1e-8);last=speed;
-  if(k>4/H){assert.ok(P.vx>0);assert.ok(Math.abs(P.turnRate)<.1);}
+  const a=Math.atan2(P.vz,P.vx);turned+=Math.atan2(Math.sin(a-prev),Math.cos(a-prev));prev=a;
+  if(k>1/H)assert.ok(Math.abs(P.turnRate)>.8,`Drehrate fällt ab: ${P.turnRate}`);
  }
+ assert.ok(turned>6,`in 8 s nur ${turned.toFixed(1)} rad gedreht`);
  assert.equal(P.pump,0);
 });
-test('Neue Surf-Steuerung: alle vier Wellengrößen erreichen das Ufer ohne Sturz',()=>{
+test('Neue Surf-Steuerung: alle vier Wellengrößen erreichen nach einer Kurve das Ufer, Weißwasser ohne Sturz',()=>{
  for(const preset of ['entspannt','standard','gross','monster']){
   const {P,coast}=createCoastalSession({preset,holdMode:true});let ev=[];
-  for(let k=0;k<120/H&&!P.rideEnded;k++){P.step(H,{steer:0});ev.push(...P.events.splice(0));assert.ok(coast.distance(P.x,P.z)>0);}
+  for(let k=0;k<150/H&&!P.rideEnded;k++){P.step(H,{steer:k*H<1?1:0});ev.push(...P.events.splice(0));assert.ok(coast.distance(P.x,P.z)>0);}
   assert.ok(P.rideEnded,preset);assert.ok(!ev.some(e=>e.t==='crash'),preset);assert.equal(ev.filter(e=>e.t==='rideEnd').length,1);
  }
+ // ohne jede Eingabe: die Welle bricht über den Fahrer, er treibt im Weißwasser – kein Sturz
+ const {P}=createCoastalSession({preset:'monster',holdMode:true});const ev=[];
+ for(let k=0;k<90/H;k++){P.step(H,{steer:0});ev.push(...P.events.splice(0));}
+ assert.ok(!ev.some(e=>e.t==='crash'));
 });
 test('Neue Wellenkamera: Board und Kopf bleiben bei Cutbacks im iPhone-Hochformat und Sichtstrahl frei',()=>{
  for(const aspect of [.46,.65,1.55]){

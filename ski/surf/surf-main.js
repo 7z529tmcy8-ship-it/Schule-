@@ -92,7 +92,7 @@ inp={steer:0,spinImp:0,flipImp:0,hold:false,kiteEl:0,kiteAz:0,kiteBoost:false};
 {
   const list=$('menu-list'),sportButtons=[...document.querySelectorAll('[data-sport]')];
   const choose=(sport)=>{selectedSport=sport;for(const b of sportButtons)b.setAttribute('aria-pressed',String(b.dataset.sport===sport));
-    $('help').textContent=sport==='kite'?'Touch: links Schirm lenken, rechts Board carven. Tastatur: Pfeile für den Kite, A/D fürs Board, W für Zugstoß. In der Luft wischen oder A/D zum Drehen.':'Linke Hälfte halten = links fahren. Rechte Hälfte halten = rechts fahren. Loslassen = Linie halten. In der Luft links/rechts halten zum Drehen. Tastatur: A/D oder Pfeile. Vor der Bruchstelle bleiben.';
+    $('help').textContent=sport==='kite'?'Touch: links Schirm lenken, rechts Board carven. Tastatur: Pfeile für den Kite, A/D fürs Board, W für Zugstoß. In der Luft wischen oder A/D zum Drehen.':'Linke Hälfte halten = Linkskurve, rechte Hälfte halten = Rechtskurve (dreht, solange du hältst). Loslassen = geradeaus. Start: gerade zur Küste, du wählst die Seite. In der Luft links/rechts halten zum Drehen. Tastatur: A/D oder Pfeile. Weißwasser bremst nur, danach die nächste Welle nehmen.';
     $('help').textContent+=' C: Kamera, H: Technikdaten, Esc: Pause.';
   };
   choose(SPORT);for(const b of sportButtons)b.addEventListener('click',()=>choose(b.dataset.sport));
@@ -177,7 +177,7 @@ function frame(now) {
   if(!paused&&!DBG.freeze&&!transition&&!P.rideEnded&&quality.sample(elapsed))renderer.setPixelRatio(quality.state.ratio);
   if(endT>0&&!$('menu').classList.contains('open')){endT-=elapsed;if(endT<=0)restart();}
   if (!DBG.freeze && !transition && !P.rideEnded && !$('menu').classList.contains('open')) {
-    input.update(!P.ground, dt); inp.steer=(!KITEM&&cam.mode==='hinten'?-1:1)*input.steer;inp.spinImp+=input.spinImp;inp.flipImp+=input.flipImp;inp.hold=input.hold;
+    input.update(!P.ground, dt); inp.steer=input.steer;   // rechts halten = Rechtskurve des Fahrers (unabhängig von der Kamera)inp.spinImp+=input.spinImp;inp.flipImp+=input.flipImp;inp.hold=input.hold;
     inp.kiteAz=input.kiteAz||0;inp.kiteEl=input.kiteEl||0;inp.kiteBoost=!!input.kiteBoost;
     P.advance(dt, inp); onEvents();
     if (P.ground && P.crash <= 0 && (Math.abs(P.steerS) > 0.35 || P.side > 2) && P.speed > 6) { const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), s = Math.sign(P.steerS || 1); carveCarry += dt * 85; const n = Math.floor(carveCarry); carveCarry -= n; spray.emit(P.x + fz * 0.3 * s, P.y + 0.1, P.z - fx * 0.3 * s, P.vx * 0.3 - fz * s * 3, 2.5, P.vz * 0.3 + fx * s * 3, n); }

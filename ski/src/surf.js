@@ -64,7 +64,7 @@ export function createSurfer(F, opts = {}) {
     P.speed = Math.hypot(P.vx, P.vy, P.vz);
     if (P.landDip > 0) P.landDip = Math.max(0, P.landDip - dt * 1.8);
     // Welle verloren (lange im Tal oder hinter dem Kamm) -> auf die nächste gute Welle setzen
-    if (P.crash <= 0 && !finish && !kite) { if (P.onFace < 0.15) P.lostT += dt; else P.lostT = 0; if (P.lostT > C.lostT) { P.lostT = 0; P.placeOnWave(); P.events.push({ t: 'newWave' }); } }
+    if (P.crash <= 0 && !finish && !kite) { if (P.onFace < 0.15) P.lostT += dt; else P.lostT = 0; if (P.lostT > (holdMode ? 25 : C.lostT)) { P.lostT = 0; P.placeOnWave(); P.events.push({ t: 'newWave' }); } }
   };
 
   // Last 120 m: dissipating whitewater, no abrupt respawn or beach collision.
@@ -109,7 +109,7 @@ export function createSurfer(F, opts = {}) {
     const vrn = P.vx * S.nx + P.vy * S.ny + P.vz * S.nz - S.ny * S.ht; P.vx -= vrn * S.nx; P.vy -= vrn * S.ny; P.vz -= vrn * S.nz;
     if(holdMode){
       const bf=I.w?I.bf:0;
-      if(bf>.05&&(coast?I.peel:bf)>.8&&I.xi>-1&&I.xi<.45*I.Lf){wipeout('Von der Lippe erwischt!');return;}
+      // kein Wipeout durchs Weißwasser: es bremst nur und schiebt Richtung Ufer (danach die nächste Welle nehmen)
       steerHold(P,F,I,S,C,dt,inp);
     }else{
     // relativ zum Wasser: Finne führt seitlich, Widerstand längs
@@ -172,7 +172,7 @@ export function createSurfer(F, opts = {}) {
     if (P.fromFace) P.vz += (F.c - P.vz) * Math.min(1, C.airCarry * dt);
     const sp = Math.hypot(P.vx, P.vy, P.vz), d = 0.003 * sp * dt; P.vx -= P.vx * d; P.vy -= P.vy * d; P.vz -= P.vz * d;
     // Drehungen wie beim Board: Wischen gibt Drehimpuls, Halten bremst; Tastatur: lenken = drehen
-    const si = (inp.spinImp ?? 0) + (holdMode ? -(inp.steer ?? 0)*1.5*dt : (inp.steerSpin ? -(inp.steer ?? 0) * 1.6 * dt : 0)), fi = inp.flipImp ?? 0;
+    const si = (inp.spinImp ?? 0) + (holdMode ? (inp.steer ?? 0)*1.5*dt : (inp.steerSpin ? -(inp.steer ?? 0) * 1.6 * dt : 0)), fi = inp.flipImp ?? 0;
     P.spinVel -= si * 5.5; P.flipVel += fi * 5; P.trickIn += Math.abs(si) + Math.abs(fi);
     if (Math.abs(si) + Math.abs(fi) > 0.002) P.sinceIn = 0; else P.sinceIn += dt;
     const damp = Math.exp(-(inp.hold ? 5 : 0.8) * dt); P.spinVel *= damp; P.flipVel *= damp;
@@ -236,7 +236,7 @@ export function createSurfer(F, opts = {}) {
     const Lw = F.localAt(i, P.x, P.t); P.z = Lw.zc + C.pocket * Lw.Lf; P.y = F.height(P.x, P.z, P.t);
     P.wave = F.wave(i); P.ground = true; P.air = 0; P.crash = 0; P.flip = 0; P.spin = 0; P.spinVel = 0; P.flipVel = 0; P.landDip = 0; P.lostT = 0;
     const sp = 11, ang = 0.35, hx = dir * Math.cos(ang), hz = Math.sin(ang);
-    P.yaw = Math.atan2(-hx, -hz); if(holdMode){P.rideDir=dir;P.turnRate=0;} P.vx = hx * sp; P.vz = F.c; P.vy = 0; P.steerS = 0; P.onFace = 1; P.speed = Math.hypot(P.vx, P.vz);
+    P.yaw = Math.atan2(-hx, -hz); if(holdMode){P.rideDir=0;P.turnRate=0;P.yaw=Math.PI;P.vx=0;P.vz=F.c+2;P.vy=0;P.steerS=0;P.onFace=1;P.speed=Math.hypot(P.vx,P.vz);return true;} P.vx = hx * sp; P.vz = F.c; P.vy = 0; P.steerS = 0; P.onFace = 1; P.speed = Math.hypot(P.vx, P.vz);
     return true;
   };
   /** Bildrate-unabhängig: Zeit eines Bildes in feste Schritte zerlegen (Rest bleibt für das nächste Bild) */

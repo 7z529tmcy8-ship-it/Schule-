@@ -246,3 +246,16 @@ weiterhin mit ihrer alten Steuerung. Kitesurfen nutzt dieselbe vorherige Kite-Ph
   sowie den unveränderten Kite-Pfad. Software-GL-Vorschau für Wasser und neuen Hochformat-Blick geprüft.
 - Grenzen: echte Touch-Latenz und Spielgefühl auf dem Smartphone müssen erneut ausprobiert werden;
   65 Hauptspiel-Tests nicht vorhanden. Keine Veröffentlichung auf Vercel.
+
+## Steuerung überarbeitet (nach Rückmeldung)
+- **Lenken wie beim Snowboard:** Halten dreht das Board weiter, solange gehalten wird. Rechts halten ist eine Rechtskurve.
+  Vorher stoppte die Drehung, sobald die gewählte Seite erreicht war.
+  Loslassen bedeutet geradeaus. Die Pocket-Hilfe ändert dann nur noch, wie steil man fährt, nie die Seite.
+- **Start gerade Richtung Küste:** Es geht nicht mehr automatisch nach rechts, der Spieler wählt die Seite.
+- **Kein Wipeout mehr durch Weißwasser am Kamm** (Haltemodus). Weißwasser bremst und schiebt Richtung Ufer, danach kann man die nächste Welle nehmen.
+  Das automatische Neusetzen auf eine Welle kommt erst nach 25 s statt nach 6 s ohne Welle.
+- **Tests angepasst** (`hold-ride.test.mjs`):
+  - Lenkung stoppt nicht, keine Energie aus dem Nichts.
+  - Cutback hin und zurück, alle vier Wellen erreichen nach einer Kurve das Ufer.
+  - Ohne Eingabe kein Sturz.
+  - Mindesttempo beim 180°-Cutback ist 15 km/h (gemessen 17 km/h).
