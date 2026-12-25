@@ -2,8 +2,42 @@
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const ease=(a,b,dt,tau)=>a+(b-a)*(1-Math.exp(-dt/tau));
 const point=(x=0,y=0,z=0)=>({x,y,z});
-export function createCameraState(){return {pos:point(),look:point(),init:false,mode:'hinten',dir:0,fov:56,rideY:0};}
+export function createCameraState(mode='hinten'){return {pos:point(),look:point(),init:false,mode,dir:0,fov:56,rideY:0};}
+// A stable shoulder camera from the trough, looking into the wave. Camera
+// offsets (not world position) are damped. Right stays world +x, even during cutbacks.
+function rideCamera(S,P,F,dt,aspect){
+ const I=F.info(P.x,P.z,P.t,{}),A=I.w?I.A:0,large=Math.max(0,A-3);
+ const portrait=clamp((1.1-aspect)/.65,0,1),v=clamp(P.vx/9,-1,1);
+ const desiredX=-v*(3.25+large*.32), desiredZ=7.6+large*.65+portrait*1.6;
+ const desiredY=1.8+large*.16;
+ if(!S.init){S.offX=desiredX;S.offZ=desiredZ;S.offY=desiredY;S.fov=57;S.aimX=v*.8;S.aimY=1.05;S.rideY=P.y;S.rideCamY=NaN;S.init=true;}
+ S.offX=ease(S.offX,desiredX,dt,.48);
+ S.offZ=ease(S.offZ,desiredZ,dt,.35);
+ S.offY=ease(S.offY,desiredY,dt,.25);
+ S.rideY=ease(S.rideY,P.y,dt,P.ground?.18:.40);
+ const x=P.x+S.offX,z=P.z+S.offZ;
+ let minY=F.height(x,z,P.t)+1.35;
+ // Check the whole camera-to-board sightline, not just camera clearance.
+ // The final point is on the physical water surface plus a board-thickness margin.
+ const by=P.y+.13;
+ for(let j=1;j<=9;j++){
+   const t=j/10,px=x+(P.x-x)*t,pz=z+(P.z-z)*t;
+   const h=F.height(px,pz,P.t)+.09;
+   minY=Math.max(minY,(h-by*t)/(1-t));
+ }
+ const targetY=Math.max(S.rideY+S.offY,minY);
+ S.rideCamY=Number.isFinite(S.rideCamY)?Math.max(minY,ease(S.rideCamY,targetY,dt,.22)):targetY;
+ // Bound vertical lag during a respawn or jump. The board remains well inside the frame.
+ S.rideCamY=Math.max(minY,Math.min(S.rideCamY,P.y+5+large*.35));
+ Object.assign(S.pos,point(x,S.rideCamY,z));
+ S.aimX=ease(S.aimX,v*(.8+portrait*.15),dt,.30);
+ S.aimY=ease(S.aimY,1.15+large*.15,dt,.25);
+ Object.assign(S.look,point(P.x+S.aimX,P.y+S.aimY,P.z-1.65-large*.20));
+ S.fov=ease(S.fov,56+portrait*5+Math.min(4,large),dt,.25);
+ return S;
+}
 export function updateCameraState(S,P,F,dt,aspect=1.5){
+ if(S.mode==='fahrt'&&!P.kite)return rideCamera(S,P,F,dt,aspect);
  const I=F.info(P.x,P.z,P.t,{}), A=I.w?I.A:0, large=Math.max(0,A-3.1), kite=P.kite;
  const initial=!S.init, side=S.mode==='seite';
  if(initial) {S.rideY=P.y; S.dir=Math.sign(P.vx||P.wave?.bDir||1);}
@@ -19,7 +53,8 @@ export function updateCameraState(S,P,F,dt,aspect=1.5){
    // A higher, nearer view reveals the drop ahead instead of looking across the crest.
    let back=(kite?12:7.6)+large*(kite?.7:.40), height=(kite?5:4.7)+large*(kite?.44:.95);
    const shift=initial?P.x:ease(S.pos.x,P.x,dt,1.5);
-   wx=clamp(shift,P.x-back*.36,P.x+back*.36);
+   const maxLag=back*(P.holdMode?Math.min(.36,aspect*.22):.36);
+   wx=clamp(shift,P.x-maxLag,P.x+maxLag);
    if(kite){
      // The canopy and rider must fit even when the wind window is at an edge.
      const k=kite.offset||[0,12,10], dx=P.x+k[0]-wx;

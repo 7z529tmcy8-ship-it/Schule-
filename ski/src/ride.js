@@ -4,7 +4,7 @@ import { createSurfer } from './surf.js';
 import { createCoast } from './coast.js';
 import { createKite } from './kite.js';
 import { createRideScore } from './surf-score.js';
-export function createCoastalSession({preset='standard',sport='surf',seed=7}={}) {
+export function createCoastalSession({preset='standard',sport='surf',seed=7,holdMode=false}={}) {
   const params=WAVE_PRESETS[preset] || WAVE_PRESETS.standard;
   const bare=createWaveField({preset,seed}), initial=createSurfer(bare,params.surf || {});
   initial.placeAt(0,60);
@@ -13,7 +13,7 @@ export function createCoastalSession({preset='standard',sport='surf',seed=7}={})
   let P, round=0;
   function restart() {
     const kite=sport==='kite'?createKite({seed:seed+round}):null;
-    P=createSurfer(F,{...params.surf,...(kite?{kite}: {})});
+    P=createSurfer(F,{...params.surf,...(kite?{kite}:{holdMode})});
     P.z=initial.z; P.placeAt(0,60+round*F.period); P.startWave=P.wave?.i;
     P.rideStart=P.t; round++;
     const score=createRideScore(), step=P.step;

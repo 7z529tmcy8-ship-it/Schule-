@@ -4,7 +4,7 @@ import { WAVE_PRESETS } from '../src/wave.js';
 import { SURF } from '../src/surf.js';
 import { createCoastalSession } from '../src/ride.js';
 import { createRider } from '../src/rider.js';
-import { createInput } from '../src/input.js';
+import { createSurfTouch } from './surf-touch.js';
 import { createWaterView } from './water-view.js';
 import { createCoastView } from './coast-view.js';
 import { createCameraState, updateCameraState } from './camera-view.js';
@@ -50,7 +50,7 @@ const sun = new THREE.DirectionalLight(0xfff1dc, STORM?2.45:2.7);
 scene.add(sun, sun.target);
 
 // ---------- Ride, bathymetry and the two-batch coast
-const session=createCoastalSession({preset:PK,sport:SPORT,seed:7}),F=session.F,C=session.coast;
+const session=createCoastalSession({preset:PK,sport:SPORT,seed:7,holdMode:!KITEM}),F=session.F,C=session.coast;
 let P=session.P;
 const water=createWaterView(scene,F,SUN), coastView=createCoastView(scene,C);
 const kiteView=KITEM?createKiteView(scene):null;
@@ -87,12 +87,12 @@ function setMenu(open){
 }
 const openMenu=()=>setMenu(true);
 const rider=createRider(scene,KITEM?{kite:true}:{surf:true});rider.reset();
-input=KITEM?createKiteInput(renderer.domElement):createInput(renderer.domElement);input.mode='board';
+input=KITEM?createKiteInput(renderer.domElement):createSurfTouch(renderer.domElement);input.mode='board';
 inp={steer:0,spinImp:0,flipImp:0,hold:false,kiteEl:0,kiteAz:0,kiteBoost:false};
 {
   const list=$('menu-list'),sportButtons=[...document.querySelectorAll('[data-sport]')];
   const choose=(sport)=>{selectedSport=sport;for(const b of sportButtons)b.setAttribute('aria-pressed',String(b.dataset.sport===sport));
-    $('help').textContent=sport==='kite'?'Touch: links Schirm lenken, rechts Board carven. Tastatur: Pfeile für den Kite, A/D fürs Board, W für Zugstoß. In der Luft wischen oder A/D zum Drehen.':'Touch: Finger links/rechts ziehen zum Carven; in der Luft wischen zum Drehen. Tastatur: A/D oder Pfeile. Vor der Bruchstelle bleiben.';
+    $('help').textContent=sport==='kite'?'Touch: links Schirm lenken, rechts Board carven. Tastatur: Pfeile für den Kite, A/D fürs Board, W für Zugstoß. In der Luft wischen oder A/D zum Drehen.':'Linke Hälfte halten = links fahren. Rechte Hälfte halten = rechts fahren. Loslassen = Linie halten. In der Luft links/rechts halten zum Drehen. Tastatur: A/D oder Pfeile. Vor der Bruchstelle bleiben.';
     $('help').textContent+=' C: Kamera, H: Technikdaten, Esc: Pause.';
   };
   choose(SPORT);for(const b of sportButtons)b.addEventListener('click',()=>choose(b.dataset.sport));
@@ -115,14 +115,16 @@ inp={steer:0,spinImp:0,flipImp:0,hold:false,kiteEl:0,kiteAz:0,kiteBoost:false};
 $('wind').hidden=!KITEM;
 
 // ---------- Landward camera, optional side view
-const cam=createCameraState();
+// Standard: von hinten Richtung Küste (Wunsch); „Wellenfahrt“ aus dem Tal bleibt im Menü wählbar
+const cam=createCameraState('hinten');
+$('cam-toggle').textContent=KITEM?'Hinten':'Küstenblick';
 function updateCamera(dt){
   updateCameraState(cam,P,F,dt,camera.aspect);
   camera.position.set(cam.pos.x,cam.pos.y,cam.pos.z);
   camera.lookAt(cam.look.x,cam.look.y,cam.look.z);
   if(Math.abs(camera.fov-cam.fov)>.02){camera.fov=cam.fov;camera.updateProjectionMatrix();}
 }
-function toggleCamera(){cam.mode=cam.mode==='seite'?'hinten':'seite';cam.init=false;$('cam-toggle').textContent=cam.mode==='seite'?'Wellenwand':'Hinten';}
+function toggleCamera(){cam.mode=KITEM?(cam.mode==='seite'?'hinten':'seite'):(cam.mode==='fahrt'?'hinten':'fahrt');cam.init=false;$('cam-toggle').textContent=cam.mode==='fahrt'?'Wellenfahrt':cam.mode==='seite'?'Wellenwand':KITEM?'Hinten':'Küstenblick';}
 addEventListener('keydown',e=>{if(e.key.toLowerCase()==='c'&&!e.repeat)toggleCamera();});
 $('cam-toggle').addEventListener('click',toggleCamera);
 
@@ -175,7 +177,7 @@ function frame(now) {
   if(!paused&&!DBG.freeze&&!transition&&!P.rideEnded&&quality.sample(elapsed))renderer.setPixelRatio(quality.state.ratio);
   if(endT>0&&!$('menu').classList.contains('open')){endT-=elapsed;if(endT<=0)restart();}
   if (!DBG.freeze && !transition && !P.rideEnded && !$('menu').classList.contains('open')) {
-    input.update(!P.ground, dt); inp.steer=input.steer;inp.spinImp+=input.spinImp;inp.flipImp+=input.flipImp;inp.hold=input.hold;
+    input.update(!P.ground, dt); inp.steer=(!KITEM&&cam.mode==='hinten'?-1:1)*input.steer;inp.spinImp+=input.spinImp;inp.flipImp+=input.flipImp;inp.hold=input.hold;
     inp.kiteAz=input.kiteAz||0;inp.kiteEl=input.kiteEl||0;inp.kiteBoost=!!input.kiteBoost;
     P.advance(dt, inp); onEvents();
     if (P.ground && P.crash <= 0 && (Math.abs(P.steerS) > 0.35 || P.side > 2) && P.speed > 6) { const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), s = Math.sign(P.steerS || 1); carveCarry += dt * 85; const n = Math.floor(carveCarry); carveCarry -= n; spray.emit(P.x + fz * 0.3 * s, P.y + 0.1, P.z - fx * 0.3 * s, P.vx * 0.3 - fz * s * 3, 2.5, P.vz * 0.3 + fx * s * 3, n); }

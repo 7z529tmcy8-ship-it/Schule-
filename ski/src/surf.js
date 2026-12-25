@@ -7,6 +7,7 @@
 //
 // Alles läuft mit festem Zeitschritt (1/120 s) über advance(); die Bildrate ändert das Ergebnis nicht.
 // Kontakt, Absprung und Landung rechnen mit der Geschwindigkeit RELATIV zur bewegten Wasseroberfläche.
+import { steerHold } from './surf-hold.js';
 const G = 9.81;
 export const SURF = {
   step: 1 / 120,
@@ -38,6 +39,8 @@ export function createSurfer(F, opts = {}) {
   };
   const I = {}, g2 = [0, 0];
   if(kite) P.kite=kite.state;
+  const holdMode=opts.holdMode===true&&!kite;
+  if(holdMode){P.holdMode=true;P.rideDir=0;P.turnRate=0;}
   function surf(x, z, t) {
     F.info(x, z, t, I); F.grad(x, z, t, g2);
     const hx = g2[0], hz = g2[1], l = Math.hypot(hx, 1, hz);
@@ -52,7 +55,7 @@ export function createSurfer(F, opts = {}) {
     P.shoreFinish=!!finish;
     if(kite) kite.step(P,inp,dt);
     if(finish && (P.ground || P.crash>0)) {
-      shoreStep(dt,t); P.t+=dt; P.speed=Math.hypot(P.vx,P.vy,P.vz); return;
+      shoreStep(dt,t,inp); P.t+=dt; P.speed=Math.hypot(P.vx,P.vy,P.vz); return;
     }
     if (P.crash > 0) { crashStep(dt, t); P.t += dt; return; }
     P.steerS += ((inp.steer ?? 0) - P.steerS) * Math.min(1, dt * 12);
@@ -65,12 +68,13 @@ export function createSurfer(F, opts = {}) {
   };
 
   // Last 120 m: dissipating whitewater, no abrupt respawn or beach collision.
-  function shoreStep(dt,t) {
+  function shoreStep(dt,t,inp) {
     const d=coast.distance(P.x,P.z), blend=clamp((120-d)/120);
     const coastSpeed=F.c * (1-.42*blend);
     const near=clamp(d/10); const target=1.2+(coastSpeed-1.2)*near;
     P.crash=0; P.ground=true; P.air=0; P.flip=0; P.spin=0;
-    P.vx*=Math.exp(-dt*(.25+1.7*blend));
+    if(holdMode){const targetX=(inp.steer||0)*Math.min(5,d*.13)*(1-.68*blend);P.vx+=(targetX-P.vx)*(1-Math.exp(-dt*(1.9+blend)));P.steerS+=(.3*(inp.steer||0)-P.steerS)*(1-Math.exp(-dt*5));}
+    else P.vx*=Math.exp(-dt*(.25+1.7*blend));
     P.vz+=(target-P.vz)*(1-Math.exp(-dt*(.75+blend)));
     const direction=Math.atan2(-P.vx,-Math.max(.5,P.vz)), dy=wrap(direction-P.yaw);
     P.yaw+=dy*(1-Math.exp(-dt*2));
@@ -103,6 +107,11 @@ export function createSurfer(F, opts = {}) {
       if(k.unsafePull) { wipeout('Vom Kite abgehoben'); return; }
     }
     const vrn = P.vx * S.nx + P.vy * S.ny + P.vz * S.nz - S.ny * S.ht; P.vx -= vrn * S.nx; P.vy -= vrn * S.ny; P.vz -= vrn * S.nz;
+    if(holdMode){
+      const bf=I.w?I.bf:0;
+      if(bf>.05&&(coast?I.peel:bf)>.8&&I.xi>-1&&I.xi<.45*I.Lf){wipeout('Von der Lippe erwischt!');return;}
+      steerHold(P,F,I,S,C,dt,inp);
+    }else{
     // relativ zum Wasser: Finne führt seitlich, Widerstand längs
     const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
     let rx = P.vx, rz = P.vz - S.U;
@@ -135,6 +144,7 @@ export function createSurfer(F, opts = {}) {
     }
     // rückwärts rutschen: Board dreht um
     if (vf < -2.5) { P.yaw = wrap(P.yaw + Math.PI); P.events.push({ t: 'switch' }); }
+    }
     // bewegen und Kontakt prüfen (Oberfläche zum nächsten Zeitpunkt)
     const yPred = P.y + P.vy * dt; P.x += P.vx * dt; P.z += P.vz * dt;
     const h1 = F.height(P.x, P.z, t + dt);
@@ -162,7 +172,7 @@ export function createSurfer(F, opts = {}) {
     if (P.fromFace) P.vz += (F.c - P.vz) * Math.min(1, C.airCarry * dt);
     const sp = Math.hypot(P.vx, P.vy, P.vz), d = 0.003 * sp * dt; P.vx -= P.vx * d; P.vy -= P.vy * d; P.vz -= P.vz * d;
     // Drehungen wie beim Board: Wischen gibt Drehimpuls, Halten bremst; Tastatur: lenken = drehen
-    const si = (inp.spinImp ?? 0) + (inp.steerSpin ? -(inp.steer ?? 0) * 1.6 * dt : 0), fi = inp.flipImp ?? 0;
+    const si = (inp.spinImp ?? 0) + (holdMode ? -(inp.steer ?? 0)*1.5*dt : (inp.steerSpin ? -(inp.steer ?? 0) * 1.6 * dt : 0)), fi = inp.flipImp ?? 0;
     P.spinVel -= si * 5.5; P.flipVel += fi * 5; P.trickIn += Math.abs(si) + Math.abs(fi);
     if (Math.abs(si) + Math.abs(fi) > 0.002) P.sinceIn = 0; else P.sinceIn += dt;
     const damp = Math.exp(-(inp.hold ? 5 : 0.8) * dt); P.spinVel *= damp; P.flipVel *= damp;
@@ -226,7 +236,7 @@ export function createSurfer(F, opts = {}) {
     const Lw = F.localAt(i, P.x, P.t); P.z = Lw.zc + C.pocket * Lw.Lf; P.y = F.height(P.x, P.z, P.t);
     P.wave = F.wave(i); P.ground = true; P.air = 0; P.crash = 0; P.flip = 0; P.spin = 0; P.spinVel = 0; P.flipVel = 0; P.landDip = 0; P.lostT = 0;
     const sp = 11, ang = 0.35, hx = dir * Math.cos(ang), hz = Math.sin(ang);
-    P.yaw = Math.atan2(-hx, -hz); P.vx = hx * sp; P.vz = F.c; P.vy = 0; P.steerS = 0; P.onFace = 1; P.speed = Math.hypot(P.vx, P.vz);
+    P.yaw = Math.atan2(-hx, -hz); if(holdMode){P.rideDir=dir;P.turnRate=0;} P.vx = hx * sp; P.vz = F.c; P.vy = 0; P.steerS = 0; P.onFace = 1; P.speed = Math.hypot(P.vx, P.vz);
     return true;
   };
   /** Bildrate-unabhängig: Zeit eines Bildes in feste Schritte zerlegen (Rest bleibt für das nächste Bild) */

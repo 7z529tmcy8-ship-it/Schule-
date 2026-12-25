@@ -198,3 +198,51 @@ Beispiel: `/ski/surf/?welle=gross&sport=kite`. Die isolierten Aufrufe von `creat
 - Wasser- und Himmel-GLSL in Software-GL kompiliert und gelinkt, Küsten-/Wasser-Vorschau intern geprüft.
 - Nicht am echten iPad getestet; keine Aussage über erreichte FPS. 65 Hauptspieltests fehlen weiterhin.
   Keine Veröffentlichung auf Vercel.
+
+## Schritt 6: Zwei-Hälften-Steuerung und Wellenfahrt (Arcade-Prototyp)
+
+Nach dem Hochformat-Video wurde die Surf-Steuerung getrennt von Schnee/Sand und Kite erneuert.
+Die spielbare Surf-Seite aktiviert `holdMode:true`; die bisherigen API-Tests ohne diese Option laufen
+weiterhin mit ihrer alten Steuerung. Kitesurfen nutzt dieselbe vorherige Kite-Physik und -Eingabe.
+
+### Bedienung
+- Linke Hälfte des Displays halten = in Bildschirmrichtung links fahren; rechte Hälfte = rechts.
+- Berührung bestimmt einmal die Seite, bleibt bis zum Loslassen dort. Kein Drag, kein Joystick,
+  keine Kreise oder Fingerpunkte. Beide Seiten gleichzeitig oder Loslassen = aktuelle Linie halten.
+  A/D und Pfeiltasten funktionieren ebenfalls. In der Luft geben die Tasten Drehimpulse.
+- Die Steuerung wird beim Pausieren, Fingerabbruch, Fokusverlust und Tab-Wechsel zurückgesetzt.
+  Die Anleitung bleibt ausschließlich im Menü. Die optionale landwärts gerichtete Kamera kehrt die
+  Zuordnung der Welt-x-Richtung um, damit links/rechts auch dort Bildschirmrichtungen bleiben.
+
+### Neue Fahrphysik (`src/surf-hold.js`, `holdMode`)
+- Die gewünschte Seite gibt eine Zielrichtung entlang des Kamms vor, keinen unbegrenzt aufsummierten
+  Gierwinkel. Die Geschwindigkeit wird auf der lokalen Tangentialebene umgelenkt. Drehrate
+  geschwindigkeitsabhängig 0,72–1,65 rad/s (max. ca. 95°/s), mit weicher An-/Absteuerung.
+- Geschwindigkeit bleibt bei einer Kurve vor expliziter Reibung/Schub erhalten. Der kleine Pumpterm
+  greift nur bei echter Kurve in der steilen Pocket, nicht für das bloße Halten eines Buttons.
+  Eine begrenzte Trimmhilfe hält die Linie zur Welle; bei Richtungswechsel kann der Fahrer bewusst
+  wieder zur Bruchstelle gelangen und dort stürzen. Lippe, Luftphysik und bewegter Wasserkontakt
+  gelten weiter; keine manuelle Sprungtaste oder zusätzliche Achse.
+- Im 120-m-Auslauf kann man seitlich weiter lenken, während die landwärts gerichtete Auslaufhilfe
+  sanft abbremst. Auf Flachwasser keine dauerhafte Beschleunigung durch gehaltene Taste.
+
+### Kamera
+- Surf-Standard „Wellenfahrt“: schräg vom Wellental auf die Wellenwand, seitlicher Versatz folgt
+  gedämpft dem Fahrtempo, kein Mitdrehen um 180° bei Cutbacks. Kamera folgt der Spielerposition
+  direkt und dämpft nur ihre relativen Offsets. Das hält sie auch im Hochformat stabil.
+- Neun Höhenfeld-Samples entlang der Sichtlinie zum Board schützen gegen Wasserverdeckung.
+  Das ist eine Kontrolle der physischen Fläche, nicht der separat gezeichneten, überrollenden Lippe.
+- Im Menü oder mit C kann weiterhin auf „Küstenblick“ gewechselt werden. In der Wellenfahrt-Ansicht
+  ist die Küste nicht stets sichtbar, dafür die Vorderseite der Welle. Kite-Kameras unverändert.
+
+### Prüfung
+- 42/42 verfügbare Tests bestanden. Sechs neue Tests: Touch-Link/Rechts/Release und Abbruch, Richtungswechsel
+  auf ungebrochener Welle, keine Kreisdrehung/Beschleunigung auf Flachwasser, vier Küstenritten,
+  Hochformat-Sichtlinie und Bildratenunabhängigkeit. Alle 36 vorherigen Tests bleiben unverändert grün.
+- Ungebrochene Standardwelle mit wechselnden 2,5-s-Hold-Eingaben: Mindesttempo >35 km/h;
+  nach zwei Sekunden liegt die Fahrtrichtung auf der gewünschten Seite. Vier Trimm-Ritte ohne Sturz
+  in 78,6–89,9 s bis zum Ufer. Bewusst gegen die Bruchrichtung lenken kann weiterhin zum Wipeout führen.
+- Node-Szenenadapter prüfte Rechte-Hälfte-Touch, keine Kreise, Standardkamera, Pause und Ende für Surf,
+  sowie den unveränderten Kite-Pfad. Software-GL-Vorschau für Wasser und neuen Hochformat-Blick geprüft.
+- Grenzen: echte Touch-Latenz und Spielgefühl auf dem Smartphone müssen erneut ausprobiert werden;
+  65 Hauptspiel-Tests nicht vorhanden. Keine Veröffentlichung auf Vercel.
