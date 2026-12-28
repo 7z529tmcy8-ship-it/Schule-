@@ -10,8 +10,8 @@ const KEY = 'whiteout-race', fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFi
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* egal */ } };
 
-export function createRaceMode({ scene, world, $, popup }) {
-  const opt = { on: false, level: 'mittel', ghost: true, tight: true, ...load(KEY, {}) };
+export function createRaceMode({ scene, world, $, popup, onMode }) {
+  const opt = { on: false, fs: false, level: 'mittel', ghost: true, tight: true, ...load(KEY, {}) };
   let race = null, count = 0, botRiders = [], ghostRider = null, ghost = null, rec = [], recT = 0;
   const gP = { x: 0, y: 0, z: 0, yaw: 0, ground: true, crash: 0, speed: 14, steerS: 0, tuck: 0.3, landDip: 0, air: 0, flip: 0, brake: 0, rail: null, two: true, skidVis: 0, crashSpin: [0, 0, 0], gearKey: 'board' };
 
@@ -66,31 +66,33 @@ export function createRaceMode({ scene, world, $, popup }) {
     const row = $('raceRow'), modes = $('modes'); if (!row || !modes) return;
     const seg = (key, list) => `<div class="seg">${list.map(([v, n]) => `<button data-${key}="${v}">${n}</button>`).join('')}</div>`;
     modes.innerHTML = `<button class="mn-mode" data-rm="0"><b>Freie Abfahrt</b><small>Tricks, Punkte, eigene Linien</small></button>`
-      + `<button class="mn-mode" data-rm="1"><b>Rennen</b><small>Gegen 3 Fahrer bis zur Oase</small></button>`;
+      + `<button class="mn-mode" data-rm="1"><b>Rennen</b><small>Gegen 3 Fahrer bis zur Oase</small></button>`
+      + `<button class="mn-mode mn-wide" data-rm="2"><b>Desert Freestyle</b><small>90 Sekunden Tricks im Park, Ränge und Bestenliste</small></button>`;
     row.innerHTML = `<div class="mn-set"><span>Gegner</span>${seg('rl', Object.entries(LEVELS).map(([k, L]) => [k, L.name]))}</div>`
       + `<div class="mn-set"><span>Feld</span>${seg('rt', [[1, 'Eng'], [0, 'Normal']])}</div>`
       + `<div class="mn-set"><span>Geist</span>${seg('rg', [[1, 'An'], [0, 'Aus']])}</div><div class="race-best" id="raceBest"></div>`;
     const all = (sel) => [...modes.querySelectorAll(sel), ...row.querySelectorAll(sel)];
     const sync = () => {
-      all('[data-rm]').forEach((b) => b.classList.toggle('on', +b.dataset.rm === (opt.on ? 1 : 0)));
+      const mode = opt.fs ? 2 : opt.on ? 1 : 0;
+      all('[data-rm]').forEach((b) => b.classList.toggle('on', +b.dataset.rm === mode));
       all('[data-rl]').forEach((b) => b.classList.toggle('on', b.dataset.rl === opt.level));
       all('[data-rg]').forEach((b) => b.classList.toggle('on', +b.dataset.rg === (opt.ghost ? 1 : 0)));
       all('[data-rt]').forEach((b) => b.classList.toggle('on', +b.dataset.rt === (opt.tight ? 1 : 0)));
-      row.hidden = !opt.on;
-      const b = load(`${KEY}-best-${opt.level}`, null); $('raceBest').textContent = opt.on && b ? `Bestzeit ${LEVELS[opt.level].name}: ${fmt(b)}` : '';
-      $('btnStart').textContent = opt.on ? 'Rennen starten' : 'Abfahrt starten';
+      row.hidden = mode !== 1; onMode?.(mode);
+      const b = load(`${KEY}-best-${opt.level}`, null); $('raceBest').textContent = mode === 1 && b ? `Bestzeit ${LEVELS[opt.level].name}: ${fmt(b)}` : '';
+      $('btnStart').textContent = mode === 2 ? 'Freestyle starten' : mode === 1 ? 'Rennen starten' : 'Abfahrt starten';
       save(KEY, opt);
     };
-    all('[data-rm]').forEach((b) => b.addEventListener('click', () => { opt.on = b.dataset.rm === '1'; sync(); }));
+    all('[data-rm]').forEach((b) => b.addEventListener('click', () => { opt.on = b.dataset.rm === '1'; opt.fs = b.dataset.rm === '2'; sync(); }));
     all('[data-rl]').forEach((b) => b.addEventListener('click', () => { opt.level = b.dataset.rl; sync(); }));
     all('[data-rg]').forEach((b) => b.addEventListener('click', () => { opt.ghost = b.dataset.rg === '1'; sync(); }));
     all('[data-rt]').forEach((b) => b.addEventListener('click', () => { opt.tight = b.dataset.rt === '1'; sync(); }));
     sync();
   }
-  menu();
-
   const M = {
-    get enabled() { return opt.on; },
+    menu,
+    get freestyle() { return opt.fs; },
+    get enabled() { return opt.on && !opt.fs; },
     get active() { return !!race; },
     get race() { return race; },
     /** neues Rennen: Aufstellung, Countdown, Bots, Geist */

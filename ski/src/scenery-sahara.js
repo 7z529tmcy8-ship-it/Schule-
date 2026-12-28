@@ -55,7 +55,7 @@ function buildRanges(scene) {
     g.translate(center(s) + u, base(s) - 20, -s); mesas.push(g); seed++;
   }
   // Riesendüne hinter dem Start und Dünen am Talende
-  for (const [s, u, len, H] of [[-560, 0, 1100, 240], [-420, -420, 800, 170], [-460, 430, 900, 190], [END + 700, 0, 1500, 160]]) { const g = megaDune(len, len * 0.5, H, seed++); g.rotateY(Math.PI / 2 * 0 + (hash1(seed) - 0.5) * 0.3); g.translate(center(s) + u, base(s) - 30, -s); dunes.push(g); }
+  for (const [s, u, len, H] of [[-560, 0, 1100, 240], [-420, -420, 800, 170], [-460, 430, 900, 190], [END + 1550, 0, 1500, 160]]) { const g = megaDune(len, len * 0.5, H, seed++); g.rotateY(Math.PI / 2 * 0 + (hash1(seed) - 0.5) * 0.3); g.translate(center(s) + u, base(s) - 30, -s); dunes.push(g); }
   scene.add(new THREE.Mesh(mergeGeometries(dunes), bgMat));
   const m = new THREE.Mesh(mergeGeometries(mesas), mesaMat); scene.add(m);
 }
@@ -231,6 +231,7 @@ function buildOasis(scene, colliders) {
   // Palmstämme als Rails
   const logs = [];
   for (const R of rails()) {
+    if (!R.log) continue;
     const a = new THREE.Vector3(R.x0, R.y0 - 0.2, R.z0), b = new THREE.Vector3(R.x1, R.y1 - 0.2, R.z1), L = a.distanceTo(b), c = new THREE.CylinderGeometry(0.24, 0.3, L + 1.2, 8);
     c.rotateX(Math.PI / 2); const m = new THREE.Matrix4().lookAt(b, a, new THREE.Vector3(0, 1, 0)); c.applyMatrix4(m); c.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); logs.push(col(c, 0x7a5c3a));
     for (const t of [0.15, 0.5, 0.85]) { const x = R.x0 + (R.x1 - R.x0) * t, z = R.z0 + (R.z1 - R.z0) * t, y = R.y0 + (R.y1 - R.y0) * t, g = groundH(x, z); logs.push(boxG(0.7, Math.max(0.1, y - 0.4 - g), 0.7, 0xb07a4a, x, g - 0.1, z)); }
@@ -279,12 +280,43 @@ function buildLife(scene, colliders) {
   };
 }
 
+// ---------- Desert Freestyle: Holzboxen, Eisenrohre, Startbogen, Wegweiser, Fähnchen an der Halfpipe
+const sand0 = '#f3e3c3';
+function buildPark(g, colliders, sand) {
+  const parts = [];
+  for (const R of rails()) {
+    if (R.log) continue;
+    const L = Math.hypot(R.x1 - R.x0, R.y1 - R.y0, R.z1 - R.z0), mid = new THREE.Vector3((R.x0 + R.x1) / 2, (R.y0 + R.y1) / 2, (R.z0 + R.z1) / 2), pitch = Math.atan2(R.y1 - R.y0, -(R.z1 - R.z0));
+    if (R.kind === 'box') {
+      // Box aus Planken: helle Lauffläche, dunkle Seiten bis in den Sand
+      const top = boxG(R.half * 2, 0.1, L, 0xd6a866, 0, -0.1, -L / 2), side = boxG(R.half * 2 + 0.06, 0.5, L, 0x7a4e2a, 0, -0.6, -L / 2);
+      for (const b of [top, side]) { b.translate(0, 0, L / 2); b.rotateX(-pitch); b.translate(mid.x, mid.y, mid.z); parts.push(b); }
+      for (let t = 0; t <= 1; t += 0.25) { const z = R.z0 + (R.z1 - R.z0) * t, y = R.y0 + (R.y1 - R.y0) * t, gy = groundH(R.x, z); parts.push(boxG(R.half * 2 + 0.1, Math.max(0.1, y - 0.6 - gy + 0.3), 0.22, 0x5e3a1e, R.x, gy - 0.3, z)); }
+    } else {
+      // Eisenrohr auf Stützen, rostig-dunkel wie alte Bewässerungsrohre
+      const c = new THREE.CylinderGeometry(0.07, 0.07, L, 10); c.rotateX(Math.PI / 2); c.rotateX(-pitch); c.translate(mid.x, mid.y - 0.06, mid.z); parts.push(col(c, 0x4a3a30));
+      for (let t = 0.05; t < 1; t += 0.3) { const z = R.z0 + (R.z1 - R.z0) * t, y = R.y0 + (R.y1 - R.y0) * t, gy = groundH(R.x, z); parts.push(boxG(0.1, Math.max(0.1, y - 0.1 - gy + 0.2), 0.1, 0x3a2e26, R.x, gy - 0.2, z), boxG(0.7, 0.08, 0.5, 0x3a2e26, R.x, gy - 0.02, z)); }
+    }
+  }
+  // Fähnchen entlang der Halfpipe-Kanten
+  const P = pathById('fs-kicker'), pp = P.pipe;
+  for (let s = pp.s0 + 20; s <= pp.s1 - 10; s += 18) for (const sd of [-1, 1]) { const x = pathX(P, s) + sd * (pp.W / 2 + 2.5), y = groundH(x, -s); parts.push(boxG(0.08, 2.2, 0.08, 0x4a3420, x, y, -s), boxG(0.9, 0.6, 0.04, sd > 0 ? 0xd9701a : 0x1f8a7a, x + 0.45, y + 1.5, -s)); }
+  // Zelte und Kisten am Start
+  for (const [ss, u, yaw] of [[4548, 24, 0.4], [4560, 30, -0.2], [4552, -26, 2.9]]) { const [x, y, z] = at(ss, u); tent(parts, x, y - 0.2, z, yaw, 0xd9701a, 0xf0e2c4); colliders.push({ x, z, r: 3.4, top: y + 3, kind: 'haus', msg: 'Zelt!' }); }
+  g.add(shade(new THREE.Mesh(mergeGeometries(parts.map((q) => { q = q.index ? q.toNonIndexed() : q; if (q.attributes.uv) q.deleteAttribute('uv'); return q; })), propMat)));
+  { const [x, y, z] = at(4566, 0), a = arch('DESERT FREESTYLE', '#d9701a', 0x6a4a2c); a.position.set(x, y - 0.3, z); a.scale.set(1.7, 1, 1); g.add(a); }
+  for (const [u, list] of [[-15.5, [['Jib-Line', '#ff7a1a', -1], ['Kicker-Line', '#ff7a1a', 1]]], [15.5, [['Kicker-Line', '#ff7a1a', -1], ['Dünen-Line', '#ff7a1a', 1]]]]) {
+    const [x, y, z] = at(4594, u), sg = signpost(list, sand); sg.position.set(x, y, z); g.add(sg); colliders.push({ x, z, r: 0.3, top: y + 3.5, kind: 'schild' });
+  }
+}
+
 export function createScenery(scene) {
   const colliders = [], updaters = [];
   buildRanges(scene);
   // Abschnitte nur zeichnen, wenn sie in Reichweite liegen (Blick geht talwärts: weit voraus, kurz zurück)
   const cull = [];
   const zone = (fn, s0, s1) => { const g = new THREE.Group(); scene.add(g); fn(g, colliders); cull.push([g, s0, s1]); };
+  { const g = new THREE.Group(); scene.add(g); buildPark(g, colliders, sand0); cull.push([g, 5600, 5200]); }   // nur sichtbar, wenn man im Park ist
   zone(buildArches, 1100, 1950); zone(buildVillage, 2050, 2700); zone(buildOasis, 2600, 3300);
   updaters.push((time, cam) => { if (!cam) return; const sc = -cam.z; for (const [g, s0, s1] of cull) g.visible = sc > s0 - 1300 && sc < s1 + 500; });
   updaters.push(buildLife(scene, colliders));
@@ -305,7 +337,7 @@ export function createScenery(scene) {
   { const g = textBoard(10, 1.6, [['OASE', '#ffffff', 80]], '#1f8a7a'); const [x, y, z] = at(2650, 26); g.position.set(x, y + 2.6, z); g.rotation.y = -0.3; scene.add(g); const pole = new THREE.Mesh(mergeGeometries([boxG(0.25, 2.6, 0.25, 0x6a4a2c, x - 4, y, z), boxG(0.25, 2.6, 0.25, 0x6a4a2c, x + 4, y, z)]), propMat); scene.add(pole); }
   // Fähnchen an den großen Kickern
   const flags = [];
-  for (const id of ['freestyle', 'tal', 'plateau']) for (const T of pathById(id).tables) { const x = pathX(pathById(id), T.s); for (const sd of [-1, 1]) { const fx = x + sd * (T.W / 2 + 2.2), y = groundH(fx, -T.s); flags.push(boxG(0.08, 2.2, 0.08, 0x4a3420, fx, y, -T.s), boxG(0.9, 0.6, 0.04, 0xd9701a, fx + 0.45, y + 1.5, -T.s)); } }
+  for (const id of ['freestyle', 'tal', 'plateau', 'fs-kicker', 'fs-jib', 'fs-duene']) for (const T of pathById(id).tables) { const x = pathX(pathById(id), T.s); for (const sd of [-1, 1]) { const fx = x + sd * (T.W / 2 + 2.2), y = groundH(fx, -T.s); flags.push(boxG(0.08, 2.2, 0.08, 0x4a3420, fx, y, -T.s), boxG(0.9, 0.6, 0.04, 0xd9701a, fx + 0.45, y + 1.5, -T.s)); } }
   scene.add(new THREE.Mesh(mergeGeometries(flags), propMat));
   return { colliders, update(dt, time, cam) { for (const u of updaters) u(time, cam); } };
 }

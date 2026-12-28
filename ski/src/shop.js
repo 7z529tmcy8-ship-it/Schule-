@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import * as BD from './board-design.js';
 import { createBoardModel, drawTop, drawBase } from './board-look.js';
+import { UNLOCKS, RANKS, unlockRank } from './freestyle.js';
 import { createRider } from './rider.js';
 
 const sv = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -24,6 +25,7 @@ const FIELDS = {
   bind: [['colors', [['bind.plate', 'Bindung'], ['bind.strap', 'Riemen']]]],
   rider: [['colors', [['rider.main', 'Jacke'], ['rider.accent', 'Akzent'], ['rider.helmet', 'Helm'], ['rider.goggle', 'Brille']]], ['note', 'Nur die Farben ändern sich, Fahrer und Kleidung bleiben gleich.']],
 };
+const LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const CHEV_D = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
 // Kamera-Ansichten: Ziel, Abstand, Höhenwinkel, Board umgedreht
 const VIEWS = {
@@ -34,7 +36,7 @@ const VIEWS = {
 };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-export function createShop({ renderer, root, onClose }) {
+export function createShop({ renderer, root, onClose, rank = () => 0 }) {
   let store = BD.loadStore(), design = BD.current(store), tab = 'top', view = 'top', open = false, popOpen = false;
   const target = {};   // gewählter Farbteil je Kategorie
   // ---------- 3D-Bühne
@@ -93,8 +95,9 @@ export function createShop({ renderer, root, onClose }) {
   }
   function fmt(path, v) { return path === 'len' ? `${Math.round(v * 100)} cm` : `${(v * 100).toFixed(1).replace('.', ',')} cm`; }
   function swatches(path, v) {
-    return `<div class="sh-sw">${BD.PALETTE.map((c) => `<button data-p="${path}" data-v="${c}" style="background:${c}" class="${c === v ? 'on' : ''}" aria-label="Farbe ${c}"></button>`).join('')}`
-      + `<label class="sh-own ${BD.PALETTE.includes(v) ? '' : 'on'}" style="--c:${v}" aria-label="Eigene Farbe"><input type="color" data-p="${path}" value="${v}"></label></div>`;
+    const rk = UNLOCKS.slice(1).map((U, i) => (i + 1 <= rank() ? `<button data-p="${path}" data-v="${U.color}" style="background:${U.color}" class="rk ${U.color === v ? 'on' : ''}" aria-label="${esc(U.colorName)}"></button>` : `<button class="rk lock" disabled style="background:${U.color}" aria-label="${esc(U.colorName)}, ab ${RANKS[i + 1].name}">${LOCK}</button>`)).join('');
+    return `<div class="sh-sw">${BD.PALETTE.map((c) => `<button data-p="${path}" data-v="${c}" style="background:${c}" class="${c === v ? 'on' : ''}" aria-label="Farbe ${c}"></button>`).join('')}${rk}`
+      + `<label class="sh-own ${BD.PALETTE.includes(v) || UNLOCKS.some((U) => U?.color === v) ? '' : 'on'}" style="--c:${v}" aria-label="Eigene Farbe"><input type="color" data-p="${path}" value="${v}"></label></div>`;
   }
   function renderBody() {
     root.querySelectorAll('#shTabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
@@ -106,7 +109,7 @@ export function createShop({ renderer, root, onClose }) {
         return `<div class="sh-f"><label>Farbe${parts.length > 1 ? '' : ` · ${cur[1]}`}</label>${segs}${swatches(cur[0], BD.getValue(design, cur[0]))}</div>`;
       }
       const v = BD.getValue(design, path);
-      if (kind === 'thumbs') return `<div class="sh-f"><label>${label}<b>${esc(list[v])}</b></label><div class="sh-thumbs">${Object.entries(list).map(([k, n]) => `<button data-p="${path}" data-v="${esc(k)}" class="${k === v ? 'on' : ''}" aria-label="${esc(n)}"><img alt="" src="${thumb(side, k)}"></button>`).join('')}</div></div>`;
+      if (kind === 'thumbs') return `<div class="sh-f"><label>${label}<b>${esc(list[v])}</b></label><div class="sh-thumbs">${Object.entries(list).map(([k, n]) => { const lk = side === 'top' ? unlockRank('pattern', k) : 0, locked = lk > rank() && k !== v; return locked ? `<button class="lock" disabled aria-label="${esc(n)}, ab ${RANKS[lk].name}"><img alt="" src="${thumb(side, k)}"><em>${LOCK}${RANKS[lk].name}</em></button>` : `<button data-p="${path}" data-v="${esc(k)}" class="${k === v ? 'on' : ''}" aria-label="${esc(n)}"><img alt="" src="${thumb(side, k)}"></button>`; }).join('')}</div>${side === 'top' && rank() < UNLOCKS.length - 1 ? '<p class="sh-lockhint">Weitere Muster und Farben gibt es mit höheren Rängen in Desert Freestyle.</p>' : ''}</div>`;
       if (kind === 'chips') return `<div class="sh-f"><label>${label}</label><div class="sh-chips">${Object.entries(list).map(([k, n]) => `<button data-p="${path}" data-v="${esc(k)}" class="${k === v ? 'on' : ''}">${esc(n)}</button>`).join('')}</div></div>`;
       return `<div class="sh-f"><label>${label}<b data-out="${path}">${fmt(path, v)}</b></label><input type="range" data-p="${path}" min="${list.min}" max="${list.max}" step="${list.step}" value="${v}"></div>`;
     }).join('');

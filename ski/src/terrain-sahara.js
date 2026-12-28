@@ -35,8 +35,23 @@ export function baseH(s) {
   const i = s / TB, k = Math.floor(i);
   while (tab.length <= k + 1) { const j = tab.length; tab.push(tab[j - 1] - slopeAt((j - 0.5) * TB) * TB); }
   let h = tab[k] + (tab[k + 1] - tab[k]) * (i - k);
-  if (s > END + 260) h += 0.25 * (s - END - 260) + 30 * sm(clamp((s - END - 260) / 300));   // Talende: Dünen steigen wieder an
+  if (s > END + 260) h += s < FS_K0 ? endRise(s) : fsRise(s);   // Talende: Dünen steigen wieder an, dahinter liegt der Freestyle-Park
   return h;
+}
+const endRise = (s) => 0.25 * (s - END - 260) + 30 * sm(clamp((s - END - 260) / 300));
+// ---------- Desert Freestyle: eigener Park hinter dem Dünenkamm am Talende (von der Abfahrt aus nicht zu sehen)
+/** Start, Rundenende (zurück zum Start) und Ende des Auslaufs */
+export const FS = { s0: 4536, start: 4546, v0: 14, lap: 5122, end: 5260 };
+const FS_K0 = 4480;
+// zusätzliches Gefälle (negativ = Anstieg): Kamm, flacher Start, Rampe, Park, Halfpipe, Auslauf, Rückwand
+const QK = [[FS_K0, null], [4528, 0], [4552, 0], [4582, 0.2], [4958, 0.17], [4984, 0.05], [5104, 0.05], [5124, -0.03], [5162, -0.03], [5205, -0.55], [1e9, -0.55]];
+QK[0][1] = -(endRise(FS_K0 + 0.5) - endRise(FS_K0 - 0.5));
+function qAt(s) { let i = 0; while (QK[i + 1][0] < s) i++; const [a, va] = QK[i], [b, vb] = QK[i + 1]; return va + (vb - va) * sm(clamp((s - a) / (b - a))); }
+const fsTab = [endRise(FS_K0)];
+function fsRise(s) {
+  const i = s - FS_K0, k = Math.floor(i);
+  while (fsTab.length <= k + 1) { const j = fsTab.length; fsTab.push(fsTab[j - 1] - qAt(FS_K0 + j - 0.5)); }
+  return fsTab[k] + (fsTab[k + 1] - fsTab[k]) * (i - k);
 }
 const C0 = 40 * (fbm1(3.3) - 0.5) * 2;
 export const center = (s) => 40 * (fbm1(s / 700 + 3.3) - 0.5) * 2 + 14 * Math.sin(s / 300) - C0;
@@ -54,6 +69,7 @@ const flankeOff = (s) => { const a = flA(s), b = flB(s), v = -100 + 11 * Math.si
 // Wo Linien ineinander übergehen, gleichen sich ihre Dünen an (sonst entsteht an der Grenze eine Stufe)
 // Steilkurven nur dort, wo der Flankenschwung weit genug von Sichel- und Dünenkamm entfernt ist (keine Kante an der Grenze)
 const flankeBank = (s) => sm(clamp((Math.abs(flankeOff(s) - sichelOff(s)) - 48) / 18)) * sm(clamp((Math.abs(flankeOff(s) - kammOff(s)) - 58) / 18));
+const fsSplit = (s) => env(s, 4556, 4978, 42);   // Freestyle: Linien gehen nach dem Start auseinander und vor der Halfpipe wieder zusammen
 const near = (g, d0) => 1 - sm(clamp((g - d0) / 30));   // 1, solange sich zwei Linien (samt Rand) überschneiden
 const sichelDunes = (s) => 1 - 0.88 * (1 - near(Math.abs(sichelOff(s) - kammOff(s)), 45));
 const flankeDunes = (s) => { const f = flankeOff(s); let v = 0.3; v += (sichelDunes(s) - v) * near(Math.abs(f - sichelOff(s)), 40); return v + (1 - v) * near(Math.abs(f - kammOff(s)), 50); };
@@ -71,7 +87,7 @@ export const PATHS = [
   { id: 'daecher', name: 'Dächer-Line', diff: 'park', s0: 2080, s1: 2640, off: (s) => env(s, 2080, 2640, 80) * 33, w: () => 11,
     tables: [{ s: 2220, H: 2.6, Lu: 11, T: 9, Ld: 15, W: 9, roof: 1 }, { s: 2380, H: 3.4, Lu: 13, T: 10, Ld: 18, W: 9, roof: 1 }, { s: 2540, H: 3.0, Lu: 12, T: 9, Ld: 16, W: 9, roof: 1 }] },
   { id: 'oase', name: 'Oasenweg', diff: 'blue', s0: 2600, s1: 3300, off: (s) => 24 * Math.sin((s - 2600) / 140) * env(s, 2600, 3300, 100), w: () => 20 },
-  { id: 'tal', name: 'Wüstental', diff: 'blue', s0: 3220, s1: 5600, off: () => 0, w: (s) => (s > 3880 ? 70 : 26),
+  { id: 'tal', name: 'Wüstental', diff: 'blue', s0: 3220, s1: 4560, off: () => 0, w: (s) => (s > 3880 ? 70 : 26),
     tables: [{ s: 3420, H: 1.8, Lu: 9, T: 4, Ld: 14, W: 8 }, { s: 3600, H: 2.4, Lu: 10, T: 5, Ld: 16, W: 9 }, { s: 3760, H: 2.0, Lu: 9, T: 4, Ld: 15, W: 8 }] },
   { id: 'freestyle', name: 'Freestyle-Line', diff: 'park', s0: 3260, s1: 3900, off: (s) => -env(s, 3260, 3900, 110) * 46, w: () => 20,
     tables: [{ s: 3400, H: 3.0, Lu: 12, T: 7, Ld: 20, W: 10 }, { s: 3540, H: 4.2, Lu: 15, T: 9, Ld: 26, W: 12 }, { s: 3700, H: 5.2, Lu: 17, T: 11, Ld: 30, W: 13 }, { s: 3830, H: 3.6, Lu: 13, T: 8, Ld: 22, W: 11 }] },
@@ -82,6 +98,15 @@ export const PATHS = [
     lips: [[470, 1.7, 15], [625, 2.3, 17], [770, 2.0, 16], [877, 1.4, 13]] },   // die letzte Lippe ist die Abbruchkante vor dem Drop
   { id: 'flanke', name: 'Flankenschwung', diff: 'red', s0: 380, s1: 960, off: flankeOff, w: () => 12, dunes: flankeDunes, bank: flankeBank,
     hills: [[610, 2.0, 16], [705, 2.5, 18], [800, 2.2, 16]] },
+  // Desert Freestyle: drei Linien nebeneinander, danach gemeinsam in die Halfpipe
+  { id: 'fs-kicker', name: 'Kicker-Line', diff: 'park', s0: FS.s0, s1: FS.end, off: () => 0, w: (s) => (s > 4975 ? 17 : 14), fs: 1,
+    tables: [{ s: 4615, H: 2.4, Lu: 10, T: 4, Ld: 16, W: 10 }, { s: 4700, H: 3.6, Lu: 13, T: 7, Ld: 22, W: 11 }, { s: 4800, H: 4.8, Lu: 16, T: 10, Ld: 28, W: 12 }, { s: 4900, H: 6.2, Lu: 19, T: 12, Ld: 34, W: 13 }],
+    pipe: { s0: 4978, s1: 5108, t0: 4990, t1: 5098, D: 4.4, W: 18 } },
+  { id: 'fs-jib', name: 'Jib-Line', diff: 'park', s0: 4556, s1: 4985, off: (s) => -31 * fsSplit(s), w: () => 12, fs: 1,
+    tables: [{ s: 4665, H: 1.8, Lu: 9, T: 3, Ld: 12, W: 8 }, { s: 4762, H: 2.4, Lu: 10, T: 4, Ld: 15, W: 9 }, { s: 4945, H: 2.0, Lu: 9, T: 3, Ld: 13, W: 8 }],
+    drops: [[4828, 20]] },
+  { id: 'fs-duene', name: 'Dünen-Line', diff: 'park', s0: 4556, s1: 4985, off: (s) => fsSplit(s) * (31 + 6 * Math.sin((s - 4590) / 34) * env(s, 4590, 4700, 25)), w: () => 12, fs: 1, bank: 1,
+    hills: [[4618, 2.0, 15], [4662, 2.4, 17]], lips: [[4722, 1.9, 15], [4782, 2.4, 17]], drops: [[4852, 22]], tables: [{ s: 4925, H: 3.4, Lu: 12, T: 6, Ld: 20, W: 10 }] },
 ];
 export const pathById = (id) => PATHS.find((p) => p.id === id);
 export const pathX = (p, s) => center(s) + p.off(s);
@@ -140,6 +165,10 @@ function featureH(p, s, du, w) {
   if (p.lips) { const wl = 1 - sm(clamp((Math.abs(du) - 4) / 3)); for (const [sc, H, L] of p.lips) h += lipH(s, sc, H, L) * wl; }
   if (p.hills) { const wl = 1 - sm(clamp((Math.abs(du) - w + 2) / 4)); for (const [sc, H, L] of p.hills) h += hillH(s, sc, H, L) * wl; }
   if (p.drops) { const wl = 1 - sm(clamp((Math.abs(du) - w + 1) / 5)); for (const [sd, Lp] of p.drops) h += dropH(s, sd, Lp, 0.23) * wl; }
+  if (p.pipe) {
+    const P = p.pipe, e = sm(clamp((s - P.s0) / 30)) * sm(clamp((P.s1 - s) / 30));
+    if (e > 0) { const q = clamp(Math.abs(du) / (P.W / 2)); h -= P.D * (1 - q ** 4) * e; }
+  }
   if (p.gully) h += p.gully * clamp(Math.abs(du) / w) ** 2 * env(s, p.s0, p.s1, 120);
   if (p.bank) {
     // Steilkurven: die Außenseite der Kurve ist aufgeschüttet
@@ -228,17 +257,19 @@ function groundNoLake(x, z) { const sv = LAKE.R; LAKE.R = 0; NOCANAL = true; con
 export const heightAt = groundH;
 export const slopeH = groundH;
 
-// ---------- Natürliche Rails: umgestürzte Palmstämme in der Oase
+// ---------- Natürliche Rails: umgestürzte Palmstämme in der Oase; im Freestyle-Park Holzboxen und Eisenrohre
+/** Freestyle-Park (Jib-Line): [Anfang, Länge, seitlich, Art]. Kicker vor und nach den Rails verbinden Sprünge zu Kombos */
+const FS_RAILS = [[4606, 14, 0, 'box'], [4697, 16, 0, 'rail'], [4862, 22, 0, 'rail'], [4902, 12, 0, 'box']];
 let railCache = null;
 export function rails() {
   if (railCache) return railCache;
-  const p = pathById('oase'), L = [[2850, 14, -6, 'rail'], [3050, 16, 5, 'rail']];
-  railCache = L.map(([s0, len, du, kind]) => {
-    const x = pathX(p, s0 + len / 2) + du, z0 = -s0, z1 = -(s0 + len);
-    let y0 = groundH(x, z0) + 0.35, y1 = groundH(x, z1) + 0.8, lift = 0;
+  const L = [['oase', 2850, 14, -6, 'rail', true], ['oase', 3050, 16, 5, 'rail', true], ...FS_RAILS.map((r) => ['fs-jib', ...r, false])];
+  railCache = L.map(([id, s0, len, du, kind, log]) => {
+    const p = pathById(id), x = pathX(p, s0 + len / 2) + du, z0 = -s0, z1 = -(s0 + len);
+    let y0 = groundH(x, z0) + (log ? 0.35 : 0.3), y1 = groundH(x, z1) + (log ? 0.8 : kind === 'box' ? 0.45 : 0.6), lift = 0;
     for (let k = 1; k < 10; k++) { const t = k / 10, g = groundH(x, z0 + (z1 - z0) * t), y = y0 + (y1 - y0) * t; lift = Math.max(lift, g + 0.25 - y); }
     y0 += lift; y1 += lift;
-    return { kind, log: true, x, s0, s1: s0 + len, x0: x, y0, z0, x1: x, y1, z1, half: 0.04, tol: 0.5 };
+    return { kind, log, x, s0, s1: s0 + len, x0: x, y0, z0, x1: x, y1, z1, half: kind === 'box' ? 0.4 : 0.04, tol: log ? 0.5 : kind === 'box' ? 0.85 : 0.6 };
   });
   return railCache;
 }

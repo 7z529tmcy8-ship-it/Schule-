@@ -112,7 +112,7 @@ export function transferList(d) { return [d.pos.buffer, d.nor.buffer, d.col.buff
 /** Grobes Gelände für die Fernsicht: liegt etwas tiefer und nimmt in Mulden den tiefsten Nachbarpunkt */
 export function computeFar() {
   let W, S0, S1, dx, cxf = (s) => center(s) - W / 2;
-  W = 1000; S0 = -400; S1 = END + 1400; dx = 20;
+  W = 1000; S0 = -400; S1 = END + 1700; dx = 20;
   const nx = Math.round(W / dx) + 1, ns = Math.round((S1 - S0) / dx) + 1, pos = new Float32Array(nx * ns * 3), col = new Float32Array(nx * ns * 3), c = [0, 0, 0];
   for (let j = 0; j < ns; j++) for (let i = 0; i < nx; i++) {
     const s = S0 + j * dx, x = cxf(s) + i * dx, z = -s, k = j * nx + i;
