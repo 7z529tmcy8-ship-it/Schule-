@@ -1,13 +1,15 @@
-// Desert Freestyle im Spiel: Menüzeile, Countdown, 90-Sekunden-Durchgang im Park, Runden, Neustart nach Sturz,
+// Desert Freestyle im Spiel: Menüzeile, Countdown, ein Lauf über die feste Parkstrecke bis ins Ziel, Neustart nach Sturz,
 // HUD, Ergebnisbildschirm, Rang-Enthüllung, Bestenliste, Spielerprofile und Ergebnis-Codes. Logik in freestyle.js (getestet).
+// Es gibt keine sichtbare Uhr; wer länger als 90 Sekunden braucht, dessen Lauf endet einfach.
 import * as F from './freestyle.js';
-import { FS, pathById, pathX, groundH, rails } from './terrain-sahara.js';
-import { pose, pisteInfo } from './terrain.js';
+import { PARK, groundH, rails } from './terrain-sahara.js';
+import { PARK_T } from './fs-park.js';
+import { pisteInfo } from './terrain.js';
 import { LANDING } from './landing.js';
 
 const de = (n) => Math.round(n).toLocaleString('de-DE');
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const clock = (s) => { const c = Math.ceil(s); return `${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')}`; };
+const clock = (s) => { const c = Math.round(s); return `${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')}`; };
 
 // ---------- Rang-Abzeichen: je Rang eine eigene Form (SVG, ohne Bilddateien)
 let gid = 0;
@@ -32,7 +34,7 @@ export function badge(i, cls = '') {
 }
 
 export function createFreestyleMode({ $, popup, vib = () => {}, sound = {}, onAgain, onMenu, onStore }) {
-  let st = F.loadFS(), S = null, count = 0, active = false, stuckT = 0, ended = false;
+  let st = F.loadFS(), S = null, count = 0, active = false, stuckT = 0, offT = 0, ended = false, tProg = 0, reached = false;
   const save = () => { F.saveFS(st); onStore?.(st); };
   const rankNow = () => F.rankIndex(F.activeProfile(st).best);
 
@@ -50,7 +52,7 @@ export function createFreestyleMode({ $, popup, vib = () => {}, sound = {}, onAg
 
   // ---------- HUD
   const hud = document.createElement('div'); hud.className = 'fs-hud'; hud.hidden = true;
-  hud.innerHTML = '<b id="fsTime">1:30</b><span id="fsChain"></span>'; $('hud').append(hud);
+  hud.innerHTML = '<span id="fsChain"></span>'; $('hud').append(hud);
 
   // ---------- Bildschirme (Ergebnis, Enthüllung, Bestenliste)
   const over = document.createElement('div'); over.id = 'fsOver'; over.className = 'screen dim fs-over'; over.hidden = true; document.body.append(over);
@@ -58,19 +60,18 @@ export function createFreestyleMode({ $, popup, vib = () => {}, sound = {}, onAg
   const board = document.createElement('div'); board.id = 'fsBoard'; board.className = 'screen dim fs-boardscr'; board.hidden = true; document.body.append(board);
 
   // ---------- Park: Start und sichere Stellen für den Neustart
-  const startPose = () => pose(pathById('fs-kicker'), FS.start);
-  const railAt = (s) => rails().some((R) => !R.log && s > R.s0 - 3 && s < R.s1 + 3);
-  /** nächste ruhige Stelle auf der Linie: kein Kicker, kein Drop, kein Rail (bis 45 m voraus) */
-  function safePose(P) {
-    const s0 = Math.max(FS.start + 2, -P.z + 3), I = pisteInfo(P.x, -P.z, {}), p = I.p?.fs ? I.p : pathById('fs-kicker');
-    for (let s = s0; s < s0 + 45; s += 2) {
-      if (s > FS.lap - 15) return startPose();
-      const h = (k) => groundH(pathX(p, s + k), -(s + k)), d2 = Math.abs(h(4) - 2 * h(0) + h(-4)), d2b = Math.abs(h(10) - 2 * h(5) + h(0));
-      if (d2 < 0.12 && d2b < 0.25 && !railAt(s)) return pose(p, s);
+  const startPose = () => PARK.pose(PARK_T.start);
+  const railAt = (t) => rails().some((R) => R.park && t > R.t0 - 4 && t < R.t1 + 4);
+  /** nächste ruhige Stelle auf der Strecke ab Weg t: kein Kicker, kein Drop, kein Rail (bis 45 m voraus) */
+  function safePose(t0) {
+    const s0 = Math.max(PARK_T.start, t0);
+    for (let t = s0; t < s0 + 45 && t < PARK_T.finish - 6; t += 2) {
+      const h = (k) => { const q = PARK.at(t + k); return groundH(q.x, q.z); }, d2 = Math.abs(h(4) - 2 * h(0) + h(-4)), d2b = Math.abs(h(10) - 2 * h(5) + h(0));
+      if (d2 < 0.15 && d2b < 0.3 && !railAt(t)) return PARK.pose(t);
     }
-    return pose(p, s0);
+    return PARK.pose(Math.min(s0, PARK_T.finish - 6));
   }
-
+  const PI = {};
   const M = {
     get enabled() { return M.on; },
     on: false,
@@ -80,16 +81,18 @@ export function createFreestyleMode({ $, popup, vib = () => {}, sound = {}, onAg
     renderRow,
     /** neuer Durchgang: an den Parkstart, Countdown */
     begin(P) {
-      S = F.createSession(); count = 3.4; active = true; ended = false; stuckT = 0;
+      S = F.createSession(); count = 3.4; active = true; ended = false; stuckT = 0; offT = 0; tProg = PARK_T.start; reached = false;
       P.placeAt(startPose(), 0);
       hud.hidden = false; over.hidden = true; $('lives').hidden = true; $('dist').hidden = true;
-      $('fsTime').textContent = clock(F.TIME); $('fsTime').className = ''; $('fsChain').textContent = '';
+      $('fsChain').textContent = '';
       popup('3', 'Desert Freestyle', 'big');
     },
     frozen() { return active && count > 0; },
-    /** Zurück an den Parkstart (Knopf oben), die Zeit läuft weiter */
-    toStart(P) { if (!active) return; S.breakCombo(); P.placeAt(startPose(), FS.v0); },
-    respawn(P) { P.placeAt(safePose(P), 7); P.invul = 1.6; },
+    /** Knopf oben: Lauf von vorn */
+    toStart(P) { if (!active) return; M.begin(P); },
+    respawn(P) { S?.breakCombo(); P.placeAt(safePose(tProg), 7); P.invul = 1.6; },
+    /** nur für Tests und Bilder: an Stelle t der Strecke springen */
+    warp(P, t, v = 12) { tProg = t; P.placeAt(PARK.pose(t), v); },
     /** Ereignis aus der Physik werten; gibt true zurück, wenn es hier behandelt wurde */
     event(e, P, next) {
       if (!active || !S || count > 0) return false;
@@ -111,34 +114,38 @@ export function createFreestyleMode({ $, popup, vib = () => {}, sound = {}, onAg
       if (e.t === 'respawn') { M.respawn(P); return true; }
       return false;
     },
-    /** einmal pro Bild; 'over', wenn die Zeit abgelaufen ist */
+    /** einmal pro Bild; 'over' im Ziel oder wenn das (unsichtbare) Zeitlimit erreicht ist */
     update(dt, P) {
       if (!active) return null;
       if (count > 0) {
         const b = Math.ceil(count); count -= dt; const n = Math.ceil(count);
         if (n !== b && n > 0) popup(String(n), '', 'big');
-        if (count <= 0) { popup('Los!', '90 Sekunden', 'big'); P.placeAt(startPose(), FS.v0); }
+        if (count <= 0) { popup('Los!', '', 'big'); P.placeAt(startPose(), PARK_T.v0); }
         return null;
       }
       const done = S.tick(dt, (P.ground && !P.rail) || P.crash > 0);
-      // Rundenende: zurück an den Start, Combo endet, Zeit läuft weiter
-      if (-P.z > FS.lap && P.crash <= 0) { S.breakCombo(); P.placeAt(startPose(), FS.v0); }
-      // abseits der Linie oder stehen geblieben: an die nächste ruhige Stelle
-      const I = pisteInfo(P.x, -P.z, {});
-      if (P.crash <= 0 && P.ground && (P.speed < 1.5 || I.d > 30)) { stuckT += dt; if (stuckT > 2.5) { stuckT = 0; M.respawn(P); } } else stuckT = 0;
-      const t = $('fsTime'); t.textContent = clock(S.left); t.className = S.left <= 10 ? 'end' : '';
+      // Fortschritt auf der Strecke; wer über einen Wall auf eine tiefere Bahn springt, kommt zurück
+      const I = pisteInfo(P.x, -P.z, PI);
+      if (P.crash <= 0 && I.p?.park) {
+        const jump = I.t - tProg;
+        if ((P.ground || P.rail) && (jump > 30 || jump < -30)) { offT = 0; stuckT = 0; M.respawn(P); }
+        else if (jump < 30) tProg = Math.max(tProg, I.t);
+        // neben der Bahn (auf dem Wall oder dahinter) oder stehen geblieben: an die nächste ruhige Stelle
+        if (P.ground && I.d > 4.5) { offT += dt; if (offT > 1.2) { offT = 0; M.respawn(P); } } else offT = 0;
+        if (P.ground && P.speed < 1.5) { stuckT += dt; if (stuckT > 2.5) { stuckT = 0; M.respawn(P); } } else stuckT = 0;
+      }
       $('fsChain').textContent = S.chainN > 1 ? `Combo ${de(S.chain)}` : '';
       $('score').textContent = de(S.score);
       $('combo').textContent = S.mult > 1 ? `×${S.mult.toFixed(1).replace('.', ',')}` : '';
+      if (!ended && tProg >= PARK_T.finish && P.crash <= 0) { ended = true; reached = true; return 'over'; }
       if (done && !ended) { ended = true; return 'over'; }
       return null;
     },
     get score() { return S?.score ?? 0; },
     get session() { return S; },
-    /** Zeit abgelaufen: eintragen, Ergebnis zeigen, ggf. Rang enthüllen */
-    finish(name) {
-      void name;
-      const sum = S.finish(), res = F.recordRun(st, sum); st = res.st; save(); active = false; hud.hidden = true;
+    /** Lauf vorbei (Ziel oder Zeitlimit): eintragen, Ergebnis zeigen, ggf. Rang enthüllen */
+    finish() {
+      const sum = { ...S.finish(), reached, time: F.TIME - S.left }, res = F.recordRun(st, sum); st = res.st; save(); active = false; hud.hidden = true;
       showResult(sum, res);
       if (res.rankAfter > res.rankBefore) setTimeout(() => showReveal(res.rankAfter), 1100);
       renderRow();
@@ -157,7 +164,7 @@ export function createFreestyleMode({ $, popup, vib = () => {}, sound = {}, onAg
     const rec = res.newBest ? '<em class="fs-new">Neuer Rekord</em>' : `<span>Rekord ${de(p.best)}</span>`;
     const nextTxt = R.next ? `noch ${de(R.need)} bis ${R.next.name}` : 'Höchster Rang erreicht';
     over.innerHTML = `<div class="mn-panel fs-res">
-      <div class="fs-res-head"><span>Desert Freestyle</span><b>${esc(p.name)}</b></div>
+      <div class="fs-res-head"><span>Desert Freestyle · ${sum.reached ? `im Ziel nach ${clock(sum.time)}` : 'Zeit vorbei, Ziel nicht erreicht'}</span><b>${esc(p.name)}</b></div>
       <div class="fs-res-main">${badge(R.i, 'lg')}
         <div class="fs-res-num"><div class="fs-res-score" id="fsResScore">0</div><div class="fs-res-sub">${rec}</div>
           <div class="fs-rank-line"><b>${R.rank.name}</b><span>${nextTxt}</span></div><div class="fs-bar"><i style="transform:scaleX(${R.p.toFixed(3)})"></i></div></div></div>

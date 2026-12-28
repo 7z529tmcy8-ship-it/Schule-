@@ -337,8 +337,6 @@ body.lite .sh-panel { background: var(--panel-solid); -webkit-backdrop-filter: n
 /* HUD: Zeit oben in der Mitte, klein und klar */
 .fs-hud { position: absolute; left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; pointer-events: none; }
 .fs-hud[hidden] { display: none; }
-.fs-hud b { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.5px; text-shadow: 0 2px 12px rgba(0, 20, 60, 0.45); }
-.fs-hud b.end { color: #ffb02e; animation: fsPulse 1s ease-in-out infinite; }
 .fs-hud span { font-size: 13px; font-weight: 700; color: #ffd23a; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); min-height: 16px; }
 @keyframes fsPulse { 50% { transform: scale(1.08); } }
 .h-dist[hidden] { display: none; }
@@ -397,7 +395,7 @@ body.lite .sh-panel { background: var(--panel-solid); -webkit-backdrop-filter: n
 @keyframes fsShine { to { transform: translateX(120%); } }
 @keyframes fsGlow { from { opacity: 0; transform: scale(0.5); } 40% { opacity: 1; } to { opacity: 0.75; transform: scale(1); } }
 @keyframes fsUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .fs-reveal.show * { animation-duration: 0.01s !important; animation-delay: 0s !important; } .fs-hud b.end { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .fs-reveal.show * { animation-duration: 0.01s !important; animation-delay: 0s !important; } }
 /* Bestenliste und Profile */
 .fs-boardscr { z-index: 35; }
 .fs-board { width: min(560px, calc(100vw - 24px)); height: min(720px, calc(100dvh - 24px)); gap: 12px; }
@@ -446,4 +444,4 @@ body.lite .sh-panel { background: var(--panel-solid); -webkit-backdrop-filter: n
 .sh-lockhint { margin-top: 8px; font-size: 12px; color: var(--text2); }
 body.lite .fs-rv-glow { display: none; }
 .fs-acts .ghost, .fs-acts .go, .fs-add { min-width: 0; }
-@media (max-width: 600px) { .fs-hud { top: calc(max(14px, env(safe-area-inset-top)) + 50px); } .fs-hud b { font-size: 26px; } }
+@media (max-width: 600px) { .fs-hud { top: calc(max(14px, env(safe-area-inset-top)) + 50px); } }

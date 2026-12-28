@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 import { baseH, center, groundH, pathById, pathX, rails, END, pisteInfo } from './terrain.js';
-import { LAKE, CANALS, lakeLevel } from './terrain-sahara.js';
+import { LAKE, CANALS, lakeLevel, PARK } from './terrain-sahara.js';
+import { PARK_T } from './fs-park.js';
 import { propMat, boxG, col } from './world.js';
 import { arch, signpost, textBoard } from './props.js';
 import { hash1, fbm2, sm, clamp } from './noise.js';
@@ -283,30 +284,41 @@ function buildLife(scene, colliders) {
 // ---------- Desert Freestyle: Holzboxen, Eisenrohre, Startbogen, Wegweiser, Fähnchen an der Halfpipe
 const sand0 = '#f3e3c3';
 function buildPark(g, colliders, sand) {
-  const parts = [];
+  void sand;
+  const parts = [], up = new THREE.Vector3(0, 1, 0), m4 = new THREE.Matrix4(), A = new THREE.Vector3(), B = new THREE.Vector3();
+  /** Teil entlang einer Strecke von A nach B ausrichten (Geometrie liegt entlang z) */
+  const along = (geo, a, b, mid) => { m4.lookAt(a, b, up); m4.setPosition(mid); geo.applyMatrix4(m4); return geo; };
   for (const R of rails()) {
     if (R.log) continue;
-    const L = Math.hypot(R.x1 - R.x0, R.y1 - R.y0, R.z1 - R.z0), mid = new THREE.Vector3((R.x0 + R.x1) / 2, (R.y0 + R.y1) / 2, (R.z0 + R.z1) / 2), pitch = Math.atan2(R.y1 - R.y0, -(R.z1 - R.z0));
+    A.set(R.x0, R.y0, R.z0); B.set(R.x1, R.y1, R.z1);
+    const L = A.distanceTo(B), mid = A.clone().add(B).multiplyScalar(0.5), post = (t, f) => { const x = R.x0 + (R.x1 - R.x0) * t, z = R.z0 + (R.z1 - R.z0) * t, y = R.y0 + (R.y1 - R.y0) * t; f(x, y, z, groundH(x, z)); };
     if (R.kind === 'box') {
       // Box aus Planken: helle Lauffläche, dunkle Seiten bis in den Sand
-      const top = boxG(R.half * 2, 0.1, L, 0xd6a866, 0, -0.1, -L / 2), side = boxG(R.half * 2 + 0.06, 0.5, L, 0x7a4e2a, 0, -0.6, -L / 2);
-      for (const b of [top, side]) { b.translate(0, 0, L / 2); b.rotateX(-pitch); b.translate(mid.x, mid.y, mid.z); parts.push(b); }
-      for (let t = 0; t <= 1; t += 0.25) { const z = R.z0 + (R.z1 - R.z0) * t, y = R.y0 + (R.y1 - R.y0) * t, gy = groundH(R.x, z); parts.push(boxG(R.half * 2 + 0.1, Math.max(0.1, y - 0.6 - gy + 0.3), 0.22, 0x5e3a1e, R.x, gy - 0.3, z)); }
+      parts.push(along(boxG(R.half * 2, 0.1, L, 0xd6a866, 0, -0.1), A, B, mid), along(boxG(R.half * 2 + 0.06, 0.5, L, 0x7a4e2a, 0, -0.6), A, B, mid));
+      for (let t = 0; t <= 1; t += 0.25) post(t, (x, y, z, gy) => parts.push(boxG(R.half * 2 + 0.1, Math.max(0.1, y - 0.6 - gy + 0.3), 0.22, 0x5e3a1e, x, gy - 0.3, z)));
     } else {
       // Eisenrohr auf Stützen, rostig-dunkel wie alte Bewässerungsrohre
-      const c = new THREE.CylinderGeometry(0.07, 0.07, L, 10); c.rotateX(Math.PI / 2); c.rotateX(-pitch); c.translate(mid.x, mid.y - 0.06, mid.z); parts.push(col(c, 0x4a3a30));
-      for (let t = 0.05; t < 1; t += 0.3) { const z = R.z0 + (R.z1 - R.z0) * t, y = R.y0 + (R.y1 - R.y0) * t, gy = groundH(R.x, z); parts.push(boxG(0.1, Math.max(0.1, y - 0.1 - gy + 0.2), 0.1, 0x3a2e26, R.x, gy - 0.2, z), boxG(0.7, 0.08, 0.5, 0x3a2e26, R.x, gy - 0.02, z)); }
+      const c = new THREE.CylinderGeometry(0.07, 0.07, L, 10); c.rotateX(Math.PI / 2); c.translate(0, -0.06, 0); parts.push(along(col(c, 0x4a3a30), A, B, mid));
+      for (let t = 0.05; t < 1; t += 0.3) post(t, (x, y, z, gy) => parts.push(boxG(0.1, Math.max(0.1, y - 0.1 - gy + 0.2), 0.1, 0x3a2e26, x, gy - 0.2, z), boxG(0.7, 0.08, 0.5, 0x3a2e26, x, gy - 0.02, z)));
     }
   }
-  // Fähnchen entlang der Halfpipe-Kanten
-  const P = pathById('fs-kicker'), pp = P.pipe;
-  for (let s = pp.s0 + 20; s <= pp.s1 - 10; s += 18) for (const sd of [-1, 1]) { const x = pathX(P, s) + sd * (pp.W / 2 + 2.5), y = groundH(x, -s); parts.push(boxG(0.08, 2.2, 0.08, 0x4a3420, x, y, -s), boxG(0.9, 0.6, 0.04, sd > 0 ? 0xd9701a : 0x1f8a7a, x + 0.45, y + 1.5, -s)); }
-  // Zelte und Kisten am Start
-  for (const [ss, u, yaw] of [[4548, 24, 0.4], [4560, 30, -0.2], [4552, -26, 2.9]]) { const [x, y, z] = at(ss, u); tent(parts, x, y - 0.2, z, yaw, 0xd9701a, 0xf0e2c4); colliders.push({ x, z, r: 3.4, top: y + 3, kind: 'haus', msg: 'Zelt!' }); }
+  const flag = (x, z, c, hgt = 2.2) => { const y = groundH(x, z); parts.push(boxG(0.08, hgt, 0.08, 0x4a3420, x, y, z), boxG(0.9, 0.6, 0.04, c, x + 0.45, y + hgt - 0.7, z)); };
+  const pt = (t, v) => PARK.at(t, v);
+  // Steilkurven: Fahnen oben auf der Außenwand, abwechselnd Orange und Türkis
+  let n = 0;
+  for (const p of PARK.pieces) if (p.type === 'arc') for (let t = p.t0 + 3; t < p.t1 - 2; t += 5.5) { const q = pt(t, p.sg * (p.w + 6.2)); flag(q.x, q.z, n++ % 2 ? 0x1f8a7a : 0xd9701a, 2.6); }
+  // Fahnenstangen auf dem Wall talwärts, damit man die Strecke von oben verfolgen kann
+  for (const p of PARK.pieces) if (p.type === 'lane') for (let t = p.t0 + 14; t < p.t1 - 8; t += 26) { const q = pt(t, p.down * (p.w + 2.6)); flag(q.x, q.z, 0xd9701a); }
+  // Kicker: Fahnen an der Absprungkante
+  for (const T of PARK.tables) for (const sd of [-1, 1]) { const q = pt(T.s, sd * (T.W / 2 + 1.6)); flag(q.x, q.z, 0xff7a1a); }
+  // Halfpipe: Fahnen an beiden Kanten
+  for (let t = PARK.pipe.t0 + 18; t <= PARK.pipe.t1 - 10; t += 16) for (const sd of [-1, 1]) { const q = pt(t, sd * (PARK.pipe.W / 2 + 2.2)); flag(q.x, q.z, sd > 0 ? 0xd9701a : 0x1f8a7a); }
+  // Zelte und Kisten neben dem Start
+  for (const [t, v, yaw] of [[-6, -16, 0.4], [10, 17, -0.2], [-12, 12, 2.9]]) { const q = pt(t, v), y = groundH(q.x, q.z); tent(parts, q.x, y - 0.2, q.z, yaw, 0xd9701a, 0xf0e2c4); colliders.push({ x: q.x, z: q.z, r: 3.4, top: y + 3, kind: 'haus', msg: 'Zelt!' }); }
   g.add(shade(new THREE.Mesh(mergeGeometries(parts.map((q) => { q = q.index ? q.toNonIndexed() : q; if (q.attributes.uv) q.deleteAttribute('uv'); return q; })), propMat)));
-  { const [x, y, z] = at(4566, 0), a = arch('DESERT FREESTYLE', '#d9701a', 0x6a4a2c); a.position.set(x, y - 0.3, z); a.scale.set(1.7, 1, 1); g.add(a); }
-  for (const [u, list] of [[-15.5, [['Jib-Line', '#ff7a1a', -1], ['Kicker-Line', '#ff7a1a', 1]]], [15.5, [['Kicker-Line', '#ff7a1a', -1], ['Dünen-Line', '#ff7a1a', 1]]]]) {
-    const [x, y, z] = at(4594, u), sg = signpost(list, sand); sg.position.set(x, y, z); g.add(sg); colliders.push({ x, z, r: 0.3, top: y + 3.5, kind: 'schild' });
+  // Startbogen und Zielbogen quer über die Bahn
+  for (const [t, txt, c, sx] of [[PARK_T.start + 16, 'DESERT FREESTYLE', '#d9701a', 1.5], [PARK_T.finish, 'ZIEL', '#1f5fd6', 1.1]]) {
+    const P = PARK.pose(t), a = arch(txt, c, 0x6a4a2c); a.position.set(P.x, groundH(P.x, P.z) - 0.3, P.z); a.rotation.y = P.yaw; a.scale.set(sx, 1, 1); g.add(a);
   }
 }
 
@@ -337,7 +349,7 @@ export function createScenery(scene) {
   { const g = textBoard(10, 1.6, [['OASE', '#ffffff', 80]], '#1f8a7a'); const [x, y, z] = at(2650, 26); g.position.set(x, y + 2.6, z); g.rotation.y = -0.3; scene.add(g); const pole = new THREE.Mesh(mergeGeometries([boxG(0.25, 2.6, 0.25, 0x6a4a2c, x - 4, y, z), boxG(0.25, 2.6, 0.25, 0x6a4a2c, x + 4, y, z)]), propMat); scene.add(pole); }
   // Fähnchen an den großen Kickern
   const flags = [];
-  for (const id of ['freestyle', 'tal', 'plateau', 'fs-kicker', 'fs-jib', 'fs-duene']) for (const T of pathById(id).tables) { const x = pathX(pathById(id), T.s); for (const sd of [-1, 1]) { const fx = x + sd * (T.W / 2 + 2.2), y = groundH(fx, -T.s); flags.push(boxG(0.08, 2.2, 0.08, 0x4a3420, fx, y, -T.s), boxG(0.9, 0.6, 0.04, 0xd9701a, fx + 0.45, y + 1.5, -T.s)); } }
+  for (const id of ['freestyle', 'tal', 'plateau']) for (const T of pathById(id).tables) { const x = pathX(pathById(id), T.s); for (const sd of [-1, 1]) { const fx = x + sd * (T.W / 2 + 2.2), y = groundH(fx, -T.s); flags.push(boxG(0.08, 2.2, 0.08, 0x4a3420, fx, y, -T.s), boxG(0.9, 0.6, 0.04, 0xd9701a, fx + 0.45, y + 1.5, -T.s)); } }
   scene.add(new THREE.Mesh(mergeGeometries(flags), propMat));
   return { colliders, update(dt, time, cam) { for (const u of updaters) u(time, cam); } };
 }

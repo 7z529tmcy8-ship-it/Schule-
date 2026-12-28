@@ -59,6 +59,8 @@ export function computeChunk(cx, cz) {
     nor[k * 3] = nx; nor[k * 3 + 1] = ny; nor[k * 3 + 2] = nz;
     pisteInfo(x, -z, INFO); const onP = 1 - sm(clamp((INFO.d + 0.5) / 2.5)); pis[k] = onP;
     sandColor(c, x, z, h, ny, onP, clamp((0.94 - ny) / 0.28), i + cx * 977, j + cz * 613);
+    // Freestyle-Park: festgefahrene Bahn, rötlicher Sand auf den Wällen, damit man den Weg von weitem sieht
+    if (INFO.p?.park) { mix(c, SC.packed, onP * 0.5); mix(c, SC.red2, (1 - onP) * (1 - sm(clamp((INFO.d - 5) / 4))) * 0.42); }
     col[k * 3] = c[0]; col[k * 3 + 1] = c[1]; col[k * 3 + 2] = c[2];
   }
   const hAt = (x, z) => { const fi = (x - x0) / STEP + 1, fj = (z - z0) / STEP + 1, i = Math.max(0, Math.min(NB - 2, Math.floor(fi))), j = Math.max(0, Math.min(NB - 2, Math.floor(fj))), a = fi - i, bb = fj - j; return (H[j * NB + i] * (1 - a) + H[j * NB + i + 1] * a) * (1 - bb) + (H[(j + 1) * NB + i] * (1 - a) + H[(j + 1) * NB + i + 1] * a) * bb; };

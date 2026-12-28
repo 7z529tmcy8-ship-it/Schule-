@@ -18,6 +18,7 @@ import { createTrails } from './trails.js';
 import { createRaceMode } from './race-mode.js';
 import { createShop } from './shop.js';
 import { createFreestyleMode } from './freestyle-mode.js';
+import { PARK } from './terrain-sahara.js';
 import { loadStore, current as currentDesign } from './board-design.js';
 import { heightAt, pisteInfo, pathById, END, pose } from './terrain.js';
 
@@ -46,7 +47,7 @@ const tut = createTutorial($('tut'), () => { audio.trick(1); vib(20); });
 // Rennen gegen Bots (Modus im Menü wählbar)
 let FM = null;
 const RM = createRaceMode({ scene, world, $, popup: (...a) => popup(...a), onMode: (m) => { if (!FM) return; FM.on = m === 2; $('fsRow').hidden = m !== 2; $('best').hidden = m === 2; } });
-// Desert Freestyle: 90 Sekunden Tricks im Park (Modus im Menü wählbar)
+// Desert Freestyle: ein Lauf über die Parkstrecke, nur Punkte zählen (Modus im Menü wählbar)
 FM = createFreestyleMode({ $, popup: (...a) => popup(...a), vib: (p) => vib(p), sound: { trick: (k) => audio.trick(k) }, onAgain: () => start(), onMenu: () => $('btnMenu').click() });
 RM.menu();
 let recent = [];
@@ -237,7 +238,7 @@ function frame(now) {
   if (state === 'run') {
     input.update(!P.ground && !P.rail, dt);
     acc += dt; const H = 1 / 120; let n = 0;
-    while (acc >= H && n < 8) { if (!RM.frozen() && !FM.frozen()) { P.step(H, input, world); if (RM.padStep(P, H)) { audio.jump(); spray.emit(P.x, P.y + 0.2, P.z, P.vx * 0.3, 2, P.vz * 0.3, 4, 26, 1.2); vib(10); } } RM.stepBots(H); acc -= H; n++; }
+    while (acc >= H && n < 8) { if (!RM.frozen() && !FM.frozen()) { P.step(H, input, world); if (FM.active) PARK.drag(P, H); if (RM.padStep(P, H)) { audio.jump(); spray.emit(P.x, P.y + 0.2, P.z, P.vx * 0.3, 2, P.vz * 0.3, 4, 26, 1.2); vib(10); } } RM.stepBots(H); acc -= H; n++; }
     // wer abseits der Linien in einer Düne stehen bleibt, wird nach kurzer Zeit auf die nächste Linie gesetzt
     if (!FM.active && P.crash <= 0 && P.ground && P.speed < 1.2 && pisteInfo(P.x, -P.z, PI).d > 6) { stuckT += dt; if (stuckT > 2.5) { stuckT = 0; P.respawn(); popup('Zurück auf die Linie', 'In der Düne stecken geblieben', 'zone'); } } else stuckT = 0;
     handleEvents(dt);

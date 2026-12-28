@@ -90,7 +90,7 @@ export function createSession({ time = TIME } = {}) {
     const r = bank(`r.${kind}`, kind === 'box' ? 'Boxslide' : 'Railslide', base, 1, true, true, COMBO.railStep);
     return { ...r, kind: 'rail', time, popped };
   };
-  /** Combo von außen beenden (Rundenende im Park) */
+  /** Combo von außen beenden (z. B. bei einem Neustart) */
   S.breakCombo = function () { if (S.chainN) endChain(); };
   /** Sturz: kein Punkt für den Trick, Combo endet */
   S.crash = function () { if (S.over) return; S.stats.crashes++; endChain(); };
@@ -114,12 +114,12 @@ export function createSession({ time = TIME } = {}) {
 // ---------- Ränge (Grenzen aus Testfahrten, siehe docs/FREESTYLE.md)
 export const RANKS = [
   { id: 'bronze', name: 'Bronze', min: 0 },
-  { id: 'silber', name: 'Silber', min: 5000 },
-  { id: 'gold', name: 'Gold', min: 12000 },
-  { id: 'platin', name: 'Platin', min: 25000 },
-  { id: 'diamant', name: 'Diamant', min: 45000 },
-  { id: 'meister', name: 'Meister', min: 70000 },
-  { id: 'legende', name: 'Legende', min: 100000 },
+  { id: 'silber', name: 'Silber', min: 3000 },
+  { id: 'gold', name: 'Gold', min: 7500 },
+  { id: 'platin', name: 'Platin', min: 14000 },
+  { id: 'diamant', name: 'Diamant', min: 22000 },
+  { id: 'meister', name: 'Meister', min: 32000 },
+  { id: 'legende', name: 'Legende', min: 45000 },
 ];
 export function rankIndex(score) { let i = 0; while (i + 1 < RANKS.length && score >= RANKS[i + 1].min) i++; return i; }
 /** Fortschritt zum nächsten Rang (0..1) und fehlende Punkte */

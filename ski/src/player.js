@@ -91,7 +91,11 @@ export function createPlayer(gearKey = 'board') {
     P.ground = false; P.air = 0; P.spin = 0; P.flip = 0; P.spinVel = 0; P.flipVel = 0; P.maxRot = 0; P.trickIn = 0; P.sinceIn = 9;
     // Halfpipe: von der Wand senkrecht nach oben (wie eine echte Vert-Wand), damit man wieder in die Pipe fällt
     pisteInfo(P.x, -P.z, PI); const pp = PI.p?.pipe, s = PI.t ?? -P.z;
-    if (pp && s > (pp.t0 ?? pp.s0) && s < (pp.t1 ?? pp.s1) && Math.abs(PI.du) > pp.W * 0.27) { P.vy += Math.abs(P.vx) * 0.25; P.vx = -Math.sign(PI.du) * 1.6; P.vert = true; } else P.vert = false;
+    // Richtung „seitlich“ der Strecke (im Freestyle-Park liegt die Halfpipe schräg, sonst ist es x)
+    if (pp && s > (pp.t0 ?? pp.s0) && s < (pp.t1 ?? pp.s1) && Math.abs(PI.du) > pp.W * 0.27) {
+      const lx = PI.lx ?? 1, lz = PI.lz ?? 0, vl = P.vx * lx + P.vz * lz, nv = -Math.sign(PI.du) * 1.6;
+      P.vy += Math.abs(vl) * 0.25; P.vx += (nv - vl) * lx; P.vz += (nv - vl) * lz; P.vert = true;
+    } else P.vert = false;
   }
 
   function airStep(dt, inp, g) {
@@ -175,14 +179,17 @@ export function createPlayer(gearKey = 'board') {
   }
 
   // ---------- Rails und Boxen
+  // Rails dürfen in jede Richtung zeigen (im Park liegen sie schräg zur Bahn); man muss in Richtung des Rails fahren
   function tryRail() {
-    if (P.speed < 3 || P.vz > -1) return;
-    const s = -P.z;
+    if (P.speed < 3) return;
     for (const R of rails()) {
-      if (s < R.s0 || s > R.s1 - 0.5 || Math.abs(P.x - R.x) > R.tol) continue;
-      const top = R.y0 + (R.y1 - R.y0) * ((s - R.s0) / (R.s1 - R.s0));
+      const dx = R.x1 - R.x0, dz = R.z1 - R.z0, Lh = Math.hypot(dx, dz), ux = dx / Lh, uz = dz / Lh;
+      if (P.vx * ux + P.vz * uz < 1) continue;
+      const qx = P.x - R.x0, qz = P.z - R.z0, al = qx * ux + qz * uz;
+      if (al < 0 || al > Lh - 0.5 || Math.abs(qx * uz - qz * ux) > R.tol) continue;
+      const top = R.y0 + (R.y1 - R.y0) * (al / Lh);
       if (P.y < top - 0.45 || P.y > top + 0.7 || P.vy > 1.5) continue;
-      P.rail = R; P.railT = 0; P.ground = false; P.air = 0; P.spin = 0; P.flip = 0; P.y = top; P.x = R.x; P.yaw = 0;
+      P.rail = R; P.railT = 0; P.ground = false; P.air = 0; P.spin = 0; P.flip = 0; P.y = top; P.x = R.x0 + ux * al; P.z = R.z0 + uz * al; P.yaw = Math.atan2(-ux, -uz);
       P.events.push({ t: 'railOn', kind: R.kind }); return;
     }
   }

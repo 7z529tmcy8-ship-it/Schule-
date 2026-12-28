@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as F from '../src/freestyle.js';
 import * as T from '../src/terrain-sahara.js';
 import { createPlayer } from '../src/player.js';
-import { pose } from '../src/terrain.js';
+import { PARK_T } from '../src/fs-park.js';
 
 const mem = (init = {}) => { const m = new Map(Object.entries(init)); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), m }; };
 const L = (o) => ({ grade: 'perfekt', air: 1.5, spins: 0, flips: 0, dir: 1, ...o });
@@ -58,8 +58,8 @@ test('Zeit: 90 Sekunden, danach keine Punkte mehr', () => {
 test('Ränge, Fortschritt und Freischaltungen', () => {
   assert.equal(F.RANKS.length, 7); assert.equal(F.RANKS[0].name, 'Bronze'); assert.equal(F.RANKS[6].name, 'Legende');
   for (let i = 1; i < F.RANKS.length; i++) assert.ok(F.RANKS[i].min > F.RANKS[i - 1].min);
-  assert.equal(F.rankIndex(0), 0); assert.equal(F.rankIndex(4999), 0); assert.equal(F.rankIndex(5000), 1); assert.equal(F.rankIndex(1e7), 6);
-  const p = F.rankProgress(8500); assert.equal(p.next.name, 'Gold'); assert.equal(p.need, 3500); assert.ok(p.p > 0.4 && p.p < 0.6);
+  assert.equal(F.rankIndex(0), 0); assert.equal(F.rankIndex(2999), 0); assert.equal(F.rankIndex(3000), 1); assert.equal(F.rankIndex(1e7), 6);
+  const p = F.rankProgress(5000); assert.equal(p.next.name, 'Gold'); assert.equal(p.need, 2500); assert.ok(p.p > 0.4 && p.p < 0.6);
   assert.equal(F.rankProgress(200000).next, null);
   assert.equal(F.unlockRank('pattern', 'strahlen'), 2); assert.equal(F.unlockRank('pattern', 'streifen'), 0);
 });
@@ -99,7 +99,7 @@ test('Läufe eintragen: Top 10, Rekord, Rangaufstieg, Statistik, lokale Bestenli
 test('Ergebnis-Code: kopieren, importieren, getrennt und als extern markiert', () => {
   const code = F.encodeResult({ name: 'Jonas', score: 26500, combo: 9100, date: '2026-12-20' });
   const d = F.decodeResult(code); assert.equal(d.ok, true);
-  assert.deepEqual([d.entry.name, d.entry.score, d.entry.rank, d.entry.combo, d.entry.date, d.entry.ext], ['Jonas', 26500, 3, 9100, '2026-12-20', true]);
+  assert.deepEqual([d.entry.name, d.entry.score, d.entry.rank, d.entry.combo, d.entry.date, d.entry.ext], ['Jonas', 26500, 4, 9100, '2026-12-20', true]);
   for (const bad of ['', 'hallo', code.slice(0, -2), code.replace('WFS1', 'WFS2'), `${code.slice(0, 12)}A${code.slice(13)}`]) assert.equal(F.decodeResult(bad).ok, false, bad);
   // Rang passt nicht zu den Punkten -> abgelehnt (auch mit gültiger Prüfsumme)
   const forged = (() => { const body = btoa(JSON.stringify(['X', 100, 6, 0, '2026-12-20'])).replace(/=+$/, ''); return `WFS1-${body}-0000000`; })();
@@ -113,32 +113,51 @@ test('Ergebnis-Code: kopieren, importieren, getrennt und als extern markiert', (
   assert.equal(F.importResult(st, own).ok, false, 'eigenes Ergebnis wird nicht als extern importiert');
   st = F.removeImport(st, st.ext[0].id); assert.equal(st.ext.length, 0);
 });
-test('Freestyle-Park liegt hinter dem Ziel, die Abfahrt bleibt gleich', () => {
-  assert.ok(T.FS.s0 > T.END + 400);
-  const p = T.pathById('fs-kicker'); assert.ok(p && T.pathById('fs-jib') && T.pathById('fs-duene'));
-  // der Park fällt durchgehend ab (Start bis Halfpipe-Ende), kein Loch, keine Wand
-  let prev = T.groundH(T.pathX(p, T.FS.start), -T.FS.start);
-  for (let s = T.FS.start + 10; s <= T.FS.lap; s += 10) { const h = T.groundH(T.pathX(p, s), -s); assert.ok(h < prev + 6.5, `s ${s}`); assert.ok(prev - h < 12, `s ${s}`); prev = h; }
-  assert.ok(T.groundH(T.pathX(p, T.FS.start), -T.FS.start) - T.groundH(T.pathX(p, T.FS.lap), -T.FS.lap) > 80);
-  // Kamm zwischen Ziel und Park: von der Abfahrt aus verdeckt
-  assert.ok(T.groundH(T.center(4520), -4520) > T.groundH(T.center(T.END), -T.END) + 40);
-  // Halfpipe: Wände höher als der Boden
-  const s = 5040, x = T.pathX(p, s); assert.ok(T.groundH(x + 9, -s) - T.groundH(x, -s) > 3.5);
-  // Rails im Park, alle in Fahrtrichtung, knapp über dem Sand
-  const R = T.rails().filter((r) => !r.log); assert.equal(R.length, 4);
-  for (const r of R) { const g = T.groundH(r.x, r.z0); assert.ok(r.y0 - g > 0.2 && r.y0 - g < 0.8); assert.ok(r.z1 < r.z0); }
-});
-test('Im Park: Spieler fährt los, springt über Kicker und rutscht über Rails (echte Physik)', () => {
-  const P = createPlayer('board'), w = { colliders: () => [] }, inp = { steer: 0, jump: false, spinImp: 0, flipImp: 0 };
-  for (const [id, s0, s1] of [['fs-kicker', T.FS.start, 4860], ['fs-jib', 4590, 4720]]) {
-    P.placeAt(pose(T.pathById(id), s0), T.FS.v0); let air = 0, rails = 0, crash = 0;
-    for (let i = 0; i < 120 * 40 && -P.z < s1; i++) {
-      const s = -P.z, tx = T.pathX(T.pathById(id), s + 12), want = Math.atan2(-(tx - P.x), 12), dw = Math.atan2(Math.sin(P.yaw - want), Math.cos(P.yaw - want));
-      inp.steer = P.ground ? Math.max(-1, Math.min(1, dw * 2.2)) : 0;
-      P.step(1 / 120, inp, w);
-      for (const e of P.events.splice(0)) { if (e.t === 'land' && e.air > 0.6) air++; if (e.t === 'rail') rails++; if (e.t === 'crash') crash++; if (e.t === 'respawn') P.respawn(); }
-    }
-    assert.ok(-P.z >= s1, `${id} kommt durch (${(-P.z).toFixed(0)})`); assert.equal(crash, 0, id);
-    if (id === 'fs-kicker') assert.ok(air >= 3, `Sprünge ${air}`); else assert.ok(rails >= 2, `Rails ${rails}`);
+test('Freestyle-Park: eine feste Strecke in Serpentinen hinter der Düne, die Abfahrt bleibt unberührt', () => {
+  const K = T.PARK;
+  // das Park-Gelände beginnt weit hinter dem Ziel; davor ändert sich nichts
+  assert.ok(K.BOX.s0 - 60 > T.END + 500); assert.equal(K.ground(0, T.END + 400), null);
+  // Strecke: fünf Bahnen, vier Kehren, Ziel vor dem Ende
+  assert.equal(K.pieces.filter((p) => p.type === 'lane').length, 5); assert.equal(K.pieces.filter((p) => p.type === 'arc').length, 4);
+  assert.ok(PARK_T.finish < K.T_END - 20 && PARK_T.finish > 850);
+  // es geht von oben nach unten, insgesamt mehr als 100 m
+  assert.ok(K.floorH(PARK_T.start) - K.floorH(PARK_T.finish) > 100);
+  for (let t = 20; t < PARK_T.finish; t += 10) assert.ok(K.floorH(t) < K.floorH(t - 10) + 0.01, `t ${t}`);
+  // auf der Mittellinie liegt der Boden der Strecke (plus Kicker, Drops, Halfpipe)
+  for (let t = 0; t <= PARK_T.finish; t += 7) { const q = K.at(t), h = T.groundH(q.x, q.z); assert.ok(Math.abs(h - K.floorH(t)) < 6.5, `t ${t}: ${h - K.floorH(t)}`); }
+  // Wall talwärts an jeder Bahn, hohe Außenwand in jeder Kehre
+  for (const p of K.pieces) {
+    const tm = (p.t0 + p.t1) / 2, f = (v) => { const q = K.at(tm, v); return T.groundH(q.x, q.z); }, h0 = K.floorH(tm);
+    if (p.type === 'lane') assert.ok(f(p.down * (p.w + 2.5)) - h0 > 2, `Wall Bahn ${p.k}`);
+    else assert.ok(f(p.sg * (p.w + 5)) - h0 > 4, `Kehre ${p.k}`);
   }
+  // keine Kanten oder Löcher im ganzen Park (Höhenunterschied von Punkt zu Punkt im Abstand 1 m)
+  let worst = 0;
+  for (let s = K.sA - 20; s < K.sB + 20; s += 1) for (let x = K.x0 - 20; x < K.x1 + 20; x += 1) {
+    const h = T.groundH(x, -s); worst = Math.max(worst, Math.abs(T.groundH(x + 1, -s) - h), Math.abs(T.groundH(x, -s - 1) - h));
+  }
+  assert.ok(worst < 3, `steilste Stelle ${worst}`);
+  // Lage auf der Strecke: Weg t wächst entlang der Mittellinie
+  let prev = -1; for (let t = 0; t <= K.T_END; t += 5) { const q = K.at(t), I = T.pisteInfo(q.x, -q.z, {}); assert.ok(I.p?.park); assert.ok(I.t > prev - 0.5 && Math.abs(I.t - t) < 1, `t ${t}: ${I.t}`); assert.ok(I.d < -7); prev = I.t; }
+  // Rails im Park liegen in Fahrtrichtung der Bahn, knapp über dem Sand
+  const R = T.rails().filter((r) => r.park); assert.equal(R.length, 4);
+  for (const r of R) {
+    const c = K.center(r.t0 + 1), dx = r.x1 - r.x0, dz = r.z1 - r.z0, l = Math.hypot(dx, dz);
+    assert.ok((dx * c.fx - dz * c.fs) / l > 0.99); const g = T.groundH(r.x0, r.z0); assert.ok(r.y0 - g > 0.2 && r.y0 - g < 0.8);
+  }
+});
+test('Im Park: Fahrer kommt die ganze Strecke runter, springt über Kicker und rutscht über Rails (echte Physik)', () => {
+  const K = T.PARK, P = createPlayer('board'), w = { colliders: () => [] }, inp = { steer: 0, jump: false, spinImp: 0, flipImp: 0 }, I = {};
+  P.placeAt(K.pose(PARK_T.start), PARK_T.v0);
+  let tp = PARK_T.start, air = 0, rails = 0, crash = 0, time = 0;
+  while (tp < PARK_T.finish && time < 85) {
+    T.pisteInfo(P.x, -P.z, I); if (I.p?.park && Math.abs(I.t - tp) < 30) tp = Math.max(tp, I.t);
+    const q = K.at(tp + 6 + P.speed * 0.35), want = Math.atan2(-(q.x - P.x), -(q.z - P.z)), dw = Math.atan2(Math.sin(P.yaw - want), Math.cos(P.yaw - want));
+    inp.steer = P.ground ? Math.max(-1, Math.min(1, dw * 2.2)) : 0;
+    P.step(1 / 120, inp, w); T.PARK.drag(P, 1 / 120); time += 1 / 120;
+    for (const e of P.events.splice(0)) { if (e.t === 'land' && e.air > 0.8) air++; if (e.t === 'rail') rails++; if (e.t === 'crash') crash++; if (e.t === 'respawn') P.respawn(); }
+    assert.ok(Math.abs(I.du ?? 0) < 16, `von der Strecke abgekommen bei t ${tp.toFixed(0)}`);
+  }
+  assert.ok(tp >= PARK_T.finish, `Ziel nicht erreicht (t ${tp.toFixed(0)})`); assert.ok(time < 75, `zu langsam: ${time.toFixed(0)} s`); assert.ok(time > 40, `zu schnell: ${time.toFixed(0)} s`);
+  assert.equal(crash, 0); assert.ok(air >= 5, `Sprünge ${air}`); assert.ok(rails >= 2, `Rails ${rails}`);
 });

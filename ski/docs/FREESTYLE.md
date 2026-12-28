@@ -1,30 +1,33 @@
 # Desert Freestyle
 
-Eigener Spielmodus: 90 Sekunden Tricks in einem kompakten Park, mit Punkten, Combos, dauerhaften Rängen,
-lokalen Spielerprofilen und Ergebnis-Codes. Alles läuft im Browser; es gibt keinen Server, kein Konto und keine externen Dienste.
-Die 4-km-Abfahrt, das Rennen, die Grafiktechnik und die Fahrphysik (`player.js`) sind unverändert.
+Eigener Spielmodus: ein Lauf über eine feste Parkstrecke voller Kicker, Rails, Drops und einer Halfpipe, mit Punkten, Combos,
+dauerhaften Rängen, lokalen Spielerprofilen und Ergebnis-Codes. Alles läuft im Browser; es gibt keinen Server, kein Konto und keine externen Dienste.
+Die 4-km-Abfahrt und das Rennen sind unverändert.
 
 ## Dateien
 | Datei | Inhalt |
 |---|---|
 | `src/freestyle.js` | Logik ohne Grafik: Trickwertung, Combo, Ränge, Freischaltungen, Profile, Bestenliste, Ergebnis-Codes |
-| `src/freestyle-mode.js` | Spielablauf und Oberfläche: Menüzeile, Countdown, HUD, Runden, Neustart nach Sturz, Ergebnis, Rang-Enthüllung, Bestenliste |
-| `src/terrain-sahara.js` | Park-Gelände (`FS`, Linien `fs-kicker`, `fs-jib`, `fs-duene`, Halfpipe, Rails) |
-| `src/scenery-sahara.js` | `buildPark`: Holzboxen, Eisenrohre, Startbogen, Wegweiser, Fähnchen |
-| `tests/freestyle.test.mjs` | 13 Tests: Punkte, Landungen, Wiederholung, Combo, Zeit, Ränge, Profile, Speicher, Codes, Park, Physik |
+| `src/freestyle-mode.js` | Spielablauf und Oberfläche: Menüzeile, Countdown, HUD, Ziel, Zeitlimit, Neustart, Ergebnis, Rang-Enthüllung, Bestenliste |
+| `src/fs-park.js` | Die Parkstrecke: Verlauf (5 Bahnen, 4 Kehren), Gelände, Hindernisse, Lage auf der Strecke, Bremssand |
+| `src/terrain-sahara.js` | baut den Park (`PARK`) ins Sahara-Gelände ein, legt die Rails an |
+| `src/scenery-sahara.js` | `buildPark`: Holzboxen, Eisenrohre, Start- und Zielbogen, Fahnen, Zelte |
+| `tests/freestyle.test.mjs` | 13 Tests: Punkte, Landungen, Wiederholung, Combo, Zeit, Ränge, Profile, Speicher, Codes, Strecke, Physik |
 
 ## Strecke
-Der Park liegt hinter dem Dünenkamm am Talende (ab s = 4536, also 500 m hinter dem Ziel). Von der Abfahrt aus ist er nicht zu sehen;
-der Kamm davor ist genau so hoch wie bisher. Eine Hintergrund-Düne, die dort lag, steht jetzt weiter hinten.
+Der Park liegt hinter dem Dünenkamm am Talende, rund 700 m hinter dem Ziel der Abfahrt. Von der Abfahrt aus ist er nicht zu sehen.
 
-- **Start** flach, dann eine Rampe, damit man schnell Tempo hat.
-- **Kicker-Line** (Mitte): vier Tables S, M, L, XL (Luft etwa 1,1 / 1,6 / 1,8 / 1,9 s).
-- **Jib-Line** (links): Box, Kicker, Rail, Kicker, Drop, langes Rail, Box, Kicker. Die Kicker stehen so, dass man mit einem Rail zwei Sprünge verbindet.
-- **Dünen-Line** (rechts): Wellen mit Steilkurven, zwei natürliche Windlippen, Drop, Sand-Table. Leichteste Linie.
-- **Halfpipe**: alle Linien laufen zusammen, 130 m lang, 4,4 m tief.
-- **Runde**: Nach der Halfpipe geht es ohne Halt an den Start zurück (rollend mit 14 m/s). Die Zeit läuft weiter, eine laufende Combo endet.
-- **Sturz**: Neustart an der nächsten ruhigen Stelle der Linie (kein Kicker, Drop oder Rail in der Nähe), die Zeit läuft weiter.
-- Eine Runde dauert etwa 35 bis 40 s; in 90 s sind das gut zwei Runden. Hindernisse folgen im Abstand von 3 bis 4 s.
+- **Eine feste Strecke**, wie ein Weg im Zoo: Sie läuft in Serpentinen eine große Düne hinunter, fünf schräge Bahnen und vier
+  Steilkurven (Kehren), zusammen rund 950 m und 130 m Höhenunterschied. Neben jeder Bahn liegt talwärts ein Wall, in jeder Kehre
+  eine hohe, geneigte Außenwand. Hinter dem Start steht eine Rückwand, hinter dem Ziel eine Endwand.
+- **Hindernisse der Reihe nach**: Wellen, Box, fünf Tables (2,4 bis 6 m hoch), zwei Rails, eine zweite Box, ein Drop und eine
+  130 m lange Halfpipe auf der vierten Bahn.
+- **Bremssand** vor jeder Kehre: Dort bremst der Sand auf etwa 50 km/h, damit die Steilkurve hält. Sonst bremst der Sand nur über 80 km/h.
+- **Ziel**: Mit dem Zielbogen endet der Lauf. Es gibt keine Runden und keine sichtbare Uhr.
+- **Zeitlimit**: Wer nach 90 s noch nicht im Ziel ist, dessen Lauf endet einfach (ohne Anzeige vorher). Die Bots brauchen 56 bis 64 s.
+- **Sturz, Abkürzung, Stehenbleiben**: Neustart an der nächsten ruhigen Stelle der Strecke (kein Kicker, Drop oder Rail in der Nähe).
+  Wer über einen Wall auf eine tiefere Bahn springt oder länger als gut 1 s neben der Bahn fährt, wird zurückgesetzt.
+- Der Knopf „Zum Start“ beginnt den Lauf neu.
 
 ## Punkte
 | Trick | Punkte |
@@ -42,25 +45,24 @@ Wiederholung: jede gleiche Ausführung unter den letzten 10 Tricks kostet 30 % (
 - Jeder neue, andere Sprung erhöht den Multiplikator um 0,5, ein Rail um 0,25. Höchstens ×5.
 - Derselbe Trick direkt hintereinander erhöht nicht.
 - Das Fenster beträgt 4 s und läuft nur am Boden, in der Luft und auf dem Rail steht es.
-- Ende: Sturz, wackelige Landung (der Trick zählt noch), 4 s ohne Trick oder Rundenende.
+- Ende: Sturz, wackelige Landung (der Trick zählt noch), oder 4 s ohne Trick.
 - „Beste Combo“ ist die Summe der Punkte einer Kette.
 
 ## Testfahrten und Ranggrenzen
-Bot-Fahrer mit echter Physik und echter Wertung, je 5 Durchgänge à 90 s pro Linie (Skript im Arbeitsordner, nicht im Spiel).
+Bot-Fahrer mit echter Physik und echter Wertung, je 5 Läufe über die ganze Strecke (Skript im Arbeitsordner, nicht im Spiel).
 Ein Bot dreht und springt nach Plan; Menschen fahren anders, die Werte sind deshalb ein Anhalt.
 
-| Stufe | Kicker-Line | Jib-Line | Dünen-Line |
-|---|---|---|---|
-| Anfänger (180/360, viele Fehler) | 1.500–3.600 | 5.000–10.400 | 1.500–3.100 |
-| Mittel | 5.600–13.300 | 10.900–21.900 | 4.800–9.900 |
-| Gut | 8.000–23.500 | 15.200–33.100 | 8.200–13.600 |
-| Profi | 19.900–33.300 | 29.000–51.800 | 12.900–16.400 |
-| Fehlerfrei, größte Tricks | 40.000–61.300 | 38.400–101.700 | 20.800–29.100 |
+| Stufe | Punkte | Zeit bis zum Ziel |
+|---|---|---|
+| Anfänger (180/360, viele Fehler) | 1.600–3.400 | 56–59 s |
+| Mittel | 3.200–5.900 | 56–58 s |
+| Gut | 7.800–13.700 | 56–64 s |
+| Profi | 13.400–22.100 | 58 s |
+| Fehlerfrei, größte Tricks | 19.500–31.700 | 58 s |
 
-Daraus die Grenzen: **Bronze 0, Silber 5.000, Gold 12.000, Platin 25.000, Diamant 45.000, Meister 70.000, Legende 100.000.**
-Diamant, Meister und Legende sind gegenüber dem Vorschlag (50.000 / 80.000 / 120.000) etwas gesenkt, weil selbst fehlerfreie Bots
-nur auf der besten Linie über 100.000 kommen. Die Jib-Line bringt am meisten, wenn man die Rails trifft; die Bots treffen sie
-zu genau, im echten Spiel (0,6 m Spielraum) ist das schwerer.
+Daraus die Grenzen: **Bronze 0, Silber 3.000, Gold 7.500, Platin 14.000, Diamant 22.000, Meister 32.000, Legende 45.000.**
+Meister und Legende liegen über dem besten Bot: Dafür braucht man lange Combos und abwechslungsreiche Tricks über die ganze Strecke.
+
 
 ## Ränge und Freischaltungen
 Jeder Rang hat ein eigenes Abzeichen (SVG, im Code gezeichnet): Bronze Medaille, Silber Sechseck, Gold Wappen mit Sonne,
@@ -82,7 +84,7 @@ Nur Optik, keine Vorteile beim Fahren. Die eigene Farbwahl in der Werkstatt blei
 ## Prüfung
 - Alle Tests: 112 bestanden (99 bisherige, 13 neue).
 - Rennen: Bot-Zeiten unverändert (leicht 220–242 s, mittel 184–190 s, schwer 158–175 s).
-- Browser (Chromium mit Software-Grafik): Menü, Countdown, Fahrt durch alle Linien und die Halfpipe, Rail-Erkennung,
+- Browser (Chromium mit Software-Grafik): Menü, Countdown, Fahrt über die Strecke, Kehren und die Halfpipe, Rail-Erkennung,
   Ergebnis, Rang-Enthüllung, Bestenliste, Spieler, Import mit kaputtem und eigenem Code, Werkstatt-Sperren; iPad quer und Handy hoch, ohne Fehler.
   Behoben dabei: Hintergrund-Düne lag auf dem Park, Startbogen verdeckte den Start, Zeitanzeige auf dem Handy überlappte.
 - Die Bildrate auf dem iPad wurde nicht gemessen (nur Software-Grafik im Test). Der Park nutzt nur vorhandene Technik

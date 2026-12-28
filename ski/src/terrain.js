@@ -1,6 +1,6 @@
 // Gelände der Sahara. Alle anderen Module holen Höhen, Strecken und Rails nur von hier.
 import * as S from './terrain-sahara.js';
-export const END = S.END, PATHS = S.PATHS;
+export const END = S.END, PATHS = S.PATHS, PARK = S.PARK;
 export const { baseH, center, pathById, pathX, pisteInfo, groundH, heightAt, slopeH, rails } = S;
 /** Startlinie (oben) und letzte Linie (unten, für Neustart ohne Linie in der Nähe) */
 export const START_ID = 'duene', LAST_ID = 'tal';
@@ -12,7 +12,8 @@ export function pose(p, t, out = {}) {
 export function startPose() { return pose(pathById(START_ID), 6); }
 /** Neustart nach Sturz: nächste Strecke, ein Stück weiter */
 export function respawnPose(x, z) {
-  const s = -z + 4, I = pisteInfo(x, s, {}); return pose(I.p ?? pathById(LAST_ID), s);
+  const s = -z + 4, I = pisteInfo(x, s, {}); if (I.p?.park) return S.PARK.pose(Math.min(S.PARK.T_END - 40, I.t + 4));
+  return pose(I.p ?? pathById(LAST_ID), s);
 }
 /** Kein Eis in der Wüste (die Fahrphysik fragt es trotzdem ab) */
 export const iceAt = () => 0;
