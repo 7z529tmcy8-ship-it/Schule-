@@ -124,7 +124,8 @@ export function createRider(scene, opts = {}) {
   const F = (c, r = 0.8, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, flatShading: true });
   // Sahara: helle, lockere Leinenkleidung, Halstuch, Sonnenkappe statt Helm; sonst Winterjacke und Helm
   const SAND = THEME.id === 'sahara' && !SURFM;
-  const jacket = SURFM ? F(0x1f3a44, 0.75) : F(SAND ? 0xe6dfd1 : 0xff5a1a, 0.85), jacketD = SURFM ? F(0x2fb3a8, 0.7) : F(SAND ? 0xb85a32 : 0x2b3340, 0.85), pants = SURFM ? F(0x1f3a44, 0.75) : F(SAND ? 0x4b5b64 : 0x56606e, 0.9), pantsD = SURFM ? F(0xc98e68, 0.7) : F(SAND ? 0x3e4c54 : 0x3c444f, 0.92), helmet = SURFM ? F(0x3b2a1e, 0.9) : F(SAND ? 0xe6dfd1 : 0xf0f2f4, 0.6, 0), goggle = SAND ? F(0xc8923e, 0.14, 0.55) : F(0xff9a2a, 0.08, 0.9), frame = F(0x15161a, 0.5), glove = SURFM ? F(0xc98e68, 0.7) : F(SAND ? 0x3a4046 : 0x1b1d22, 0.85), skin = F(0xe2a97f, 0.7);
+  // opts.jacket: eigene Jackenfarbe (z. B. für Renngegner), sonst wie bisher
+  const jacket = opts.jacket != null ? F(opts.jacket, 0.85) : SURFM ? F(0x1f3a44, 0.75) : F(SAND ? 0xe6dfd1 : 0xff5a1a, 0.85), jacketD = opts.jacket != null ? F(0x2b3340, 0.85) : SURFM ? F(0x2fb3a8, 0.7) : F(SAND ? 0xb85a32 : 0x2b3340, 0.85), pants = SURFM ? F(0x1f3a44, 0.75) : F(SAND ? 0x4b5b64 : 0x56606e, 0.9), pantsD = SURFM ? F(0xc98e68, 0.7) : F(SAND ? 0x3e4c54 : 0x3c444f, 0.92), helmet = SURFM ? F(0x3b2a1e, 0.9) : F(SAND ? 0xe6dfd1 : 0xf0f2f4, 0.6, 0), goggle = SAND ? F(0xc8923e, 0.14, 0.55) : F(0xff9a2a, 0.08, 0.9), frame = F(0x15161a, 0.5), glove = SURFM ? F(0xc98e68, 0.7) : F(SAND ? 0x3a4046 : 0x1b1d22, 0.85), skin = F(0xe2a97f, 0.7);
   // Baggy-Hose: weite, nach unten ausgestellte Beine, Stoff staucht sich über den Boots
   const thigh = [tlimb(0.135, 0.125, pants), tlimb(0.135, 0.125, pants)], shin = [tlimb(0.13, 0.15, pants), tlimb(0.13, 0.15, pants)];
   const cuffs = [new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.17, 0.12, 8), pantsD), new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.17, 0.12, 8), pantsD)];
@@ -160,6 +161,11 @@ export function createRider(scene, opts = {}) {
 
   return {
     root,
+    /** Schatten an/aus (z. B. für weit entfernte Renngegner, spart einen Zeichendurchgang je Teil) */
+    setShadow(v) { if (root.userData.sh === v) return; root.userData.sh = v; root.traverse((o) => { if (o.isMesh) o.castShadow = v; }); },
+    get position() { return root.position; },
+    /** Geist (Bestzeit-Wiederholung): durchscheinend, wirft keinen Schatten */
+    makeGhost(opacity = 0.38) { root.traverse((o) => { if (!o.isMesh) return; o.castShadow = false; const ms = Array.isArray(o.material) ? o.material : [o.material]; o.material = ms.map((m) => { const c = m.clone(); c.transparent = true; c.opacity = opacity; c.depthWrite = false; return c; }); if (o.material.length === 1) o.material = o.material[0]; }); },
     set visible(v) { root.visible = v; },
     get visible() { return root.visible; },
     reset() { S.sw = false; S.visFlip = 0; S.crashR = [0, 0, 0]; },

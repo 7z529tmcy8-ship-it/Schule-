@@ -128,3 +128,14 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 @media (max-aspect-ratio: 1/1) { .map-scr { flex-direction: column; } .map-scr canvas { max-width: 94vw; height: auto; width: 94vw; } }
 .lift-btn { position: fixed; left: 50%; bottom: max(90px, calc(env(safe-area-inset-bottom) + 80px)); transform: translateX(-50%); z-index: 4; padding: 12px 22px; border-radius: 16px; background: linear-gradient(180deg, #ff6a2a, #e8380e); font-weight: 900; font-size: 16px; box-shadow: 0 8px 24px rgba(232, 56, 14, 0.45); }
 .lift-btn[hidden] { display: none; }
+
+/* Rennen (Sahara): Auswahl im Menü, Platzierung im HUD, Ergebnisliste */
+.race-row { display: flex; flex-direction: column; gap: 6px; align-items: center; background: rgba(10, 20, 40, 0.55); backdrop-filter: blur(8px); border-radius: 14px; padding: 8px 10px; }
+.race-row[hidden], .race-row [hidden] { display: none !important; }
+.race-row .set-row span { width: 58px; }
+.race-best { font-size: 12px; font-weight: 700; color: #ffd23a; min-height: 14px; }
+.race-pos { position: absolute; left: 50%; top: max(12px, env(safe-area-inset-top)); transform: translateX(-50%); text-align: center; background: rgba(10, 20, 40, 0.5); border-radius: 14px; padding: 6px 14px; pointer-events: none; }
+.race-pos[hidden] { display: none; }
+.race-pos b { display: block; font-size: 20px; font-weight: 900; } .race-pos span { font-size: 12px; font-weight: 700; opacity: 0.85; }
+.ov-info .race-you { box-shadow: inset 0 0 0 2px #ffd23a; }
+.h-top-btn[hidden], .h-lives[hidden] { display: none; }

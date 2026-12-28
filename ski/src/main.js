@@ -20,6 +20,7 @@ import { createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { createTutorial } from './tutorial.js';
 import { createTrails } from './trails.js';
+import { createRaceMode } from './race-mode.js';
 import { heightAt, pisteInfo, pathById, END, pose, axisX, regionAt, isGallery } from './terrain.js';
 
 const $ = (id) => document.getElementById(id);
@@ -42,6 +43,8 @@ const life = WELT ? createLife(scene) : null;
 const trails = createTrails(scene); trails.mesh?.material.uniforms.uC.value.set(THEME.trail); spray.mat.uniforms.uColor.value.set(THEME.spray);
 const vib = (p) => { try { navigator.vibrate?.(p); } catch { /* nicht unterstützt */ } };
 const tut = createTutorial($('tut'), () => { audio.trick(1); vib(20); });
+// Sahara: Rennen gegen Bots (Modus im Menü wählbar)
+const RM = SAHARA ? createRaceMode({ scene, world, $, popup: (...a) => popup(...a) }) : null;
 let recent = [];
 
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); const k = renderer.getPixelRatio() * h / 900; spray.mat.uniforms.uScale.value = k; flakes.mat.uniforms.uScale.value = k * 0.35; drift.mat.uniforms.uScale.value = k * 0.5; }
@@ -71,8 +74,10 @@ const cam = { pitch: 0, roll: 0, eye: 1.6, fov: 74, yawOff: 0 };
 function newRun() {
   P = createPlayer(gear); vm.setGear(gear); rider.reset(); tp.init = false; trails.clear(); input.mode = gear; recent = [];
   score = 0; lives = 3; combo = 1; comboT = 0; bestTrick = ''; bestPts = 0; runT = 0; lastPath = null; finished = false; runs = 0;
+  RM?.stop(); if (RM?.enabled) RM.begin(P);
   world.prime(P.x, P.z);
   state = 'run'; $('menu').hidden = true; $('over').hidden = true; $('hud').hidden = false; input.reset(); updLives();
+  if (RM?.active) $('lives').hidden = true;   // im Rennen keine Leben (Stürze kosten nur Zeit)
   popup('Los!', '', 'big');
 }
 /** Zurück zum Gipfel: sofort, ohne Ladebild. Punkte und Rekorde bleiben, die Abfahrt beginnt neu. */
@@ -99,13 +104,22 @@ function trickName(e) {
   return parts.join(' + ');
 }
 function gameOver() {
-  state = 'over'; $('hud').hidden = true;
+  state = 'over'; $('hud').hidden = true; $('over').querySelector('.tag').textContent = 'Abfahrt vorbei'; $('btnAgain').textContent = 'Nochmal';
   const dist = Math.round(P.maxS), nb = score > best; if (nb) { best = score; try { localStorage.setItem(BEST, String(best)); } catch { /* egal */ } }
   $('over').hidden = false;
   $('ovScore').textContent = score.toLocaleString('de-DE');
   $('ovInfo').innerHTML = `<div><span>Strecke</span><b>${dist.toLocaleString('de-DE')} m</b></div><div><span>Bester Trick</span><b>${bestTrick || '–'}</b></div><div><span>Rekord</span><b>${best.toLocaleString('de-DE')}${nb ? ' · NEU!' : ''}</b></div>`;
 }
 
+// ---------- Rennen: Ziel erreicht -> Ergebnisliste
+function raceFinish() {
+  const R = RM.results(P); state = 'over'; $('hud').hidden = true; $('over').hidden = false; audio.trick(3); vib([15, 50, 15]);
+  $('over').querySelector('.tag').textContent = `${RM.race ? 'Sahara Rally' : 'Rennen'} · ${R.level}`;
+  $('ovScore').textContent = `Platz ${R.place} von ${R.total}`;
+  $('ovInfo').innerHTML = R.rows.map((r, i) => `<div class="${r.you ? 'race-you' : ''}"><span>${i + 1}. ${r.name}</span><b>${RM.fmt(r.t)}${r.est ? ' (geschätzt)' : ''}</b></div>`).join('')
+    + `<div><span>Bestzeit</span><b>${R.newBest ? 'NEU!' : RM.fmt(R.old)}</b></div>`;
+  $('btnAgain').textContent = 'Nochmal fahren';
+}
 // ---------- Ereignisse aus der Physik
 function handleEvents(dt) {
   const evs = P.events.splice(0); tut.update(dt, P, input, evs);
@@ -132,7 +146,7 @@ function handleEvents(dt) {
         vib(e.grade === 'perfekt' ? [12, 40, 12] : e.grade === 'unsicher' ? 40 : 15);
       }
     } else if (e.t === 'crash') {
-      audio.crash(); vib(70); flash = 0.9; shake = 1; combo = 1; if (!WELT) { lives--; updLives(); } popup(e.why, WELT ? 'Aufstehen und weiter' : lives > 0 ? `noch ${lives} Leben` : 'Ende der Abfahrt', 'bad');
+      audio.crash(); vib(70); flash = 0.9; shake = 1; combo = 1; if (!WELT && !RM?.active) { lives--; updLives(); } popup(e.why, WELT || RM?.active ? 'Aufstehen und weiter' : lives > 0 ? `noch ${lives} Leben` : 'Ende der Abfahrt', 'bad');
       spray.emit(P.x, P.y + 0.5, P.z, P.vx * 0.3, 3, P.vz * 0.3, 7, 90, 1.8, 1.3);
     } else if (e.t === 'respawn') { if (lives <= 0) gameOver(); else P.respawn(); }
   }
@@ -226,10 +240,11 @@ function frame(now) {
   if (state === 'run') {
     input.update(!P.ground && !P.rail, dt);
     acc += dt; const H = 1 / 120; let n = 0;
-    while (acc >= H && n < 8) { P.step(H, input, world); acc -= H; n++; }
+    while (acc >= H && n < 8) { if (!RM?.frozen()) P.step(H, input, world); RM?.stepBots(H); acc -= H; n++; }
     // Sahara: wer abseits der Linien in einer Düne stehen bleibt, wird nach kurzer Zeit auf die nächste Linie gesetzt
     if (SAHARA && P.crash <= 0 && P.ground && P.speed < 1.2 && pisteInfo(P.x, -P.z, PI).d > 6) { stuckT += dt; if (stuckT > 2.5) { stuckT = 0; P.respawn(); popup('Zurück auf die Linie', 'In der Düne stecken geblieben', 'zone'); } } else stuckT = 0;
     handleEvents(dt);
+    if (RM?.active && RM.update(dt, P) === 'finish') { raceFinish(); return; }
     // Punkte fürs Fahren, Kombo läuft ab
     score += P.ground && P.crash <= 0 ? P.speed * dt * 1.2 : 0;
     if ((comboT -= dt) <= 0) combo = 1;
@@ -244,7 +259,7 @@ function frame(now) {
     const Z = SAHARA ? zoneAt(-P.z) : null;
     if (Z && Z !== lastZone) { const first = !lastZone; lastZone = Z; if (!first) { popup(Z.name, PI.p ? `${PI.p.name} · ${DIFF[PI.p.diff]}` : '', 'zone'); lastPath = PI.p?.id; } }
     if (PI.p && PI.d < -2 && PI.p.id !== lastPath) { lastPath = PI.p.id; popup(PI.p.name, DIFF[PI.p.diff], 'zone'); }
-    if (!finished && -P.z > END - 40 && P.crash <= 0) {
+    if (!finished && !RM?.active && -P.z > END - 40 && P.crash <= 0) {
       finished = true; runs++; const bonus = 1500 + Math.max(0, Math.round((330 - runT) * 12));
       addScore(bonus, 'Ziel!', `Zeit ${fmtT(runT)}`);
       setTimeout(() => { if (state === 'run' && finished) toSummit(THEME.finishMsg); }, 3200);
@@ -293,6 +308,7 @@ function render(dt) {
   scenery.update(dt, time, camera.position); spray.update(dt); flakes.update(dt, camera.position); drift.update(dt, camera.position);
   if (life) { life.update(dt, time, camera.position.x, camera.position.z, [0.4, 0.7, 1][settings.gfx] ?? 0.7); life.nightLamps(sky.cur.k); }
   const T = (thirdP() || state === 'photo') && state !== 'lift'; rider.visible = T;
+  RM?.render(dt, camera.position);
   if (T) rider.update(dt, P); else vm.update(dt, camera, P, sky.sun.position.clone().sub(sky.sun.target.position).normalize(), sky.sun.color);
   renderer.clear(); renderer.render(scene, camera);
   if (!T && P.crash <= 0 && state !== 'lift' && state !== 'photo') { renderer.clearDepth(); renderer.render(vm.scene, camera); }
@@ -476,7 +492,7 @@ const start = () => { audio.init(); audio.resume(); newRun(); };
 $('btnStart').addEventListener('click', start);
 $('btnTut').addEventListener('click', () => { setGear('board'); setCam('tp'); start(); tut.start(); });
 $('btnAgain').addEventListener('click', start);
-$('btnMenu').addEventListener('click', () => { tut.stop(); $('over').hidden = true; $('menu').hidden = false; state = 'menu'; P = null; $('best').textContent = best ? `Rekord ${best.toLocaleString('de-DE')}` : ''; });
+$('btnMenu').addEventListener('click', () => { tut.stop(); RM?.stop(); $('over').hidden = true; $('menu').hidden = false; state = 'menu'; P = null; $('best').textContent = best ? `Rekord ${best.toLocaleString('de-DE')}` : ''; });
 function pauseOpen() {
   state = 'pause'; $('pause').hidden = false;
   const box = $('travel'); box.hidden = !WELT; if (!WELT) return;
@@ -486,9 +502,9 @@ function pauseOpen() {
 }
 $('btnPause').addEventListener('click', (e) => { e.stopPropagation(); if (state === 'run') pauseOpen(); });
 $('btnResume').addEventListener('click', () => { state = 'run'; $('pause').hidden = true; last = performance.now(); input.reset(); });
-$('btnQuit').addEventListener('click', () => { tut.stop(); $('pause').hidden = true; lives = 0; gameOver(); });
+$('btnQuit').addEventListener('click', () => { tut.stop(); $('pause').hidden = true; if (RM?.active) { RM.stop(); state = 'menu'; P = null; $('hud').hidden = true; $('menu').hidden = false; return; } lives = 0; gameOver(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'run') pauseOpen(); });
-window.__ski = { colliders: scenery.colliders, rider, setCam, toSummit, get P() { return P; }, get state() { return state; }, input, camera, scene, renderer, start, world, DBG };
+window.__ski = { colliders: scenery.colliders, rider, RM, setCam, toSummit, get P() { return P; }, get state() { return state; }, input, camera, scene, renderer, start, world, DBG };
 requestAnimationFrame(frame);
 // Ladebild ausblenden, sobald die ersten Bilder gezeichnet sind (mindestens 1,2 s sichtbar)
 { const L = document.getElementById('loading'), t0 = performance.now(); let n = 0;
