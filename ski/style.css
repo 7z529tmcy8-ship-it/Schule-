@@ -160,3 +160,98 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .sh-own input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
 .sh-f input[type=range] { width: 100%; accent-color: #ff4a1a; height: 28px; }
 .sh-note { font-size: 13px; opacity: 0.65; line-height: 1.4; }
+
+/* ===================== Glas-Design (Menüs, Knöpfe, HUD, Werkstatt) =====================
+   Helle, durchscheinende Flächen mit Weichzeichner, feiner Lichtkante oben und weichem Schatten.
+   Knöpfe als Kapseln, Auswahl als Segment-Schalter (gewählte Option = helle Kapsel mit dunkler Schrift).
+   Mit .lite (Grafik „Leicht“) ohne Weichzeichner, dafür etwas deckender. */
+:root {
+  --g-fill: linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.08));
+  --g-fill-dark: linear-gradient(180deg, rgba(40, 52, 76, 0.42), rgba(14, 22, 38, 0.52));
+  --g-edge: rgba(255, 255, 255, 0.32);
+  --g-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.7), inset 0 -1px 0.5px rgba(255, 255, 255, 0.14), 0 8px 28px rgba(0, 18, 48, 0.22);
+  --g-blur: blur(22px) saturate(175%);
+  --g-sel: rgba(255, 255, 255, 0.92);
+  --g-sel-text: #10203c;
+  --accent: #ff5a24;
+}
+.glass, .race-row, .cam-row, .settings .set-row, .ov-info div, .help div, .tut, .race-pos, .h-pause, .sh-cams, .ghost, .sh-name input, .sh-name button {
+  background: var(--g-fill); border: 1px solid var(--g-edge); box-shadow: var(--g-shadow);
+  -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
+}
+button { transition: transform 0.18s cubic-bezier(.3, 1.5, .5, 1), background-color 0.2s, color 0.2s, box-shadow 0.2s; }
+button:active { transform: scale(0.95); }
+
+/* Hintergrund der Menüs: weicher Verlauf statt dunkler Platte */
+.screen { background: radial-gradient(120% 80% at 50% 35%, rgba(10, 20, 40, 0) 30%, rgba(8, 14, 30, 0.45) 100%); gap: 12px; }
+.screen.dim { background: rgba(10, 18, 36, 0.28); -webkit-backdrop-filter: blur(26px) saturate(160%); backdrop-filter: blur(26px) saturate(160%); }
+
+/* Schrift: ruhig und klar statt fett-kursiv */
+.logo { font-style: normal; font-weight: 800; letter-spacing: -0.045em; text-shadow: 0 2px 24px rgba(0, 24, 64, 0.35); }
+.logo span { color: transparent; background: linear-gradient(180deg, #ffb08a 0%, #ff5a24 60%, #e8400f 100%); -webkit-background-clip: text; background-clip: text; text-shadow: none; filter: drop-shadow(0 2px 14px rgba(255, 80, 30, 0.35)); }
+.studio { font-weight: 600; font-size: 13px; letter-spacing: 0.22em; text-transform: uppercase; opacity: 0.75; }
+.tag { font-size: 15px; font-weight: 500; opacity: 0.82; }
+.best, .race-best { font-weight: 600; color: #ffe08a; }
+
+/* Hauptknopf: farbiges Glas */
+.go, .sh-done {
+  min-width: 230px; padding: 16px 34px; border-radius: 999px; font-size: 19px; font-weight: 700; font-style: normal; letter-spacing: 0;
+  background: linear-gradient(180deg, rgba(255, 150, 100, 0.92), rgba(240, 72, 22, 0.86));
+  border: 1px solid rgba(255, 200, 170, 0.55);
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.75), inset 0 -2px 6px rgba(160, 30, 0, 0.25), 0 10px 30px rgba(240, 70, 20, 0.35);
+  -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
+}
+.sh-done { min-width: 0; padding: 10px 22px; font-size: 15px; }
+/* Nebenknöpfe: klares Glas */
+.ghost { min-width: 190px; padding: 12px 24px; border-radius: 999px; font-size: 16px; font-weight: 600; }
+.small-btn { min-width: 0; padding: 10px 18px; font-size: 14px; }
+
+/* Segment-Schalter: Gruppe ist eine Glaskapsel, gewählt = helle Kapsel */
+.race-row { border-radius: 24px; padding: 8px; gap: 4px; }
+.race-row .set-row { background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0; }
+.settings .set-row, .cam-row { border-radius: 999px; padding: 4px; gap: 2px; }
+.set-row span, .cam-row span { font-size: 12px; font-weight: 500; opacity: 0.7; }
+.cam-row span { padding: 0 6px 0 10px; }
+.set-row button, .cam-row button, .sh-cams button, .sh-chips button, .sh-designs button, .sh-tabs button {
+  padding: 7px 13px; border-radius: 999px; background: transparent; font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.88); box-shadow: none; opacity: 1;
+}
+.set-row button.on, .cam-row button.on, .sh-cams button.on, .sh-chips button.on, .sh-designs button.on, .sh-tabs button.on {
+  background: var(--g-sel); color: var(--g-sel-text); font-weight: 700; box-shadow: 0 2px 10px rgba(0, 20, 50, 0.22), inset 0 1px 0 #fff;
+}
+.cam-row button { padding: 7px 14px; font-size: 13px; }
+
+/* HUD: runde Glasknöpfe, Platzierung als Glaskapsel */
+.h-pause { width: 46px; height: 46px; border-radius: 50%; }
+.race-pos { border-radius: 20px; padding: 6px 18px; }
+.race-pos b { font-weight: 800; }
+.ov-info div, .help div { border-radius: 18px; }
+.tut { border-radius: 22px; }
+
+/* Board-Werkstatt */
+.sh-panel { background: linear-gradient(180deg, rgba(36, 46, 68, 0.55), rgba(12, 18, 32, 0.7)); -webkit-backdrop-filter: blur(30px) saturate(170%); backdrop-filter: blur(30px) saturate(170%); border-top: 1px solid rgba(255, 255, 255, 0.22); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.shop.land .sh-panel { border-left: 1px solid rgba(255, 255, 255, 0.22); }
+.sh-cams { border-radius: 999px; padding: 4px; gap: 2px; }
+.sh-title { font-style: normal; font-weight: 800; letter-spacing: -0.03em; }
+.sh-tabs { gap: 2px; border-bottom: 0; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
+.sh-tabs button { padding: 7px 12px; border-bottom: 0; }
+.sh-chips button, .sh-designs button { background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
+.sh-designs button.add { color: #ffe08a; }
+.sh-name input, .sh-name button { border-radius: 999px; }
+.sh-name input { padding: 9px 14px; }
+.sh-own { border-radius: 999px; background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
+.sh-f label { font-weight: 600; letter-spacing: 0.08em; }
+.sh-f label b { color: #ffe08a; }
+.sh-f input[type=range] { accent-color: #fff; }
+
+/* Grafik Leicht: kein Weichzeichner (teuer auf älteren Geräten), Flächen dafür deckender */
+body.lite .glass, body.lite .race-row, body.lite .cam-row, body.lite .settings .set-row, body.lite .ov-info div, body.lite .help div, body.lite .tut, body.lite .race-pos, body.lite .h-pause, body.lite .sh-cams, body.lite .ghost, body.lite .go, body.lite .sh-done, body.lite .sh-panel, body.lite .screen.dim, body.lite .sh-name input, body.lite .sh-name button {
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+body.lite .race-row, body.lite .cam-row, body.lite .settings .set-row, body.lite .ov-info div, body.lite .help div, body.lite .tut, body.lite .race-pos, body.lite .h-pause, body.lite .sh-cams, body.lite .ghost { background: var(--g-fill-dark); }
+body.lite .screen.dim { background: rgba(10, 18, 36, 0.7); }
+@media (prefers-reduced-transparency: reduce) { .race-row, .cam-row, .ghost, .h-pause, .race-pos { background: var(--g-fill-dark); } }
+/* Rennen-Auswahl: Beschriftungen in einer Spalte, Schalter bündig links */
+.race-row { align-items: stretch; }
+.race-row .set-row { justify-content: flex-start; }
+.race-row .set-row span { width: 64px; flex: none; }
+.race-best { text-align: center; padding: 2px 6px 0; }

@@ -316,6 +316,7 @@ function applySettings() {
   renderer.setPixelRatio(Math.min(devicePixelRatio, pr)); if (sky.sun.shadow.mapSize.x !== sh) { sky.setShadowSize(sh); sky.sun.shadow.map?.dispose(); sky.sun.shadow.map = null; }
   DETAIL.trees = [0.45, 0.8, 1][settings.gfx] ?? 0.8; resize();
   document.querySelectorAll('[data-gfx]').forEach((b) => b.classList.toggle('on', +b.dataset.gfx === settings.gfx));
+  document.body.classList.toggle('lite', settings.gfx === 0);   // Grafik Leicht: Glas ohne Weichzeichner (spart Leistung)
 }
 document.querySelectorAll('[data-gfx]').forEach((b) => b.addEventListener('click', () => { settings.gfx = +b.dataset.gfx; saveSet(); applySettings(); }));
 applySettings();
