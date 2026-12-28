@@ -1,5 +1,7 @@
 # Ladebild WHITEOUT Sahara – Prompts für eine Bild-KI
 
+> Stand: Die fertigen KI-Bilder (mit Logo im Bild) sind eingebaut. Das Spiel legt kein eigenes Logo mehr darüber. Auf schmaleren Bildschirmen wird das Bild ganz gezeigt und oben mit Himmelsblau aufgefüllt, damit nichts abgeschnitten wird.
+
 Es gibt **zwei Bilder**. Das Spiel nimmt automatisch das passende:
 
 | Datei | Wann | Format | Größe |
