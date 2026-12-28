@@ -16,6 +16,8 @@ import { createAudio } from './audio.js';
 import { createTutorial } from './tutorial.js';
 import { createTrails } from './trails.js';
 import { createRaceMode } from './race-mode.js';
+import { createShop } from './shop.js';
+import { loadStore, current as currentDesign } from './board-design.js';
 import { heightAt, pisteInfo, pathById, END, pose } from './terrain.js';
 
 const $ = (id) => document.getElementById(id);
@@ -34,6 +36,9 @@ const scenery = createScenery(scene), world = createWorld(scene, scenery.collide
 const vm = createViewModel(), spray = createSpray(scene), drift = createDrift(scene, heightAt, THEME.driftN, { color: THEME.drift, wind: 2.2, alpha: 1.5, lift: 0.6 }), lines = createSpeedLines($('fx2d'));
 const input = createInput($('touch')), audio = createAudio();
 const rider = createRider(scene); rider.visible = false;
+// Board-Werkstatt: gewähltes Design für Verfolgerkamera und Ego-Sicht (rein optisch)
+const applyDesign = (d) => { rider.applyDesign(d); vm.applyDesign(d); };
+applyDesign(currentDesign(loadStore()));
 const trails = createTrails(scene); trails.mesh?.material.uniforms.uC.value.set(THEME.trail); spray.mat.uniforms.uColor.value.set(THEME.spray);
 const vib = (p) => { try { navigator.vibrate?.(p); } catch { /* nicht unterstützt */ } };
 const tut = createTutorial($('tut'), () => { audio.trick(1); vib(20); });
@@ -213,6 +218,7 @@ let last = performance.now(), acc = 0, fpsT = 0, fpsN = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   let dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
+  if (state === 'shop') { shop.render(dt); return; }
   if (state === 'menu' || !P) { menuView(dt); return; }
   if (state === 'run' && DBG.freeze) { world.update(P.x, P.z, 99, P.vx, P.vz); if (DBG.cam) { camera.position.set(...DBG.cam.pos); camera.lookAt(...DBG.cam.look); camera.fov = DBG.cam.fov ?? 60; camera.updateProjectionMatrix(); if (DBG.cam.world) world.update(DBG.cam.pos[0], DBG.cam.pos[2], 99, DBG.cam.look[0] - DBG.cam.pos[0], DBG.cam.look[2] - DBG.cam.pos[2]); } else if (thirdP()) { for (let i = 0; i < 8; i++) { rider.update(dt, P); updateCameraTP(dt); } } else updateCamera(dt); render(dt); return; }
   if (state === 'run') {
@@ -328,6 +334,8 @@ setCam(camMode);
 $('best').textContent = best ? `Rekord ${best.toLocaleString('de-DE')}` : '';
 const start = () => { audio.init(); audio.resume(); newRun(); };
 $('btnStart').addEventListener('click', start);
+const shop = createShop({ renderer, root: $('shop'), onClose: (d) => { applyDesign(d); state = 'menu'; $('menu').hidden = false; resize(); } });
+$('btnShop').addEventListener('click', () => { state = 'shop'; $('menu').hidden = true; shop.show(); });
 $('btnTut').addEventListener('click', () => { setCam('tp'); start(); tut.start(); });
 $('btnAgain').addEventListener('click', start);
 $('btnMenu').addEventListener('click', () => { tut.stop(); RM.stop(); $('over').hidden = true; $('menu').hidden = false; state = 'menu'; P = null; $('best').textContent = best ? `Rekord ${best.toLocaleString('de-DE')}` : ''; });
@@ -338,7 +346,7 @@ $('btnPause').addEventListener('click', (e) => { e.stopPropagation(); if (state 
 $('btnResume').addEventListener('click', () => { state = 'run'; $('pause').hidden = true; last = performance.now(); input.reset(); });
 $('btnQuit').addEventListener('click', () => { tut.stop(); $('pause').hidden = true; if (RM.active) { RM.stop(); state = 'menu'; P = null; $('hud').hidden = true; $('menu').hidden = false; return; } lives = 0; gameOver(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'run') pauseOpen(); });
-window.__ski = { colliders: scenery.colliders, rider, RM, setCam, toSummit, get P() { return P; }, get state() { return state; }, input, camera, scene, renderer, start, world, DBG };
+window.__ski = { colliders: scenery.colliders, rider, vm, shop, RM, setCam, toSummit, get P() { return P; }, get state() { return state; }, input, camera, scene, renderer, start, world, DBG };
 requestAnimationFrame(frame);
 // Ladebild ausblenden, sobald die ersten Bilder gezeichnet sind (mindestens 1,2 s sichtbar)
 { const L = document.getElementById('loading'), t0 = performance.now(); let n = 0;

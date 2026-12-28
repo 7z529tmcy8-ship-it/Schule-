@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { heightAt } from './terrain.js';
 import { THEME } from './theme.js';
+import { createBoardModel } from './board-look.js';
+import { sanitize } from './board-design.js';
 
 const Y = new THREE.Vector3(0, 1, 0);
 const M = (c, r = 0.6, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
@@ -94,9 +96,15 @@ export function createRider(scene, opts = {}) {
   scene.add(root);
   // ---- Board (≈ 88 % der Körpergröße): Taille, runde Spitzen, hochgebogen; Ober- und Unterseite mit eigenem Design
   const board = new THREE.Group(); lean.add(board);
-  const deck = KITM ? boardGeo(1.42,.43,.045,false,true) : SURFM ? boardGeo(2.05, 0.52, 0.065, true) : boardGeo(1.56, 0.31, 0.022);
-  const topMat = new THREE.MeshStandardMaterial({ map: deckTex(false, SURFM,KITM), roughness: SURFM ? 0.3 : 0.35, metalness: 0.05 }), baseMat = new THREE.MeshStandardMaterial({ map: deckTex(true, SURFM,KITM), roughness: 0.5 }), edgeMat = SURFM ? M(0xf3efe6, 0.35) : M(0x9aa3ad, 0.3, 0.8);
-  const bm = new THREE.Mesh(deck, [topMat, baseMat, edgeMat]); bm.castShadow = true; board.add(bm);
+  // Sandboard: Form, Design und Bindungen aus der Board-Werkstatt (rein optisch)
+  const BMOD = SURFM ? null : createBoardModel(opts.design);
+  let bm;
+  if (BMOD) { board.add(BMOD.group); bm = BMOD.deck; }
+  else {
+    const deck = KITM ? boardGeo(1.42,.43,.045,false,true) : boardGeo(2.05, 0.52, 0.065, true);
+    const topMat = new THREE.MeshStandardMaterial({ map: deckTex(false, SURFM,KITM), roughness: 0.3, metalness: 0.05 }), baseMat = new THREE.MeshStandardMaterial({ map: deckTex(true, SURFM,KITM), roughness: 0.5 }), edgeMat = M(0xf3efe6, 0.35);
+    bm = new THREE.Mesh(deck, [topMat, baseMat, edgeMat]); bm.castShadow = true; board.add(bm);
+  }
   if (SURFM && !KITM) {
     bm.position.z = -0.2;   // Nose weiter vorn, hinterer Fuß nahe am Tail
     // drei Finnen unter dem Tail, Leash zum hinteren Fuß
@@ -104,21 +112,16 @@ export function createRider(scene, opts = {}) {
     for (const [fx, fz, sc] of [[0, 0.86, 1], [-0.15, 0.74, 0.8], [0.15, 0.74, 0.8]]) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.08 * sc, 0, 0, 0.06 * sc, 0, -0.12 * sc, 0.07 * sc], 3)); g.computeVertexNormals(); const f = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x1f3a44, roughness: 0.4, side: THREE.DoubleSide })); f.position.set(fx, 0.005, fz - 0.2); board.add(f); void finM; }
   }
   // Bindungen: Grundplatte, Highback hinter der Ferse, zwei Riemen; Boots fest darin
-  const bind = M(0x22252b, 0.5), strap = M(0xff7a1a, 0.5), bootM = M(0x3a2a22, 0.7), sole = M(0x15161a, 0.8);
+  const bind = M(0x22252b, 0.5);   // Kite: Fußschlaufe
   const feet = [-0.26, 0.26];
   // Duck-Stance: vordere Bindung +15°, hintere -12° gedreht; Grundplatte mit Drehscheibe
   for (const z of feet) {
-    if (SURFM) {   // barfuß auf dem Deck, Füße quer zum Board
+    if (!SURFM) continue;   // Sandboard: Bindungen und Boots kommen mit dem Board-Modell
+    {   // barfuß auf dem Deck, Füße quer zum Board
       const fg = new THREE.Group(); fg.position.z = z; fg.rotation.y = z < 0 ? -0.15 : 0.2; board.add(fg);
       const skinF = M(0xc98e68, 0.7); fg.add(box(0.26, 0.06, 0.1, skinF, 0.01, 0.095, 0), box(0.1, 0.1, 0.09, skinF, -0.06, 0.15, 0));
       if(KITM)fg.add(box(.095,.06,.145,bind,.045,.15,0));
-      continue;
     }
-    const fg = new THREE.Group(); fg.position.z = z; fg.rotation.y = z < 0 ? -0.21 : 0.26; board.add(fg);
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.02, 10), M(0x9aa3ad, 0.35, 0.7)); disc.position.y = 0.03; fg.add(disc);
-    fg.add(box(0.28, 0.025, 0.21, bind, 0, 0.024, 0), box(0.035, 0.26, 0.2, bind, -0.13, 0.04, 0), box(0.12, 0.04, 0.015, bind, -0.07, 0.05, 0.1), box(0.12, 0.04, 0.015, bind, -0.07, 0.05, -0.1));
-    fg.add(box(0.3, 0.035, 0.17, sole, 0.01, 0.045, 0), box(0.28, 0.13, 0.155, bootM, 0.01, 0.075, 0), box(0.16, 0.13, 0.145, bootM, -0.05, 0.2, 0));
-    fg.add(box(0.07, 0.035, 0.215, strap, 0.08, 0.17, 0), box(0.045, 0.035, 0.22, strap, -0.03, 0.28, 0));
   }
   // ---- Körper: weite Jacke, Baggy-Hose, Helm mit Brille, Handschuhe
   const F = (c, r = 0.8, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, flatShading: true });
@@ -159,8 +162,15 @@ export function createRider(scene, opts = {}) {
   const toe = new THREE.Vector3(1, 0, 0), down = new THREE.Vector3(0.3, -1, 0);
   let t = 0;
 
+  /** Werkstatt-Design: Board, Bindungen und Farben von Jacke, Akzent, Kappe/Helm und Brille (Formen bleiben gleich) */
+  function applyDesign(dIn) {
+    if (SURFM) return; const d = sanitize(dIn); BMOD.apply(d);
+    if (opts.jacket == null) { jacket.color.set(d.rider.main); jacketD.color.set(d.rider.accent); }
+    helmet.color.set(d.rider.helmet); goggle.color.set(d.rider.goggle);
+  }
+  if (opts.design) applyDesign(opts.design);
   return {
-    root,
+    root, applyDesign,
     /** Schatten an/aus (z. B. für weit entfernte Renngegner, spart einen Zeichendurchgang je Teil) */
     setShadow(v) { if (root.userData.sh === v) return; root.userData.sh = v; root.traverse((o) => { if (o.isMesh) o.castShadow = v; }); },
     get position() { return root.position; },

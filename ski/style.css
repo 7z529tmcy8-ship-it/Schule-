@@ -116,3 +116,47 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .race-pos b { display: block; font-size: 20px; font-weight: 900; } .race-pos span { font-size: 12px; font-weight: 700; opacity: 0.85; }
 .ov-info .race-you { box-shadow: inset 0 0 0 2px #ffd23a; }
 .h-top-btn[hidden], .h-lives[hidden] { display: none; }
+
+/* Board-Werkstatt */
+.menu-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.shop { position: fixed; inset: 0; z-index: 6; --pw: 0px; --ph: 50vh; }
+.shop[hidden] { display: none; }
+.sh-view { position: absolute; left: 0; top: 0; right: var(--pw); bottom: var(--ph); touch-action: none; cursor: grab; }
+.sh-view:active { cursor: grabbing; }
+.sh-top { position: absolute; left: max(16px, env(safe-area-inset-left)); right: calc(var(--pw) + 16px); top: max(14px, env(safe-area-inset-top)); display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
+.sh-title { font-size: 26px; font-weight: 900; font-style: italic; letter-spacing: -0.5px; text-shadow: 0 3px 14px rgba(0, 20, 50, 0.5); }
+.sh-title small { display: block; font-size: 12px; font-style: normal; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; opacity: 0.75; }
+.sh-done { pointer-events: auto; padding: 11px 22px; border-radius: 14px; background: linear-gradient(180deg, #ff6a2a, #e8380e); font-weight: 900; font-size: 16px; box-shadow: 0 6px 18px rgba(232, 56, 14, 0.4); }
+.sh-cams { position: absolute; left: 50%; transform: translateX(calc(-50% - var(--pw) / 2)); bottom: calc(var(--ph) + max(14px, env(safe-area-inset-bottom))); display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: rgba(10, 20, 40, 0.55); backdrop-filter: blur(8px); }
+.sh-cams button { padding: 8px 13px; border-radius: 10px; font-size: 14px; font-weight: 800; }
+.sh-cams button.on { background: rgba(255, 255, 255, 0.92); color: #13203a; }
+.sh-hint { position: absolute; left: 0; right: var(--pw); top: max(62px, calc(env(safe-area-inset-top) + 52px)); text-align: center; font-size: 12px; font-weight: 700; opacity: 0.6; pointer-events: none; }
+.sh-panel { position: absolute; right: 0; bottom: 0; left: 0; height: var(--ph); display: flex; flex-direction: column; gap: 10px; padding: 14px max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); background: rgba(12, 18, 32, 0.88); backdrop-filter: blur(14px); border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.shop.land .sh-panel { left: auto; top: 0; height: auto; width: var(--pw); padding-top: max(14px, env(safe-area-inset-top)); border-top: 0; border-left: 1px solid rgba(255, 255, 255, 0.08); }
+.sh-designs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; flex: none; }
+.sh-designs button { flex: none; display: flex; align-items: center; gap: 7px; padding: 7px 11px; border-radius: 11px; background: rgba(255, 255, 255, 0.08); font-size: 13px; font-weight: 800; white-space: nowrap; }
+.sh-designs button i { width: 26px; height: 9px; border-radius: 5px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25); }
+.sh-designs button.on { background: rgba(255, 74, 26, 0.28); box-shadow: inset 0 0 0 2px #ff4a1a; }
+.sh-designs button.add { color: #ffd23a; }
+.sh-name { display: flex; gap: 6px; flex: none; }
+.sh-name input { flex: 1; min-width: 0; padding: 9px 12px; border-radius: 11px; border: 0; background: rgba(255, 255, 255, 0.1); color: #fff; font: inherit; font-weight: 800; font-size: 15px; user-select: text; -webkit-user-select: text; }
+.sh-name button { padding: 9px 12px; border-radius: 11px; background: rgba(255, 255, 255, 0.1); font-size: 13px; font-weight: 800; white-space: nowrap; }
+.sh-name button:disabled { opacity: 0.35; }
+.sh-tabs { display: flex; flex-wrap: wrap; gap: 0 4px; flex: none; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+.sh-tabs button { flex: none; padding: 9px 11px 10px; font-size: 14px; font-weight: 800; opacity: 0.6; border-bottom: 3px solid transparent; }
+.sh-tabs button.on { opacity: 1; border-bottom-color: #ff4a1a; }
+.sh-body { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 2px 2px 8px; -webkit-overflow-scrolling: touch; }
+.sh-f label { display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; opacity: 0.75; margin-bottom: 7px; }
+.sh-f label b { letter-spacing: 0; text-transform: none; opacity: 1; color: #ffd23a; }
+.sh-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sh-chips button { padding: 8px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.08); font-size: 14px; font-weight: 700; }
+.sh-chips button.on { background: #ff4a1a; font-weight: 900; }
+.sh-sw { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+.sh-sw button { width: 30px; height: 30px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25); }
+.sh-sw button.on { box-shadow: 0 0 0 2px #0c1220, 0 0 0 4px #fff; }
+.sh-own { position: relative; display: inline-flex !important; align-items: center; gap: 6px; margin: 0 !important; padding: 6px 10px 6px 6px; border-radius: 16px; background: rgba(255, 255, 255, 0.08); font-size: 12px !important; opacity: 1 !important; text-transform: none !important; letter-spacing: 0 !important; cursor: pointer; }
+.sh-own::before { content: ''; width: 20px; height: 20px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3); }
+.sh-own.on { box-shadow: inset 0 0 0 2px #fff; }
+.sh-own input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.sh-f input[type=range] { width: 100%; accent-color: #ff4a1a; height: 28px; }
+.sh-note { font-size: 13px; opacity: 0.65; line-height: 1.4; }
