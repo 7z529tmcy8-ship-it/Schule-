@@ -63,26 +63,28 @@ export function createRaceMode({ scene, world, $, popup }) {
 
   // ---------- Menü: Modus, Stufe, Geist
   function menu() {
-    const row = $('raceRow'); if (!row) return;
-    row.hidden = false;
-    row.innerHTML = `<div class="set-row"><span>Modus</span><button data-rm="0">Freie Abfahrt</button><button data-rm="1">Rennen</button></div>`
-      + `<div class="set-row race-only"><span>Gegner</span>${Object.entries(LEVELS).map(([k, L]) => `<button data-rl="${k}">${L.name}</button>`).join('')}</div>`
-      + `<div class="set-row race-only"><span>Feld</span><button data-rt="1">Eng</button><button data-rt="0">Normal</button></div>`
-      + `<div class="set-row race-only"><span>Geist</span><button data-rg="1">An</button><button data-rg="0">Aus</button></div><div class="race-best" id="raceBest"></div>`;
+    const row = $('raceRow'), modes = $('modes'); if (!row || !modes) return;
+    const seg = (key, list) => `<div class="seg">${list.map(([v, n]) => `<button data-${key}="${v}">${n}</button>`).join('')}</div>`;
+    modes.innerHTML = `<button class="mn-mode" data-rm="0"><b>Freie Abfahrt</b><small>Tricks, Punkte, eigene Linien</small></button>`
+      + `<button class="mn-mode" data-rm="1"><b>Rennen</b><small>Gegen 3 Fahrer bis zur Oase</small></button>`;
+    row.innerHTML = `<div class="mn-set"><span>Gegner</span>${seg('rl', Object.entries(LEVELS).map(([k, L]) => [k, L.name]))}</div>`
+      + `<div class="mn-set"><span>Feld</span>${seg('rt', [[1, 'Eng'], [0, 'Normal']])}</div>`
+      + `<div class="mn-set"><span>Geist</span>${seg('rg', [[1, 'An'], [0, 'Aus']])}</div><div class="race-best" id="raceBest"></div>`;
+    const all = (sel) => [...modes.querySelectorAll(sel), ...row.querySelectorAll(sel)];
     const sync = () => {
-      row.querySelectorAll('[data-rm]').forEach((b) => b.classList.toggle('on', +b.dataset.rm === (opt.on ? 1 : 0)));
-      row.querySelectorAll('[data-rl]').forEach((b) => b.classList.toggle('on', b.dataset.rl === opt.level));
-      row.querySelectorAll('[data-rg]').forEach((b) => b.classList.toggle('on', +b.dataset.rg === (opt.ghost ? 1 : 0)));
-      row.querySelectorAll('[data-rt]').forEach((b) => b.classList.toggle('on', +b.dataset.rt === (opt.tight ? 1 : 0)));
-      row.querySelectorAll('.race-only').forEach((e) => { e.hidden = !opt.on; });
-      const b = load(`${KEY}-best-${opt.level}`, null); $('raceBest').textContent = opt.on ? (b ? `Bestzeit ${LEVELS[opt.level].name}: ${fmt(b)}` : `${RACE.name}: Riesendüne bis Oase, 3 Gegner`) : '';
-      $('btnStart').textContent = opt.on ? 'Rennen starten' : 'Abfahrt';
+      all('[data-rm]').forEach((b) => b.classList.toggle('on', +b.dataset.rm === (opt.on ? 1 : 0)));
+      all('[data-rl]').forEach((b) => b.classList.toggle('on', b.dataset.rl === opt.level));
+      all('[data-rg]').forEach((b) => b.classList.toggle('on', +b.dataset.rg === (opt.ghost ? 1 : 0)));
+      all('[data-rt]').forEach((b) => b.classList.toggle('on', +b.dataset.rt === (opt.tight ? 1 : 0)));
+      row.hidden = !opt.on;
+      const b = load(`${KEY}-best-${opt.level}`, null); $('raceBest').textContent = opt.on && b ? `Bestzeit ${LEVELS[opt.level].name}: ${fmt(b)}` : '';
+      $('btnStart').textContent = opt.on ? 'Rennen starten' : 'Abfahrt starten';
       save(KEY, opt);
     };
-    row.querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => { opt.on = b.dataset.rm === '1'; sync(); }));
-    row.querySelectorAll('[data-rl]').forEach((b) => b.addEventListener('click', () => { opt.level = b.dataset.rl; sync(); }));
-    row.querySelectorAll('[data-rg]').forEach((b) => b.addEventListener('click', () => { opt.ghost = b.dataset.rg === '1'; sync(); }));
-    row.querySelectorAll('[data-rt]').forEach((b) => b.addEventListener('click', () => { opt.tight = b.dataset.rt === '1'; sync(); }));
+    all('[data-rm]').forEach((b) => b.addEventListener('click', () => { opt.on = b.dataset.rm === '1'; sync(); }));
+    all('[data-rl]').forEach((b) => b.addEventListener('click', () => { opt.level = b.dataset.rl; sync(); }));
+    all('[data-rg]').forEach((b) => b.addEventListener('click', () => { opt.ghost = b.dataset.rg === '1'; sync(); }));
+    all('[data-rt]').forEach((b) => b.addEventListener('click', () => { opt.tight = b.dataset.rt === '1'; sync(); }));
     sync();
   }
   menu();

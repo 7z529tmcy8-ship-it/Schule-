@@ -30,34 +30,43 @@
   <div id="dots"></div>
   <div id="tut" class="tut" hidden></div>
 
-  <div id="menu" class="screen">
-    <div class="logo">WHITE<span>OUT</span></div><div class="studio">Up!Studios</div>
-    <p class="tag" id="tag"></p>
-    <div class="race-row" id="raceRow" hidden></div>
-    <div class="cam-row" id="camRow"><span>Kamera</span><button data-cam="tp">Verfolger</button><button data-cam="fp">Ego-Sicht</button></div>
-    <button id="btnStart" class="go">Abfahrt</button>
-    <div class="best" id="best"></div>
-    <div class="menu-row"><button id="btnShop" class="ghost small-btn">Board-Werkstatt</button><button id="btnTut" class="ghost small-btn">Steuerung üben</button></div>
+  <div id="menu" class="screen menu">
+    <div class="mn-brand"><div class="logo">WHITE<span>OUT</span></div><div class="studio">Up!Studios</div><p class="tag" id="tag"></p></div>
+    <div class="mn-panel">
+      <div class="mn-modes" id="modes"></div>
+      <div class="race-row" id="raceRow" hidden></div>
+      <div class="mn-set" id="camRow"><span>Kamera</span><div class="seg"><button data-cam="tp">Verfolger</button><button data-cam="fp">Ego-Sicht</button></div></div>
+      <button id="btnStart" class="go">Abfahrt</button>
+      <div class="best" id="best"></div>
+      <div class="mn-list">
+        <button id="btnShop" class="mn-item"><i><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9.5 8h5M9.5 16h5" stroke="currentColor" stroke-width="1.8"/></svg></i><span>Board-Werkstatt<small>Board und Fahrer gestalten</small></span><svg class="mn-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button id="btnTut" class="mn-item"><i><svg viewBox="0 0 24 24"><path d="M12 3a4 4 0 0 1 4 4v3h1.5a1.5 1.5 0 0 1 0 3H16v1a4 4 0 0 1-8 0v-1H6.5a1.5 1.5 0 0 1 0-3H8V7a4 4 0 0 1 4-4z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3v7" stroke="currentColor" stroke-width="1.8"/></svg></i><span>Steuerung üben<small>Kurze Einführung</small></span><svg class="mn-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+    </div>
   </div>
 
   <div id="shop" class="shop" hidden></div>
 
   <div id="pause" class="screen dim" hidden>
-    <div class="logo small">Pause</div>
-    <button id="btnResume" class="go">Weiter</button>
-    <div id="settings" class="settings">
-      <div class="set-row"><span>Grafik</span><button data-gfx="0">Leicht</button><button data-gfx="1">Normal</button><button data-gfx="2">Schön</button></div>
+    <div class="mn-panel mn-center">
+      <div class="mn-title">Pause</div>
+      <div id="settings" class="settings">
+        <div class="mn-set"><span>Grafik</span><div class="seg"><button data-gfx="0">Leicht</button><button data-gfx="1">Normal</button><button data-gfx="2">Schön</button></div></div>
+      </div>
+      <button id="btnResume" class="go">Weiter</button>
+      <button id="btnQuit" class="ghost">Abfahrt beenden</button>
     </div>
-    <button id="btnQuit" class="ghost">Abfahrt beenden</button>
   </div>
 
 
   <div id="over" class="screen dim" hidden>
-    <div class="tag">Abfahrt vorbei</div>
-    <div class="ov-score" id="ovScore">0</div>
-    <div class="ov-info" id="ovInfo"></div>
-    <button id="btnAgain" class="go">Nochmal</button>
-    <button id="btnMenu" class="ghost">Menü</button>
+    <div class="mn-panel mn-center">
+      <div class="tag">Abfahrt vorbei</div>
+      <div class="ov-score" id="ovScore">0</div>
+      <div class="ov-info" id="ovInfo"></div>
+      <button id="btnAgain" class="go">Nochmal</button>
+      <button id="btnMenu" class="ghost">Menü</button>
+    </div>
   </div>
   <script type="module">
     // Ladebild zuerst zeigen, dann das (rechenintensive) Spiel starten
