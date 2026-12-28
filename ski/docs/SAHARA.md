@@ -84,3 +84,39 @@ Nur SAHARA SURF; Alpen und Open World unverändert. Steuerung, Physik, Gelände-
 Messung (SwiftShader, 1180×820, abwechselnd je zweimal, Median-Bildzeit): Oase alt 441/502 ms, neu 397/491 ms;
 Markt alt 411/438, neu 436/367; Düne nah alt 207/261, neu 255/245 → im Rahmen der Messschwankung gleich.
 Ein erster Versuch mit anisotroper Filterung war ca. 40 % langsamer und wurde verworfen. Auf echtem iPad nicht gemessen.
+
+## Dune & Board Update
+Drei Teile. Physik, Landeschwellen, Lebenspunkte und Sturzbedingungen sind unverändert.
+
+**1. Board-Werkstatt** (Hauptmenü, `src/shop.js`, `src/board-design.js`, `src/board-look.js`)
+- Kategorien: Form, Oberseite, Unterseite, Schrift, Bindung, Fahrer.
+- Form, Länge und Breite ändern nur die Optik. Physik und Kollision nutzen die Boardmaße nicht. Ein Test prüft, dass `player.js`, `race.js`, Gelände und `landing.js` die Board-Module nicht importieren.
+- Ansicht: großes 3D-Board, frei drehbar, mit Zoom und den Ansichten Oberseite, Unterseite, Seite und Fahrer.
+- Bis zu 12 Designs: neu, kopieren, umbenennen, löschen (mindestens eins bleibt). Gespeichert unter `whiteout-boards` in localStorage. Alte Spielstände bleiben gültig; ohne gespeicherte Designs gilt der alte Look.
+- Fahrer: Nur die Farben von Jacke, Akzent, Helm und Brille ändern sich, Modell und Kleidungsform bleiben gleich.
+- Das Design gilt in der dritten Person, in der Ich-Ansicht (Board und Ärmel) und im Rennen.
+
+**2. Dune Line** (nur s < 1120, `src/terrain-sahara.js`)
+- Neue schwarze Linie **Sichelkamm**:
+  - Zweigt bei s ≈ 170 vom Dünenkamm nach links ab und läuft als langer Grat 13–17 m über dem Dünental.
+  - Vier Windlippen als natürliche Kicker, darunter die Abbruchkante bei s ≈ 878: Drop mit rund 2 s Airtime auf die steile Leeseite.
+  - Mündet bei s ≈ 1050 wieder in den Dünenkamm.
+- Neue rote Linie **Flankenschwung**:
+  - Verlässt den Grat bei s ≈ 390 und schwingt diagonal die lange Flanke hinunter.
+  - Im Dünental folgen Steilkurven und Roller.
+  - Mündet bei s ≈ 900 in den Dünenkamm.
+- Abseits der Linien liegen fünf Sicheldünen (Barchane mit ausgehöhlter Leeseite) und eine Sterndüne. Sie sind befahrbar.
+- Wo zwei Linien ineinander übergehen, gleichen sich Dünenhöhe und Steilkurve an. So entsteht keine Stufe.
+- Wegweiser stehen an beiden Abzweigungen.
+- Unverändert: Dünenwelle (Bot-Hauptlinie), Große Düne, Dünenkamm-Verlauf, Canyon, Dorf, Oase, Tal.
+
+**3. Landebewertung** (`src/landing.js`)
+- Landungen werden mit Perfekt, Sauber oder Wackelig bewertet.
+- Ein Sturz bekommt seine wirkliche Ursache: Unterdreht, Überdreht, Verkanten, Spitze eingegraben, Hecklandung, Harte Bruchlandung oder Kollision (mit dem getroffenen Hindernis).
+- Die Ursache kommt aus derselben Fehlerrechnung, die auch über den Sturz entscheidet. Es gibt keinen Zufall und keine neuen Schwellen.
+
+**Prüfung**
+- Tests: 93 von 93 bestanden (vorher 71). Neu sind `landing` (9), `board` (8) und `dune` (5).
+- Bot-Zeiten in allen drei Stufen sekundengenau gleich wie vorher, alle ohne Sturz.
+- Geländescan (s 100–1150, ±250 m, Raster 0,5 m): Gegenüber vorher gibt es keine neue steile Stelle.
+- Die Grafik ist nicht verändert. Leistung: nur ein paar zusätzliche Rechenschritte pro Geländepunkt, keine neuen Meshes außer zwei Wegweisern. Das ist nicht auf echtem iPhone oder iPad gemessen.

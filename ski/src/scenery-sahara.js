@@ -295,6 +295,10 @@ export function createScenery(scene) {
   { const [x, y, z] = at(3245, 0), g = arch('FREESTYLE', '#d9701a', 0x6a4a2c); g.position.set(x, y - 0.3, z); g.scale.set(1.6, 1, 1); scene.add(g); }
   const sp = (s, list) => { const [x, y, z] = at(s, 0), g = signpost(list, sand); g.position.set(x, y, z); scene.add(g); colliders.push({ x, z, r: 0.3, top: y + 3.5, kind: 'schild' }); };
   sp(92, [['Dünenkamm', '#d8262e', -1], ['Dünenwelle', '#1f5fd6', 1]]);
+  // Dune Line: Wegweiser an den Abzweigungen auf dem Dünenkamm und auf dem Sichelkamm
+  const spAt = (id, s, du, list) => { const p = pathById(id), x = pathX(p, s) + du, z = -s, y = groundH(x, z), g = signpost(list, sand); g.position.set(x, y, z); scene.add(g); colliders.push({ x, z, r: 0.3, top: y + 3.5, kind: 'schild' }); };
+  spAt('kamm', 168, -10, [['Sichelkamm', '#15161a', -1], ['Dünenkamm', '#d8262e', 1]]);
+  spAt('sichel', 388, 6, [['Sichelkamm', '#15161a', -1], ['Flankenschwung', '#d8262e', 1]]);
   sp(1170, [['Schlucht', '#15161a', -1], ['Plateaus', '#d8262e', 1]]);
   sp(2068, [['Seitengasse', '#d8262e', -1], ['Hauptgasse', '#1f5fd6', 0], ['Dächer-Line', '#ff7a1a', 1]]);
   sp(3236, [['Freestyle-Line', '#ff7a1a', -1], ['Wüstental', '#1f5fd6', 0], ['Dünenroller', '#d8262e', 1]]);

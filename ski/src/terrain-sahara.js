@@ -43,9 +43,23 @@ export const center = (s) => 40 * (fbm1(s / 700 + 3.3) - 0.5) * 2 + 14 * Math.si
 
 // ---------- Fahrlinien
 const env = (s, s0, s1, r = 160) => sm(clamp((s - s0) / r)) * sm(clamp((s1 - s) / r));
+const kammOff = (s) => -env(s, 100, 1140) * (52 + 14 * Math.sin(s / 150));
+// Dune Line: der Sichelkamm zweigt vom Dünenkamm ab, läuft als langer Grat links durchs Dünengebirge und mündet wieder ein
+const sichelK = (s) => sm(clamp((s - 170) / 160)) * sm(clamp((1050 - s) / 150));
+const sichelU = (s) => -150 + 18 * Math.sin(s / 130 + 0.6);
+const sichelOff = (s) => kammOff(s) + (sichelU(s) - kammOff(s)) * sichelK(s);
+// Flankenschwung: vom Grat diagonal die Flanke hinunter, dann in Schwüngen durchs Dünental zurück zum Dünenkamm
+const flA = (s) => sm(clamp((s - 395) / 115)), flB = (s) => sm(clamp((s - 870) / 90));
+const flankeOff = (s) => { const a = flA(s), b = flB(s), v = -100 + 11 * Math.sin((s - 500) / 46); return (sichelOff(s) * (1 - a) + v * a) * (1 - b) + kammOff(s) * b; };
+// Wo Linien ineinander übergehen, gleichen sich ihre Dünen an (sonst entsteht an der Grenze eine Stufe)
+// Steilkurven nur dort, wo der Flankenschwung weit genug von Sichel- und Dünenkamm entfernt ist (keine Kante an der Grenze)
+const flankeBank = (s) => sm(clamp((Math.abs(flankeOff(s) - sichelOff(s)) - 48) / 18)) * sm(clamp((Math.abs(flankeOff(s) - kammOff(s)) - 58) / 18));
+const near = (g, d0) => 1 - sm(clamp((g - d0) / 30));   // 1, solange sich zwei Linien (samt Rand) überschneiden
+const sichelDunes = (s) => 1 - 0.88 * (1 - near(Math.abs(sichelOff(s) - kammOff(s)), 45));
+const flankeDunes = (s) => { const f = flankeOff(s); let v = 0.3; v += (sichelDunes(s) - v) * near(Math.abs(f - sichelOff(s)), 40); return v + (1 - v) * near(Math.abs(f - kammOff(s)), 50); };
 export const PATHS = [
   { id: 'duene', name: 'Große Düne', diff: 'blue', s0: -600, s1: 170, off: () => 0, w: () => 46 },
-  { id: 'kamm', name: 'Dünenkamm', diff: 'red', s0: 100, s1: 1140, off: (s) => -env(s, 100, 1140) * (52 + 14 * Math.sin(s / 150)), w: () => 22, dunes: 1 },
+  { id: 'kamm', name: 'Dünenkamm', diff: 'red', s0: 100, s1: 1140, off: kammOff, w: () => 22, dunes: 1 },
   { id: 'welle', name: 'Dünenwelle', diff: 'blue', s0: 100, s1: 1140, off: (s) => env(s, 100, 1140) * (50 + 26 * Math.sin(s / 105)), w: () => 24, dunes: 0.4, bank: 1 },
   { id: 'tor', name: 'Canyon-Tor', diff: 'blue', s0: 1040, s1: 1250, off: () => 0, w: () => 30 },
   { id: 'schlucht', name: 'Schlucht', diff: 'black', s0: 1180, s1: 1990, off: (s) => -env(s, 1180, 1990, 120) * (27 + 6 * Math.sin(s / 80)), w: () => 9, gully: 2.0 },
@@ -63,6 +77,11 @@ export const PATHS = [
     tables: [{ s: 3400, H: 3.0, Lu: 12, T: 7, Ld: 20, W: 10 }, { s: 3540, H: 4.2, Lu: 15, T: 9, Ld: 26, W: 12 }, { s: 3700, H: 5.2, Lu: 17, T: 11, Ld: 30, W: 13 }, { s: 3830, H: 3.6, Lu: 13, T: 8, Ld: 22, W: 11 }] },
   { id: 'roller', name: 'Dünenroller', diff: 'red', s0: 3260, s1: 3900, off: (s) => env(s, 3260, 3900, 110) * 48, w: () => 22,
     hills: [[3380, 2.4, 18], [3480, 2.8, 20], [3590, 3.2, 22], [3700, 2.6, 18], [3800, 3.0, 20]] },
+  // Dune Line (am Ende der Liste, damit die bestehenden Linien gleich bleiben)
+  { id: 'sichel', name: 'Sichelkamm', diff: 'black', s0: 160, s1: 1060, off: sichelOff, w: () => 9, dunes: sichelDunes,
+    lips: [[470, 1.7, 15], [625, 2.3, 17], [770, 2.0, 16], [877, 1.4, 13]] },   // die letzte Lippe ist die Abbruchkante vor dem Drop
+  { id: 'flanke', name: 'Flankenschwung', diff: 'red', s0: 380, s1: 960, off: flankeOff, w: () => 12, dunes: flankeDunes, bank: flankeBank,
+    hills: [[610, 2.0, 16], [705, 2.5, 18], [800, 2.2, 16]] },
 ];
 export const pathById = (id) => PATHS.find((p) => p.id === id);
 export const pathX = (p, s) => center(s) + p.off(s);
@@ -92,6 +111,8 @@ function tableH(T, s, du) {
   else h = T.H * (0.5 + 0.5 * Math.cos(Math.PI * (a - T.Lu - T.T) / T.Ld));
   return h * wl;
 }
+/** Windlippe auf dem Grat: flache Luvseite als Absprung, kurze steile Leeseite (natürlicher Kicker) */
+function lipH(s, sc, H, L) { const a = s - (sc - L); if (a < 0 || a > L * 1.7) return 0; return a < L ? H * (a / L) ** 2.2 : H * (0.5 + 0.5 * Math.cos(Math.PI * (a - L) / (L * 0.7))); }
 function hillH(s, sc, H, L) { const a = (s - sc) / L; if (a < -1 || a > 0.7) return 0; return a < 0 ? H * sm(a + 1) : H * (1 - sm(a / 0.7)); }
 /** Plateau mit Drop: das Gefälle wird vor der Kante aufgehoben (flaches Plateau), dann fällt es weich, aber steil ab */
 function dropH(s, sd, Lp, slope) {
@@ -116,13 +137,39 @@ function bigDuneH(x, s) {
 function featureH(p, s, du, w) {
   let h = 0;
   if (p.tables) for (const T of p.tables) h += tableH(T, s, du);
+  if (p.lips) { const wl = 1 - sm(clamp((Math.abs(du) - 4) / 3)); for (const [sc, H, L] of p.lips) h += lipH(s, sc, H, L) * wl; }
   if (p.hills) { const wl = 1 - sm(clamp((Math.abs(du) - w + 2) / 4)); for (const [sc, H, L] of p.hills) h += hillH(s, sc, H, L) * wl; }
   if (p.drops) { const wl = 1 - sm(clamp((Math.abs(du) - w + 1) / 5)); for (const [sd, Lp] of p.drops) h += dropH(s, sd, Lp, 0.23) * wl; }
   if (p.gully) h += p.gully * clamp(Math.abs(du) / w) ** 2 * env(s, p.s0, p.s1, 120);
   if (p.bank) {
     // Steilkurven: die Außenseite der Kurve ist aufgeschüttet
     const c = (p.off(s + 15) - 2 * p.off(s) + p.off(s - 15)) / 225, b = Math.max(-1.3, Math.min(1.3, c * 420));
-    h += Math.max(0, -b * du) * 0.2 * (1 - sm(clamp((Math.abs(du) - w - 4) / 8)));
+    h += Math.max(0, -b * du) * 0.2 * (1 - sm(clamp((Math.abs(du) - w - 4) / 8))) * (typeof p.bank === 'function' ? p.bank(s) : 1);
+  }
+  return h;
+}
+
+// ---------- Dune Line: Sichelkamm als hoher Grat (eigene Geländeschicht, damit die Flanke überall gleich aussieht)
+/** Grathöhe über dem Tal: steigt nach der Abzweigung an, wechselt leicht, endet mit einem Drop auf die steile Leeseite */
+export function sichelRise(s) {
+  if (s < 230 || s > 1010) return 0;
+  const up = sm(clamp((s - 230) / 190)), mid = 14 + 2.2 * Math.sin(s / 95) + 1.4 * Math.sin(s / 41 + 1);
+  const drop = s < 878 ? 1 : 0.14 + 0.86 * (0.5 + 0.5 * Math.cos(Math.PI * clamp((s - 878) / 34)));   // Abbruchkante bei s = 878
+  return mid * up * drop * sm(clamp((1010 - s) / 90));
+}
+function sichelH(x, s) {
+  const R = sichelRise(s); if (R <= 0) return 0;
+  const du = x - center(s) - sichelOff(s), d = Math.abs(du), c = 5, F = du < 0 ? 44 : 50;   // links steile Leeseite, rechts lange Flanke ins Dünental
+  return R * (1 - sm(clamp((d - c) / F)));
+}
+/** Sicheldünen (Barchane) und eine Sterndüne abseits der Linien: Hügel mit ausgehöhlter Leeseite und Hörnern */
+const SHAPES = [[260, 175, 34, 16, 1], [470, 205, 40, 20, 1], [590, 150, 30, 13, 1], [930, 190, 38, 18, 1], [560, -232, 36, 17, 1], [700, 212, 58, 20, 2]];
+function shapeH(x, s) {
+  const u = x - center(s); let h = 0;
+  for (const [sc, uc, R, H, k] of SHAPES) {
+    const a = s - sc, b = u - uc; if (Math.abs(a) > R * 2.2 || Math.abs(b) > R * 2.2) continue;
+    if (k === 1) { const m = H * Math.exp(-(a * a + b * b) / (R * R)) - 0.7 * H * Math.exp(-((a - 0.55 * R) ** 2 + b * b * 1.3) / (0.72 * R) ** 2); h += Math.max(0, m); }
+    else { const r = Math.hypot(a, b), th = Math.atan2(b, a), arm = sm(clamp(r / (0.8 * R))); h += H * Math.exp(-(r * r) / (R * R)) * (1 - arm * (0.28 - 0.28 * Math.cos(3 * th))) * (1 + 0.18 * arm * Math.cos(5 * th + 1)); }   // Arme erst ab etwas Abstand zur Spitze (keine Spitze im Gelände)
   }
   return h;
 }
@@ -145,12 +192,16 @@ export function groundH(x, z) {
   h += (fbm2(x / 240, z / 240) - 0.5) * 46 * sm(clamp((out - 30) / 90)) * (1 - wc);
   h += (fbm2(x / 46, z / 46) - 0.5) * (0.4 + 1.8 * offk) * (1 - wc * 0.5);
   // Dünenkämme: auf den Dünenlinien als Schanzen, daneben größer; in Dorf, Oase und Tal nur abseits
-  const onAmp = I.p?.dunes ?? (s < 1120 && s > 60 ? 0.3 : 0);
+  const dn = I.p?.dunes, onAmp = typeof dn === 'function' ? dn(s) : dn ?? (s < 1120 && s > 60 ? 0.3 : 0);
   const amp = wd * sm(clamp((s - 50) / 70)) * (onAmp + (1.35 - onAmp) * offk) + (wt * 0.8 + wo * 0.3 + wv * 0.25) * offk;
   h += duneH(x, s, amp);
   // Riesendünen abseits der Linien (Dünengebirge und Tal): lange, geschwungene Kämme mit weicher Luv- und steiler Leeseite
   const big = (wd * sm(clamp((s - 120) / 120)) + wt * 0.8) * sm(clamp((out - 28) / 75)) * (1 - wc);   // erst weiter weg von den Linien, weich ansteigend
   if (big > 0.01) h += bigDuneH(x, s) * big;
+  if (wd > 0 && s > 150 && s < 1100) {
+    h += sichelH(x, s);
+    const away = sm(clamp((out - 14) / 30)); if (away > 0) h += shapeH(x, s) * away * wd;
+  }
   if (I.p && I.d < 10) h += featureH(I.p, s, I.du, I.w);
   // Oase: See (flache Ufer) und Kanäle; auf der Linie selbst führen Brücken drüber
   if (wo > 0) {
