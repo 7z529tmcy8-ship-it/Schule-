@@ -88,7 +88,9 @@ Hier entsteht ein Verfolgungsjagd-Spiel für den Browser (iPad, Handy, PC): Mit 
 
 Das frühere Spiel *Chronothek* wurde entfernt. Es ist im Git-Verlauf noch vorhanden (letzter Stand: Commit `56c8c1b`).
 
-## Neu: WHITEOUT (Ski & Snowboard im Alpen-Skigebiet) – im Ordner `ski/`
+## Neu: WHITEOUT – nur noch SAHARA SURF (Sandboarding) – im Ordner `ski/`
+
+Stand jetzt: Die Ski-Karten (Alpen, Open World) und die Ausrüstung „Ski“ sind aus dem Spiel entfernt; `…/ski/` startet immer die Sahara mit Sandboard. Ladebild quer/hoch: `ski/assets/loading-quer.jpg` und `loading-hoch.jpg`, Prompts für eine Bild-KI in `ski/docs/LADEBILD-PROMPTS.md`.
 
 Erreichbar unter `…/ski/`. BLOCKJAGD bleibt so lange auf der Startseite, bis die Umstellung freigegeben ist.
 

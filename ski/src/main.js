@@ -53,7 +53,7 @@ addEventListener('resize', resize); resize();
 // ---------- Spielstand
 const BEST = 'gipfelrausch-best';
 let best = 0; try { best = +localStorage.getItem(BEST) || 0; } catch { /* egal */ }
-let gear = 'ski'; try { gear = localStorage.getItem('gipfelrausch-gear') || 'ski'; } catch { /* egal */ }
+let gear = 'board'; try { gear = SAHARA ? 'board' : localStorage.getItem('gipfelrausch-gear') || 'ski'; } catch { /* egal */ }   // Sahara: nur Sandboard
 let camMode = 'tp'; try { camMode = localStorage.getItem('gipfelrausch-cam') || 'tp'; } catch { /* egal */ }
 /** Verfolgerkamera nur beim Snowboard (Ski bleibt Ich-Perspektive) */
 const thirdP = () => gear === 'board' && camMode === 'tp';
@@ -477,14 +477,6 @@ document.querySelectorAll('[data-cam]').forEach((b) => b.addEventListener('click
 $('btnTop').addEventListener('click', (e) => { e.stopPropagation(); toSummit(); });
 $('btnCam').addEventListener('click', (e) => { e.stopPropagation(); setCam(camMode === 'tp' ? 'fp' : 'tp'); popup(camMode === 'tp' ? 'Verfolger' : 'Ego-Sicht', '', 'zone'); });
 document.querySelectorAll('[data-gear]').forEach((b) => b.addEventListener('click', () => setGear(b.dataset.gear)));
-// Karte wählen: merkt sich die Wahl und lädt neu (jede Karte baut ihre eigene Welt)
-// Open World erst im Menü zeigen, wenn sie fertig ist (bis dahin nur über ?map=welt erreichbar)
-const SHOW_WORLD = true;
-document.querySelectorAll('[data-map]').forEach((b) => {
-  b.hidden = b.dataset.map === 'welt' && !SHOW_WORLD && MAP !== 'welt';
-  b.classList.toggle('on', b.dataset.map === MAP);
-  b.addEventListener('click', () => { if (b.dataset.map === MAP) return; try { localStorage.setItem('whiteout-map', b.dataset.map); } catch { /* egal */ } location.replace(`${location.pathname}?map=${b.dataset.map}`); });
-});
 $('tag').textContent = THEME.tag;
 setGear(gear);
 $('best').textContent = best ? `Rekord ${best.toLocaleString('de-DE')}` : '';
