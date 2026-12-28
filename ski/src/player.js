@@ -1,5 +1,6 @@
 // Fahrphysik: Carven auf dem Hang, Tiefschnee bremst, Sprünge aus dem Gelände, Rails, Tricks, Landung oder Sturz.
 import { heightAt, pisteInfo, rails, startPose, respawnPose, iceAt } from './terrain.js';
+import { crashCause, LANDING } from './landing.js';
 
 const G = 9.81;
 export const GEAR = {
@@ -44,7 +45,7 @@ export function createPlayer(gearKey = 'board') {
       const d = Math.hypot(P.x - o.x, P.z - o.z);
       if (P.y > o.top) continue;
       if (d < o.r + 0.35) {
-        if (P.invul <= 0 && P.speed > 7) { crash(o.msg ?? (o.kind === 'tree' ? 'Baum!' : o.kind === 'rock' ? 'Fels!' : 'Hindernis!')); return; }
+        if (P.invul <= 0 && P.speed > 7) { if (o.kind === 'wasser') crash(LANDING.wasser.title, 'wasser'); else crash(LANDING.kollision.title, 'kollision', (o.msg ?? (o.kind === 'rock' ? 'Fels' : 'Hindernis')).replace(/!$/, '')); return; }
         const k = (o.r + 0.35 - d) / (d || 1); P.x += (P.x - o.x) * k; P.z += (P.z - o.z) * k; P.vx *= 0.5; P.vz *= 0.5;
       } else if (d < o.r + 1.9 && P.speed > 15 && !o.missed && P.ground && o.kind === 'tree') { o.missed = true; P.events.push({ t: 'miss' }); }
     }
@@ -143,7 +144,7 @@ export function createPlayer(gearKey = 'board') {
   function land(h) {
     P.y = h; P.ground = true;
     const [nx, ny, nz] = normalAt(P.x, P.z), vn = -(P.vx * nx + P.vy * ny + P.vz * nz);
-    const fr = ((P.flip % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2), flipOk = fr < 0.75 || fr > Math.PI * 2 - 0.75;
+    const fr = ((P.flip % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
     // Richtung entlang des Hangs (nicht nur waagerecht) – wichtig an Halfpipe-Wänden
     const tx = P.vx + vn * nx, tz = P.vz + vn * nz, tsp = Math.hypot(tx, tz);
     const hv = Math.atan2(-tx, -tz), dYaw = wrap(P.yaw - hv), fwd = Math.abs(dYaw) < 0.8, sw = Math.abs(Math.abs(dYaw) - Math.PI) < 0.8;
@@ -155,7 +156,12 @@ export function createPlayer(gearKey = 'board') {
     let grade = P.air < 0.35 ? 'klein' : err < 0.35 ? 'perfekt' : err < 0.75 ? 'sauber' : err < 1.3 ? 'unsicher' : 'sturz';
     if (vn > 21) grade = 'sturz';
     P.spinVel = 0; P.flipVel = 0;
-    if (grade === 'sturz') { crash(vn > 21 ? 'Zu hart gelandet!' : !flipOk ? 'Überdreht!' : 'Verkantet!'); return; }
+    if (grade === 'sturz') {
+      // Ursache nur benennen (Sturzbedingung bleibt dieselbe): Hangneigung in Fahrtrichtung für Spitze/Heck
+      const hx = tsp > 0.01 ? tx / tsp : -Math.sin(P.yaw), hz = tsp > 0.01 ? tz / tsp : -Math.cos(P.yaw), slopePitch = Math.atan(-(nx * hx + nz * hz) / Math.max(0.2, ny));
+      const cause = crashCause({ flip: P.flip, spin: P.spin, dYaw, slopePitch, rot, vn, slow });
+      crash(LANDING[cause].title, cause); return;
+    }
     const wobbly = grade === 'unsicher';
     if (wobbly || (slow && !(fwd || sw))) { P.yaw = hv; if (wobbly) { P.vx *= 0.65; P.vz *= 0.65; } }
     else if (sw) P.yaw = wrap(P.yaw + Math.PI);
@@ -191,8 +197,8 @@ export function createPlayer(gearKey = 'board') {
   }
   function leaveRail() { P.events.push({ t: 'rail', time: P.railT, kind: P.rail.kind }); P.rail = null; P.ground = false; P.air = 0; P.spin = 0; P.flip = 0; }
 
-  function crash(why) {
-    P.crash = 1.9; P.ground = true; P.rail = null; P.events.push({ t: 'crash', why });
+  function crash(why, cause = 'kollision', detail = LANDING[cause]?.detail ?? '') {
+    P.crash = 1.9; P.ground = true; P.rail = null; P.events.push({ t: 'crash', why, cause, detail });
     P.crashSpin = [(Math.random() - 0.5) * 14, (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 12];
   }
   function crashStep(dt) {

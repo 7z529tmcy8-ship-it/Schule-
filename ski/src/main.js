@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { createWorld, createFarTerrain } from './world.js';
 import { createScenery } from './scenery-sahara.js';
+import { LANDING } from './landing.js';
 import { DETAIL } from './world.js';
 import { THEME } from './theme.js';
 import { zoneAt } from './terrain-sahara.js';
@@ -77,10 +78,11 @@ function toSummit(msg = 'Neue Abfahrt') {
   popup(THEME.top, msg, 'zone'); lastZone = null;
 }
 function updLives() { $('lives').innerHTML = [0, 1, 2].map((i) => `<i class="${i < lives ? 'on' : ''}"></i>`).join(''); }
-function addScore(p, label, sub = '', step = 0.5) { const v = Math.round(p * combo); score += v; comboT = 3.2; combo = Math.max(1, Math.min(5, combo + step)); popup(label, `+${v.toLocaleString('de-DE')}${combo > 1.4 ? `  ×${combo.toFixed(1).replace('.', ',')}` : ''}${sub ? `  ${sub}` : ''}`); }
+function addScore(p, label, sub = '', step = 0.5, tag = null) { const v = Math.round(p * combo); score += v; comboT = 3.2; combo = Math.max(1, Math.min(5, combo + step)); popup(label, `+${v.toLocaleString('de-DE')}${combo > 1.4 ? `  ×${combo.toFixed(1).replace('.', ',')}` : ''}${sub ? `  ${sub}` : ''}`, '', tag); }
 let popT = null;
-function popup(t, s, cls = '') {
-  const el = $('pop'); el.className = `pop ${cls}`; el.innerHTML = `<b>${t}</b>${s ? `<span>${s}</span>` : ''}`;
+/** tag = { text, cls } : kleines Etikett über der großen Zeile (Landebewertung) */
+function popup(t, s, cls = '', tag = null) {
+  const el = $('pop'); el.className = `pop ${cls}`; el.innerHTML = `${tag ? `<em class="pt ${tag.cls}">${tag.text}</em>` : ''}<b>${t}</b>${s ? `<span>${s}</span>` : ''}`;
   void el.offsetWidth; el.classList.add('show'); clearTimeout(popT); popT = setTimeout(() => el.classList.remove('show'), 1400);
 }
 function trickName(e) {
@@ -122,16 +124,16 @@ function handleEvents(dt) {
       if (e.grade && e.grade !== 'klein' && e.air > 0.45) {
         const name = trickName(e), key = name || 'air', rep = recent.filter((k) => k === key).length;
         recent.push(key); if (recent.length > 6) recent.shift();
-        const GM = { perfekt: 1.5, sauber: 1, unsicher: 0.4 }, GN = { perfekt: 'Perfekt!', sauber: 'Sauber', unsicher: 'Unsicher' };
+        const GM = { perfekt: 1.5, sauber: 1, unsicher: 0.4 }, LG = LANDING[e.grade];
         const vary = rep ? 0.6 ** rep : 1.2, base = e.air * 220 + e.spins * 2.4 + e.flips * 1200;
         const step = e.grade === 'unsicher' ? -0.5 : (rep ? 0.25 : 0.6) * (e.grade === 'perfekt' ? 1.3 : 1);
-        addScore(base * GM[e.grade] * vary, `${GN[e.grade]} ${name || (e.air > 1.2 ? 'Big Air' : 'Air')}`, `${e.air.toFixed(1).replace('.', ',')} s${e.sw ? ' · Switch' : ''}${rep ? ' · schon gezeigt' : ''}`, step);
+        addScore(base * GM[e.grade] * vary, name || (e.air > 1.2 ? 'Big Air' : 'Air'), `${e.air.toFixed(1).replace('.', ',')} s${e.sw ? ' · Switch' : ''}${rep ? ' · schon gezeigt' : ''}`, step, { text: LG.title, cls: LG.cls });
         if (name && (base > bestPts)) { bestTrick = name; bestPts = base; }
         if (name) audio.trick((e.spins / 180) + e.flips * 2);
         vib(e.grade === 'perfekt' ? [12, 40, 12] : e.grade === 'unsicher' ? 40 : 15);
       }
     } else if (e.t === 'crash') {
-      audio.crash(); vib(70); flash = 0.9; shake = 1; combo = 1; if (!RM.active) { lives--; updLives(); } popup(e.why, RM.active ? 'Aufstehen und weiter' : lives > 0 ? `noch ${lives} Leben` : 'Ende der Abfahrt', 'bad');
+      audio.crash(); vib(70); flash = 0.9; shake = 1; combo = 1; if (!RM.active) { lives--; updLives(); } popup(e.why, `${e.detail ? `${e.detail} · ` : ''}${RM.active ? 'Aufstehen und weiter' : lives > 0 ? `noch ${lives} Leben` : 'Ende der Abfahrt'}`, 'bad', { text: e.cause === 'kollision' || e.cause === 'wasser' ? 'Sturz' : 'Landung misslungen', cls: 'bad' });
       spray.emit(P.x, P.y + 0.5, P.z, P.vx * 0.3, 3, P.vz * 0.3, 7, 90, 1.8, 1.3);
     } else if (e.t === 'respawn') { if (lives <= 0) gameOver(); else P.respawn(); }
   }

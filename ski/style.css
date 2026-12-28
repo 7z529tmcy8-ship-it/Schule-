@@ -30,6 +30,12 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .pop.bad b { color: #ff5a4a; } .pop.bad span { color: #fff; }
 .pop.zone b { font-size: 30px; letter-spacing: 3px; text-transform: uppercase; font-style: normal; } .pop.zone span { color: #bfe0ff; }
 .pop.big b { font-size: 64px; }
+.pop .pt { display: inline-block; margin-bottom: 6px; padding: 4px 12px 5px; border-radius: 999px; font-style: normal; font-size: 13px; font-weight: 900; letter-spacing: 1.6px; text-transform: uppercase; color: #fff; background: rgba(10, 20, 40, 0.55); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.35); }
+.pop .pt.good { background: linear-gradient(90deg, #12a86b, #2fd18a); box-shadow: 0 4px 14px rgba(20, 160, 100, 0.45); }
+.pop .pt.ok { background: linear-gradient(90deg, #1f6fd6, #3a9bff); box-shadow: 0 4px 14px rgba(30, 110, 220, 0.4); }
+.pop .pt.warn { background: linear-gradient(90deg, #d68a12, #f2b431); color: #2a1a00; box-shadow: 0 4px 14px rgba(220, 140, 20, 0.4); }
+.pop .pt.bad { background: linear-gradient(90deg, #c8281c, #ff5a3a); box-shadow: 0 4px 14px rgba(220, 50, 30, 0.45); }
+.pop.bad span { font-size: 16px; }
 @keyframes pop { 0% { opacity: 0; transform: scale(0.6); } 14% { opacity: 1; transform: scale(1.08); } 24% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-20px); } }
 
 .screen { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; background: linear-gradient(180deg, rgba(8, 14, 30, 0.15), rgba(8, 14, 30, 0.75)); }
