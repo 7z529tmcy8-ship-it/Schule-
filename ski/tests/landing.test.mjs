@@ -32,11 +32,10 @@ test('Spitze oder Heck zuerst, abhängig von Boardwinkel und Hang', () => {
   // flach gehaltenes Board auf steilem Gefälle: das Heck setzt zuerst auf
   assert.equal(cause({ flip: 50 * D, slopePitch: -0.6 }), 'heck');
 });
-test('Kopfüber oder viel zu harter Aufprall = Harte Bruchlandung', () => {
+test('Kopfüber = Harte Bruchlandung, egal wie hart', () => {
   assert.equal(cause({ flip: 180 * D }), 'koerper');
   assert.equal(cause({ flip: -170 * D }), 'koerper');
-  assert.equal(cause({ vn: 23 }), 'hart');
-  assert.equal(cause({ flip: 200 * D, vn: 25 }), 'hart');
+  assert.equal(cause({ flip: 200 * D, vn: 25 }), 'koerper');
 });
 test('Ausschlaggebend ist der größere Fehler', () => {
   // Salto fast sauber, Board aber deutlich quer -> Verkanten, nicht Überdreht
@@ -76,4 +75,21 @@ test('Kollision mit Hindernis wird als Kollision gemeldet', () => {
   const W = [{ x: P.x, z: P.z - 1.5, r: 1, top: P.y + 5, kind: 'house', msg: 'Hauswand!' }], wall = { colliders: () => W };
   let e; for (let k = 0; k < 60 && !e; k++) { P.step(1 / 120, { steer: 0, carve: 0 }, wall); e = P.events.find((x) => x.t === 'crash'); }
   assert.equal(e.cause, 'kollision'); assert.equal(e.why, 'Kollision'); assert.equal(e.detail, 'Hauswand');
+});
+
+test('Fair: gerade aus großer Höhe gelandet ist kein Sturz, nur eine harte Landung', () => {
+  for (const vy of [-18, -26, -35]) {
+    const e = dropWith({ flip: 0.05, vy, trickIn: 0 });
+    assert.equal(e.t, 'land', `vy=${vy}: ${e.cause}`); if (vy < -20) assert.ok(e.heavy, `vy=${vy}: nicht als hart erkannt`);
+  }
+  // schief aus derselben Höhe bleibt ein Sturz
+  assert.equal(dropWith({ flip: -1.5, vy: -26 }).t, 'crash');
+});
+test('Fair im Gelände: der große Drop am Sichelkamm ohne Lenken, aus jedem Tempo', () => {
+  const p = T.pathById('sichel');
+  for (const v of [14, 22, 30]) {
+    const P = createPlayer('board'); P.placeAt({ x: T.pathX(p, 860), z: -860, yaw: Math.atan2(-(T.pathX(p, 868) - T.pathX(p, 860)), 8) }, v);
+    let bad = null; for (let k = 0; k < 6 * 120 && !bad; k++) { P.step(1 / 120, { steer: 0, carve: 0, spinImp: 0, flipImp: 0 }, { colliders: () => [] }); bad = P.events.splice(0).find((e) => e.t === 'crash'); }
+    assert.ok(!bad, `v=${v}: ${bad?.why}`);
+  }
 });

@@ -129,7 +129,7 @@ function handleEvents(dt) {
       if (e.grade && e.grade !== 'klein' && e.air > 0.45) {
         const name = trickName(e), key = name || 'air', rep = recent.filter((k) => k === key).length;
         recent.push(key); if (recent.length > 6) recent.shift();
-        const GM = { perfekt: 1.5, sauber: 1, unsicher: 0.4 }, LG = LANDING[e.grade];
+        const GM = { perfekt: 1.5, sauber: 1, unsicher: 0.4 }, LG = e.heavy ? LANDING.hart : LANDING[e.grade];
         const vary = rep ? 0.6 ** rep : 1.2, base = e.air * 220 + e.spins * 2.4 + e.flips * 1200;
         const step = e.grade === 'unsicher' ? -0.5 : (rep ? 0.25 : 0.6) * (e.grade === 'perfekt' ? 1.3 : 1);
         addScore(base * GM[e.grade] * vary, name || (e.air > 1.2 ? 'Big Air' : 'Air'), `${e.air.toFixed(1).replace('.', ',')} s${e.sw ? ' · Switch' : ''}${rep ? ' · schon gezeigt' : ''}`, step, { text: LG.title, cls: LG.cls });
@@ -164,7 +164,7 @@ function updateCamera(dt) {
   camera.position.set(P.x + (Math.random() - 0.5) * jit, P.y + cam.eye + (Math.random() - 0.5) * jit, P.z + (Math.random() - 0.5) * jit);
   camera.rotation.set(pitch, P.yaw + cam.yawOff, roll, 'YXZ');
   camera.userData.pitch = pitch - (P.ground ? 0 : P.flip); camera.userData.roll = roll;
-  const fov = 74 + Math.min(26, Math.max(0, sp - 8) * 0.62) + P.tuck * 3;
+  const fov = 74 + Math.min(26, Math.max(0, sp - 8) * 0.62) + P.tuck * 3 + RM.boost * 8;
   cam.fov += (fov - cam.fov) * Math.min(1, dt * 3); camera.fov = cam.fov; camera.updateProjectionMatrix();
   shake = Math.max(0, shake - dt * 2.2);
 }
@@ -208,7 +208,7 @@ function updateCameraTP(dt) {
   tp.bump = Math.max(0, tp.bump - dt * 1.5);
   camera.position.copy(tp.pos); camera.position.y -= tp.bump * 0.5 * Math.sin(Math.min(1, tp.bump * 3) * Math.PI);
   camera.lookAt(tp.look);
-  const fov = 60 + Math.min(12, sp * 0.3) + a * 5;
+  const fov = 60 + Math.min(12, sp * 0.3) + a * 5 + RM.boost * 7;
   tp.fov += (fov - tp.fov) * dampK(2.5, dt); camera.fov = tp.fov; camera.updateProjectionMatrix();
   camera.userData.pitch = 0; camera.userData.roll = 0;
 }
@@ -224,7 +224,7 @@ function frame(now) {
   if (state === 'run') {
     input.update(!P.ground && !P.rail, dt);
     acc += dt; const H = 1 / 120; let n = 0;
-    while (acc >= H && n < 8) { if (!RM.frozen()) P.step(H, input, world); RM.stepBots(H); acc -= H; n++; }
+    while (acc >= H && n < 8) { if (!RM.frozen()) { P.step(H, input, world); if (RM.padStep(P, H)) { audio.jump(); spray.emit(P.x, P.y + 0.2, P.z, P.vx * 0.3, 2, P.vz * 0.3, 4, 26, 1.2); vib(10); } } RM.stepBots(H); acc -= H; n++; }
     // wer abseits der Linien in einer Düne stehen bleibt, wird nach kurzer Zeit auf die nächste Linie gesetzt
     if (P.crash <= 0 && P.ground && P.speed < 1.2 && pisteInfo(P.x, -P.z, PI).d > 6) { stuckT += dt; if (stuckT > 2.5) { stuckT = 0; P.respawn(); popup('Zurück auf die Linie', 'In der Düne stecken geblieben', 'zone'); } } else stuckT = 0;
     handleEvents(dt);

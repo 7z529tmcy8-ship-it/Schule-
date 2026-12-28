@@ -1,7 +1,7 @@
 // Rennmodus im Spiel (nur Sahara): Menü-Auswahl, Startaufstellung mit Countdown, Bots zeichnen, Geist der Bestzeit,
 // Platzierung im HUD, Start- und Zielbogen, Ergebnisliste. Die Rennlogik selbst steckt in race.js (getestet).
 import * as THREE from 'three';
-import { createRace, RACE, LEVELS, raceX } from './race.js';
+import { createRace, RACE, LEVELS, raceX, PADS, PAD } from './race.js';
 import { createRider } from './rider.js';
 import { heightAt } from './terrain.js';
 import { boxG, propMat } from './world.js';
@@ -11,8 +11,8 @@ const load = (k, d) => { try { const v = localStorage.getItem(k); return v == nu
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* egal */ } };
 
 export function createRaceMode({ scene, world, $, popup }) {
-  const opt = { on: false, level: 'mittel', ghost: true, ...load(KEY, {}) };
-  let race = null, count = 0, botRiders = [], ghostRider = null, ghost = null, rec = [], recT = 0, lastPos = 0;
+  const opt = { on: false, level: 'mittel', ghost: true, tight: true, ...load(KEY, {}) };
+  let race = null, count = 0, botRiders = [], ghostRider = null, ghost = null, rec = [], recT = 0;
   const gP = { x: 0, y: 0, z: 0, yaw: 0, ground: true, crash: 0, speed: 14, steerS: 0, tuck: 0.3, landDip: 0, air: 0, flip: 0, brake: 0, rail: null, two: true, skidVis: 0, crashSpin: [0, 0, 0], gearKey: 'board' };
 
   // ---------- Start- und Zielbogen (zwei Pfosten, Banner mit Schrift)
@@ -38,6 +38,27 @@ export function createRaceMode({ scene, world, $, popup }) {
     for (const m of [farBoard, farBody, farHead]) { m.count = n; m.instanceMatrix.needsUpdate = true; }
     if (farBody.instanceColor) farBody.instanceColor.needsUpdate = true;
   }
+  // ---------- Boost-Pads: flache leuchtende Platten mit Pfeilen, dem Gelände angeschmiegt, ein Zeichenaufruf
+  const padMesh = (() => {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 128; const k = c.getContext('2d');
+    k.fillStyle = '#ff6a1a'; k.fillRect(0, 0, 64, 128); k.fillStyle = '#ffe08a';
+    for (const y of [10, 74]) { k.beginPath(); k.moveTo(32, y); k.lineTo(58, y + 30); k.lineTo(46, y + 30); k.lineTo(32, y + 16); k.lineTo(18, y + 30); k.lineTo(6, y + 30); k.closePath(); k.fill(); }
+    k.fillStyle = '#c23a10'; k.fillRect(0, 0, 4, 128); k.fillRect(60, 0, 4, 128);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(1, 2);
+    const NX = 3, NZ = 6, pos = [], uv = [], idx = [];
+    PADS.forEach((p, n) => {
+      const b = pos.length / 3;
+      for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) {
+        const x = p.x + (i / NX - 0.5) * PAD.wid, s = p.s + (0.5 - j / NZ) * PAD.len;
+        pos.push(x, heightAt(x, -s) + 0.07, -s); uv.push(i / NX, 1 - j / NZ);   // Pfeilspitzen zeigen in Fahrtrichtung
+      }
+      for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const a = b + j * (NX + 1) + i; idx.push(a, a + NX + 1, a + 1, a + 1, a + NX + 1, a + NX + 2); }
+      void n;
+    });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex, emissive: 0xff5a10, emissiveIntensity: 0.85, emissiveMap: tex, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 }));
+    m.visible = false; m.receiveShadow = true; scene.add(m); return m;
+  })();
   const arches = [arch(RACE.start + 45, 'START', '#c9472f'), arch(RACE.finish, 'ZIEL', '#2f7fa8')];   // Startbogen kurz vor dem Feld (alle fahren drunter durch)
 
   // ---------- Menü: Modus, Stufe, Geist
@@ -46,11 +67,13 @@ export function createRaceMode({ scene, world, $, popup }) {
     row.hidden = false;
     row.innerHTML = `<div class="set-row"><span>Modus</span><button data-rm="0">Freie Abfahrt</button><button data-rm="1">Rennen</button></div>`
       + `<div class="set-row race-only"><span>Gegner</span>${Object.entries(LEVELS).map(([k, L]) => `<button data-rl="${k}">${L.name}</button>`).join('')}</div>`
+      + `<div class="set-row race-only"><span>Feld</span><button data-rt="1">Eng</button><button data-rt="0">Normal</button></div>`
       + `<div class="set-row race-only"><span>Geist</span><button data-rg="1">An</button><button data-rg="0">Aus</button></div><div class="race-best" id="raceBest"></div>`;
     const sync = () => {
       row.querySelectorAll('[data-rm]').forEach((b) => b.classList.toggle('on', +b.dataset.rm === (opt.on ? 1 : 0)));
       row.querySelectorAll('[data-rl]').forEach((b) => b.classList.toggle('on', b.dataset.rl === opt.level));
       row.querySelectorAll('[data-rg]').forEach((b) => b.classList.toggle('on', +b.dataset.rg === (opt.ghost ? 1 : 0)));
+      row.querySelectorAll('[data-rt]').forEach((b) => b.classList.toggle('on', +b.dataset.rt === (opt.tight ? 1 : 0)));
       row.querySelectorAll('.race-only').forEach((e) => { e.hidden = !opt.on; });
       const b = load(`${KEY}-best-${opt.level}`, null); $('raceBest').textContent = opt.on ? (b ? `Bestzeit ${LEVELS[opt.level].name}: ${fmt(b)}` : `${RACE.name}: Riesendüne bis Oase, 3 Gegner`) : '';
       $('btnStart').textContent = opt.on ? 'Rennen starten' : 'Abfahrt';
@@ -59,6 +82,7 @@ export function createRaceMode({ scene, world, $, popup }) {
     row.querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => { opt.on = b.dataset.rm === '1'; sync(); }));
     row.querySelectorAll('[data-rl]').forEach((b) => b.addEventListener('click', () => { opt.level = b.dataset.rl; sync(); }));
     row.querySelectorAll('[data-rg]').forEach((b) => b.addEventListener('click', () => { opt.ghost = b.dataset.rg === '1'; sync(); }));
+    row.querySelectorAll('[data-rt]').forEach((b) => b.addEventListener('click', () => { opt.tight = b.dataset.rt === '1'; sync(); }));
     sync();
   }
   menu();
@@ -69,13 +93,14 @@ export function createRaceMode({ scene, world, $, popup }) {
     get race() { return race; },
     /** neues Rennen: Aufstellung, Countdown, Bots, Geist */
     begin(P) {
-      race = createRace({ level: opt.level, world }); race.playerStart(P); count = 3.4; rec = []; recT = 0; lastPos = 0;
+      race = createRace({ level: opt.level, world, tight: opt.tight }); race.playerStart(P); count = 3.4; rec = []; recT = 0;
       if (!botRiders.length) botRiders = race.bots.map((b) => { const r = createRider(scene, { jacket: b.color }); r.reset(); return r; });
       botRiders.forEach((r) => { r.visible = true; r.reset(); });
       ghost = opt.ghost ? load(`${KEY}-ghost-${opt.level}`, null) : null;
       if (ghost && !ghostRider) { ghostRider = createRider(scene, { jacket: 0xffffff }); ghostRider.makeGhost(); }
       if (ghostRider) ghostRider.visible = !!ghost;
       for (const a of arches) a.visible = true;
+      padMesh.visible = true;
       if (!$('racePos')) { const d = document.createElement('div'); d.id = 'racePos'; d.className = 'race-pos'; $('hud').append(d); }
       $('racePos').hidden = false; $('btnTop').hidden = true; $('lives').hidden = true;
       popup('3', LEVELS[opt.level].name, 'big');
@@ -83,6 +108,10 @@ export function createRaceMode({ scene, world, $, popup }) {
     /** Countdown läuft: Spieler und Bots warten */
     frozen() { return !!race && !race.started; },
     stepBots(dt) { if (race) race.step(dt); },
+    /** Boost-Pads für den Spieler; true, wenn gerade eins ausgelöst wurde */
+    padStep(P, dt) { return race ? race.playerStep(P, dt) : false; },
+    /** 0..1, solange der Boost des Spielers läuft (für das Sichtfeld) */
+    get boost() { return race ? Math.max(0, Math.min(1, race.playerPad.boost / PAD.time * 1.5)) : 0; },
     /** einmal pro Bild: Countdown, Geist aufnehmen, Platzierung anzeigen. Gibt 'finish' zurück, wenn der Spieler ankommt */
     update(dt, P) {
       if (!race) return null;
@@ -95,8 +124,6 @@ export function createRaceMode({ scene, world, $, popup }) {
       }
       recT += dt; if (recT >= 0.1) { recT -= 0.1; rec.push(+P.x.toFixed(2), +P.y.toFixed(2), +P.z.toFixed(2), +P.yaw.toFixed(3)); }
       const st = race.standings(P), pos = st.findIndex((e) => e.you) + 1, ahead = st[pos - 2], me = st[pos - 1];
-      if (lastPos && pos < lastPos) popup(`Platz ${pos}`, 'Überholt!', 'zone');
-      lastPos = pos;
       const gap = ahead ? `${ahead.name} +${Math.max(0, ahead.s - me.s).toFixed(0)} m` : 'Führung';
       $('racePos').innerHTML = `<b>Platz ${pos}/${st.length}</b><span>${fmt(race.t)} · ${gap}</span>`;
       if (race.checkPlayer(P)) return 'finish';
@@ -105,6 +132,7 @@ export function createRaceMode({ scene, world, $, popup }) {
     /** Bots und Geist zeichnen */
     render(dt, cam) {
       if (!race) return;
+      padMesh.material.map.offset.y -= dt * 1.6;
       // Leistung: weit entfernte Gegner ausblenden, nur nahe werfen Schatten
       const far = [];
       race.bots.forEach((b, i) => { const r = botRiders[i], d = cam ? Math.hypot(b.P.x - cam.x, b.P.z - cam.z) : 0; r.visible = d < FAR; if (!r.visible) { if (d < 400) far.push([b.P, b.color]); return; } r.setShadow(d < 35); r.update(dt, b.P); });
@@ -124,7 +152,7 @@ export function createRaceMode({ scene, world, $, popup }) {
     },
     /** Rennen beenden (Menü/Ende): Bots, Geist und Bögen ausblenden */
     stop() {
-      race = null; botRiders.forEach((r) => { r.visible = false; }); farDraw([]); if (ghostRider) ghostRider.visible = false; for (const a of arches) a.visible = false;
+      race = null; botRiders.forEach((r) => { r.visible = false; }); farDraw([]); if (ghostRider) ghostRider.visible = false; for (const a of arches) a.visible = false; padMesh.visible = false;
       if ($('racePos')) $('racePos').hidden = true; $('btnTop').hidden = false;
     },
     fmt,

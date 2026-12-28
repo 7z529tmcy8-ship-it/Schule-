@@ -15,11 +15,51 @@ test('Rennlinie: durchgehend, ohne Sprünge zwischen den Abschnitten, innerhalb 
   }
 });
 
-test('Alle Bots kommen auf jeder Stufe ohne Sturz ins Ziel', () => {
+test('Alle Bots kommen auf jeder Stufe ins Ziel; nur der Trickser stürzt ab und zu', () => {
   for (const level of Object.keys(R.LEVELS)) {
-    const race = runBots(level);
-    for (const b of race.bots) { assert.ok(b.done, `${level}: ${b.name} nicht im Ziel (${Math.round(-b.P.z)} m)`); assert.equal(b.crashes, 0, `${level}: ${b.name} gestürzt`); }
+    const race = runBots(level), [amar, lina, yuki] = race.bots;
+    for (const b of race.bots) assert.ok(b.done, `${level}: ${b.name} nicht im Ziel (${Math.round(-b.P.z)} m)`);
+    assert.equal(amar.crashes, 0, `${level}: Amar gestürzt`); assert.equal(lina.crashes, 0, `${level}: Lina gestürzt`);
+    assert.ok(yuki.tricks >= 3, `${level}: Yuki nur ${yuki.tricks} Tricks`); assert.ok(yuki.crashes <= 3, `${level}: Yuki ${yuki.crashes} Stürze`);
+    assert.ok(race.bots.reduce((a, b) => a + b.pads, 0) >= 8, `${level}: kaum Pads genutzt`);
   }
+});
+test('Profi-Route (Lina): durchgehend, auf echten Linien, über Sichelkamm, Schlucht und Dächer', () => {
+  const L = R.ROUTES.profi; let prev = R.lineX(L, R.RACE.start);
+  for (let s = R.RACE.start; s <= R.RACE.finish; s += 2) {
+    const x = R.lineX(L, s); assert.ok(Math.abs(x - prev) < 2.2, `Sprung bei ${s}`); prev = x;
+    assert.ok(T.pisteInfo(x, s, {}).d < 1, `verlässt die Strecke bei ${s}`);
+  }
+  for (const [id, s] of [['sichel', 600], ['schlucht', 1600], ['daecher', 2400]]) assert.equal(T.pisteInfo(R.lineX(L, s), s, {}).p?.id, id);
+});
+test('Boost-Pad: beschleunigt spürbar, nur auf dem Pad, nur im Rennen', () => {
+  const pad = R.PADS[2], mk = () => { const P = createPlayer('board'); P.placeAt({ x: pad.x, z: -(pad.s - 2), yaw: 0 }, 18); return P; };
+  const a = mk(), b = mk(), st = { boost: 0 }, none = { colliders: () => [] };
+  let hit = false;
+  for (let k = 0; k < 1.5 / H; k++) { a.step(H, { steer: 0, carve: 0 }, none); b.step(H, { steer: 0, carve: 0 }, none); hit = R.padStep(a, st, H) || hit; }
+  assert.ok(hit); assert.ok(a.speed > b.speed + 2.5, `nur ${(a.speed - b.speed).toFixed(1)} m/s schneller`);
+  const c = createPlayer('board'), st2 = { boost: 0 }; c.placeAt({ x: pad.x + 6, z: -(pad.s - 2), yaw: 0 }, 18);
+  for (let k = 0; k < 0.5 / H; k++) { c.step(H, { steer: 0, carve: 0 }, none); R.padStep(c, st2, H); }
+  assert.equal(st2.boost, 0, 'Pad wirkt neben dem Pad');
+});
+function duel(tight, slow) {
+  const race = R.createRace({ level: 'schwer', tight }), P = createPlayer('board'); race.playerStart(P); race.started = true;
+  const me = { ...R.BOTS[0], lane: 0.1, route: R.ROUTES.main, laneT: null }, inp = {}, L = R.LEVELS[slow], gaps = [];
+  for (let k = 0; k < 150 / H; k++) {
+    P.step(H, R.botInput(P, me, L, race.t, inp), { colliders: () => [] }); P.events.length = 0;
+    if (L.power < 1 && P.ground) { const q = Math.exp(-(1 - L.power) * 0.9 * H); P.vx *= q; P.vz *= q; }
+    race.step(H); if (k % 600 === 0 && race.t > 20) gaps.push(Math.max(...race.bots.map((b) => Math.abs(-b.P.z + P.z))));
+  }
+  return gaps.reduce((a, b) => a + b, 0) / gaps.length;
+}
+test('Enges Feld: Bots bleiben näher am Spieler als ohne (abschaltbar)', () => {
+  const off = duel(false, 'mittel'), on = duel(true, 'mittel');
+  assert.ok(on < off * 0.75, `mit ${on.toFixed(0)} m, ohne ${off.toFixed(0)} m`);
+});
+test('Ohne Spieler (reine Bot-Rennen) wirkt das enge Feld nicht', () => {
+  const a = R.createRace({ level: 'mittel', tight: true }), b = R.createRace({ level: 'mittel', tight: false }); a.started = b.started = true;
+  for (let k = 0; k < 40 / H; k++) { a.step(H); b.step(H); }
+  a.bots.forEach((x, i) => assert.equal(x.P.z, b.bots[i].P.z));
 });
 
 test('Stufen unterscheiden sich spürbar: Schwer schneller als Mittel schneller als Leicht', () => {

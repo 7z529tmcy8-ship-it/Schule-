@@ -60,3 +60,38 @@ Andere Linien, etwa Dünenkamm, Schlucht oder Dächer, darfst du auch fahren. Ge
 - `src/race.js` – Strecke, Bots, Stufen, Platzierung (getestet in `tests/race.test.mjs`)
 - `src/race-mode.js` – Menü, Countdown, Darstellung, Geist, Start- und Zielbogen, Ergebnis
 - `src/rider.js` – neue Optionen: eigene Jackenfarbe, Geist, Schatten an und aus
+
+## Update: spannendere Rennen
+**Bots mit Charakter**
+- **Amar:** fährt sauber auf der Hauptlinie. Fährt er knapp vor dir, macht er die Linie zu (ohne Rempeln).
+- **Lina:** nimmt die Profi-Route über Sichelkamm (mit Drop), Schlucht und Dächer-Line.
+- **Yuki:** dreht an größeren Sprüngen 180 oder 360. Auf leichteren Stufen verzieht sie öfter. Ob die Landung klappt, entscheidet die echte Physik, also dieselbe Landebewertung wie bei dir.
+- **Alle:** Wer knapp hinter dir ist, wechselt zum Überholen die Seite. Boost-Pads steuern sie an, je nach Stufe mehr oder weniger zuverlässig.
+- **Zurücksetzen:** Wer weit von seiner Route abkommt (z. B. nach einer wackligen Landung vom Plateau gerutscht), wird nach 1,5 s auf die Route zurückgesetzt.
+
+**Boost-Pads**
+- 16 orange Platten mit laufenden Pfeilen: 11 auf der Hauptlinie, 5 auf der Profi-Route.
+- Sie liegen absichtlich etwas neben der Ideallinie.
+- Wirkung: 1 s Schub (3,5 m/s²) bis höchstens 100 km/h, dazu breiteres Sichtfeld, Sandfontäne und ein kurzer Ton.
+- Nur im Rennen.
+
+**Enges Feld** (Menü „Feld: Eng / Normal“, Standard Eng)
+- Ab 25 m Abstand zu dir:
+  - Wer weit vorn liegt, fährt mit etwas mehr Widerstand.
+  - Wer weit hinten liegt, bekommt einen kleinen Schub.
+- Im Schlussspurt (letzte 400 m) wirkt das nur halb. Dort fällt auch der Leistungsabzug der leichten Stufen zur Hälfte weg.
+- Ohne Spieler (reine Bot-Simulation) wirkt das enge Feld nicht.
+- Die Meldung „Überholt!“ ist entfernt. Es gibt keine neuen Meldungen.
+
+**Faire Landung** (gilt überall)
+- Gestürzt wird nur noch, wenn das Board schief aufkommt: Drehung, Salto, Spitze oder Heck, verkantet.
+- Wer gerade aus großer Höhe landet (Aufprall über 21 m/s), bekommt „Harte Landung“: 15 % Tempo weg und tiefer in die Knie, aber kein Sturz.
+
+**Gemessen** (Simulation; der „Spieler“ ist ein Bot ohne Pad-Suche)
+- Bot-Zeiten ohne Spieler:
+  - Leicht 220–242 s (vorher 251–280)
+  - Mittel 184–190 s (vorher 213–222)
+  - Schwer 158–175 s (vorher 190–192)
+  - Schneller vor allem wegen der Pads.
+- Abstand Bots zum Spieler im Schnitt (bei gleicher Stufe): mit engem Feld 58–74 m, ohne 129–172 m.
+- Zielabstand bei gleicher Stufe: mit engem Feld 1–7 s auf Mittel und Schwer, ohne bis 28 s.

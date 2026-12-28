@@ -152,9 +152,10 @@ export function createPlayer(gearKey = 'board') {
     // Landung bewerten: Boardwinkel zur Fahrtrichtung, Saltostellung, Drehtempo, Aufprall auf den Hang
     const yawErr = Math.min(Math.abs(dYaw), Math.abs(Math.abs(dYaw) - Math.PI)), flipErr = fr > Math.PI ? Math.PI * 2 - fr : fr;
     const rot = Math.abs(P.spinVel) + Math.abs(P.flipVel), slow = tsp < 6 || P.vert;
-    const err = Math.max(slow ? 0 : yawErr / 1.0, flipErr / 0.95) + Math.max(0, rot - 4) * 0.05 + Math.max(0, vn - 13) * 0.04;
-    let grade = P.air < 0.35 ? 'klein' : err < 0.35 ? 'perfekt' : err < 0.75 ? 'sauber' : err < 1.3 ? 'unsicher' : 'sturz';
-    if (vn > 21) grade = 'sturz';
+    // Gestürzt wird nur, wenn das Board schief aufkommt (tilt). Ein harter Aufprall drückt die Bewertung, ist aber nie selbst ein Sturz.
+    const tilt = Math.max(slow ? 0 : yawErr / 1.0, flipErr / 0.95) + Math.max(0, rot - 4) * 0.05, err = tilt + Math.max(0, vn - 13) * 0.04;
+    const grade = P.air < 0.35 ? 'klein' : tilt >= 1.3 ? 'sturz' : err < 0.35 ? 'perfekt' : err < 0.75 ? 'sauber' : 'unsicher';
+    const hard = vn > 21;
     P.spinVel = 0; P.flipVel = 0;
     if (grade === 'sturz') {
       // Ursache nur benennen (Sturzbedingung bleibt dieselbe): Hangneigung in Fahrtrichtung für Spitze/Heck
@@ -164,11 +165,12 @@ export function createPlayer(gearKey = 'board') {
     }
     const wobbly = grade === 'unsicher';
     if (wobbly || (slow && !(fwd || sw))) { P.yaw = hv; if (wobbly) { P.vx *= 0.65; P.vz *= 0.65; } }
+    if (hard && !wobbly) { P.vx *= 0.85; P.vz *= 0.85; }   // harte Landung: kurz in die Knie, etwas Tempo weg
     else if (sw) P.yaw = wrap(P.yaw + Math.PI);
     P.vx += vn * nx; P.vy += vn * ny; P.vz += vn * nz;
-    P.landDip = Math.min(0.6, vn * 0.05 + (wobbly ? 0.25 : 0));
+    P.landDip = Math.min(0.75, vn * 0.05 + (wobbly ? 0.25 : 0) + (hard ? 0.15 : 0));
     P.grade = grade;
-    P.events.push({ t: 'land', air: P.air, spins, flips, dir: Math.sign(P.flip), sw, wobbly, grade, hard: vn });
+    P.events.push({ t: 'land', air: P.air, spins, flips, dir: Math.sign(P.flip), sw, wobbly, grade, hard: vn, heavy: hard });
     P.flip = 0; P.spin = 0;
   }
 
