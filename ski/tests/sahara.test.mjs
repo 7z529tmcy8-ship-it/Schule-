@@ -1,7 +1,6 @@
 // Sahara Surf: Gelände glatt und durchgehend, jede Linie fahrbar, Dünen und Drops sind Schanzen, Landungen klappen.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-process.env.WHITEOUT_MAP = 'sahara';
 const { createPlayer } = await import('../src/player.js');
 const T = await import('../src/terrain.js');
 const S = await import('../src/terrain-sahara.js');
@@ -49,8 +48,8 @@ test('Plateaus: Drops und Kicker geben Airtime', () => {
   const big = ride(P, p, 90, { mode: 'board' }).filter((e) => e.t === 'land' && e.air > 0.6);
   assert.ok(big.length >= 5, `nur ${big.length} Sprünge`);
 });
-test('Ski und Board fahren die Hauptlinie vom Start bis ins Ziel', () => {
-  for (const gear of ['ski', 'board']) {
+test('Das Sandboard fährt die Hauptlinie vom Start bis ins Ziel', () => {
+  for (const gear of ['board']) {
     const P = createPlayer(gear), seq = ['duene', 'welle', 'tor', 'plateau', 'dorfein', 'gasse', 'oase', 'tal']; let k = 0, crashes = 0;
     for (let i = 0; i < 400 * 120 && -P.z < T.END; i++) {
       const s = -P.z; while (k < seq.length - 1 && s > T.pathById(seq[k]).s1 - 30) k++;

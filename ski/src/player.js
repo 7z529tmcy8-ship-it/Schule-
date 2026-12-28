@@ -3,8 +3,7 @@ import { heightAt, pisteInfo, rails, startPose, respawnPose, iceAt } from './ter
 
 const G = 9.81;
 export const GEAR = {
-  ski: { name: 'Ski', grip: 7.5, turn: 2.1, drag: 0.0042, tuckDrag: 0.0021, ollie: 5.2, spin: 7.2, flip: 5.6, eye: 1.62 },
-  board: { name: 'Snowboard', grip: 5.8, turn: 1.75, drag: 0.0046, tuckDrag: 0.0025, ollie: 6.6, spin: 7.8, flip: 6.2, eye: 1.55 },
+  board: { name: 'Sandboard', grip: 5.8, turn: 1.75, drag: 0.0046, tuckDrag: 0.0025, ollie: 6.6, spin: 7.8, flip: 6.2, eye: 1.55 },
 };
 export const START_S = 6;
 
@@ -15,7 +14,7 @@ function normalAt(x, z) {
 const wrap = (a) => { a %= Math.PI * 2; if (a > Math.PI) a -= Math.PI * 2; if (a < -Math.PI) a += Math.PI * 2; return a; };
 const PI = { d: 0, du: 0, w: 0, p: null };
 
-export function createPlayer(gearKey = 'ski') {
+export function createPlayer(gearKey = 'board') {
   const P = {
     gear: GEAR[gearKey], gearKey,
     x: 0, z: 0, y: 0, vx: 0, vy: 0, vz: 0, yaw: 0,
@@ -29,17 +28,11 @@ export function createPlayer(gearKey = 'ski') {
     const g = P.gear;
     if (P.invul > 0) P.invul -= dt;
     if (P.crash > 0) { crashStep(dt); return; }
-    P.two = inp.mode === 'board';
-    P.steerS += (inp.steer - P.steerS) * Math.min(1, dt * (P.two ? 13 : 10));
-    if (P.two) {
-      // einfaches Board: nur lenken, Tempo kommt vom Hang; leichte Hocke bei Tempo (Optik), kein Bremsen
-      P.skidVis *= 1 - Math.min(1, dt * 8); P.brake *= 1 - Math.min(1, dt * 8);
-      P.tuck += (Math.min(0.5, Math.max(0, (P.speed - 12) / 20)) - P.tuck) * Math.min(1, dt * 3);
-    } else {
-      P.tuck += ((inp.tuck ? 1 : 0) - P.tuck) * Math.min(1, dt * 6);
-      P.brake += ((inp.brake ? 1 : 0) - P.brake) * Math.min(1, dt * 8);
-      P.skidVis *= 1 - Math.min(1, dt * 8);
-    }
+    P.two = true;   // Board-Steuerung (einzige Ausrüstung)
+    P.steerS += (inp.steer - P.steerS) * Math.min(1, dt * 13);
+    // einfaches Board: nur lenken, Tempo kommt vom Hang; leichte Hocke bei Tempo (Optik), kein Bremsen
+    P.skidVis *= 1 - Math.min(1, dt * 8); P.brake *= 1 - Math.min(1, dt * 8);
+    P.tuck += (Math.min(0.5, Math.max(0, (P.speed - 12) / 20)) - P.tuck) * Math.min(1, dt * 3);
     if (P.rail) railStep(dt, inp, g);
     else { if (P.ground) groundStep(dt, inp, g); else airStep(dt, inp, g); if (!P.rail && P.crash <= 0) tryRail(); }
     P.speed = Math.hypot(P.vx, P.vy, P.vz);
@@ -104,7 +97,7 @@ export function createPlayer(gearKey = 'ski') {
     P.air += dt;
     P.vy -= G * dt;
     const sp = Math.hypot(P.vx, P.vy, P.vz), d = g.drag * 0.8 * sp * dt; P.vx -= P.vx * d; P.vy -= P.vy * d; P.vz -= P.vz * d;
-    if (P.two) {
+    {
       // Wischen gibt Drehimpuls (Richtung wie gewischt), Schwung bleibt; Finger still halten bremst die Drehung
       const si = inp.spinImp ?? 0, fi = inp.flipImp ?? 0;
       // ruhiger als vorher: weniger Drehimpuls pro Wisch, niedrigere Höchstgeschwindigkeit, Drehung läuft langsam aus
@@ -113,10 +106,6 @@ export function createPlayer(gearKey = 'ski') {
       const damp = Math.exp(-(inp.hold ? 5 : 0.8) * dt); P.spinVel *= damp; P.flipVel *= damp;
       P.spinVel = Math.max(-8, Math.min(8, P.spinVel)); P.flipVel = Math.max(-7, Math.min(7, P.flipVel));
       inp.spinImp = 0; inp.flipImp = 0;
-    } else {
-      const sr = -inp.steer * g.spin, fr = -inp.flip * g.flip;
-      P.spinVel += (sr - P.spinVel) * Math.min(1, dt * 7);
-      P.flipVel += (fr - P.flipVel) * Math.min(1, dt * 7);
     }
     P.maxRot = Math.max(P.maxRot ?? 0, Math.abs(P.spinVel) + Math.abs(P.flipVel));
     P.spin += P.spinVel * dt; P.yaw += P.spinVel * dt; P.flip += P.flipVel * dt;
@@ -125,14 +114,14 @@ export function createPlayer(gearKey = 'ski') {
     // Landehilfe: kurz vor dem Boden zur nächsten sauberen Stellung, wenn man nicht mehr steuert
     const tg = (P.y - h) / Math.max(1, -P.vy);
     if (tg < 0.4 && P.air > 0.3) {
-      // Landehilfe: beim Ski kräftig, beim Zwei-Finger-Board nur leicht und nur bei fast richtiger Stellung und ruhiger Drehung
+      // Landehilfe: nur leicht und nur bei fast richtiger Stellung und ruhiger Drehung
       const hv = Math.atan2(-P.vx, -P.vz), d0 = wrap(P.yaw - hv), tgt = Math.abs(d0) > Math.PI / 2 ? Math.sign(d0) * Math.PI : 0, dy = tgt - d0;
       const f = ((P.flip % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2), df = f > Math.PI ? Math.PI * 2 - f : -f;
-      if (P.two && (P.trickIn ?? 0) < 0.12) {
+      if ((P.trickIn ?? 0) < 0.12) {
         // ohne Trick-Eingabe: automatisch sauber ausrichten
         const c = Math.sign(dy) * Math.min(Math.abs(dy), 5 * dt); P.yaw += c; P.spin += c;
         P.flip += Math.sign(df) * Math.min(Math.abs(df), 5 * dt); P.spinVel *= 0.9; P.flipVel *= 0.9;
-      } else if (P.two) {
+      } else {
         // mit Tricks: hat man kurz vor dem Boden aufgehört zu wischen, rastet das Board in die nächste saubere Stellung ein
         // Ziel ist die saubere Stellung, in der man bei der aktuellen Drehung ungefähr landen würde (nicht die nächste),
         // die Drehung wird sanft so angepasst, dass man genau dort aufsetzt – angefangene Drehungen werden also zu Ende gedreht
@@ -146,9 +135,6 @@ export function createPlayer(gearKey = 'ski') {
           if (Math.abs(dy) < 0.7) { const c = Math.sign(dy) * Math.min(Math.abs(dy), 2.5 * dt); P.yaw += c; P.spin += c; }
           if (Math.abs(df) < 0.7) P.flip += Math.sign(df) * Math.min(Math.abs(df), 2.5 * dt);
         }
-      } else {
-        if (Math.abs(inp.steer) < 0.3 && Math.abs(dy) < 1.3) { const c = Math.sign(dy) * Math.min(Math.abs(dy), 5 * dt); P.yaw += c; P.spin += c; }
-        if (Math.abs(inp.flip) < 0.3 && Math.abs(df) < 1.4) P.flip += Math.sign(df) * Math.min(Math.abs(df), 5 * dt);
       }
     }
     if (P.y <= h) land(h);
@@ -167,10 +153,6 @@ export function createPlayer(gearKey = 'ski') {
     const rot = Math.abs(P.spinVel) + Math.abs(P.flipVel), slow = tsp < 6 || P.vert;
     const err = Math.max(slow ? 0 : yawErr / 1.0, flipErr / 0.95) + Math.max(0, rot - 4) * 0.05 + Math.max(0, vn - 13) * 0.04;
     let grade = P.air < 0.35 ? 'klein' : err < 0.35 ? 'perfekt' : err < 0.75 ? 'sauber' : err < 1.3 ? 'unsicher' : 'sturz';
-    if (!P.two && P.air >= 0.35) {   // Ski: alte, großzügige Regeln
-      grade = (!flipOk || vn > 21) ? 'sturz' : (fwd || sw || slow) ? (err < 0.3 ? 'perfekt' : 'sauber') : 'unsicher';
-      if (grade === 'unsicher' && tsp >= 6 && Math.abs(Math.abs(dYaw) - Math.PI / 2) <= 0.35) grade = 'sturz';
-    }
     if (vn > 21) grade = 'sturz';
     P.spinVel = 0; P.flipVel = 0;
     if (grade === 'sturz') { crash(vn > 21 ? 'Zu hart gelandet!' : !flipOk ? 'Überdreht!' : 'Verkantet!'); return; }

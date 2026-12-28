@@ -39,28 +39,6 @@ export function createSpray(scene, N = 700) {
   };
 }
 
-export function createFlakes(scene, N = 1400) {
-  const B = 70, H = 36, pos = new Float32Array(N * 3), life = new Float32Array(N).fill(0.8), size = new Float32Array(N), seed = new Float32Array(N);
-  for (let i = 0; i < N; i++) { pos[i * 3] = Math.random() * B; pos[i * 3 + 1] = Math.random() * H; pos[i * 3 + 2] = Math.random() * B; size[i] = 0.25 + Math.random() * 0.35; seed[i] = Math.random() * 100; }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aLife', new THREE.BufferAttribute(life, 1)); g.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
-  const mat = spriteMat(300), pts = new THREE.Points(g, mat); pts.frustumCulled = false; scene.add(pts);
-  const w = [0, 0, 0]; let t = 0;
-  return {
-    mat,
-    update(dt, cam) {
-      t += dt;
-      for (let i = 0; i < N; i++) {
-        let x = pos[i * 3] + (Math.sin(t * 0.7 + seed[i]) * 0.6 + 1.2) * dt, y = pos[i * 3 + 1] - (1.1 + size[i]) * dt, z = pos[i * 3 + 2] + Math.cos(t * 0.5 + seed[i]) * 0.4 * dt;
-        const ox = cam.x - B / 2, oy = cam.y - H / 2, oz = cam.z - B / 2;
-        x = ox + ((((x - ox) % B) + B) % B); y = oy + ((((y - oy) % H) + H) % H); z = oz + ((((z - oz) % B) + B) % B);
-        pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
-      }
-      g.attributes.position.needsUpdate = true;
-    },
-  };
-}
-
-/** Speed-Linien und Rand-Abdunklung als 2D-Ebene über dem Bild */
 export function createSpeedLines(canvas) {
   const ctx = canvas.getContext('2d'), L = Array.from({ length: 46 }, () => ({ a: Math.random() * Math.PI * 2, r: Math.random(), s: 0.5 + Math.random() }));
   return {

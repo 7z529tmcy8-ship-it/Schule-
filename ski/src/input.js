@@ -1,6 +1,4 @@
-// Steuerung.
-// Ski (ein Finger): ziehen = lenken, halten = Hocke, hoch wischen = springen, runter ziehen = bremsen, in der Luft ziehen = drehen/Salto.
-// Snowboard (einfach, ein Finger reicht):
+// Steuerung des Sandboards (einfach, ein Finger reicht):
 //   Fahren:  automatisch bergab · Finger nach links/rechts ziehen = carven (links ist immer links)
 //            · kurz und schnell nach unten wischen = Ollie · Schanzen springen von selbst
 //   Luft:    seitlich wischen = Drehung in diese Richtung · hoch wischen = Frontflip · runter wischen = Backflip
@@ -9,10 +7,10 @@
 const clamp = (v, a = -1, b = 1) => (v < a ? a : v > b ? b : v);
 
 export function createInput(el) {
-  const st = { mode: 'ski', steer: 0, flip: 0, tuck: false, brake: false, jump: false, active: false, carve: 0, spinImp: 0, flipImp: 0, hold: false, fingers: 0 };
+  const st = { mode: 'board', steer: 0, flip: 0, tuck: false, brake: false, jump: false, active: false, carve: 0, spinImp: 0, flipImp: 0, hold: false, fingers: 0 };
   const touches = new Map(); let keys = new Set();
   const W = () => el.clientWidth, H = () => el.clientHeight, U = () => Math.min(W(), H()) * 0.12;
-  let airborne = false, ignoreUntil = 0, steerId = null;
+  let ignoreUntil = 0, steerId = null;
   el.addEventListener('pointerdown', (e) => {
     const now = performance.now();
     touches.set(e.pointerId, { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, t0: now, lt: now, vy: 0, still: 0, hist: [[now, e.clientY]] });
@@ -29,7 +27,6 @@ export function createInput(el) {
   const up = (e) => {
     const t = touches.get(e.pointerId); if (!t) return; touches.delete(e.pointerId);
     if (e.pointerId === steerId) { steerId = touches.size ? [...touches.keys()][0] : null; if (steerId != null) { const n = touches.get(steerId); n.x0 = n.x - (t.x - t.x0); } }
-    if (st.mode === 'board') return;
   };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   addEventListener('keydown', (e) => { keys.add(e.code); if (e.code === 'Space') e.preventDefault(); });
@@ -41,19 +38,7 @@ export function createInput(el) {
 
   st.update = function (air, dt = 1 / 60) {
     const k = (a, b) => keys.has(a) || keys.has(b);
-    if (st.mode !== 'board') {
-      let steer = 0, flip = 0, tuck = false, brake = false;
-      if (k('ArrowLeft', 'KeyA')) steer -= 1; if (k('ArrowRight', 'KeyD')) steer += 1;
-      if (k('ArrowUp', 'KeyW')) { tuck = true; flip -= 1; } if (k('ArrowDown', 'KeyS')) { brake = true; flip += 1; }
-      if (touches.size) {
-        const [t] = touches.values(), dx = (t.x - t.x0) / (W() * 0.16), dy = (t.y - t.y0) / (H() * 0.14);
-        steer += clamp(dx);
-        if (air) flip += clamp(dy); else { if (dy > 0.55) brake = true; else if (Math.abs(dx) < 0.45 || touches.size > 1) tuck = true; }
-      }
-      st.steer = clamp(steer); st.flip = clamp(flip); st.tuck = tuck && !brake; st.brake = brake;
-      airborne = air; return;
-    }
-    // ---- Snowboard
+    // ---- Sandboard
     const u = U(), now = performance.now(); let carve = 0, spinImp = 0, flipImp = 0, moving = 0;
     st.fingers = touches.size;
     const S = steerId != null ? touches.get(steerId) : null;
@@ -77,12 +62,11 @@ export function createInput(el) {
     st.hold = touches.size > 0 && [...touches.values()].every((t) => t.still > 0.08);
     st.carve = clamp(carve); st.spinImp = spinImp; st.flipImp = flipImp;
     st.steer = st.carve; st.brake = false; st.tuck = false; st.flip = 0;
-    airborne = air;
   };
   /** Fingerpunkt (dezent) und Aufsetzpunkt des Lenkfingers */
   st.dots = function (layer) {
     if (!layer) return;
-    const S = st.mode === 'board' && steerId != null ? touches.get(steerId) : null;
+    const S = steerId != null ? touches.get(steerId) : null;
     layer.innerHTML = S ? `<b style="transform:translate(${S.x0}px,${S.y}px)"></b><i style="transform:translate(${S.x}px,${S.y}px)"></i>` : '';
   };
   st.reset = () => { touches.clear(); steerId = null; st.jump = false; st.spinImp = 0; st.flipImp = 0; st.carve = 0; st.hold = false; };

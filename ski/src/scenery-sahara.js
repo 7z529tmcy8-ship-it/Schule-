@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 import { baseH, center, groundH, pathById, pathX, rails, END, pisteInfo } from './terrain.js';
 import { LAKE, CANALS, lakeLevel } from './terrain-sahara.js';
 import { propMat, boxG, col } from './world.js';
-import { ridge, peakMat, arch, signpost, textBoard } from './scenery.js';
+import { arch, signpost, textBoard } from './props.js';
 import { hash1, fbm2, sm, clamp } from './noise.js';
 import { waterNormals } from './sandtex.js';
 

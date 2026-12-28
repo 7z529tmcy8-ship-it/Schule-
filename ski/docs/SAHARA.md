@@ -1,5 +1,7 @@
 # SAHARA SURF – Map-Redesign
 
+> Hinweis (später): Alpen, Open World und die Ausrüstung „Ski“ wurden danach komplett aus dem Code gelöscht. Erwähnungen unten beschreiben den Stand zur Zeit des Redesigns.
+
 Steuerung, Fahrphysik, Strecken und Spielstände sind unverändert. Es gibt keine neuen Spielsysteme. Vorher-Stand: Commit `e7b14d3`.
 
 ## Umgesetzt

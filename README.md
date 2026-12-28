@@ -90,24 +90,12 @@ Das frühere Spiel *Chronothek* wurde entfernt. Es ist im Git-Verlauf noch vorha
 
 ## Neu: WHITEOUT – nur noch SAHARA SURF (Sandboarding) – im Ordner `ski/`
 
-Stand jetzt: Die Ski-Karten (Alpen, Open World) und die Ausrüstung „Ski“ sind aus dem Spiel entfernt; `…/ski/` startet immer die Sahara mit Sandboard. Ladebild quer/hoch: `ski/assets/loading-quer.jpg` und `loading-hoch.jpg`, Prompts für eine Bild-KI in `ski/docs/LADEBILD-PROMPTS.md`.
+Erreichbar unter `…/ski/`. Es gibt nur noch eine Karte (Sahara) und eine Ausrüstung (Sandboard). Der Code der früheren Ski-Karten (Alpen, Open World), die Ausrüstung „Ski“ und alles, was nur dort gebraucht wurde (Lifte, Weltkarte, Schnellreise, Fotomodus, Tageszeit/Wetter, Schneefall, NPC-Fahrer), ist gelöscht. Ladebild quer/hoch: `ski/assets/loading-quer.jpg` und `loading-hoch.jpg`, Prompts für eine Bild-KI in `ski/docs/LADEBILD-PROMPTS.md`.
 
-Erreichbar unter `…/ski/`. BLOCKJAGD bleibt so lange auf der Startseite, bis die Umstellung freigegeben ist.
-
-- **Zweite Karte SAHARA SURF** (`…/ski/?map=sahara`, im Menü wählbar): 4 km Sandboarding durch fünf Landschaften. Dünengebirge (Riesendüne, Dünenkamm mit natürlichen Schanzen, Dünenwelle mit Steilkurven) → Roter Canyon (Schlucht, Plateaus mit Drops, Steinbögen) → Verlassenes Dorf (Lehmhäuser, Gassen, Dächer-Line über versunkene Häuser) → Oase (See, Kanäle mit Holzbrücken, Palmen, Palmstamm-Rails) → Wüstental (Freestyle-Line mit großen Kickern, Dünenroller). Warmer Nachmittag mit langen Schatten, Sandpartikel und Wind, Kamelkarawane und Geländewagen. Steuerung, Sprungphysik und Kamera wie in den Alpen. Tests: `node --test tests/sahara.test.mjs`
-
-- **Skigebiet statt Endlos-Strecke:** 4,2 km vom Gipfel (Bergstation) bis ins Tal (Ziel, Talstation), gut 1.200 Höhenmeter. Pisten teilen sich und laufen wieder zusammen: Gipfelhang → Panorama (blau) oder Steilhang (rot, Sprunghügel) → Almboden mit Gipfelhütte → Snowpark (Jibline, Kicker-Line, Halfpipe) → Talboden → Waldweg (blau) oder Rinne (schwarz, Steilkurven) → Talabfahrt
-- **Landschaft:** große Gipfel ringsum (Felswände mit Schnee), Talflanken, Wolken zwischen den Bergen, ferne Kette am Horizont, grobes Fern-Gelände für die Weitsicht. Oben offene Hänge mit Felsen, Wald erst unterhalb der Baumgrenze
-- **Snowpark aus dem Gelände geformt:** 4 Tabletops (S, M, L, M) mit Anfahrt, Tisch und langem Landehang; Halfpipe (400 m, Wände werfen senkrecht nach oben); 7 Rails und Boxen mit sanftem Einstieg; kleine Wellen. Keine Stufen, Absprung und Landung passen zur Physik (Tests: alle Tabletops werden gelandet)
-- **Bauten und Lifte:** Gondelbahn vom Tal zum Gipfel mit fahrenden Kabinen, Sessellift am Snowpark mit Leuten, Berg- und Talstation, moderne Gipfelhütte mit Terrasse, Start- und Zielbogen, Wegweiser, Pistenmarkierungen in Pistenfarbe
-- **Schnee:** präparierte Rillen auf den Pisten, Tiefschnee daneben (bremst etwas, staubt mehr), vom Wind verwehter Schnee knapp über dem Boden, Spray an der Boardkante, beim Bremsen und Landen, dezentes Funkeln, kühle bläuliche Schatten, kein Bloom
-- **Kamera:** Verfolgerkamera (Snowboard) wie zuvor, Bäume direkt vor der Kamera werden durchsichtig; Ego-Sicht wählbar
-- **Zurück zum Gipfel:** Berg-Knopf oben – sofort, ohne Ladebild, Punkte und Rekord bleiben, Leben und Zeit beginnen neu. Nach dem Ziel geht es automatisch wieder hoch
-- **Leistung:** Chunks mit Wald-Detail nach Entfernung, Gipfelbereich bleibt im Speicher, Schatten nur in der Nähe
-- **Snowboard-Steuerung (einfach):** fährt von selbst bergab (Tempo nach Gefälle). Ein Finger nach links/rechts ziehen = carven (links bleibt links), weich ansteigend mit kleiner toter Zone. Schanzen springen automatisch; kurz und schnell nach unten wischen = Ollie. In der Luft: seitlich wischen = Drehung in diese Richtung, hoch = Frontflip, runter = Backflip; Schwung bleibt, Finger still halten bremst. Ohne Trick-Eingabe wird die Landung automatisch sauber. Kein Zwang zu zwei Fingern
-- **Landungen:** Perfekt, Sauber, Unsicher, Sturz – nach Boardwinkel zur Fahrtrichtung, Saltostellung, Drehtempo und Aufprall. Nur leichte Landehilfe bei fast richtiger Stellung und ruhiger Drehung. Punkte × Bewertung × Abwechslung (wiederholte Tricks zählen weniger, neue erhöhen die Kombo)
-- **Tutorial** „Steuerung üben“ (6 Schritte in einer echten Abfahrt, abhaken sich selbst, überspringbar), Vibration wo unterstützt
-- **Fahrer neu:** sportlicher Voxel-Snowboarder mit weiter Jacke (Kapuze, Kragen, Tasche, Bund), Baggy-Hose mit Umschlag, Helm mit oranger Brille und Band, Handschuhe, Boots; kräftigere Proportionen. **Board** ≈ 88 % der Körpergröße, mit Taille, runden, hochgebogenen Enden, zwei Bindungen (Grundplatte, Highback, zwei Riemen), Oberseite blau mit Streifen, oranger Nose und hellem Tail, Unterseite schwarz mit Pfeilen zur Nose
-- **Boardspuren** im Schnee (Ring-Puffer, ein Mesh, Lücken nach Sprüngen)
-- **Landschaft:** Talflanken asymmetrisch (links steile Felsflanke, rechts breite Stufen) mit großen Ausläufern; drei gestaffelte Bergketten (nah, mittel, fern) mit mehreren Gipfeln je Kette plus markante Einzelgipfel; Talschluss ohne Kante; Sichtweite 4,3 km
-- Tests: `cd ski && node --test tests/sim.test.mjs tests/input.test.mjs`
+- **Strecke:** 4 km Sandboarding durch fünf Landschaften: Dünengebirge (Riesendüne, Dünenkamm mit natürlichen Schanzen, Dünenwelle mit Steilkurven) → Roter Canyon (Schlucht, Plateaus mit Drops, Steinbögen) → Verlassenes Dorf (Lehmhäuser, Gassen) → Oase (See, Kanäle mit Holzbrücken, Palmen, Palmstamm-Rails) → Wüstental (Freestyle-Line mit großen Kickern). Details in `ski/docs/SAHARA.md`
+- **Rennen gegen Bots** (leicht/mittel/schwer) auf derselben Strecke, siehe `ski/docs/RENNEN.md`
+- **Steuerung (einfach):** fährt von selbst bergab. Ein Finger nach links/rechts ziehen = carven, Schanzen springen automatisch, in der Luft wischen = drehen/Salto, Finger still halten bremst die Drehung
+- **Landungen:** Perfekt, Sauber, Unsicher, Sturz – nach Boardwinkel, Saltostellung, Drehtempo und Aufprall; 3 Leben
+- **Kamera:** Verfolger oder Ego-Sicht; Grafik Leicht/Normal/Schön im Pausenmenü
+- **Tutorial** „Steuerung üben“ (6 Schritte in einer echten Abfahrt, überspringbar)
+- Tests: `cd ski && node --test tests/*.test.mjs`

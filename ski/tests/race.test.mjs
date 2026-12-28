@@ -1,7 +1,6 @@
 // Sahara Rally: Rennen gegen Bots mit der echten Fahrphysik.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-process.env.WHITEOUT_MAP = 'sahara';
 const R = await import('../src/race.js');
 const T = await import('../src/terrain.js');
 const { createPlayer } = await import('../src/player.js');

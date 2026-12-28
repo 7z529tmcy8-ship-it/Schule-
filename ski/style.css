@@ -40,15 +40,6 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .logo.small { font-size: 48px; }
 .studio { margin-top: 6px; font-weight: 800; font-size: 15px; letter-spacing: 1px; opacity: 0.85; }
 .tag { font-size: 17px; font-weight: 700; opacity: 0.9; }
-.gear { display: flex; gap: 12px; margin-top: 8px; }
-.gear button { width: 150px; padding: 14px 10px; border-radius: 18px; background: rgba(10, 20, 40, 0.55); backdrop-filter: blur(8px); border: 2px solid transparent; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.gear button svg { width: 42px; height: 42px; color: #fff; }
-.gear button b { font-size: 18px; } .gear button small { font-size: 12px; opacity: 0.75; text-align: center; }
-.gear button.on { border-color: #ff4a1a; background: rgba(255, 74, 26, 0.22); }
-.maps { display: flex; gap: 8px; margin-top: 10px; }
-.maps button { padding: 7px 16px; border-radius: 14px; background: rgba(10, 20, 40, 0.5); backdrop-filter: blur(8px); border: 2px solid transparent; display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
-.maps button b { font-size: 15px; } .maps button small { font-size: 11px; opacity: 0.75; }
-.maps button.on { border-color: #ffb21a; background: rgba(255, 178, 26, 0.22); }
 .go { margin-top: 6px; min-width: 240px; padding: 18px 30px; border-radius: 20px; background: linear-gradient(180deg, #ff6a2a, #e8380e); font-size: 24px; font-weight: 900; font-style: italic; letter-spacing: 0.5px; box-shadow: 0 10px 30px rgba(232, 56, 14, 0.45); }
 .go:active { transform: scale(0.96); }
 .ghost { min-width: 200px; padding: 13px 24px; border-radius: 16px; background: rgba(255, 255, 255, 0.12); font-size: 17px; font-weight: 700; }
@@ -101,39 +92,13 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 @keyframes ldbar { 0% { transform: translateX(-100%) scaleX(0.4); } 100% { transform: translateX(250%) scaleX(0.4); } }
 .ld-txt { position: absolute; left: 0; right: 0; bottom: max(54px, calc(env(safe-area-inset-bottom) + 38px)); text-align: center; color: #fff; text-shadow: 0 1px 6px rgba(60, 30, 0, 0.6); font-weight: 800; font-size: 14px; letter-spacing: 1px; }
 
-/* Schnellreise im Pausenmenü (Open World) */
-.travel { width: min(560px, 92vw); max-height: 46vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 16px; background: rgba(10, 20, 40, 0.55); }
-.travel[hidden] { display: none; }
-.travel .tr-h { font-weight: 900; font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; opacity: 0.75; }
-.travel .tr-r { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.travel .tr-r b { width: 100%; font-size: 14px; }
-.travel button { padding: 8px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.12); font-size: 13px; font-weight: 700; }
-.travel button:disabled { opacity: 0.35; font-weight: 500; }
-.travel .tr-rec { font-size: 12px; opacity: 0.7; }
 .h-lives[hidden] { display: none; }
-.maps button[hidden] { display: none; }
 .settings { display: flex; flex-direction: column; gap: 8px; align-items: center; }
 .set-row { display: flex; gap: 6px; align-items: center; }
 .set-row span { width: 82px; font-size: 12px; opacity: 0.75; text-align: right; margin-right: 4px; }
 .set-row button { padding: 7px 11px; border-radius: 10px; background: rgba(255, 255, 255, 0.12); font-size: 13px; font-weight: 700; }
 .set-row button.on { background: rgba(255, 74, 26, 0.35); box-shadow: inset 0 0 0 2px #ff4a1a; }
 .set-row[hidden] { display: none; }
-.photo { position: fixed; inset: 0; z-index: 6; touch-action: none; }
-.photo[hidden] { display: none; }
-.ph-bar { position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 14px; background: rgba(10, 20, 40, 0.6); backdrop-filter: blur(8px); font-size: 12px; flex-wrap: wrap; justify-content: center; max-width: 94vw; }
-.ph-bar button { padding: 7px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.15); font-weight: 700; font-size: 13px; }
-.ph-bar.hide > *:not(#phUi) { display: none; }
-.lift-hud { position: fixed; left: 50%; top: max(70px, calc(env(safe-area-inset-top) + 60px)); transform: translateX(-50%); z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 18px; border-radius: 14px; background: rgba(10, 20, 40, 0.55); backdrop-filter: blur(6px); pointer-events: none; }
-.lift-hud[hidden] { display: none; }
-.lift-hud b { font-size: 15px; } .lift-hud span { font-size: 12px; opacity: 0.8; }
-.map-scr { position: fixed; inset: 0; z-index: 7; background: #0d1626; display: flex; align-items: center; justify-content: center; gap: 18px; padding: 16px; }
-.map-scr[hidden] { display: none; }
-.map-scr canvas { height: min(92vh, 92vw * 1.1); max-width: 70vw; aspect-ratio: 0.9; border-radius: 14px; touch-action: none; }
-.map-side { display: flex; flex-direction: column; gap: 10px; max-width: 220px; }
-.map-side span { font-size: 13px; opacity: 0.75; }
-@media (max-aspect-ratio: 1/1) { .map-scr { flex-direction: column; } .map-scr canvas { max-width: 94vw; height: auto; width: 94vw; } }
-.lift-btn { position: fixed; left: 50%; bottom: max(90px, calc(env(safe-area-inset-bottom) + 80px)); transform: translateX(-50%); z-index: 4; padding: 12px 22px; border-radius: 16px; background: linear-gradient(180deg, #ff6a2a, #e8380e); font-weight: 900; font-size: 16px; box-shadow: 0 8px 24px rgba(232, 56, 14, 0.45); }
-.lift-btn[hidden] { display: none; }
 
 /* Rennen (Sahara): Auswahl im Menü, Platzierung im HUD, Ergebnisliste */
 .race-row { display: flex; flex-direction: column; gap: 6px; align-items: center; background: rgba(10, 20, 40, 0.55); backdrop-filter: blur(8px); border-radius: 14px; padding: 8px 10px; }
