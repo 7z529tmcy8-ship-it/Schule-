@@ -9,7 +9,7 @@ export function createTrails(scene, N = 360) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aA', new THREE.BufferAttribute(alpha, 1)); g.setAttribute('aS', new THREE.BufferAttribute(side, 1)); g.setAttribute('aL', new THREE.BufferAttribute(along, 1)); g.setIndex(idx);
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: true,
-    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uC: { value: new THREE.Color(0x8ea6c8) } }]),
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uC: { value: new THREE.Color(0x8ea6c8) }, uK: { value: 1 } }]),
     vertexShader: `attribute float aA; attribute float aS; attribute float aL;
 varying float vA; varying float vS; varying float vL;
 #include <fog_pars_vertex>
@@ -19,14 +19,14 @@ void main(){
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`,
-    fragmentShader: `uniform vec3 uC;
+    fragmentShader: `uniform vec3 uC; uniform float uK;
 varying float vA; varying float vS; varying float vL;
 #include <fog_pars_fragment>
 void main(){
   float e = abs(vS - 0.5) * 2.0, wob = 0.5 + 0.5 * sin(vL * 1.7) * sin(vL * 0.43 + 1.0);
   float rim = smoothstep(0.55 + 0.15 * wob, 0.95, e) * (1.0 - smoothstep(0.95, 1.0, e));
-  float a = vA * (0.12 + 0.5 * rim) * (0.8 + 0.2 * wob);
-  gl_FragColor = vec4(mix(uC * 1.08, uC * 0.82, rim), a);
+  float a = vA * (0.12 + 0.5 * rim * uK) * (0.8 + 0.2 * wob) * (0.4 + 0.6 * uK);
+  gl_FragColor = vec4(mix(uC * 1.08, uC * (1.0 - 0.18 * uK), rim), a);
   #include <fog_fragment>
 }`,
   });
@@ -36,6 +36,8 @@ void main(){
   const pts = [];
   return {
     mesh,
+    /** Stärke der Spur (1 = normal; im Park flacher, damit sie nicht wie tiefe Rillen aussieht) */
+    set strength(k) { mat.uniforms.uK.value = k; },
     clear() { pts.length = 0; last = null; broken = true; write(); },
     /** p = Mitte unter dem Board (Boden), r = Querachse (Einheitsvektor), width = Spurbreite, on = am Boden */
     add(px, py, pz, rx, rz, width, on) {

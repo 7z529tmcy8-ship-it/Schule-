@@ -27,6 +27,7 @@ terrainMat.onBeforeCompile = (sh) => {
       if (uSand > 0.5 && dR < 160.0) {
         vec3 tn = texture2D(uRip, vWPos.xz / 3.7 + vSandW.xy).xyz * 2.0 - 1.0;
         float kR = 0.36 * vSandW.z * (1.0 - smoothstep(15.0, 160.0, dR));
+        kR *= 1.0 - 0.8 * clamp(vPiste - 1.0, 0.0, 1.0);   // Red Dunes: festgefahrene Bahn fast ohne Rippel (aPiste über 1 nur im Park)
         vec3 Nw = normalize(vWN), Tw = normalize(vec3(1.0, 0.0, 0.0) - Nw * Nw.x), Bw = cross(Nw, Tw);
         normal = normalize((viewMatrix * vec4(normalize(Nw + (Tw * tn.x + Bw * tn.y) * kR), 0.0)).xyz);
       }`)

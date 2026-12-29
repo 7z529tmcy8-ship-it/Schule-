@@ -26,7 +26,7 @@ const WK = [[0, 6], [12, 7], [172, 7], [196, 9], [296, 9], [310, 14], [372, 14],
 /** Rinne: so viel steigt der Boden zum Rand hin an (zum Carven, hält in der Mitte) */
 const GK = [[0, 0.6], [170, 0.9], [196, 1.6], [296, 1.6], [306, 0.5], [374, 0.5], [394, 1.2], [400, 0.6], [436, 0.6], [441, 0], [481, 0], [486, 0.5], [590, 0.5], [595, 0], [633, 0], [640, 0.6], [668, 1.2], [T_END, 1.2]];
 /** Gefälle (positiv = bergab) */
-const GR = [[0, 0], [9, 0], [13, 0.3], [26, 0.3], [34, 0.13], [190, 0.13], [195, 0.02], [205, 0.02], [206.5, 0.55], [214, 0.55], [222, 0.12],
+const GR = [[0, 0], [9, 0], [13, 0.3], [26, 0.3], [34, 0.13], [128, 0.13], [130, 0.5], [133, 0.5], [135, 0.13], [190, 0.13], [195, 0.02], [205, 0.02], [206.5, 0.55], [214, 0.55], [222, 0.12],
   [396, 0.12], [402, 0.06], [438, 0.06], [442, 0.08], [480, 0.08], [485, 0.1], [523, 0.1], [528, 0.3], [548, 0.3], [556, 0.09], [592, 0.09],
   [596, 0.12], [632, 0.12], [638, 0.1], [690, 0.1], [694, 0.09], [790, 0.09], [796, 0.12], [838, 0.12], [844, 0.17], [862, 0.17], [866, 0.12], [915, 0.1], [925, 0.03], [945, -0.08], [T_END, -0.1]];
 
@@ -47,7 +47,7 @@ const HOLE = { t0: 527.4, t1: 537.5, D: 12 };                            // Lüc
 const BRIDGES = [{ t0: 440, t1: 482, rail: true }, { t0: 594, t1: 634 }];
 const PIPE = { t0: 690, t1: 794, v0: 702, v1: 782, D: 4.4, W: 22 };
 /** Rails und Boxen: Anfang, Länge, Art, seitliche Lage, halbe Breite */
-const RAILS = [[104, 14, 'box', 0, 0.75], [322, 20, 'rail', -8.5, 0.04], [446, 20, 'rail', -2.8, 0.04], [487, 12, 'box', 2.5, 0.5], [812, 24, 'rail', 0, 0.04]];
+const RAILS = [[29, 10, 'rail', 3.2, 0.04], [104, 14, 'box', 0, 0.75], [322, 20, 'rail', -8.5, 0.04], [446, 20, 'rail', -2.8, 0.04], [487, 12, 'box', 2.5, 0.5], [812, 24, 'rail', 0, 0.04]];
 /** Neustartpunkte: ruhige Stellen vor den Hindernissen, mit Tempo beim Neustart */
 const CHECKS = [[5, 5], [40, 11], [98, 12], [128, 13], [182, 14], [228, 15], [262, 15], [298, 16], [386, 16], [425, 14], [486, 14], [510, 16], [560, 14], [598, 14], [645, 14], [672, 14], [800, 13], [850, 13], [910, 10]];
 
@@ -159,24 +159,37 @@ export function makePark({ xc, s0 }) {
     return h;
   }
   // ---------- Gelände neben der Strecke je Abschnitt (dE = Abstand hinter der Begrenzung)
-  const terr = (f) => { f *= 4; const k = Math.floor(f); return (k + sm(clamp((f - k - 0.45) / 0.55))) / 4; };
+  /**
+   * Felswand aus waagerechten Gesteinsschichten: jede Schicht hat eine steile Stufe und ein schmales Band (Sims).
+   * Fuß, Breite, Schichtdicke und Simsbreite schwanken entlang der Strecke, so gibt es Buchten, Vorsprünge und
+   * unregelmäßige Bänder statt gleichmäßiger Rippen. d = Abstand hinter der Begrenzung, Hw = Wandhöhe.
+   */
+  function rockWall(d, t, Hw, seed, foot0 = 1.6, wide = 13) {
+    // Schichten müssen breiter sein als das Geländeraster (1,5 m), sonst verschwimmen sie zu glatten Kuppeln
+    const foot = foot0 + 2.4 * fbm1(t / 15 + seed) + 1.2 * fbm1(t / 5.5 + seed * 2), Wd = wide + 6 * fbm1(t / 31 + seed * 3);
+    const u = clamp((d - foot) / Wd), raw = Hw * u ** 0.9;
+    const Lt = 3 + 1.8 * fbm1(t / 37 + seed * 5), led = 0.3 + 0.3 * fbm1(t / 17 + seed * 7);
+    const q = raw / Lt, k = Math.floor(q), step = (k + sm(clamp((q - k - led) / (1 - led)))) * Lt;
+    return Math.min(Hw, step * 0.88 + raw * 0.12);
+  }
   function sideH(Z, t, dE, px, ps) {
     let h = 0;
     if (Z.canyon > 0) {
-      const Hw = 13 + 8 * fbm1(t / 70 + 3), rough = (fbm2(px / 9, ps / 9) - 0.5) * 2.4 * sm(clamp((dE - 1) / 3));
-      h += Z.canyon * (1.3 * sm(clamp(dE / 2.5)) + Hw * terr(sm(clamp((dE - 2) / 5))) + rough + (fbm2(px / 30, ps / 30) - 0.5) * 6 * sm(clamp((dE - 9) / 10)));
+      const Hw = 13 + 8 * fbm1(t / 70 + 3), fine = (fbm2(px / 4, ps / 4) - 0.5) * 0.45 * sm(clamp((dE - 1) / 3));
+      h += Z.canyon * (1.2 * sm(clamp(dE / 2.5)) + rockWall(dE, t, Hw, 1) + fine + (fbm2(px / 30, ps / 30) - 0.5) * 6 * sm(clamp((dE - 14) / 10)));
     }
     if (Z.ridge > 0) {
       const Hd = 30 + 10 * fbm1(t / 80 + 7);
       h += Z.ridge * (0.7 * bump(dE, -0.5, 3) - Hd * sm(clamp((dE - 2) / 14)) ** 1.1 + (fbm2(px / 50, ps / 50) - 0.5) * 6 * sm(clamp((dE - 12) / 20)));
     }
     if (Z.cross > 0) {
-      const onB = bridgeAt(t), lip = onB ? 0 : 0.35 * bump(dE, 0, 1.6), cut = onB ? sm(clamp((dE + 0.2) / 1.2)) : sm(clamp((dE - 1) / 3.2));
+      const onB = bridgeAt(t), lip = onB ? 0 : 0.35 * bump(dE, 0, 1.6), cut = onB ? sm(clamp((dE + 0.2) / 1.2)) : sm(clamp((dE - 1) / 6));
       const mesa = sm(clamp((fbm2(px / 38, ps / 38) - 0.5) / 0.07)) * 12 * sm(clamp((dE - 16) / 8));
-      h += Z.cross * (lip - 13 * cut + mesa + (fbm2(px / 7, ps / 7) - 0.5) * 1.4 * sm(clamp((dE - 1) / 3)));
+      // Schluchtkante weich (auf dem 1,5-m-Raster sonst gezackt), die Schichten zeigt die Farbe; Tafelberge dahinter
+      h += Z.cross * (lip - 13 * cut + mesa + (fbm2(px / 7, ps / 7) - 0.5) * 1.0 * sm(clamp((dE - 1) / 3)));
     }
     if (Z.arena > 0) {
-      h += Z.arena * (2.6 * sm(clamp(dE / 6)) + 10 * terr(sm(clamp((dE - 5.5) / 4.5))) + (fbm2(px / 10, ps / 10) - 0.5) * 2 * sm(clamp((dE - 6) / 4)));
+      h += Z.arena * (2.6 * sm(clamp(dE / 6)) + rockWall(dE, t, 10, 9, 5, 8) + (fbm2(px / 5, ps / 5) - 0.5) * 0.4 * sm(clamp((dE - 6) / 4)) + (fbm2(px / 25, ps / 25) - 0.5) * 3 * sm(clamp((dE - 14) / 6)));
     }
     return h;
   }

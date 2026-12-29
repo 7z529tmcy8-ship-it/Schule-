@@ -46,6 +46,30 @@ function palmOk(x, s) {
 }
 
 const INFO = { d: 0, du: 0, w: 0, p: null, t: 0 };
+// Red Dunes: Gesteinsschichten der Felswände (kräftiger als im Canyon der Abfahrt, nur im Park)
+const PSTRATA = [0xd9ab7a, 0xb5532f, 0x8e3f26, 0xc9733f, 0xe3b98a, 0xa34a2a, 0x7e4a30, 0xc7643a].map(hex);
+const SC2 = { track: hex(0xbd7c45), edge: hex(0x8a5530), ledge: hex(0xe2ae6e), loose: hex(0xf2c98a) };
+/** Farbe im Park: festgefahrene Bahn mit dunklerem Randstreifen, Felswände in Schichten, Sand auf den Simsen */
+function parkColor(c, x, z, h, ny, onP, I) {
+  // Bahn: deutlich vom Gelände abgesetzt (festgefahren, etwas dunkler), am Rand ein Streifen
+  mix(c, SC2.track, onP * 0.8);
+  const edge = sm(clamp((I.d + 1.6) / 0.6)) * (1 - sm(clamp((I.d + 0.1) / 0.5)));
+  mix(c, SC2.edge, edge * 0.6);
+  // gleich neben der Bahn heller, lockerer Sand (Kontrast zur festgefahrenen Bahn)
+  mix(c, SC2.loose, (1 - onP) * (1 - sm(clamp((I.d - 1) / 5))) * clamp((ny - 0.85) / 0.1) * 0.45);
+  // Felswände: Bänder nach der Höhe, leicht schräg verlaufend, mit dünnen dunklen Fugen
+  const wall = clamp((0.9 - ny) / 0.25) * (I.rock ?? 0) * sm(clamp((I.d - 0.5) / 1.5));
+  if (wall > 0) {
+    const b = h * 0.47 + fbm2(x / 55, z / 55) * 1.7, k = Math.floor(b), f = b - k, A = PSTRATA[((k % 8) + 8) % 8], B = PSTRATA[(((k + 1) % 8) + 8) % 8];
+    set(tc, A); mix(tc, B, sm(clamp((f - 0.82) / 0.18))); const seam = 1 - sm(clamp(Math.abs(f - 0.06) / 0.05)); tc[0] *= 1 - seam * 0.22; tc[1] *= 1 - seam * 0.25; tc[2] *= 1 - seam * 0.25;
+    mix(tc, SC.lee, (fbm2(x / 7, z / 7) - 0.4) * 0.3);   // Flecken
+    mix(c, tc, wall);
+  }
+  // Simse und Hangfüße außerhalb der Bahn: rötlicher Flugsand
+  const flatOff = (1 - onP) * clamp((ny - 0.86) / 0.08) * (I.rock ?? 0) * sm(clamp((I.d - 2) / 3));
+  mix(c, SC2.ledge, flatOff * 0.5);
+  mix(c, SC.red2, (1 - onP) * (1 - sm(clamp((I.d - 2) / 10))) * 0.25 * (1 - clamp((0.86 - ny) / 0.2)));
+}
 /** Ein Stück berechnen. Ergebnis enthält nur Zahlenfelder und einfache Listen (übertragbar an den Hauptthread). */
 export function computeChunk(cx, cz) {
   const x0 = cx * CH, z0 = cz * CH, N = SEG + 1, NB = N + 2;
@@ -59,9 +83,10 @@ export function computeChunk(cx, cz) {
     nor[k * 3] = nx; nor[k * 3 + 1] = ny; nor[k * 3 + 2] = nz;
     pisteInfo(x, -z, INFO); const onP = 1 - sm(clamp((INFO.d + 0.5) / 2.5)); pis[k] = onP;
     const park = INFO.p?.park;
+    if (park) pis[k] = 1 + onP;   // Kennung für den Park: Bahn ohne Sandrippel (siehe world.js)
     sandColor(c, x, z, h, ny, onP, clamp((0.94 - ny) / 0.28), i + cx * 977, j + cz * 613, park ? INFO.rock : 0);
     // Red Dunes: festgefahrene Bahn, rötlicher Sand an den Rändern und auf dem Dünenkamm
-    if (park) { mix(c, SC.packed, onP * 0.45); mix(c, SC.red2, (1 - onP) * (1 - sm(clamp((INFO.d - 2) / 10))) * 0.35 * (1 - clamp((0.86 - ny) / 0.2))); }
+    if (park) parkColor(c, x, z, h, ny, onP, INFO);
     col[k * 3] = c[0]; col[k * 3 + 1] = c[1]; col[k * 3 + 2] = c[2];
   }
   const hAt = (x, z) => { const fi = (x - x0) / STEP + 1, fj = (z - z0) / STEP + 1, i = Math.max(0, Math.min(NB - 2, Math.floor(fi))), j = Math.max(0, Math.min(NB - 2, Math.floor(fj))), a = fi - i, bb = fj - j; return (H[j * NB + i] * (1 - a) + H[j * NB + i + 1] * a) * (1 - bb) + (H[(j + 1) * NB + i] * (1 - a) + H[(j + 1) * NB + i + 1] * a) * bb; };

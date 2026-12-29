@@ -43,7 +43,7 @@ export function createFreestyleMode({ $, popup, vib = () => {}, sound = {}, onAg
   $('raceRow').after(row);
   function renderRow() {
     const p = F.activeProfile(st), R = F.rankProgress(p.best);
-    row.innerHTML = `<button class="fs-player" id="fsPlayer">${badge(R.i, 'sm')}<span><b>${esc(p.name)}</b><small>${R.rank.name} · Rekord ${de(F.trackBest(p))}</small></span><svg class="mn-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`
+    row.innerHTML = `<button class="fs-player" id="fsPlayer">${badge(R.i, 'sm')}<span><b>${esc(p.name)}</b><small>${recLine(p)}</small></span><svg class="mn-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`
       + `<div class="fs-quick">${st.profiles.length > 1 ? st.profiles.map((q) => `<button data-fsp="${esc(q.id)}" class="${q.id === p.id ? 'on' : ''}">${esc(q.name)}</button>`).join('') : ''}</div>`;
     row.querySelector('#fsPlayer').onclick = () => openBoard('board');
     row.querySelectorAll('[data-fsp]').forEach((b) => { b.onclick = () => { st = F.selectProfile(st, b.dataset.fsp); save(); renderRow(); }; });
@@ -211,6 +211,12 @@ export function createFreestyleMode({ $, popup, vib = () => {}, sound = {}, onAg
   }
 
   // ---------- Bestenliste, Spieler, Statistik, Code
+  /** Rang und Rekord so, dass beides zusammenpasst: der Rang zählt alle Läufe, der Rekord nur die aktuelle Strecke */
+  function recLine(p) {
+    const rk = F.RANKS[F.rankIndex(p.best)].name, tb = F.trackBest(p);
+    if (tb > 0) return `${rk} · Rekord ${de(tb)}`;
+    return p.best > 0 ? `${rk} (alte Strecke) · ${TRACK.name} noch ohne Rekord` : `${rk} · noch kein Rekord`;
+  }
   let tab = 'board', delArm = null, editing = null, msg = '';
   function openBoard(t = tab) { tab = t; msg = ''; editing = null; renderBoard(); board.hidden = false; }
   function renderBoard() {
@@ -225,7 +231,7 @@ export function createFreestyleMode({ $, popup, vib = () => {}, sound = {}, onAg
         + (old.length || oldExt.length ? `<div class="fs-sec fs-old">Alte Strecke <span class="fs-ext">nicht vergleichbar</span></div>${[...old, ...oldExt].sort((a, b) => b.score - a.score).map(line).join('')}` : '');
     } else if (tab === 'players') {
       body = st.profiles.map((q) => `<div class="fs-pl ${q.id === p.id ? 'me' : ''}">${editing === q.id ? `<input id="fsName" maxlength="${F.LIMITS.name}" value="${esc(q.name)}"><button class="fs-sm" data-ok="${esc(q.id)}">Fertig</button>`
-        : `<button class="fs-pick" data-sel="${esc(q.id)}">${badge(F.rankIndex(q.best), 'sm')}<span><b>${esc(q.name)}</b><small>${F.RANKS[F.rankIndex(q.best)].name} · Rekord ${de(F.trackBest(q))} · ${q.stats.runs} Läufe</small></span>${q.id === p.id ? '<i class="fs-on">Aktiv</i>' : ''}</button><button class="fs-sm" data-ren="${esc(q.id)}">Umbenennen</button>${st.profiles.length > 1 ? `<button class="fs-sm fs-del" data-del="${esc(q.id)}">${delArm === q.id ? 'Wirklich?' : 'Löschen'}</button>` : ''}`}</div>`).join('')
+        : `<button class="fs-pick" data-sel="${esc(q.id)}">${badge(F.rankIndex(q.best), 'sm')}<span><b>${esc(q.name)}</b><small>${recLine(q)} · ${q.stats.runs} Läufe</small></span>${q.id === p.id ? '<i class="fs-on">Aktiv</i>' : ''}</button><button class="fs-sm" data-ren="${esc(q.id)}">Umbenennen</button>${st.profiles.length > 1 ? `<button class="fs-sm fs-del" data-del="${esc(q.id)}">${delArm === q.id ? 'Wirklich?' : 'Löschen'}</button>` : ''}`}</div>`).join('')
         + (st.profiles.length < F.LIMITS.profiles ? '<button class="ghost fs-add" id="fsAdd">Neuer Spieler</button>' : `<p class="fs-note">Höchstens ${F.LIMITS.profiles} Spieler.</p>`);
     } else if (tab === 'stats') {
       const s = p.stats, land = s.perfekt + s.sauber + s.unsicher, mine = p.runs.filter((r) => r.track === F.CURRENT), oldB = F.trackBest(p, F.LEGACY);

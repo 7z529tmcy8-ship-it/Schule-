@@ -342,7 +342,22 @@ function buildPark(g, colliders, sand) {
       for (let t = 0.05; t < 1; t += 0.3) post(t, (x, y, z, gy) => parts.push(boxG(0.1, Math.max(0.1, y - 0.1 - gy + 0.2), 0.1, 0x3a2e26, x, gy - 0.2, z), boxG(0.7, 0.08, 0.5, 0x3a2e26, x, gy - 0.02, z)));
     }
   }
-  const flag = (x, z, c, hgt = 2.2) => { const y = groundH(x, z); parts.push(boxG(0.08, hgt, 0.08, 0x4a3420, x, y, z), boxG(0.9, 0.6, 0.04, c, x + 0.45, y + hgt - 0.7, z)); };
+  // Fahne: runder Mast mit Kappe und Fuß, Wimpel leicht im Wind gewellt, am Mast ein heller Streifen (beidseitig sichtbar)
+  const flag = (x, z, c, hgt = 2.2, yaw = 0) => {
+    const y = groundH(x, z), pole = new THREE.CylinderGeometry(0.035, 0.05, hgt, 6); pole.translate(0, hgt / 2, 0);
+    const cap = new THREE.SphereGeometry(0.07, 6, 4); cap.translate(0, hgt + 0.04, 0);
+    const foot = new THREE.CylinderGeometry(0.16, 0.2, 0.12, 6); foot.translate(0, 0.04, 0);
+    const pen = new THREE.PlaneGeometry(1, 0.62, 6, 1), pa = pen.attributes.position, cl = new Float32Array(pa.count * 3), A = new THREE.Color(c), B = new THREE.Color(0xf4efe4);
+    for (let i = 0; i < pa.count; i++) {
+      const u = pa.getX(i) + 0.5; pa.setX(i, u); pa.setY(i, pa.getY(i) * (1 - u * 0.55)); pa.setZ(i, Math.sin(u * 5.2) * 0.07 * u);
+      const k = u < 0.14 ? B : A; cl[i * 3] = k.r; cl[i * 3 + 1] = k.g; cl[i * 3 + 2] = k.b;
+    }
+    pen.setAttribute('color', new THREE.BufferAttribute(cl, 3)); pen.translate(0.03, hgt - 0.42, 0);
+    const back = pen.clone(); back.index.array.reverse(); back.index.needsUpdate = true; back.computeVertexNormals();
+    for (const q of [pen, back]) { q.deleteAttribute('uv'); }
+    const all = [col(pole, 0x3b2a1c), col(cap, 0xd9b27a), col(foot, 0x3b2a1c), pen, back].map((q) => { q = q.index ? q.toNonIndexed() : q; if (q.attributes.uv) q.deleteAttribute('uv'); return q; });
+    const gq = mergeGeometries(all); gq.rotateY(yaw); gq.translate(x, y, z); parts.push(gq);
+  };
   const pt = (t, v) => PARK.at(t, v);
   // Kicker: Fahnen knapp außerhalb der Begrenzung an der Absprungkante
   for (const T of PARK.tables) for (const sd of [-1, 1]) { const L = PARK.limit(T.s), v = T.vc + sd * (T.W / 2 + 0.8), r = pt(T.s, Math.abs(v) > L - 0.5 ? Math.sign(v) * (L + 0.8) : v); flag(r.x, r.z, 0xff7a1a); }
@@ -388,9 +403,13 @@ function buildPark(g, colliders, sand) {
   g.add(shade(new THREE.Mesh(mergeGeometries(parts.map((q) => { q = q.index ? q.toNonIndexed() : q; if (q.attributes.uv) q.deleteAttribute('uv'); return q; })), propMat)));
   // Holzdecks liegen genau auf der Fahrfläche; wo darunter Sand in gleicher Höhe liegt, gewinnt das Deck (polygonOffset statt Anheben)
   g.add(shade(new THREE.Mesh(mergeGeometries(decks), deckMat)));
-  // Startbogen und Zielbogen quer über die Bahn
-  for (const [t, txt, c] of [[PARK_T.start + 12, 'RED DUNES', '#b8461c']]) {
-    const P = PARK.pose(t), a = arch(txt, c, 0x6a4a2c); a.position.set(P.x, groundH(P.x, P.z) - 0.3, P.z); a.rotation.y = P.yaw; a.scale.set((PARK.limit(t) * 2 + 2.5) / 18, 1, 1); g.add(a);
+  // Starttor am Ende der Plattform: zwei Holzpfosten außerhalb der Bahn, schmales Banner hoch oben (verdeckt nichts)
+  { const t = PARK.plat.t1 + 1, P = PARK.pose(t), L = PARK.limit(t) + 0.7, G = new THREE.Group(), gp = [];
+    for (const sd of [-1, 1]) gp.push(boxG(0.34, 5.6, 0.34, 0x5a3a1e, sd * L, -0.4, 0), boxG(0.5, 0.18, 0.5, 0xd9701a, sd * L, 5.2, 0), boxG(0.6, 0.5, 0.6, 0x4a2e18, sd * L, -0.4, 0));
+    gp.push(boxG(L * 2 + 0.4, 0.22, 0.26, 0x4a2e18, 0, 5.15, 0));
+    G.add(shade(new THREE.Mesh(mergeGeometries(gp), propMat)));
+    const ban = textBoard(5.6, 0.8, [['RED DUNES', '#ffffff', 62]], '#b8461c'); ban.position.set(0, 4.65, 0); G.add(ban);
+    G.position.set(P.x, groundH(P.x, P.z), P.z); G.rotation.y = P.yaw; g.add(G);
   }
   finishGate(g, PARK_T.finish);
 }

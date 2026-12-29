@@ -294,6 +294,7 @@ function frame(now) {
       }
     }
     // Spur im Sand, ausgerichtet quer zur Fahrtrichtung
+    trails.strength = FM.active ? 0.4 : 1;
     { const hv = Math.hypot(P.vx, P.vz) || 1, rx = -P.vz / hv, rz = P.vx / hv; trails.add(P.x, P.y, P.z, rx, rz, 0.3, P.ground && !P.rail && P.crash <= 0 && P.speed > 2); }
     audio.update(P.speed, P.side + P.brake * 4, !P.ground, P.crash > 0, P.ice ?? 0, P.powder ?? 0, 0);
     world.update(P.x, P.z, 1, P.vx, P.vz);
