@@ -5,6 +5,7 @@ import { heightAt } from './terrain.js';
 import { THEME } from './theme.js';
 import { createBoardModel } from './board-look.js';
 import { sanitize } from './board-design.js';
+import { attachSilbon } from './silbon.js';
 
 const Y = new THREE.Vector3(0, 1, 0);
 const M = (c, r = 0.6, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
@@ -151,6 +152,13 @@ export function createRider(scene, opts = {}) {
   const upper = [tlimb(0.085, 0.08, jacket), tlimb(0.085, 0.08, jacket)], fore = [tlimb(0.08, 0.085, jacket), tlimb(0.08, 0.085, jacket)];
   const hands = [box(0.13, 0.13, 0.13, glove), box(0.13, 0.13, 0.13, glove)];
   lean.add(...thigh, ...shin, ...cuffs, pelvis, torso, head, ...upper, ...fore, ...hands);
+  // El Silbón (im Menü wählbar): GLB-Figur folgt denselben Gelenkpunkten, der Voxel-Körper wird ausgeblendet
+  const body = [...thigh, ...shin, ...cuffs, pelvis, torso, head, ...upper, ...fore, ...hands];
+  const V = () => new THREE.Vector3(), PT = { hip: V(), neck: V(), head: V(), hips: [V(), V()], knees: [V(), V()], ankles: [V(), V()], shoulders: [V(), V()], elbows: [V(), V()], hands: [V(), V()], headYaw: 0 };
+  let silb = null, skinOn = false;
+  const showSkin = () => { const on = skinOn && !!silb?.ready; for (const m of body) m.visible = !on; if (silb) silb.holder.visible = on; };
+  function setSkin(v) { skinOn = v === 'silbon'; if (skinOn && !silb) silb = attachSilbon(lean, { face: Math.PI / 2, leg: 0.9, onReady: showSkin }); showSkin(); }
+  if (opts.skin) setSkin(opts.skin);
 
   const bar=KITM?new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.59,8),M(0xe4cabb,.45)):null;
   const barAxis=new THREE.Vector3(0,0,1), barPos=new THREE.Vector3(.35,1.3,0);
@@ -170,7 +178,7 @@ export function createRider(scene, opts = {}) {
   }
   if (opts.design) applyDesign(opts.design);
   return {
-    root, applyDesign,
+    root, applyDesign, setSkin,
     /** Schatten an/aus (z. B. für weit entfernte Renngegner, spart einen Zeichendurchgang je Teil) */
     setShadow(v) { if (root.userData.sh === v) return; root.userData.sh = v; root.traverse((o) => { if (o.isMesh) o.castShadow = v; }); },
     get position() { return root.position; },
@@ -208,6 +216,7 @@ export function createRider(scene, opts = {}) {
       for (let i = 0; i < 2; i++) {
         A.set(-0.03, 0.24, feet[i]); H.set(hx, hip.y, feet[i] * 0.55);
         joint(A, H, 0.45, 0.45, toe, K); span(shin[i], A, K); span(thigh[i], K, H);
+        PT.ankles[i].copy(A); PT.knees[i].copy(K); PT.hips[i].copy(H);
         cuffs[i].position.set(A.x, A.y - 0.06, A.z);
       }
       pelvis.position.copy(hip); pelvis.position.y -= 0.08; pelvis.rotation.set(0, 0, 0);
@@ -217,6 +226,7 @@ export function createRider(scene, opts = {}) {
       torso.position.copy(hip); torso.rotation.set(0, 0, -lf);
       hd.copy(top).addScaledVector(tv.set(Math.sin(lf * 0.6), Math.cos(lf * 0.6), 0), 0.1);
       head.position.copy(hd); head.rotation.set(0, 1.15 - S.brake * 0.4, -lf * 0.5);
+      PT.hip.copy(hip); PT.neck.copy(top); PT.head.copy(hd); PT.headYaw = 1.15 - S.brake * 0.4;
       // Arme: Balance, beim Carven mitgehen, in der Luft Grab an der Kante
       const wob = Math.sin(t * 2.3) * 0.04 * sf;
       if(bar){
@@ -234,7 +244,9 @@ export function createRider(scene, opts = {}) {
         if(bar && !crash)hd.copy(barPos).addScaledVector(barAxis,f*.27);
         if (crash) hd.set(sh.x + 0.2, sh.y + 0.3, z * 2.2);
         joint(sh, hd, 0.31, 0.3, down, el); span(upper[i], sh, el); span(fore[i], el, hd); hands[i].position.copy(hd);
+        PT.shoulders[i].copy(sh); PT.elbows[i].copy(el); PT.hands[i].copy(hd);
       }
+      if (skinOn && silb?.ready) silb.pose(PT);
     },
     barPoint(side,out) { return lean.localToWorld(out.copy(barPos).addScaledVector(barAxis,side*.25)); },
     /** Weltposition eines Punktes am Board (lokal: x = Kante, z = Länge) */

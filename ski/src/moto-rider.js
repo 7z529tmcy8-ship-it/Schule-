@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 import { heightAt } from './terrain.js';
 import { sanitize } from './board-design.js';
+import { attachSilbon } from './silbon.js';
 
 const Y = new THREE.Vector3(0, 1, 0);
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -127,6 +128,13 @@ export function createMotoRider(scene, opts = {}) {
     headG.add(mesh(new THREE.BoxGeometry(0.22, 0.07, 0.05).translate(0, 0.0, -0.17), goggle));
     headG.add(mesh(new THREE.BoxGeometry(0.1, 0.05, 0.05).translate(0, -0.05, -0.155), skin)); }
   bike.add(...thigh, ...shin, ...feet, ...upper, ...fore, ...hands, pelvis, torso, headG);
+  // El Silbón (im Menü wählbar): GLB-Figur folgt denselben Gelenkpunkten, der Voxel-Körper wird ausgeblendet
+  const body = [...thigh, ...shin, ...feet, ...upper, ...fore, ...hands, pelvis, torso, headG];
+  const V = () => new THREE.Vector3(), PT = { hip: V(), neck: V(), head: V(), hips: [V(), V()], knees: [V(), V()], ankles: [V(), V()], shoulders: [V(), V()], elbows: [V(), V()], hands: [V(), V()], headYaw: 0 };
+  let silb = null, skinOn = false;
+  const showSkin = () => { const on = skinOn && !!silb?.ready; for (const m of body) m.visible = !on; if (silb) silb.holder.visible = on; };
+  function setSkin(v) { skinOn = v === 'silbon'; if (skinOn && !silb) silb = attachSilbon(bike, { face: Math.PI, leg: 0.92, onReady: showSkin }); showSkin(); }
+  if (opts.skin) setSkin(opts.skin);
 
   const S = { up: new THREE.Vector3(0, 1, 0), visFlip: 0, roll: 0, wheelie: 0, stand: 0.6, crouch: 0, steer: 0, spinR: 0, spinF: 0, crashR: [0, 0, 0], noH: 0, sup: 0, dive: 0 };
   const qUp = new THREE.Quaternion(), qYaw = new THREE.Quaternion(), n = new THREE.Vector3();
@@ -140,7 +148,7 @@ export function createMotoRider(scene, opts = {}) {
   }
   if (opts.design) applyDesign(opts.design);
   return {
-    root, applyDesign, moto: true,
+    root, applyDesign, setSkin, moto: true,
     setShadow(v) { if (root.userData.sh === v) return; root.userData.sh = v; root.traverse((o) => { if (o.isMesh) o.castShadow = v; }); },
     get position() { return root.position; },
     makeGhost(opacity = 0.38) { root.traverse((o) => { if (!o.isMesh) return; o.castShadow = false; const c = o.material.clone(); c.transparent = true; c.opacity = opacity; c.depthWrite = false; o.material = c; }); },
@@ -185,6 +193,7 @@ export function createMotoRider(scene, opts = {}) {
       sh.set(0, hip.y + Math.cos(lf) * 0.5, hip.z - Math.sin(lf) * 0.5);
       torso.position.copy(hip); torso.rotation.set(-lf, 0, 0);
       headG.position.set(0, sh.y + Math.cos(lf * 0.5) * 0.17, sh.z - Math.sin(lf * 0.5) * 0.17 - 0.03); headG.rotation.set(-lf * 0.25 + S.sup * 0.6, 0, 0);
+      PT.hip.copy(hip); PT.neck.copy(sh); PT.head.copy(headG.position);
       bike.updateMatrixWorld(true);
       for (let i = 0; i < 2; i++) {
         const s = i ? 1 : -1;
@@ -193,6 +202,7 @@ export function createMotoRider(scene, opts = {}) {
         const H = tv.set(s * 0.11, hip.y - 0.04, hip.z).clone();
         kneeDir.set(s * 0.35, 0.2, -1).lerp(new THREE.Vector3(s * 0.2, -1, 0), S.sup);
         joint(A, H, 0.46, 0.46, kneeDir, K); span(shin[i], A, K); span(thigh[i], K, H);
+        PT.ankles[i].copy(A); PT.knees[i].copy(K); PT.hips[i].copy(H);
         feet[i].position.set(A.x, A.y - 0.03, A.z - 0.05); feet[i].rotation.set(S.sup * 1.2, 0, 0);
         // Arme: Hände an den Griffen (folgen der Lenkung), beim No-Hander weit zur Seite nach oben
         grip.set(s * 0.37, 0.15, 0.06); steer.localToWorld(grip); bike.worldToLocal(grip);
@@ -200,7 +210,9 @@ export function createMotoRider(scene, opts = {}) {
         const sho = new THREE.Vector3(s * 0.2, sh.y - 0.05, sh.z + 0.02);
         elbDir.set(s * 1, -0.4, 0.5);
         joint(sho, hd, 0.3, 0.3, elbDir, E); span(upper[i], sho, E); span(fore[i], E, hd); hands[i].position.copy(hd);
+        PT.shoulders[i].copy(sho); PT.elbows[i].copy(E); PT.hands[i].copy(hd);
       }
+      if (skinOn && silb?.ready) silb.pose(PT);
     },
     /** Punkt am Hinterrad (z > 0) oder Vorderrad (z < 0), x seitlich – für Sandfontänen */
     boardPoint(x, z, out) { return bike.localToWorld(out.set(x * 0.5, 0.02, z >= 0 ? AXR[2] : AXF[2])); },

@@ -11,6 +11,7 @@ import { createPlayer } from './player.js';
 import { createViewModel } from './viewmodel.js';
 import { createRider } from './rider.js';
 import { createMotoRider } from './moto-rider.js';
+import { riderSkin, setRiderSkin } from './silbon.js';
 import { createSpray, createSpeedLines, createDrift } from './fx.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
@@ -40,7 +41,7 @@ const scenery = createScenery(scene), world = createWorld(scene, scenery.collide
 const vm = createViewModel(), spray = createSpray(scene), drift = createDrift(scene, heightAt, THEME.driftN, { color: THEME.drift, wind: 2.2, alpha: 1.5, lift: 0.6 }), lines = createSpeedLines($('fx2d'));
 const input = createInput($('touch')), audio = createAudio();
 // Fahrer für die Verfolgerkamera: Sandboard oder Motorrad (je eins, das andere bleibt unsichtbar)
-const riders = { board: createRider(scene), moto: createMotoRider(scene) }; let rider = riders.board;
+const riders = { board: createRider(scene, { skin: riderSkin() }), moto: createMotoRider(scene, { skin: riderSkin() }) }; let rider = riders.board;
 for (const r of Object.values(riders)) r.visible = false;
 // Board-Werkstatt: gewähltes Design für Verfolgerkamera und Ego-Sicht (rein optisch); die Lackfarbe des Motorrads folgt der Jacke
 const applyDesign = (d) => { for (const r of Object.values(riders)) r.applyDesign(d); vm.applyDesign(d); };
@@ -383,6 +384,10 @@ function setGear(g) {
 }
 document.querySelectorAll('[data-gear]').forEach((b) => b.addEventListener('click', () => setGear(b.dataset.gear)));
 setGear(gear); input.bindPad($('motoPad'));
+// Fahrer-Figur: Standard (Voxel) oder El Silbón (gemerkt im Browser)
+function setSkin(v) { setRiderSkin(v); for (const r of Object.values(riders)) r.setSkin?.(v); document.querySelectorAll('[data-skin]').forEach((b) => b.classList.toggle('on', b.dataset.skin === v)); }
+document.querySelectorAll('[data-skin]').forEach((b) => b.addEventListener('click', () => setSkin(b.dataset.skin)));
+setSkin(riderSkin());
 $('best').textContent = best ? `Rekord ${best.toLocaleString('de-DE')}` : '';
 const start = () => { audio.init(); audio.resume(); newRun(); };
 $('btnStart').addEventListener('click', start);
