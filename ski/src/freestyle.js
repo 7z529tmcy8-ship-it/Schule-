@@ -30,19 +30,24 @@ export const REPEAT = { look: 10, k: 0.7, min: 0.2 };
 /** Combo: jeder neue, andere Sprung +0,5, ein Rail +0,25 (verbindet Sprünge); höchstens ×5; erlischt nach 4 s am Boden ohne Trick */
 export const COMBO = { step: 0.5, railStep: 0.25, max: 5, window: 4 };
 
+/** Motorrad: Freihand-Pose in der Luft (je länger gehalten, desto mehr) */
+export function posePoints(pose, time = 0) { return pose ? Math.round((pose === 'Superman' ? 700 : 400) + Math.min(1.5, time) * 400) : 0; }
+/** Motorrad: Wheelie am Boden (ab 0,6 s, je Sekunde mehr) */
+export function wheeliePoints(time) { return time < 0.6 ? 0 : Math.round(150 + Math.min(6, time) * 160); }
 /** Name und Schlüssel eines Sprungtricks (Schlüssel = gleiche Ausführung) */
 export function trickOf(e) {
   const spins = Math.floor((e.spins ?? 0) / 180) * 180, flips = Math.max(0, Math.round(e.flips ?? 0));
   const fl = flips ? `${flips === 2 ? 'Doppel-' : flips === 3 ? 'Dreifach-' : flips > 3 ? `${flips}× ` : ''}${(e.dir ?? 1) > 0 ? 'Backflip' : 'Frontflip'}` : '';
-  const parts = []; if (spins) parts.push(String(spins)); if (fl) parts.push(fl);
+  const pose = e.pose || '';   // Motorrad: Freihand-Pose (No-Hander, Superman)
+  const parts = []; if (pose) parts.push(pose); if (spins) parts.push(String(spins)); if (fl) parts.push(fl);
   const name = parts.length ? parts.join(' ') : 'Big Air';
-  return { name, key: `j${spins}.${flips}.${flips ? Math.sign(e.dir ?? 1) : 0}`, spins, flips, air: !parts.length };
+  return { name, key: `j${spins}.${flips}.${flips ? Math.sign(e.dir ?? 1) : 0}${pose ? `.${pose}` : ''}`, spins, flips, pose, poseT: e.poseT ?? 0, air: !parts.length };
 }
 /** Grundwert eines Sprungs (vor Landung, Wiederholung und Combo) */
 export function jumpBase(t, e) {
   if (t.air) return (e.air ?? 0) >= AIR.min ? AIR.pts : 0;
-  const s = spinPoints(t.spins), f = flipPoints(t.flips);
-  return Math.round((s + f) * (s && f ? 1 + COMBINED : 1));
+  const s = spinPoints(t.spins), f = flipPoints(t.flips), p = posePoints(t.pose, t.poseT), n = (s > 0) + (f > 0) + (p > 0);
+  return Math.round((s + f + p) * (n > 1 ? 1 + COMBINED : 1));
 }
 
 // ---------- Ein Durchgang: Punkte, Combo, Statistik
@@ -89,6 +94,13 @@ export function createSession({ time = TIME } = {}) {
     S.stats.rails++;
     const r = bank(`r.${kind}`, kind === 'box' ? 'Boxslide' : 'Railslide', base, 1, true, true, COMBO.railStep);
     return { ...r, kind: 'rail', time, popped };
+  };
+  /** Motorrad: Wheelie; verbindet Sprünge wie ein Rail */
+  S.wheelie = function (time) {
+    if (S.over) return null;
+    const base = wheeliePoints(time); if (!base) return null;
+    const r = bank('w', 'Wheelie', base, 1, true, true, COMBO.railStep);
+    return { ...r, kind: 'wheelie', time };
   };
   /** Combo von außen beenden (z. B. bei einem Neustart) */
   S.breakCombo = function () { if (S.chainN) endChain(); };

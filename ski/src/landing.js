@@ -17,6 +17,7 @@ export const LANDING = {
   hart: { title: 'Harte Landung', detail: 'Aus großer Höhe, kurz in die Knie', cls: 'warn' },
   kollision: { title: 'Kollision', detail: 'Hindernis getroffen' },
   wasser: { title: 'Ins Wasser', detail: 'Kein Sand mehr unter dem Board' },
+  pose: { title: 'Abgeworfen', detail: 'Hände und Füße nicht rechtzeitig zurück an die Maschine' },
 };
 
 /**

@@ -10,6 +10,7 @@ import { createSky } from './sky.js';
 import { createPlayer } from './player.js';
 import { createViewModel } from './viewmodel.js';
 import { createRider } from './rider.js';
+import { createMotoRider } from './moto-rider.js';
 import { createSpray, createSpeedLines, createDrift } from './fx.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
@@ -38,9 +39,11 @@ const sky = createSky(scene); sky.setShadowSize(touch ? 1024 : 2048);
 const scenery = createScenery(scene), world = createWorld(scene, scenery.colliders); createFarTerrain(scene);
 const vm = createViewModel(), spray = createSpray(scene), drift = createDrift(scene, heightAt, THEME.driftN, { color: THEME.drift, wind: 2.2, alpha: 1.5, lift: 0.6 }), lines = createSpeedLines($('fx2d'));
 const input = createInput($('touch')), audio = createAudio();
-const rider = createRider(scene); rider.visible = false;
-// Board-Werkstatt: gewähltes Design für Verfolgerkamera und Ego-Sicht (rein optisch)
-const applyDesign = (d) => { rider.applyDesign(d); vm.applyDesign(d); };
+// Fahrer für die Verfolgerkamera: Sandboard oder Motorrad (je eins, das andere bleibt unsichtbar)
+const riders = { board: createRider(scene), moto: createMotoRider(scene) }; let rider = riders.board;
+for (const r of Object.values(riders)) r.visible = false;
+// Board-Werkstatt: gewähltes Design für Verfolgerkamera und Ego-Sicht (rein optisch); die Lackfarbe des Motorrads folgt der Jacke
+const applyDesign = (d) => { for (const r of Object.values(riders)) r.applyDesign(d); vm.applyDesign(d); };
 applyDesign(currentDesign(loadStore()));
 const trails = createTrails(scene); trails.mesh?.material.uniforms.uC.value.set(THEME.trail); spray.mat.uniforms.uColor.value.set(THEME.spray);
 const vib = (p) => { try { navigator.vibrate?.(p); } catch { /* nicht unterstützt */ } };
@@ -59,7 +62,8 @@ addEventListener('resize', resize); resize();
 // ---------- Spielstand
 const BEST = 'gipfelrausch-best';
 let best = 0; try { best = +localStorage.getItem(BEST) || 0; } catch { /* egal */ }
-const gear = 'board';   // nur Sandboard
+// Fahrzeug: Sandboard oder Motorrad (im Menü wählbar, gemerkt im Browser)
+const GEARS = ['board', 'moto']; let gear = 'board'; try { const g = localStorage.getItem('whiteout-gear'); if (GEARS.includes(g)) gear = g; } catch { /* egal */ }
 let camMode = 'tp'; try { camMode = localStorage.getItem('gipfelrausch-cam') || 'tp'; } catch { /* egal */ }
 /** Verfolgerkamera oder Ich-Perspektive */
 const thirdP = () => camMode === 'tp';
@@ -72,7 +76,8 @@ let stuckT = 0;
 const cam = { pitch: 0, roll: 0, eye: 1.6, fov: 74, yawOff: 0 };
 
 function newRun() {
-  P = createPlayer(gear); vm.setGear(gear); rider.reset(); tp.init = false; parkCam.reset(); trails.clear(); input.mode = gear; recent = [];
+  P = createPlayer(gear); vm.setGear(gear); for (const r of Object.values(riders)) r.visible = false; rider = riders[gear]; rider.reset(); RM.setGear?.(gear);
+  $('motoPad').hidden = gear !== 'moto' || !touch; audio.engine(false); tp.init = false; parkCam.reset(); trails.clear(); input.mode = gear; recent = [];
   score = 0; lives = 3; combo = 1; comboT = 0; bestTrick = ''; bestPts = 0; runT = 0; lastPath = null; finished = false; runs = 0;
   RM.stop(); FM.stop(); if (FM.on) FM.begin(P); else if (RM.enabled) RM.begin(P);
   world.prime(P.x, P.z);
@@ -100,6 +105,7 @@ function popup(t, s, cls = '', tag = null) {
 }
 function trickName(e) {
   const parts = [];
+  if (e.pose) parts.push(e.pose);
   if (e.spins >= 180) parts.push(`${e.spins}`);
   if (e.flips) parts.push(`${e.flips > 1 ? `${e.flips}× ` : ''}${e.dir > 0 ? 'Backflip' : 'Frontflip'}`);
   return parts.join(' + ');
@@ -134,6 +140,7 @@ function handleEvents(dt) {
     else if (e.t === 'respawn' && FM.active) FM.event(e, P);
     else if (e.t === 'rail') { if (e.time > 0.3) addScore(150 + e.time * 420, e.kind === 'box' ? 'Boxslide' : 'Railslide', `${e.time.toFixed(1).replace('.', ',')} s`); }
     else if (e.t === 'switch') rider.onLand({ sw: true });
+    else if (e.t === 'wheelie') { if (FM.active) FM.event(e, P); else if (!RM.active) addScore(120 + e.time * 260, 'Wheelie', `${e.time.toFixed(1).replace('.', ',')} s`, 0.25); }
     else if (e.t === 'miss') { audio.miss(); addScore(150, 'Knapp!'); }
     else if (e.t === 'land') {
       audio.land(e.hard); shake = Math.min(1, e.hard * 0.06); rider.onLand(e); tp.bump = Math.min(0.35, e.hard * 0.02);
@@ -144,7 +151,7 @@ function handleEvents(dt) {
         const name = trickName(e), key = name || 'air', rep = recent.filter((k) => k === key).length;
         recent.push(key); if (recent.length > 6) recent.shift();
         const GM = { perfekt: 1.5, sauber: 1, unsicher: 0.4 }, LG = e.heavy ? LANDING.hart : LANDING[e.grade];
-        const vary = rep ? 0.6 ** rep : 1.2, base = e.air * 220 + e.spins * 2.4 + e.flips * 1200;
+        const vary = rep ? 0.6 ** rep : 1.2, base = e.air * 220 + e.spins * 2.4 + e.flips * 1200 + (e.pose ? 300 + e.poseT * 500 : 0);
         const step = e.grade === 'unsicher' ? -0.5 : (rep ? 0.25 : 0.6) * (e.grade === 'perfekt' ? 1.3 : 1);
         addScore(base * GM[e.grade] * vary, name || (e.air > 1.2 ? 'Big Air' : 'Air'), `${e.air.toFixed(1).replace('.', ',')} s${e.sw ? ' · Switch' : ''}${rep ? ' · schon gezeigt' : ''}`, step, { text: LG.title, cls: LG.cls });
         if (name && (base > bestPts)) { bestTrick = name; bestPts = base; }
@@ -245,6 +252,7 @@ const camTP = (dt) => (FM.active ? updateCameraPark(dt) : updateCameraTP(dt));
 let last = performance.now(), acc = 0, fpsT = 0, fpsN = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  if (state !== 'run') audio.engine(false);
   let dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
   if (state === 'shop') { shop.render(dt); return; }
   if (state === 'menu' || !P) { menuView(dt); return; }
@@ -297,6 +305,11 @@ function frame(now) {
     trails.strength = FM.active ? 0.4 : 1;
     { const hv = Math.hypot(P.vx, P.vz) || 1, rx = -P.vz / hv, rz = P.vx / hv; trails.add(P.x, P.y, P.z, rx, rz, 0.3, P.ground && !P.rail && P.crash <= 0 && P.speed > 2); }
     audio.update(P.speed, P.side + P.brake * 4, !P.ground, P.crash > 0, P.ice ?? 0, P.powder ?? 0, 0);
+    if (P.gear.motor) {
+      audio.engine(state === 'run' && P.crash <= 0, P.speed, P.gas, !P.ground);
+      // Sandfontäne hinter dem Hinterrad beim Gasgeben
+      if (thirdP() && P.ground && P.crash <= 0 && P.gas > 0.5 && Math.random() < 0.6) { const q = rider.roostPoint(tmpV); spray.emit(q.x, q.y, q.z, P.vx * 0.2 + Math.sin(P.yaw) * 3, 1.6, P.vz * 0.2 + Math.cos(P.yaw) * 3, 1.6, 2 + Math.floor(P.gas * 2), 0.5, 1); }
+    }
     world.update(P.x, P.z, 1, P.vx, P.vz);
     thirdP() ? camTP(dt) : updateCamera(dt);
     // HUD
@@ -337,7 +350,7 @@ function menuView(dt) {
   world.update(x, z, 1);
   sky.tick(dt); sky.update(camera.position, 0, tmpV.set(x, P.y, z));
   scenery.update(dt, time, camera.position);
-  rider.visible = false; renderer.clear(); renderer.render(scene, camera); lines.draw(dt, 0, 0);
+  rider.visible = false; audio.engine(false); renderer.clear(); renderer.render(scene, camera); lines.draw(dt, 0, 0);
 }
 // ---------- Einstellungen: Grafikstufe (gemerkt im Browser)
 const SET = 'whiteout-settings';
@@ -364,6 +377,12 @@ $('btnTop').addEventListener('click', (e) => { e.stopPropagation(); toSummit(); 
 $('btnCam').addEventListener('click', (e) => { e.stopPropagation(); setCam(camMode === 'tp' ? 'fp' : 'tp'); popup(camMode === 'tp' ? 'Verfolger' : 'Ego-Sicht', '', 'zone'); });
 $('tag').textContent = THEME.tag;
 setCam(camMode);
+function setGear(g) {
+  if (!GEARS.includes(g)) return; gear = g; try { localStorage.setItem('whiteout-gear', g); } catch { /* egal */ }
+  document.querySelectorAll('[data-gear]').forEach((b) => b.classList.toggle('on', b.dataset.gear === g)); RM.setGear?.(g);
+}
+document.querySelectorAll('[data-gear]').forEach((b) => b.addEventListener('click', () => setGear(b.dataset.gear)));
+setGear(gear); input.bindPad($('motoPad'));
 $('best').textContent = best ? `Rekord ${best.toLocaleString('de-DE')}` : '';
 const start = () => { audio.init(); audio.resume(); newRun(); };
 $('btnStart').addEventListener('click', start);

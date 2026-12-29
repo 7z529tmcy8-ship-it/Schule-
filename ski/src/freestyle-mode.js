@@ -114,6 +114,12 @@ export function createFreestyleMode({ $, popup, vib = () => {}, sound = {}, onAg
         if (r) popup(r.name, `+${de(r.pts)}${r.mult > 1 ? `  ×${r.mult.toFixed(1).replace('.', ',')}` : ''}`, '', { text: `${e.time.toFixed(1).replace('.', ',')} s${popped ? ' · Ollie raus' : ''}`, cls: 'ok' });
         return true;
       }
+      if (e.t === 'wheelie') {
+        if (tProg < noScore) return true;
+        const r = S.wheelie(e.time);
+        if (r) popup(r.name, `+${de(r.pts)}${r.mult > 1 ? `  ×${r.mult.toFixed(1).replace('.', ',')}` : ''}`, '', { text: `${e.time.toFixed(1).replace('.', ',')} s`, cls: 'ok' });
+        return true;
+      }
       if (e.t === 'crash') { S.crash(); return false; }   // Sturzanzeige (Ursache) übernimmt main.js
       if (e.t === 'respawn') { M.respawn(P); return true; }
       return false;

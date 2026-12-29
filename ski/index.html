@@ -25,6 +25,10 @@
     <div class="h-air" id="air"></div>
     <div class="h-bottom"><div class="h-dist" id="dist">0 m</div><div class="h-speed" id="speed">0<small>km/h</small></div></div>
     <div class="h-fps" id="fps"></div>
+    <div class="moto-pad" id="motoPad" hidden>
+      <button class="mp-btn mp-brake" data-pad="brake" aria-label="Bremse">Bremse</button>
+      <div class="mp-right"><button class="mp-btn mp-trick" data-pad="trick" aria-label="Trick">Trick</button><button class="mp-btn mp-gas" data-pad="gas" aria-label="Gas">Gas</button></div>
+    </div>
   </div>
   <div id="pop" class="pop"></div>
   <div id="dots"></div>
@@ -35,6 +39,7 @@
     <div class="mn-panel">
       <div class="mn-modes" id="modes"></div>
       <div class="race-row" id="raceRow" hidden></div>
+      <div class="mn-set" id="gearRow"><span>Fahrzeug</span><div class="seg"><button data-gear="board">Sandboard</button><button data-gear="moto">Motorrad</button></div></div>
       <div class="mn-set" id="camRow"><span>Kamera</span><div class="seg"><button data-cam="tp">Verfolger</button><button data-cam="fp">Ego-Sicht</button></div></div>
       <button id="btnStart" class="go">Abfahrt</button>
       <div class="best" id="best"></div>

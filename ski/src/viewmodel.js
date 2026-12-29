@@ -24,10 +24,22 @@ export function createViewModel() {
     h.position.set(x, y, z); h.rotation.set(0.3, -sd * 0.3, sd * 0.4); bHand.add(h);
   }
   hands.add(bHand);
-  let t = 0;
+  // Motorrad: Lenker mit Griffen, Gabelbrücke, Startnummer-Oberkante, Hände an den Griffen
+  const moto = new THREE.Group(); moto.visible = false; body.add(moto);
+  { const dark = M(0x2b2e34, 0.5, 0.3), gold = M(0xc9a43a, 0.4, 0.5), white = M(0xf2f2ee, 0.5);
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.8, 8), dark); bar.rotation.z = Math.PI / 2; moto.add(bar);
+    for (const sd of [-1, 1]) {
+      const g = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.13, 8), M(0x111214, 0.9)); g.rotation.z = Math.PI / 2; g.position.x = sd * 0.35; moto.add(g);
+      const f = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.4, 8), gold); f.position.set(sd * 0.1, -0.22, -0.12); f.rotation.x = -0.4; moto.add(f);
+      const h = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.07, 4, 8), glove); h.rotation.z = Math.PI / 2; h.position.set(sd * 0.36, 0.03, 0.02); moto.add(h);
+    }
+    const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.04, 0.08), dark); clamp.position.set(0, -0.04, -0.04); moto.add(clamp);
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.05, 0.02), white); plate.position.set(0, -0.08, -0.16); moto.add(plate); }
+  moto.position.set(0, -0.42, -0.62); moto.traverse((o) => { o.castShadow = false; });
+  let t = 0, isMoto = false;
   return {
     scene, dir,
-    setGear() {},
+    setGear(g) { isMoto = g === 'moto'; moto.visible = isMoto; board.visible = !isMoto; bHand.visible = !isMoto; },
     /** Werkstatt-Design: Board, Bindungen, Ärmelfarbe */
     applyDesign(dIn) { const d = sanitize(dIn); BMOD.apply(d); bCuff.color.set(d.rider.main); },
     update(dt, cam, P, sunDir, sunColor) {
@@ -41,6 +53,7 @@ export function createViewModel() {
       const sp = Math.min(1, P.speed / 30), bob = Math.sin(t * 9) * 0.008 * sp;
       const air = P.ground ? 0 : 1;
       bHand.position.set(carve * 0.08, air * 0.12 + bob, 0); bHand.rotation.z = carve * 0.25;
+      if (isMoto) { moto.rotation.set(-(P.wheelie ?? 0) * 0.3, P.steerS * -0.25, carve * 0.35); moto.position.y = -0.42 + bob - (P.landDip ?? 0) * 0.15; }
     },
   };
 }

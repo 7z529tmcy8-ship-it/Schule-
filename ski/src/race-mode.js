@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { createRace, RACE, LEVELS, raceX, PADS, PAD } from './race.js';
 import { createRider } from './rider.js';
+import { createMotoRider } from './moto-rider.js';
 import { heightAt } from './terrain.js';
 import { boxG, propMat } from './world.js';
 
@@ -12,8 +13,8 @@ const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } cat
 
 export function createRaceMode({ scene, world, $, popup, onMode }) {
   const opt = { on: false, fs: false, level: 'mittel', ghost: true, tight: true, ...load(KEY, {}) };
-  let race = null, count = 0, botRiders = [], ghostRider = null, ghost = null, rec = [], recT = 0;
-  const gP = { x: 0, y: 0, z: 0, yaw: 0, ground: true, crash: 0, speed: 14, steerS: 0, tuck: 0.3, landDip: 0, air: 0, flip: 0, brake: 0, rail: null, two: true, skidVis: 0, crashSpin: [0, 0, 0], gearKey: 'board' };
+  let race = null, count = 0, botRiders = [], ghostRider = null, ghost = null, rec = [], recT = 0, gear = 'board', riderGear = null;
+  const gP = { x: 0, y: 0, z: 0, yaw: 0, ground: true, crash: 0, speed: 14, steerS: 0, tuck: 0.3, landDip: 0, air: 0, flip: 0, brake: 0, rail: null, two: true, skidVis: 0, crashSpin: [0, 0, 0], gearKey: 'board', wheelie: 0, gas: 0, pose: 0, poseT: 0, steerS: 0 };
 
   // ---------- Start- und Zielbogen (zwei Pfosten, Banner mit Schrift)
   function arch(s, text, color) {
@@ -79,7 +80,7 @@ export function createRaceMode({ scene, world, $, popup, onMode }) {
       all('[data-rg]').forEach((b) => b.classList.toggle('on', +b.dataset.rg === (opt.ghost ? 1 : 0)));
       all('[data-rt]').forEach((b) => b.classList.toggle('on', +b.dataset.rt === (opt.tight ? 1 : 0)));
       row.hidden = mode !== 1; onMode?.(mode);
-      const b = load(`${KEY}-best-${opt.level}`, null); $('raceBest').textContent = mode === 1 && b ? `Bestzeit ${LEVELS[opt.level].name}: ${fmt(b)}` : '';
+      const b = load(`${KEY}-best-${opt.level}${gs()}`, null); $('raceBest').textContent = mode === 1 && b ? `Bestzeit ${LEVELS[opt.level].name}: ${fmt(b)}` : '';
       $('btnStart').textContent = mode === 2 ? 'Freestyle starten' : mode === 1 ? 'Rennen starten' : 'Abfahrt starten';
       save(KEY, opt);
     };
@@ -87,9 +88,14 @@ export function createRaceMode({ scene, world, $, popup, onMode }) {
     all('[data-rl]').forEach((b) => b.addEventListener('click', () => { opt.level = b.dataset.rl; sync(); }));
     all('[data-rg]').forEach((b) => b.addEventListener('click', () => { opt.ghost = b.dataset.rg === '1'; sync(); }));
     all('[data-rt]').forEach((b) => b.addEventListener('click', () => { opt.tight = b.dataset.rt === '1'; sync(); }));
-    sync();
+    syncFn = sync; sync();
   }
+  let syncFn = null;
+  /** Bestzeiten und Geist getrennt je Fahrzeug (Sandboard behält die alten Schlüssel) */
+  const gs = () => (gear === 'moto' ? '-moto' : '');
   const M = {
+    /** Fahrzeug für das nächste Rennen (Bots fahren dasselbe) */
+    setGear(g) { gear = g; syncFn?.(); },
     menu,
     get freestyle() { return opt.fs; },
     get enabled() { return opt.on && !opt.fs; },
@@ -97,11 +103,13 @@ export function createRaceMode({ scene, world, $, popup, onMode }) {
     get race() { return race; },
     /** neues Rennen: Aufstellung, Countdown, Bots, Geist */
     begin(P) {
-      race = createRace({ level: opt.level, world, tight: opt.tight }); race.playerStart(P); count = 3.4; rec = []; recT = 0;
-      if (!botRiders.length) botRiders = race.bots.map((b) => { const r = createRider(scene, { jacket: b.color }); r.reset(); return r; });
+      race = createRace({ level: opt.level, world, tight: opt.tight, gear }); race.playerStart(P); count = 3.4; rec = []; recT = 0;
+      if (riderGear !== gear) { for (const r of botRiders) { r.visible = false; scene.remove(r.root); } botRiders = []; if (ghostRider) { scene.remove(ghostRider.root); ghostRider = null; } riderGear = gear; }
+      const mk = gear === 'moto' ? createMotoRider : createRider;
+      if (!botRiders.length) botRiders = race.bots.map((b, i) => { const r = mk(scene, { jacket: b.color, num: i + 2 }); r.reset(); return r; });
       botRiders.forEach((r) => { r.visible = true; r.reset(); });
-      ghost = opt.ghost ? load(`${KEY}-ghost-${opt.level}`, null) : null;
-      if (ghost && !ghostRider) { ghostRider = createRider(scene, { jacket: 0xffffff }); ghostRider.makeGhost(); }
+      ghost = opt.ghost ? load(`${KEY}-ghost-${opt.level}${gs()}`, null) : null;
+      if (ghost && !ghostRider) { ghostRider = mk(scene, { jacket: 0xffffff }); ghostRider.makeGhost(); }
       if (ghostRider) ghostRider.visible = !!ghost;
       for (const a of arches) a.visible = true;
       padMesh.visible = true;
@@ -149,8 +157,8 @@ export function createRaceMode({ scene, world, $, popup, onMode }) {
     },
     /** Ergebnis speichern (Bestzeit, Geist) und als Liste zurückgeben */
     results(P) {
-      const t = race.playerTime, key = `${KEY}-best-${opt.level}`, old = load(key, null), nb = !old || t < old;
-      if (nb) { save(key, t); save(`${KEY}-ghost-${opt.level}`, rec); }
+      const t = race.playerTime, key = `${KEY}-best-${opt.level}${gs()}`, old = load(key, null), nb = !old || t < old;
+      if (nb) { save(key, t); save(`${KEY}-ghost-${opt.level}${gs()}`, rec); }
       const rows = [{ name: 'Du', t, you: true }, ...race.bots.map((b) => ({ name: b.name, t: race.eta(b), est: !b.done }))].sort((a, b) => a.t - b.t);
       return { place: rows.findIndex((r) => r.you) + 1, rows, newBest: nb, old, level: LEVELS[opt.level].name, total: rows.length };
     },

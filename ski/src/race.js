@@ -79,6 +79,8 @@ export function botInput(P, B, level, t, out = {}) {
   const st = P.ground ? clamp((P.yaw - want) * level.gain + mis) : 0;
   out.mode = 'board'; out.steer = st; out.carve = st; out.flip = 0; out.tuck = false; out.brake = false; out.jump = false; out.hold = false;
   out.spinImp = B.spinImp ?? 0; out.flipImp = 0; B.spinImp = 0;
+  // Motorrad-Rennen: Vollgas, in engen Kurven kurz vom Gas
+  out.gas = !!P.gear.motor && Math.abs(st) < 0.85; out.brakeM = false; out.trick = false;
   return out;
 }
 /** Startaufstellung nebeneinander auf der Riesendüne */
@@ -94,10 +96,10 @@ function flightTime(P) {
 /** Enges Feld: wer weit vor dem Spieler liegt, fährt etwas vorsichtiger, wer weit hinten liegt, holt etwas auf */
 export const TIGHT = { free: 25, range: 120, drag: 0.14, push: 3.2, sprint: 400 };
 
-export function createRace({ level = 'mittel', count = 3, world = noWorld, tight = true } = {}) {
+export function createRace({ level = 'mittel', count = 3, world = noWorld, tight = true, gear = 'board' } = {}) {
   const L = LEVELS[level] ?? LEVELS.mittel, n = count + 1, inp = {};
   const bots = BOTS.slice(0, count).map((B, i) => {
-    const P = createPlayer('board'); P.placeAt(gridPose(i + 1, n), 0);
+    const P = createPlayer(gear); P.placeAt(gridPose(i + 1, n), 0);
     return { ...B, route: ROUTES[B.routeKey ?? 'main'], laneT: null, spinImp: 0, P, done: false, time: 0, stuck: 0, crashes: 0, tricks: 0, jumps: 0, wasAir: false, pad: { boost: 0 }, pads: 0, off: 0, resets: 0 };
   });
   const R = {

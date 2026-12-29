@@ -1,6 +1,6 @@
 // Töne selbst erzeugt: Fahrtwind, Kanten-Rauschen, Landung, Sturz, Tor, Trick.
 export function createAudio() {
-  let ac = null, wind, windF, carve, carveF, master, echo, echoG, rumble, rumbleF;
+  let ac = null, wind, windF, carve, carveF, master, echo, echoG, rumble, rumbleF, eng = null;
   function init() {
     if (ac) return; ac = new (window.AudioContext || window.webkitAudioContext)();
     master = ac.createGain(); master.gain.value = 0.8; master.connect(ac.destination);
@@ -34,6 +34,20 @@ export function createAudio() {
     gate(ok) { ok ? (tone(988, 0.15, 'sine', 0.22), setTimeout(() => tone(1318, 0.2, 'sine', 0.2), 70)) : tone(220, 0.25, 'sawtooth', 0.12); },
     trick(n) { [523, 659, 784, 1046].slice(0, 2 + Math.min(2, n)).forEach((f, i) => setTimeout(() => tone(f, 0.16, 'triangle', 0.22), i * 70)); },
     jump() { burst(0.12, 1500, 0.25); },
+    /** Motor (nur Motorrad): zwei Sägezähne, leicht verstimmt, durch einen Tiefpass; Drehzahl aus Tempo und Gas, in der Luft dreht er hoch */
+    engine(on, speed = 0, gas = 0, air = false) {
+      if (!ac) return; const t = ac.currentTime;
+      if (!eng && on) {
+        const g = ac.createGain(); g.gain.value = 0; const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; f.Q.value = 2;
+        const o1 = ac.createOscillator(), o2 = ac.createOscillator(); o1.type = 'sawtooth'; o2.type = 'square'; o1.connect(f); o2.connect(f); f.connect(g).connect(master); o1.start(); o2.start();
+        eng = { g, f, o1, o2 };
+      }
+      if (!eng) return;
+      const rpm = on ? 38 + Math.min(1, speed / 24) * 70 + gas * 28 + (air && gas > 0.5 ? 40 : 0) : 30;
+      eng.o1.frequency.setTargetAtTime(rpm, t, 0.08); eng.o2.frequency.setTargetAtTime(rpm * 0.503, t, 0.08);
+      eng.f.frequency.setTargetAtTime(500 + gas * 1300 + speed * 20, t, 0.08);
+      eng.g.gain.setTargetAtTime(on ? 0.05 + gas * 0.07 : 0, t, 0.12);
+    },
     miss() { tone(1400, 0.08, 'sine', 0.12, 0.7); },
   };
 }

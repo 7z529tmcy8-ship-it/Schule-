@@ -450,3 +450,15 @@ body.lite .fs-rv-glow { display: none; }
 .fs-fade.on { animation: fsFade 0.75s ease-in-out; }
 @keyframes fsFade { 0% { opacity: 0; } 45% { opacity: 0.92; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .fs-fade.on { animation-duration: 0.3s; } }
+
+/* Motorrad: Gas, Bremse, Trick (nur auf Touch-Geräten) */
+.moto-pad { position: absolute; left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right)); bottom: calc(max(16px, env(safe-area-inset-bottom)) + 74px); display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none; }
+.moto-pad[hidden] { display: none; }
+.mp-right { display: flex; gap: 12px; align-items: flex-end; }
+.mp-btn { pointer-events: auto; touch-action: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; letter-spacing: 0.02em; color: #fff;
+  background: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.32); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22); transition: transform 0.08s, background 0.08s; }
+.mp-btn.on { transform: scale(0.92); background: rgba(255, 255, 255, 0.34); }
+.mp-gas { width: 86px; height: 86px; background: rgba(255, 106, 42, 0.42); border-color: rgba(255, 170, 120, 0.6); }
+.mp-gas.on { background: rgba(255, 106, 42, 0.7); }
+.mp-brake { width: 70px; height: 70px; }
+.mp-trick { width: 62px; height: 62px; margin-bottom: 40px; }

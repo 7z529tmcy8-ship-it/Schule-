@@ -5,6 +5,8 @@ import { crashCause, LANDING } from './landing.js';
 const G = 9.81;
 export const GEAR = {
   board: { name: 'Sandboard', grip: 5.8, turn: 1.75, drag: 0.0046, tuckDrag: 0.0025, ollie: 6.6, spin: 7.8, flip: 6.2, eye: 1.55 },
+  // Motocross-Maschine: Gas und Bremse, mehr Grip, keine Rails; Tricks: Wheelie am Boden, Freihand-Posen, Saltos und 360er in der Luft
+  moto: { name: 'Motorrad', motor: true, grip: 7.2, turn: 1.6, drag: 0.0034, tuckDrag: 0.0034, ollie: 4.2, spin: 7.8, flip: 6.2, eye: 1.4, accel: 7.5, vmax: 24, airK: 0.8, noRail: true },
 };
 export const START_S = 6;
 
@@ -22,7 +24,7 @@ export function createPlayer(gearKey = 'board') {
     ground: true, air: 0, spin: 0, flip: 0,
     steerS: 0, side: 0, speed: 0, tuck: 0, brake: 0, landDip: 0, crash: 0, crashSpin: [0, 0, 0], invul: 0,
     powder: 0, ice: 0, rail: null, railT: 0, skidVis: 0, spinVel: 0, flipVel: 0, grade: '',
-    events: [], gpitch: 0, maxS: 0,
+    events: [], gpitch: 0, maxS: 0, gas: 0, wheelie: 0, wheelT: 0, pose: 0, poseT: 0,
   };
 
   P.step = function (dt, inp, world) {
@@ -34,6 +36,7 @@ export function createPlayer(gearKey = 'board') {
     // einfaches Board: nur lenken, Tempo kommt vom Hang; leichte Hocke bei Tempo (Optik), kein Bremsen
     P.skidVis *= 1 - Math.min(1, dt * 8); P.brake *= 1 - Math.min(1, dt * 8);
     P.tuck += (Math.min(0.5, Math.max(0, (P.speed - 12) / 20)) - P.tuck) * Math.min(1, dt * 3);
+    if (g.motor) motorInput(dt, inp);
     if (P.rail) railStep(dt, inp, g);
     else { if (P.ground) groundStep(dt, inp, g); else airStep(dt, inp, g); if (!P.rail && P.crash <= 0) tryRail(); }
     P.speed = Math.hypot(P.vx, P.vy, P.vz);
@@ -73,11 +76,14 @@ export function createPlayer(gearKey = 'board') {
     vf -= Math.sign(vf) * Math.min(Math.abs(vf), (0.035 * G * (1 - P.ice * 0.45) + P.brake * 7.5 + P.powder * 1.1) * dt);
     const drag = (g.drag + (g.tuckDrag - g.drag) * P.tuck) * (1 + P.brake * 2 + P.powder * 0.6);
     vf -= Math.sign(vf) * Math.min(Math.abs(vf), drag * vf * vf * dt);
+    // Motor: zieht bis zur Höchstgeschwindigkeit, oben heraus immer schwächer (bergab kann man schneller werden)
+    if (g.motor && P.gas > 0 && vf > -0.5) vf += g.accel * P.gas * Math.max(0, 1 - vf / g.vmax) * (1 - P.brake) * dt;
     P.vx = fx * vf + sx; P.vy = fy * vf + sy; P.vz = fz * vf + sz;
     const spd = Math.hypot(P.vx, P.vz), rate = g.turn * (1.25 - Math.min(0.55, spd / 70)) * (1 + P.brake * 0.5) * (1 - P.tuck * 0.35);
     P.yaw -= P.steerS * rate * dt;
     // rückwärts den Hang runter (z. B. aus der Halfpipe): Richtung umdrehen, Board fährt switch weiter
-    if (vf < -2.5) { P.yaw = wrap(P.yaw + Math.PI); P.events.push({ t: 'switch' }); }
+    if (vf < -2.5 && !g.motor) { P.yaw = wrap(P.yaw + Math.PI); P.events.push({ t: 'switch' }); }
+    else if (vf < -2.5) { P.yaw = wrap(P.yaw + Math.PI); P.vx *= 0.3; P.vz *= 0.3; }   // Motorrad rollt rückwärts: wendet langsam
     const yPred = P.y + P.vy * dt;
     P.x += P.vx * dt; P.z += P.vz * dt;
     const h = heightAt(P.x, P.z);
@@ -87,8 +93,19 @@ export function createPlayer(gearKey = 'board') {
     if (yPred - h > 0.8 * G * dt * dt + 0.004) { P.y = yPred; takeoff(); return; }
     P.y = h;
   }
+  /** Motorrad: Gas, Bremse (nutzt die vorhandene Bremse: mehr Grip, mehr Reibung), Wheelie mit der Trick-Taste am Boden */
+  function motorInput(dt, inp) {
+    P.gas += ((inp.gas ? 1 : 0) - P.gas) * Math.min(1, dt * 6);
+    if (inp.brakeM) P.brake = Math.max(P.brake, 1);
+    const can = P.ground && !P.rail && P.crash <= 0 && P.speed > 3 && P.gas > 0.4 && !inp.brakeM;
+    const want = inp.trick && can ? 1 : 0;
+    P.wheelie += (want - P.wheelie) * Math.min(1, dt * (want ? 3.2 : 6));
+    if (P.wheelie > 0.7 && P.ground) P.wheelT += dt;
+    else if (P.wheelie < 0.35 && P.wheelT > 0) { if (P.wheelT > 0.4) P.events.push({ t: 'wheelie', time: P.wheelT }); P.wheelT = 0; }
+    if (!P.ground && P.wheelT > 0) { if (P.wheelT > 0.4) P.events.push({ t: 'wheelie', time: P.wheelT }); P.wheelT = 0; P.wheelie = 0; }
+  }
   function takeoff() {
-    P.ground = false; P.air = 0; P.spin = 0; P.flip = 0; P.spinVel = 0; P.flipVel = 0; P.maxRot = 0; P.trickIn = 0; P.sinceIn = 9;
+    P.ground = false; P.air = 0; P.spin = 0; P.flip = 0; P.spinVel = 0; P.flipVel = 0; P.maxRot = 0; P.trickIn = 0; P.sinceIn = 9; P.pose = 0; P.poseT = 0;
     // Halfpipe: von der Wand senkrecht nach oben (wie eine echte Vert-Wand), damit man wieder in die Pipe fällt
     pisteInfo(P.x, -P.z, PI); const pp = PI.p?.pipe, s = PI.t ?? -P.z;
     // Richtung „seitlich“ der Strecke (im Freestyle-Park liegt die Halfpipe schräg, sonst ist es x)
@@ -106,13 +123,15 @@ export function createPlayer(gearKey = 'board') {
       // Wischen gibt Drehimpuls (Richtung wie gewischt), Schwung bleibt; Finger still halten bremst die Drehung
       const si = inp.spinImp ?? 0, fi = inp.flipImp ?? 0;
       // ruhiger als vorher: weniger Drehimpuls pro Wisch, niedrigere Höchstgeschwindigkeit, Drehung läuft langsam aus
-      P.spinVel -= si * 5.5; P.flipVel += fi * 5; P.trickIn = (P.trickIn ?? 0) + Math.abs(si) + Math.abs(fi);
+      const ak = g.airK ?? 1; P.spinVel -= si * 5.5 * ak; P.flipVel += fi * 5 * ak; P.trickIn = (P.trickIn ?? 0) + Math.abs(si) + Math.abs(fi);
       if (Math.abs(si) + Math.abs(fi) > 0.002) P.sinceIn = 0; else P.sinceIn = (P.sinceIn ?? 9) + dt;
       const damp = Math.exp(-(inp.hold ? 5 : 0.8) * dt); P.spinVel *= damp; P.flipVel *= damp;
       P.spinVel = Math.max(-8, Math.min(8, P.spinVel)); P.flipVel = Math.max(-7, Math.min(7, P.flipVel));
       inp.spinImp = 0; inp.flipImp = 0;
     }
     P.maxRot = Math.max(P.maxRot ?? 0, Math.abs(P.spinVel) + Math.abs(P.flipVel));
+    // Motorrad: Trick-Taste in der Luft = Freihand-Pose (erst No-Hander, länger gehalten Superman); vor der Landung loslassen
+    if (g.motor) { const want = inp.trick ? 1 : 0; P.pose += (want - P.pose) * Math.min(1, dt * (want ? 7 : 9)); if (P.pose > 0.6) P.poseT += dt; }
     P.spin += P.spinVel * dt; P.yaw += P.spinVel * dt; P.flip += P.flipVel * dt;
     P.x += P.vx * dt; P.y += P.vy * dt; P.z += P.vz * dt;
     const h = heightAt(P.x, P.z);
@@ -120,7 +139,7 @@ export function createPlayer(gearKey = 'board') {
     const tg = (P.y - h) / Math.max(1, -P.vy);
     if (tg < 0.4 && P.air > 0.3) {
       // Landehilfe: nur leicht und nur bei fast richtiger Stellung und ruhiger Drehung
-      const hv = Math.atan2(-P.vx, -P.vz), d0 = wrap(P.yaw - hv), tgt = Math.abs(d0) > Math.PI / 2 ? Math.sign(d0) * Math.PI : 0, dy = tgt - d0;
+      const hv = Math.atan2(-P.vx, -P.vz), d0 = wrap(P.yaw - hv), tgt = Math.abs(d0) > Math.PI / 2 && !g.motor ? Math.sign(d0) * Math.PI : 0, dy = tgt - d0;
       const f = ((P.flip % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2), df = f > Math.PI ? Math.PI * 2 - f : -f;
       if ((P.trickIn ?? 0) < 0.12) {
         // ohne Trick-Eingabe: automatisch sauber ausrichten
@@ -132,7 +151,7 @@ export function createPlayer(gearKey = 'board') {
         // die Drehung wird sanft so angepasst, dass man genau dort aufsetzt – angefangene Drehungen werden also zu Ende gedreht
         if ((P.sinceIn ?? 9) > 0.1) {
           const t = Math.max(tg, 0.05), a = Math.min(1, dt * 6);
-          const py = d0 + P.spinVel * t, ty = Math.round(py / Math.PI) * Math.PI, ny = Math.max(-9, Math.min(9, (ty - d0) / t));
+          const st = g.motor ? Math.PI * 2 : Math.PI, py = d0 + P.spinVel * t, ty = Math.round(py / st) * st, ny = Math.max(-9, Math.min(9, (ty - d0) / t));
           P.spinVel += (ny - P.spinVel) * a;
           const pf = P.flip + P.flipVel * t, tf = Math.round(pf / (Math.PI * 2)) * Math.PI * 2;
           if (Math.abs(pf - tf) < 2.3) { const nf = Math.max(-8, Math.min(8, (tf - P.flip) / t)); P.flipVel += (nf - P.flipVel) * a; }
@@ -154,13 +173,16 @@ export function createPlayer(gearKey = 'board') {
     const hv = Math.atan2(-tx, -tz), dYaw = wrap(P.yaw - hv), fwd = Math.abs(dYaw) < 0.8, sw = Math.abs(Math.abs(dYaw) - Math.PI) < 0.8;
     const flips = Math.round(Math.abs(P.flip) / (Math.PI * 2)), spins = Math.round(Math.abs(P.spin) / Math.PI) * 180;
     // Landung bewerten: Boardwinkel zur Fahrtrichtung, Saltostellung, Drehtempo, Aufprall auf den Hang
-    const yawErr = Math.min(Math.abs(dYaw), Math.abs(Math.abs(dYaw) - Math.PI)), flipErr = fr > Math.PI ? Math.PI * 2 - fr : fr;
+    const yawErr = P.gear.motor ? Math.abs(dYaw) : Math.min(Math.abs(dYaw), Math.abs(Math.abs(dYaw) - Math.PI)), flipErr = fr > Math.PI ? Math.PI * 2 - fr : fr;
     const rot = Math.abs(P.spinVel) + Math.abs(P.flipVel), slow = tsp < 6 || P.vert;
     // Gestürzt wird nur, wenn das Board schief aufkommt (tilt). Ein harter Aufprall drückt die Bewertung, ist aber nie selbst ein Sturz.
     const tilt = Math.max(slow ? 0 : yawErr / 1.0, flipErr / 0.95) + Math.max(0, rot - 4) * 0.05, err = tilt + Math.max(0, vn - 13) * 0.04;
     const grade = P.air < 0.35 ? 'klein' : tilt >= 1.3 ? 'sturz' : err < 0.35 ? 'perfekt' : err < 0.75 ? 'sauber' : 'unsicher';
     const hard = vn > 21;
     P.spinVel = 0; P.flipVel = 0;
+    // Motorrad: noch in der Pose (Hände/Füße nicht dran) aufgekommen = Sturz
+    const pose = P.gear.motor && P.poseT > 0.15 ? (P.poseT > 0.55 ? 'Superman' : 'No-Hander') : '', poseT = P.poseT;
+    if (P.gear.motor) { const still = P.pose > 0.5; P.pose = 0; P.poseT = 0; if (still && P.air > 0.35) { crash(LANDING.pose.title, 'pose'); return; } }
     if (grade === 'sturz') {
       // Ursache nur benennen (Sturzbedingung bleibt dieselbe): Hangneigung in Fahrtrichtung für Spitze/Heck
       const hx = tsp > 0.01 ? tx / tsp : -Math.sin(P.yaw), hz = tsp > 0.01 ? tz / tsp : -Math.cos(P.yaw), slopePitch = Math.atan(-(nx * hx + nz * hz) / Math.max(0.2, ny));
@@ -174,14 +196,14 @@ export function createPlayer(gearKey = 'board') {
     P.vx += vn * nx; P.vy += vn * ny; P.vz += vn * nz;
     P.landDip = Math.min(0.75, vn * 0.05 + (wobbly ? 0.25 : 0) + (hard ? 0.15 : 0));
     P.grade = grade;
-    P.events.push({ t: 'land', air: P.air, spins, flips, dir: Math.sign(P.flip), sw, wobbly, grade, hard: vn, heavy: hard });
+    P.events.push({ t: 'land', air: P.air, spins, flips, dir: Math.sign(P.flip), sw: P.gear.motor ? false : sw, wobbly, grade, hard: vn, heavy: hard, pose: grade === 'klein' ? '' : pose, poseT });
     P.flip = 0; P.spin = 0;
   }
 
   // ---------- Rails und Boxen
   // Rails dürfen in jede Richtung zeigen (im Park liegen sie schräg zur Bahn); man muss in Richtung des Rails fahren
   function tryRail() {
-    if (P.speed < 3) return;
+    if (P.speed < 3 || P.gear.noRail) return;
     for (const R of rails()) {
       const dx = R.x1 - R.x0, dz = R.z1 - R.z0, Lh = Math.hypot(dx, dz), ux = dx / Lh, uz = dz / Lh;
       if (P.vx * ux + P.vz * uz < 1) continue;
@@ -224,6 +246,7 @@ export function createPlayer(gearKey = 'board') {
     P.vx = -Math.sin(P.yaw) * sp; P.vz = -Math.cos(P.yaw) * sp; P.vy = 0;
     P.ground = true; P.crash = 0; P.flip = 0; P.spin = 0; P.spinVel = 0; P.flipVel = 0; P.air = 0; P.rail = null;
     P.steerS = 0; P.tuck = 0; P.brake = 0; P.landDip = 0; P.side = 0; P.powder = 0; P.speed = sp; P.crashSpin = [0, 0, 0]; P.gpitch = 0;
+    P.gas = 0; P.wheelie = 0; P.wheelT = 0; P.pose = 0; P.poseT = 0;
   }
   P.respawn = function () { place(respawnPose(P.x, P.z), 7); P.invul = 1.6; };
   /** Zurück zum Gipfel */
