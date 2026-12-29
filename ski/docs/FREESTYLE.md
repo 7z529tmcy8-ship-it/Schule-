@@ -23,7 +23,7 @@ Eine feste Strecke von 915 m (Start bei 5 m, Ziel bei 920 m), stetig bergab, run
 
 | Abschnitt | Weg | Inhalt |
 |---|---|---|
-| Canyon Entrance | 0–182 m | erhöhter Start auf Planken, Startbogen, Sandsteinwände mit Schichten, Felsbrocken, 2 kleine Kicker, breite Box, mittlerer Sprung |
+| Canyon Entrance | 0–182 m | erhöhter Start auf Planken, schmales Starttor, Felswände aus Gesteinsschichten mit Simsen und Buchten, Felsbrocken, kurzes Rail rechts, 2 kleine Kicker, breite Box, kleiner Drop, mittlerer Sprung |
 | The Ridge | 182–400 m | offener Grat mit tiefem Abhang links und rechts, großer Drop, 2 größere Kicker, Gabelung um eine Felsinsel: links langes Rail und kleiner Sprung, rechts großer Kicker; beide Wege laufen wieder zusammen |
 | Canyon Crossing | 400–664 m | Plateaus, zwei Holzbrücken über Schluchten (die erste mit Rail), versetzte Box, Sprung über eine 10 m breite Lücke zwischen zwei Plateaus, Fackeln |
 | Final Arena | 664–960 m | weite Arena, Halfpipe aus Sand mit Seitenwänden, Tribünen und Fahnen, langes Rail, großer Schlusssprung, lange Landung, Zieltor von Up!Studios |
@@ -33,9 +33,18 @@ Eine feste Strecke von 915 m (Start bei 5 m, Ziel bei 920 m), stetig bergab, run
   Kein Abprallen: Die Bewegung nach außen wird weggenommen und das Board dreht am Boden weich zurück. Nur in diesem Modus.
 - **Absturz** (in die Lücke): kurz abblenden, Neustart am letzten Kontrollpunkt mit passendem Tempo, ohne Meldung. Die Combo verfällt;
   Sprünge und Rails, die man vor dem Absturz schon gefahren ist, bringen beim zweiten Mal keine Punkte.
-- **Kamera**: sitzt hinter dem Fahrer auf der Strecke, schaut voraus, bleibt in der Bahn und hält die Sicht auf den Fahrer frei.
-  Spins und Saltos drehen sie nicht. Ich-Perspektive unverändert.
-- **Ziel**: Mit dem Zieltor endet der Lauf. Keine Runden, keine sichtbare Uhr. **Zeitlimit** 90 s, ohne Anzeige vorher. Ein Bot braucht 61–64 s.
+- **Kollisionsfläche**: Die Physik nutzt genau das sichtbare Dreiecksnetz (gleiches 1,5-m-Raster wie die Geländestücke). Nur auf den
+  Holzdecks (Startplattform, Brücken) und an der Lücke gilt die genaue Fläche, weil dort das Holz bzw. die scharfe Kante sichtbar ist.
+  Board und Füße versinken dadurch nirgends im Sand und schweben nicht.
+- **Kamera** (hybrid, `src/fs-camera.js`): Die Richtung kommt aus der Strecke voraus (dreht vor Kurven ein, höchstens 1,9 rad/s) und am
+  Boden etwas aus der Fahrtrichtung. Die Lage ist ein fester, gedämpfter Abstand hinter dem echten Fahrer, so bleiben Fahrer und Board
+  immer ganz im Bild. Danach Grenzen: in der Bahn bleiben, über dem Boden, freie Sicht; wird es eng, rückt sie näher und höher.
+  Hochformat: etwas weiter weg, höher, größerer Blickwinkel. Spins und Saltos drehen sie nicht. Ich-Perspektive unverändert.
+- **Lenkung**: Fährt der Fahrer auf die Kamera zu (z. B. in der Halfpipe), wird die Lenkung umgedreht, damit links auf dem Bildschirm
+  links bleibt (mit Abstand zwischen An und Aus, damit es nicht flattert). Empfindlichkeit unverändert.
+- **Punkteanzeige**: Beim Neustart steht sie schon im Countdown auf 0. Der Rang zählt alle Läufe; hat man auf Red Dunes noch keinen
+  Rekord, steht dabei „(alte Strecke) · Red Dunes noch ohne Rekord“.
+- **Ziel**: Mit dem Zieltor endet der Lauf. Keine Runden, keine sichtbare Uhr. **Zeitlimit** 90 s, ohne Anzeige vorher. Ein Bot braucht 64–66 s.
 
 ## Punkte
 | Trick | Punkte |
@@ -91,7 +100,16 @@ Nur Optik, keine Vorteile beim Fahren. Die eigene Farbwahl in der Werkstatt blei
   zusammenpassen. Importierte Ergebnisse stehen getrennt als „extern · nicht verifiziert“ und zählen nicht für den eigenen Rang.
   Ehrlich gesagt: Ohne Server kann ein Code nicht beweisen, dass ein Ergebnis echt ist.
 
-## Prüfung
+## Prüfung (Fehlerbehebung Dezember 2026)
+- Alle Tests: 119 bestanden (neu: Kamera hält den Fahrer quer und hochkant nah der Bildmitte, Lenkung dreht beim Fahren auf die
+  Kamera zu; Kollisionstest prüft jetzt Physik = sichtbares Netz).
+- Browser: ganze Fahrt quer und hochkant bis ins Ziel, 3 Neustarts hintereinander (Punkte im Countdown jeweils 0), voll links und
+  rechts lenken bei 14–20 m/s in Canyon, Grat und Plateau (Überstand über die Grenze 0,00 m), Sprung schräg nach außen an der Kante
+  (höchstens 0,0 m Überstand), Halfpipe, Absturz in die Lücke (Neustart ohne Fenster), Ergebnis und „Nochmal fahren“, Lenkung auf
+  dem Bildschirm vorwärts und auf die Kamera zu. Keine Konsolenfehler.
+- Aufwand im Park unverändert: 96–121 Zeichenaufrufe, 268–301 Tausend Dreiecke. Abfahrt: 243 Aufrufe, 308 Tausend.
+
+## Prüfung (erste Fassung)
 - Alle Tests: 118 bestanden (darunter 7 neue für Red Dunes und 1 für Rekorde je Strecke; die 2 alten Park-Tests sind ersetzt).
 - Rennen: Bot-Zeiten unverändert (leicht 220–242 s, mittel 184–190 s, schwer 158–175 s). Physik in `player.js` unverändert.
 - Browser (Chromium mit Software-Grafik): Menü, Countdown, ganze Fahrt mit Tastatur bis ins Ziel (57 s), Ergebnis, Bestenliste mit

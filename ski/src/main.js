@@ -83,7 +83,7 @@ function newRun() {
 /** Zurück zur großen Düne: sofort, ohne Ladebild. Punkte und Rekorde bleiben, die Abfahrt beginnt neu. */
 function toSummit(msg = 'Neue Abfahrt') {
   if (!P || state === 'over') return;
-  if (FM.active) { if (state === 'run') FM.toStart(P); return; }
+  if (FM.active) { if (state === 'run') { FM.toStart(P); trails.clear(); parkCam.reset(); rider.reset(); } return; }
   P.toSummit(); rider.reset(); tp.init = false; trails.clear(); cam.pitch = 0; cam.roll = 0; cam.yawOff = 0; cam.eye = P.gear.eye; shake = 0; flash = 0;
   lives = 3; combo = 1; comboT = 0; runT = 0; lastPath = null; finished = false; acc = 0; recent = [];
   world.prime(P.x, P.z); input.reset(); updLives();
