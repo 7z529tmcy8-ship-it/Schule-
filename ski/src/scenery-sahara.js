@@ -362,7 +362,7 @@ function buildPark(g, colliders, sand) {
   // Grat: niedrige Pfosten an der Kante zum Abgrund, damit die Begrenzung von weitem sichtbar ist
   for (let t = 186; t < 404; t += 6) { for (const sd of [-1, 1]) { const v = sd * (Lm(t) + 0.5); place(boxG(0.16, 0.9, 0.16, 0x5a3e24), t, v); place(boxG(0.2, 0.16, 0.2, 0xd9701a, 0, 0.9), t, v); } }
   // Gabelung: Schild auf der Felsnase, links Rail, rechts Kicker
-  { const t = 309, q = pt(t, 0), y = groundH(q.x, q.z), yaw = PARK.pose(t).yaw;
+  { const t = 315, q = pt(t, 0), y = groundH(q.x, q.z), yaw = PARK.pose(t).yaw;
     place(boxG(0.22, 4.2, 0.22, 0x4a3420, -2.2, 0), t, 0); place(boxG(0.22, 4.2, 0.22, 0x4a3420, 2.2, 0), t, 0);
     for (const [txt, sd, c] of [['‹ RAIL', -1, '#1f8a7a'], ['KICKER ›', 1, '#d9701a']]) {
       const b = textBoard(2.6, 0.9, [[txt, '#ffffff', 86]], c), r = pt(t, sd * 1.3); b.position.set(r.x, y + 3.5, r.z); b.rotation.y = yaw; g.add(b);

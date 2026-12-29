@@ -9,7 +9,7 @@ import { sm, clamp, fbm1, fbm2 } from './noise.js';
 export const TRACK = { id: 'red-dunes', name: 'Red Dunes' };
 export const PARK_T = { start: 5, finish: 920, v0: 5 };
 /** Sand bremst über VMAX (sonst wird man auf dem langen Kurs immer schneller) */
-export const VMAX = 17.5;
+export const VMAX = 16.5;
 
 // ---------- Verlauf: [t0, t1, Richtungsänderung in rad] (positiv = nach rechts); Krümmung weich (sin²), dazwischen gerade
 const ROUTE = [[30, 75, 0.35], [75, 130, -0.6], [130, 180, 0.25], [180, 230, 0.5], [230, 290, -0.15], [378, 420, -0.55],
@@ -42,7 +42,7 @@ const TABLES = [
   { s: 526, H: 1.6, Lu: 9, T: 1, Ld: 0, W: 10, vc: 0 },       // Absprung über die Lücke
   { s: 872, H: 4.8, Lu: 14, T: 6, Ld: 28, W: 12, vc: 0 },     // Abschlusssprung
 ];
-const ISLAND = { t0: 306, f: 318, b: 364, t1: 374, gw: 3.5, H: 6 };   // Felsinsel zwischen den beiden Wegen
+const ISLAND = { t0: 311, f: 323, b: 364, t1: 374, gw: 3.5, H: 6 };   // Felsinsel zwischen den beiden Wegen
 const HOLE = { t0: 527.4, t1: 537.5, D: 12 };                            // Lücke zwischen zwei Plateaus
 const BRIDGES = [{ t0: 440, t1: 482, rail: true }, { t0: 594, t1: 634 }];
 const PIPE = { t0: 690, t1: 794, v0: 702, v1: 782, D: 4.4, W: 22 };
@@ -223,7 +223,7 @@ export function makePark({ xc, s0 }) {
       P.yaw += d * Math.min(1, amt);
     };
     const gi = BI.isl ?? 0, sg = Math.sign(v) || 1;
-    if (gi < 0.2 || Math.abs(v) > gi + 1.5) mem.side = sg;
+    if (gi < 1.5 || Math.abs(v) > gi + 1.5) mem.side = sg;   // an der flachen Inselspitze kann man noch wechseln
     // weicher Bereich am Rand: Bewegung nach außen wird gedämpft, das Board lenkt zurück
     const edge = Math.abs(v) - (L - 1.4);
     if (edge > 0 && vl * sg > 0) {
