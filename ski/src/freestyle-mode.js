@@ -78,7 +78,7 @@ export function createFreestyleMode({ $, popup, vib = () => {}, sound = {}, onAg
       S = F.createSession(); count = 3.4; active = true; ended = false; stuckT = 0; fadeT = 0; mem = {}; tProg = PARK_T.start; maxProg = tProg; noScore = 0; reached = false;
       P.placeAt(startPose(), 0);
       hud.hidden = false; over.hidden = true; $('lives').hidden = true; $('dist').hidden = true;
-      $('fsChain').textContent = '';
+      $('fsChain').textContent = ''; $('score').textContent = '0'; $('combo').textContent = '';   // Anzeige vom letzten Lauf löschen, schon vor dem Countdown
       popup('3', TRACK.name, 'big');
     },
     frozen() { return active && count > 0; },

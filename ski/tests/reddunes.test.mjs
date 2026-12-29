@@ -46,7 +46,7 @@ test('Red Dunes: Länge, vier Abschnitte, Breite, stetiges Gefälle', () => {
   assert.ok(K.BOX.s0 > T.END + 500); assert.equal(K.ground(0, T.END + 400), null);
 });
 
-test('Kollisionsfläche: keine Stufen, Löcher oder doppelten Flächen; sichtbar = befahrbar (außer unter Brücken)', () => {
+test('Kollisionsfläche: keine Stufen, Löcher oder doppelten Flächen; sichtbar = befahrbar (außer auf Holzdecks)', () => {
   const inHole = (t) => t > K.hole.t0 - 2 && t < K.hole.t1 + 2;
   let worst = 0, at = null;
   for (let t = 0; t <= PARK_T.finish; t += 0.25) {
@@ -54,7 +54,8 @@ test('Kollisionsfläche: keine Stufen, Löcher oder doppelten Flächen; sichtbar
     for (let v = -L + 0.3; v <= L - 0.3; v += (L - 0.3) / 4) {
       if (inHole(t) || (t > K.island.t0 - 1 && t < K.island.t1 + 1 && Math.abs(v) < K.island.gw + 1.2)) continue;
       const d = Math.abs(gh(t + 0.25, v) - gh(t, v)); if (d > worst) { worst = d; at = [t, v]; }
-      const q = K.at(t, v); if (!K.bridges.some((B) => t > B.t0 - 1 && t < B.t1 + 1)) assert.ok(Math.abs(T.groundVis(q.x, q.z) - T.groundH(q.x, q.z)) < 1e-6, `sichtbar ≠ befahrbar bei ${t}`);
+      // Physik = sichtbares Dreiecksnetz (außer auf Holzdecks und an der Lücke, dort gilt die genaue Fläche)
+      const q = K.at(t, v); if (!K.exactZone(t) && Math.abs(v) < K.limit(t) - 0.9) assert.ok(Math.abs(T.meshH(q.x, q.z) - T.groundH(q.x, q.z)) < 1e-4, `sichtbar ≠ befahrbar bei ${t}`);
     }
   }
   assert.ok(worst < 0.35, `größte Stufe ${worst.toFixed(2)} m bei t ${at?.[0]}`);

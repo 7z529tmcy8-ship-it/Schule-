@@ -83,6 +83,17 @@ function zones(t, o, wd = 12) {
 const bridgeAt = (t) => BRIDGES.find((B) => t >= B.t0 && t <= B.t1);
 /** wie weit unter einer Brücke die Schlucht schon sichtbar ist (0 an den Auflagern) */
 const bridgeOpen = (B, t) => sm(clamp((t - B.t0 - 2) / 4)) * sm(clamp((B.t1 - 2 - t) / 4));
+/** Startplattform aus Planken: liegt 0,6 m über dem Sand, ab 11 m läuft der Sand bis 15 m an die Plankenkante heran */
+const PLAT = { t1: 11, t2: 14, H: 0.6, end: 16 };
+const platOpen = (t) => 1 - sm(clamp((t - PLAT.t1) / (PLAT.t2 - PLAT.t1)));
+/** Holzdeck (Brücke oder Startplattform): dort gilt die genaue Deckfläche, nicht das Geländenetz */
+const deckOpen = (t) => { const B = bridgeAt(t); return Math.max(B ? bridgeOpen(B, t) : 0, platOpen(t)); };
+/** Bereich, in dem das Holzdeck liegt (etwas länger als die Öffnung, damit das Geländenetz davor unberührt bleibt) */
+const ramp = (t, a, b, r = 2) => sm(clamp((t - a + r) / r)) * sm(clamp((b + r - t) / r));
+/** Gewicht der genauen Fläche (1 auf Holzdecks und an der Lücke mit ihren scharfen Kanten, weich auslaufend zum Geländenetz) */
+const exactW = (t) => Math.max(t <= PLAT.end ? 1 : ramp(t, -99, PLAT.end), ...BRIDGES.map((B) => ramp(t, B.t0 - 1, B.t1 + 1)), ramp(t, HOLE.t0 - 2, HOLE.t1 + 1, 1.5));
+const exactZone = (t) => exactW(t) > 0;
+const deckZone = (t) => t <= PLAT.end + 2 || BRIDGES.some((B) => t >= B.t0 - 3 && t <= B.t1 + 3);
 
 export function makePark({ xc, s0 }) {
   // ---------- Mittellinie abtasten (alle 0,5 m)
@@ -137,13 +148,14 @@ export function makePark({ xc, s0 }) {
   function floorAt(t, v, L, vis) {
     let h = hBase(t);
     const av = Math.abs(v), q = clamp((av - 0.5 * L) / (0.5 * L));
-    h += gutK(t) * q * q;
-    h += clamp(-lerpA(K, t) * v * 9, 0, 1.4);   // Kurven: außen etwas höher
+    const flat = 1 - deckOpen(t);   // Holzdecks sind eben
+    h += gutK(t) * q * q * flat;
+    h += clamp(-lerpA(K, t) * v * 9, 0, 1.4) * flat;   // Kurven: außen etwas höher
     for (const T of TABLES) h += tableH(T, t, v);
     const P = PIPE; if (t > P.t0 && t < P.t1) { const e = sm(clamp((t - P.t0) / 10)) * sm(clamp((P.t1 - t) / 10)), qq = clamp(av / (P.W / 2)); h -= P.D * (1 - qq ** 4) * e; }
     if (t > HOLE.t0 - 1 && t < HOLE.t1 + 1) h -= HOLE.D * sm(clamp((t - HOLE.t0) / 1.2)) * sm(clamp((HOLE.t1 - t) / 1.2));
     const gi = islandW(t); if (gi > 0) h += ISLAND.H * sm(clamp((gi + 0.3 - av) / 0.8)) * sm(clamp((t - ISLAND.t0) / 12)) * sm(clamp((ISLAND.t1 - t) / 8)) * (0.85 + 0.3 * fbm1(t / 9));
-    if (vis) { const B = bridgeAt(t); if (B) h -= 13 * bridgeOpen(B, t); }
+    if (vis) { const B = bridgeAt(t); if (B) h -= 13 * bridgeOpen(B, t); h -= PLAT.H * platOpen(t); }
     return h;
   }
   // ---------- Gelände neben der Strecke je Abschnitt (dE = Abstand hinter der Begrenzung)
@@ -159,7 +171,7 @@ export function makePark({ xc, s0 }) {
       h += Z.ridge * (0.7 * bump(dE, -0.5, 3) - Hd * sm(clamp((dE - 2) / 14)) ** 1.1 + (fbm2(px / 50, ps / 50) - 0.5) * 6 * sm(clamp((dE - 12) / 20)));
     }
     if (Z.cross > 0) {
-      const onB = bridgeAt(t), lip = onB ? 0 : 0.35 * bump(dE, -0.3, 1.5), cut = onB ? sm(clamp((dE + 0.2) / 1.2)) : sm(clamp((dE - 0.6) / 3.2));
+      const onB = bridgeAt(t), lip = onB ? 0 : 0.35 * bump(dE, 0, 1.6), cut = onB ? sm(clamp((dE + 0.2) / 1.2)) : sm(clamp((dE - 1) / 3.2));
       const mesa = sm(clamp((fbm2(px / 38, ps / 38) - 0.5) / 0.07)) * 12 * sm(clamp((dE - 16) / 8));
       h += Z.cross * (lip - 13 * cut + mesa + (fbm2(px / 7, ps / 7) - 0.5) * 1.4 * sm(clamp((dE - 1) / 3)));
     }
@@ -170,13 +182,16 @@ export function makePark({ xc, s0 }) {
   }
   const ZS = {};
 
-  const OUT = { h: 0, m: 0 };
+  const OUT = { h: 0, m: 0, deck: 0 };
   /** Höhe an (x, s); vis = sichtbares Gelände (unter Brücken die Schlucht). null außerhalb des Park-Bereichs */
   function ground(px, ps, vis = false) {
     if (!inBox(px, ps)) return null;
     const p = project(px, ps), t = p.t, v = p.v, e = p.e, L = limitW(t), dE = Math.abs(v) - L;
     let h;
-    if (dE <= 0) h = floorAt(t, v, L, vis);
+    // auf einem Holzdeck (bis knapp über die Begrenzung) gilt für die Physik die Deckfläche
+    OUT.deck = !vis && dE <= 0.8 ? exactW(t) * (1 - sm(clamp(dE / 0.8))) : 0;
+    if (OUT.deck > 0) h = floorAt(t, clamp(v, -L, L), L, false);
+    else if (dE <= 0) h = floorAt(t, v, L, vis);
     else {
       // nah am Rand exakt an der Strecke, weiter weg weich gemittelt
       const f = sm(clamp((dE - 4) / 16)), tz = t + (p.ts - t) * f;
@@ -264,7 +279,7 @@ export function makePark({ xc, s0 }) {
   const park = {
     TRACK, SECTIONS, T_END, BOX, sA, sB, x0, x1, xc, slope: 0, inBox, ground, info, pose, at, center, project,
     floorH, limit: limitW, halfW, islandW, hBase, tables: TABLES, pipe: PIPE, hole: HOLE, bridges: BRIDGES, island: ISLAND,
-    railDefs: RAILS, checks: CHECKS, checkBefore, bound, drag, fallen, zones: (t) => zones(t, {}), bridgeOpen,
+    railDefs: RAILS, plat: PLAT, deckOpen, deckZone, exactZone, checks: CHECKS, checkBefore, bound, drag, fallen, zones: (t) => zones(t, {}), bridgeOpen,
     /** Starthöhe setzen (die Grundfunktion wird nur für die Anbindung außen gebraucht) */
     setBase(fn, h0) { void fn; H0 = h0; },
   };

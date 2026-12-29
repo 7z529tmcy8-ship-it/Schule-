@@ -284,24 +284,26 @@ function buildLife(scene, colliders) {
 // ---------- Desert Freestyle: Holzboxen, Eisenrohre, Startbogen, Wegweiser, Fähnchen an der Halfpipe
 const sand0 = '#f3e3c3';
 /** Band entlang der Strecke von t0 bis t1 zwischen v0 und v1: Oberkante top(t, v), Dicke th; Farbe je Abschnitt */
-function ribbon(t0, t1, v0, v1, top, th, color, step = 0.5) {
+function ribbon(t0, t1, v0, v1, top, th, color, step = 0.5, nv = 1) {
   const pos = [], cl = [], c = new THREE.Color();
   const P = (t, v, dy) => { const q = PARK.at(t, v); return [q.x, top(t, v) + dy, q.z]; };
   for (let t = t0; t < t1 - 1e-6; t += step) {
     const u = Math.min(t1, t + step); c.setHex(color(t));
-    const a0 = P(t, v0, 0), a1 = P(t, v1, 0), b0 = P(u, v0, 0), b1 = P(u, v1, 0), a0d = P(t, v0, -th), a1d = P(t, v1, -th), b0d = P(u, v0, -th), b1d = P(u, v1, -th);
     const quad = (p, q, r, s2) => { pos.push(...p, ...r, ...q, ...p, ...s2, ...r); for (let k = 0; k < 6; k++) cl.push(c.r, c.g, c.b); };
-    quad(a0, b0, b1, a1); quad(a0d, a1d, b1d, b0d); quad(a0, a0d, b0d, b0); quad(a1, b1, b1d, a1d);
+    // Oberseite in nv Streifen quer zur Bahn, damit sie der Fahrfläche genau folgt
+    for (let k = 0; k < nv; k++) { const va = v0 + ((v1 - v0) * k) / nv, vb = v0 + ((v1 - v0) * (k + 1)) / nv; quad(P(t, va, 0), P(u, va, 0), P(u, vb, 0), P(t, vb, 0)); }
+    const a0 = P(t, v0, 0), a1 = P(t, v1, 0), b0 = P(u, v0, 0), b1 = P(u, v1, 0), a0d = P(t, v0, -th), a1d = P(t, v1, -th), b0d = P(u, v0, -th), b1d = P(u, v1, -th);
+    quad(a0d, a1d, b1d, b0d); quad(a0, a0d, b0d, b0); quad(a1, b1, b1d, a1d);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); g.computeVertexNormals(); return g;
 }
 /** Holzbrücke über eine Schlucht; das Deck liegt exakt auf dem Fahrboden (groundH), es gibt keine Stufe */
-function bridge(parts, B) {
+function bridge(parts, decks, B) {
   const t0 = B.t0 - 2, t1 = B.t1 + 2, Lm = (t) => PARK.limit(t);
   // Höhe des Fahrbodens; außerhalb der Begrenzung (Geländer, Träger) die Höhe am Rand der Bahn
-  const deck = (t, v) => { const L = Lm(t) - 0.2, q = PARK.at(t, Math.max(-L, Math.min(L, v))); return groundH(q.x, q.z) + 0.02; };
+  const deck = (t, v) => { const L = Lm(t) - 0.2, q = PARK.at(t, Math.max(-L, Math.min(L, v))); return groundH(q.x, q.z); };
   const W = Math.max(...[B.t0, (B.t0 + B.t1) / 2, B.t1].map(Lm)) + 0.5;
-  parts.push(ribbon(t0, t1, -W, W, deck, 0.3, (t) => (Math.floor(t * 2.2) % 2 ? 0xa8743f : 0x93612f), 0.45));
+  decks.push(ribbon(t0, t1, -W, W, deck, 0.3, (t) => (Math.floor(t * 2.2) % 2 ? 0xa8743f : 0x93612f), 0.45, 8));
   for (const sd of [-1, 1]) {
     const e = (t) => sd * (Lm(t) + 0.25);
     // Längsträger unter dem Deck
@@ -320,6 +322,7 @@ function bridge(parts, B) {
     }
   }
 }
+const deckMat = Object.assign(propMat.clone(), { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
 function buildPark(g, colliders, sand) {
   void sand;
   const parts = [], up = new THREE.Vector3(0, 1, 0), m4 = new THREE.Matrix4(), A = new THREE.Vector3(), B = new THREE.Vector3();
@@ -346,14 +349,15 @@ function buildPark(g, colliders, sand) {
   // Halfpipe: Fahnen an beiden Kanten
   for (let t = PARK.pipe.t0 + 18; t <= PARK.pipe.t1 - 10; t += 16) for (const sd of [-1, 1]) { const q = pt(t, sd * (PARK.pipe.W / 2 + 2.2)); flag(q.x, q.z, sd > 0 ? 0xd9701a : 0x1f8a7a); }
   // Brücken: Plankendeck genau auf dem Fahrboden, Längsträger, Geländer, Holzböcke bis in die Schlucht
-  for (const Bq of PARK.bridges) bridge(parts, Bq);
+  const decks = [];
+  for (const Bq of PARK.bridges) bridge(parts, decks, Bq);
   // Teil an Streckenstelle (t, v) auf den Boden setzen, quer zur Fahrtrichtung um yaw0 gedreht
   const place = (geo, t, v, yaw0 = 0, dy = 0) => { const q = pt(t, v); geo.rotateY(PARK.pose(t).yaw + yaw0); geo.translate(q.x, groundH(q.x, q.z) + dy, q.z); parts.push(geo); return geo; };
   const Lm = (t) => PARK.limit(t);
   // Fackel: Pfahl, Schale, Flamme (hell, ohne Licht)
   const torch = (t, v) => { place(boxG(0.16, 2.1, 0.16, 0x3a2716), t, v); place(boxG(0.45, 0.22, 0.45, 0x2a1d12, 0, 2.05), t, v); place(boxG(0.26, 0.5, 0.26, 0xffb43a, 0, 2.25), t, v); place(boxG(0.14, 0.32, 0.14, 0xfff0b0, 0, 2.5), t, v); };
   // Canyon: Startplattform aus Planken, Kisten am Rand, Felsbrocken am Fuß der Wände
-  parts.push(ribbon(-2, 12, -Lm(0) - 0.6, Lm(0) + 0.6, (t, v) => { const q = pt(t, v); return groundH(q.x, q.z) + 0.03; }, 0.4, (t) => (Math.floor(t * 2.2) % 2 ? 0xb07a43 : 0x9a6634), 0.45));
+  decks.push(ribbon(-6, PARK.plat.end, -Lm(0) - 0.5, Lm(0) + 0.5, (t, v) => { const L = Lm(t) - 0.2, q = pt(t, Math.max(-L, Math.min(L, v))); return groundH(q.x, q.z); }, 0.7, (t) => (Math.floor(t * 2.2) % 2 ? 0xb07a43 : 0x9a6634), 0.45, 8));
   for (const [t, sd] of [[1, -1], [3, 1], [7, -1]]) { place(boxG(1.1, 1.1, 1.1, 0x8a5a2e), t, sd * (Lm(t) + 1.1), 0.3); place(boxG(0.8, 0.8, 0.8, 0x9e6a38, 0, 1.1), t, sd * (Lm(t) + 1.1), 0.9); }
   for (let t = 16, i = 0; t < 182; t += 5.5 + hash1(i * 7 + 1) * 6, i++) {
     const sd = hash1(i * 13 + 5) > 0.5 ? 1 : -1, r = 0.5 + hash1(i * 3 + 2) * 1.1, g0 = new THREE.DodecahedronGeometry(r, 0); g0.scale(1.2, 0.75, 1); g0.rotateY(hash1(i) * 6);
@@ -382,6 +386,8 @@ function buildPark(g, colliders, sand) {
   // Zielbereich: Schachbrett-Linie auf dem Sand
   { const t = PARK_T.finish, W = Lm(t); for (let v = -W, i = 0; v < W; v += 0.8, i++) for (const r of [0, 1]) place(boxG(0.8, 0.03, 0.8, (i + r) % 2 ? 0x15161a : 0xf4f1ea, v + 0.4, 0, r * 0.8 - 0.4), t, 0, 0, 0.01); }
   g.add(shade(new THREE.Mesh(mergeGeometries(parts.map((q) => { q = q.index ? q.toNonIndexed() : q; if (q.attributes.uv) q.deleteAttribute('uv'); return q; })), propMat)));
+  // Holzdecks liegen genau auf der Fahrfläche; wo darunter Sand in gleicher Höhe liegt, gewinnt das Deck (polygonOffset statt Anheben)
+  g.add(shade(new THREE.Mesh(mergeGeometries(decks), deckMat)));
   // Startbogen und Zielbogen quer über die Bahn
   for (const [t, txt, c] of [[PARK_T.start + 12, 'RED DUNES', '#b8461c']]) {
     const P = PARK.pose(t), a = arch(txt, c, 0x6a4a2c); a.position.set(P.x, groundH(P.x, P.z) - 0.3, P.z); a.rotation.y = P.yaw; a.scale.set((PARK.limit(t) * 2 + 2.5) / 18, 1, 1); g.add(a);

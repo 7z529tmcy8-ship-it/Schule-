@@ -120,7 +120,7 @@ export function computeFar() {
   for (let j = 0; j < ns; j++) for (let i = 0; i < nx; i++) {
     const s = S0 + j * dx, x = cxf(s) + i * dx, z = -s, k = j * nx + i;
     let h = groundH(x, z) - 0.9;
-    for (const [ox, oz] of [[10, 0], [-10, 0], [0, 10], [0, -10]]) h = Math.min(h, groundH(x + ox, z + oz) - 1.4);
+    for (const [ox, oz] of [[10, 0], [-10, 0], [0, 10], [0, -10], [7, 7], [-7, 7], [7, -7], [-7, -7]]) h = Math.min(h, groundH(x + ox, z + oz) - 1.4);
     pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z;
     const gx = (groundH(x + 6, z) - groundH(x - 6, z)) / 12, gz = (groundH(x, z + 6) - groundH(x, z - 6)) / 12, ny = 1 / Math.hypot(1, gx, gz), st = clamp((0.95 - ny) / 0.3);
     sandColor(c, x, z, h, ny, 0, st, i, j);

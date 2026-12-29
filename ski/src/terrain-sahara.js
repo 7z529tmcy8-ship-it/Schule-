@@ -197,8 +197,27 @@ function shapeH(x, s) {
   return h;
 }
 
-/** Geländehöhe (im Park: eigenes Gelände, am Rand weich ins normale Gelände) */
-export function groundH(x, z) { return groundAny(x, z, false); }
+/** Geländehöhe (im Park: eigenes Gelände, am Rand weich ins normale Gelände).
+ *  Im Park gilt für die Physik genau das sichtbare Dreiecksnetz (1,5-m-Raster wie in chunkgen), damit Board und Fahrer
+ *  nie im sichtbaren Sand versinken oder darüber schweben. Nur auf den Holzdecks gilt die genaue Deckfläche. */
+export function groundH(x, z) {
+  const K = PARK.ground(x, -z, false);
+  if (!K) return groundOld(x, z);
+  if (K.deck > 0 && K.m >= 1) { const w = K.deck, h = K.h; return w >= 1 ? h : h * w + meshH(x, z) * (1 - w); }   // K wird von meshH überschrieben
+  return meshH(x, z);
+}
+const MS = 1.5, MC = new Map();   // Rasterweite wie chunkgen (CH / SEG), Zwischenspeicher der Netzpunkte
+function gridH(i, j) {
+  const k = i * 131072 + j; let h = MC.get(k);
+  if (h === undefined) { if (MC.size > 80000) MC.clear(); h = Math.fround(groundAny(i * MS, j * MS, true)); MC.set(k, h); }
+  return h;
+}
+/** Höhe auf dem sichtbaren Netz: gleiche Dreiecksteilung wie world.js (Diagonale von (i+1, j) nach (i, j+1)) */
+export function meshH(x, z) {
+  const fi = x / MS, fj = z / MS, i = Math.floor(fi), j = Math.floor(fj), a = fi - i, c = fj - j;
+  if (a + c <= 1) { const h00 = gridH(i, j); return h00 + a * (gridH(i + 1, j) - h00) + c * (gridH(i, j + 1) - h00); }
+  const h11 = gridH(i + 1, j + 1); return h11 + (1 - a) * (gridH(i, j + 1) - h11) + (1 - c) * (gridH(i + 1, j) - h11);
+}
 /** sichtbares Gelände (wie groundH, nur unter den Park-Brücken die Schlucht statt des Brückendecks) */
 export function groundVis(x, z) { return groundAny(x, z, true); }
 function groundAny(x, z, vis) {
