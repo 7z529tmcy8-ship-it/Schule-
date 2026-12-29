@@ -67,7 +67,7 @@ export function createRaceMode({ scene, world, $, popup, onMode }) {
     const seg = (key, list) => `<div class="seg">${list.map(([v, n]) => `<button data-${key}="${v}">${n}</button>`).join('')}</div>`;
     modes.innerHTML = `<button class="mn-mode" data-rm="0"><b>Freie Abfahrt</b><small>Tricks, Punkte, eigene Linien</small></button>`
       + `<button class="mn-mode" data-rm="1"><b>Rennen</b><small>Gegen 3 Fahrer bis zur Oase</small></button>`
-      + `<button class="mn-mode mn-wide" data-rm="2"><b>Desert Freestyle</b><small>Eine Strecke voller Kicker und Rails, nur Punkte zählen</small></button>`;
+      + `<button class="mn-mode mn-wide" data-rm="2"><b>Desert Freestyle</b><small>Red Dunes: Canyon, Grat, Brücken und Arena, nur Punkte zählen</small></button>`;
     row.innerHTML = `<div class="mn-set"><span>Gegner</span>${seg('rl', Object.entries(LEVELS).map(([k, L]) => [k, L.name]))}</div>`
       + `<div class="mn-set"><span>Feld</span>${seg('rt', [[1, 'Eng'], [0, 'Normal']])}</div>`
       + `<div class="mn-set"><span>Geist</span>${seg('rg', [[1, 'An'], [0, 'Aus']])}</div><div class="race-best" id="raceBest"></div>`;

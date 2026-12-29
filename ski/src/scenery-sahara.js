@@ -290,7 +290,7 @@ function ribbon(t0, t1, v0, v1, top, th, color, step = 0.5) {
   for (let t = t0; t < t1 - 1e-6; t += step) {
     const u = Math.min(t1, t + step); c.setHex(color(t));
     const a0 = P(t, v0, 0), a1 = P(t, v1, 0), b0 = P(u, v0, 0), b1 = P(u, v1, 0), a0d = P(t, v0, -th), a1d = P(t, v1, -th), b0d = P(u, v0, -th), b1d = P(u, v1, -th);
-    const quad = (p, q, r, s2) => { pos.push(...p, ...q, ...r, ...p, ...r, ...s2); for (let k = 0; k < 6; k++) cl.push(c.r, c.g, c.b); };
+    const quad = (p, q, r, s2) => { pos.push(...p, ...r, ...q, ...p, ...s2, ...r); for (let k = 0; k < 6; k++) cl.push(c.r, c.g, c.b); };
     quad(a0, b0, b1, a1); quad(a0d, a1d, b1d, b0d); quad(a0, a0d, b0d, b0); quad(a1, b1, b1d, a1d);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); g.computeVertexNormals(); return g;
@@ -298,7 +298,8 @@ function ribbon(t0, t1, v0, v1, top, th, color, step = 0.5) {
 /** Holzbrücke über eine Schlucht; das Deck liegt exakt auf dem Fahrboden (groundH), es gibt keine Stufe */
 function bridge(parts, B) {
   const t0 = B.t0 - 2, t1 = B.t1 + 2, Lm = (t) => PARK.limit(t);
-  const deck = (t, v) => { const q = PARK.at(t, v); return groundH(q.x, q.z) + 0.02; };
+  // Höhe des Fahrbodens; außerhalb der Begrenzung (Geländer, Träger) die Höhe am Rand der Bahn
+  const deck = (t, v) => { const L = Lm(t) - 0.2, q = PARK.at(t, Math.max(-L, Math.min(L, v))); return groundH(q.x, q.z) + 0.02; };
   const W = Math.max(...[B.t0, (B.t0 + B.t1) / 2, B.t1].map(Lm)) + 0.5;
   parts.push(ribbon(t0, t1, -W, W, deck, 0.3, (t) => (Math.floor(t * 2.2) % 2 ? 0xa8743f : 0x93612f), 0.45));
   for (const sd of [-1, 1]) {
@@ -346,11 +347,60 @@ function buildPark(g, colliders, sand) {
   for (let t = PARK.pipe.t0 + 18; t <= PARK.pipe.t1 - 10; t += 16) for (const sd of [-1, 1]) { const q = pt(t, sd * (PARK.pipe.W / 2 + 2.2)); flag(q.x, q.z, sd > 0 ? 0xd9701a : 0x1f8a7a); }
   // Brücken: Plankendeck genau auf dem Fahrboden, Längsträger, Geländer, Holzböcke bis in die Schlucht
   for (const Bq of PARK.bridges) bridge(parts, Bq);
+  // Teil an Streckenstelle (t, v) auf den Boden setzen, quer zur Fahrtrichtung um yaw0 gedreht
+  const place = (geo, t, v, yaw0 = 0, dy = 0) => { const q = pt(t, v); geo.rotateY(PARK.pose(t).yaw + yaw0); geo.translate(q.x, groundH(q.x, q.z) + dy, q.z); parts.push(geo); return geo; };
+  const Lm = (t) => PARK.limit(t);
+  // Fackel: Pfahl, Schale, Flamme (hell, ohne Licht)
+  const torch = (t, v) => { place(boxG(0.16, 2.1, 0.16, 0x3a2716), t, v); place(boxG(0.45, 0.22, 0.45, 0x2a1d12, 0, 2.05), t, v); place(boxG(0.26, 0.5, 0.26, 0xffb43a, 0, 2.25), t, v); place(boxG(0.14, 0.32, 0.14, 0xfff0b0, 0, 2.5), t, v); };
+  // Canyon: Startplattform aus Planken, Kisten am Rand, Felsbrocken am Fuß der Wände
+  parts.push(ribbon(-2, 12, -Lm(0) - 0.6, Lm(0) + 0.6, (t, v) => { const q = pt(t, v); return groundH(q.x, q.z) + 0.03; }, 0.4, (t) => (Math.floor(t * 2.2) % 2 ? 0xb07a43 : 0x9a6634), 0.45));
+  for (const [t, sd] of [[1, -1], [3, 1], [7, -1]]) { place(boxG(1.1, 1.1, 1.1, 0x8a5a2e), t, sd * (Lm(t) + 1.1), 0.3); place(boxG(0.8, 0.8, 0.8, 0x9e6a38, 0, 1.1), t, sd * (Lm(t) + 1.1), 0.9); }
+  for (let t = 16, i = 0; t < 182; t += 5.5 + hash1(i * 7 + 1) * 6, i++) {
+    const sd = hash1(i * 13 + 5) > 0.5 ? 1 : -1, r = 0.5 + hash1(i * 3 + 2) * 1.1, g0 = new THREE.DodecahedronGeometry(r, 0); g0.scale(1.2, 0.75, 1); g0.rotateY(hash1(i) * 6);
+    place(col(g0, hash1(i * 5) > 0.5 ? 0xa4522c : 0x8e4426), t, sd * (Lm(t) + 1.2 + r * 0.8), 0, r * 0.35);
+  }
+  // Grat: niedrige Pfosten an der Kante zum Abgrund, damit die Begrenzung von weitem sichtbar ist
+  for (let t = 186; t < 404; t += 6) { for (const sd of [-1, 1]) { const v = sd * (Lm(t) + 0.5); place(boxG(0.16, 0.9, 0.16, 0x5a3e24), t, v); place(boxG(0.2, 0.16, 0.2, 0xd9701a, 0, 0.9), t, v); } }
+  // Gabelung: Schild auf der Felsnase, links Rail, rechts Kicker
+  { const t = 309, q = pt(t, 0), y = groundH(q.x, q.z), yaw = PARK.pose(t).yaw;
+    place(boxG(0.22, 4.2, 0.22, 0x4a3420, -2.2, 0), t, 0); place(boxG(0.22, 4.2, 0.22, 0x4a3420, 2.2, 0), t, 0);
+    for (const [txt, sd, c] of [['‹ RAIL', -1, '#1f8a7a'], ['KICKER ›', 1, '#d9701a']]) {
+      const b = textBoard(2.6, 0.9, [[txt, '#ffffff', 86]], c), r = pt(t, sd * 1.3); b.position.set(r.x, y + 3.5, r.z); b.rotation.y = yaw; g.add(b);
+    }
+  }
+  // Lücke zwischen den Plateaus: Fackeln an beiden Kanten; Fackeln an den Brückenköpfen
+  for (const t of [PARK.hole.t0 - 1, PARK.hole.t1 + 1]) for (const sd of [-1, 1]) torch(t, sd * (Lm(t) + 0.7));
+  for (const Bq of PARK.bridges) for (const sd of [-1, 1]) torch(Bq.t0 - 2.5, sd * (Lm(Bq.t0 - 2.5) + 0.8));
+  // Arena: Zuschauertribünen oben auf den Seitenwänden, Fahnen entlang der Kante
+  for (const t of [706, 742, 778]) for (const sd of [-1, 1]) {
+    const v = sd * (Lm(t) + 13);
+    for (let k = 0; k < 3; k++) place(boxG(2.2, 0.7 + k * 0.7, 16, k % 2 ? 0x8a5a2e : 0x9e6a38, sd * (k * 2.2 - 2.2), 0, 0), t, v, 0, -0.2);
+    for (let k = -7; k <= 7; k += 2) place(boxG(0.12, 2.6, 0.12, 0x3a2716, sd * 3.4, 1.9, k), t, v);
+    place(boxG(2.6, 0.18, 16.2, sd > 0 ? 0xd9701a : 0x1f8a7a, sd * 2.4, 4.5, 0), t, v);
+  }
+  for (let t = 672; t < 905; t += 12) for (const sd of [-1, 1]) { const q = pt(t, sd * (Lm(t) + 6.5)); flag(q.x, q.z, sd > 0 ? 0xd9701a : 0x1f8a7a, 3.2); }
+  // Zielbereich: Schachbrett-Linie auf dem Sand
+  { const t = PARK_T.finish, W = Lm(t); for (let v = -W, i = 0; v < W; v += 0.8, i++) for (const r of [0, 1]) place(boxG(0.8, 0.03, 0.8, (i + r) % 2 ? 0x15161a : 0xf4f1ea, v + 0.4, 0, r * 0.8 - 0.4), t, 0, 0, 0.01); }
   g.add(shade(new THREE.Mesh(mergeGeometries(parts.map((q) => { q = q.index ? q.toNonIndexed() : q; if (q.attributes.uv) q.deleteAttribute('uv'); return q; })), propMat)));
   // Startbogen und Zielbogen quer über die Bahn
-  for (const [t, txt, c] of [[PARK_T.start + 12, 'RED DUNES', '#b8461c'], [PARK_T.finish, 'ZIEL', '#1f5fd6']]) {
+  for (const [t, txt, c] of [[PARK_T.start + 12, 'RED DUNES', '#b8461c']]) {
     const P = PARK.pose(t), a = arch(txt, c, 0x6a4a2c); a.position.set(P.x, groundH(P.x, P.z) - 0.3, P.z); a.rotation.y = P.yaw; a.scale.set((PARK.limit(t) * 2 + 2.5) / 18, 1, 1); g.add(a);
   }
+  finishGate(g, PARK_T.finish);
+}
+/** Zieltor von Up!Studios: zwei Türme mit Streifen, Querträger mit Schrift, Banner darunter */
+function finishGate(g, t) {
+  const P = PARK.pose(t), L = PARK.limit(t) + 1, G = new THREE.Group(), parts = [];
+  for (const sd of [-1, 1]) {
+    parts.push(boxG(1.8, 9, 1.8, 0x1b2230, sd * L, 0, 0), boxG(2.3, 0.5, 2.3, 0x2a3242, sd * L, 0, 0), boxG(2.1, 0.35, 2.1, 0xd9701a, sd * L, 9, 0));
+    for (const y of [2.2, 3.0, 3.8]) parts.push(boxG(1.86, 0.22, 1.86, 0xd9701a, sd * L, y, 0));
+  }
+  parts.push(boxG(L * 2 + 1.8, 1.7, 1.3, 0x1b2230, 0, 7.4, 0), boxG(L * 2 + 1.8, 0.18, 1.4, 0xd9701a, 0, 7.25, 0));
+  G.add(shade(new THREE.Mesh(mergeGeometries(parts.map((q) => { q = q.index ? q.toNonIndexed() : q; if (q.attributes.uv) q.deleteAttribute('uv'); return q; })), propMat)));
+  const top = textBoard(9, 1.4, [['ZIEL', '#ffffff', 64]], '#1b2230'); top.position.set(0, 8.25, 0.68); G.add(top);
+  const ban = textBoard(8, 1.1, [['Up!Studios', '#1b2230', 54]], '#f4efe4'); ban.position.set(0, 6.2, 0.1); G.add(ban);
+  for (const sd of [-1, 1]) { const b = textBoard(1.7, 0.8, [['Up!', '#ffffff', 120]], '#d9701a'); b.position.set(sd * L, 5.4, 0.93); G.add(b); }
+  G.position.set(P.x, groundH(P.x, P.z) - 0.2, P.z); G.rotation.y = P.yaw; g.add(G);
 }
 
 export function createScenery(scene) {

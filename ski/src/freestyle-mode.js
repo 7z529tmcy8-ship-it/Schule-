@@ -34,7 +34,7 @@ export function badge(i, cls = '') {
 }
 
 export function createFreestyleMode({ $, popup, vib = () => {}, sound = {}, onAgain, onMenu, onStore }) {
-  let st = F.loadFS(), S = null, count = 0, active = false, stuckT = 0, ended = false, tProg = 0, reached = false, fadeT = 0, mem = {};
+  let st = F.loadFS(), S = null, count = 0, active = false, stuckT = 0, ended = false, tProg = 0, reached = false, fadeT = 0, mem = {}, maxProg = 0, noScore = 0;
   const save = () => { F.saveFS(st); onStore?.(st); };
   const rankNow = () => F.rankIndex(F.activeProfile(st).best);
 
@@ -43,7 +43,7 @@ export function createFreestyleMode({ $, popup, vib = () => {}, sound = {}, onAg
   $('raceRow').after(row);
   function renderRow() {
     const p = F.activeProfile(st), R = F.rankProgress(p.best);
-    row.innerHTML = `<button class="fs-player" id="fsPlayer">${badge(R.i, 'sm')}<span><b>${esc(p.name)}</b><small>${R.rank.name} · Rekord ${de(p.best)}</small></span><svg class="mn-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`
+    row.innerHTML = `<button class="fs-player" id="fsPlayer">${badge(R.i, 'sm')}<span><b>${esc(p.name)}</b><small>${R.rank.name} · Rekord ${de(F.trackBest(p))}</small></span><svg class="mn-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`
       + `<div class="fs-quick">${st.profiles.length > 1 ? st.profiles.map((q) => `<button data-fsp="${esc(q.id)}" class="${q.id === p.id ? 'on' : ''}">${esc(q.name)}</button>`).join('') : ''}</div>`;
     row.querySelector('#fsPlayer').onclick = () => openBoard('board');
     row.querySelectorAll('[data-fsp]').forEach((b) => { b.onclick = () => { st = F.selectProfile(st, b.dataset.fsp); save(); renderRow(); }; });
@@ -75,7 +75,7 @@ export function createFreestyleMode({ $, popup, vib = () => {}, sound = {}, onAg
     renderRow,
     /** neuer Durchgang: an den Parkstart, Countdown */
     begin(P) {
-      S = F.createSession(); count = 3.4; active = true; ended = false; stuckT = 0; fadeT = 0; mem = {}; tProg = PARK_T.start; reached = false;
+      S = F.createSession(); count = 3.4; active = true; ended = false; stuckT = 0; fadeT = 0; mem = {}; tProg = PARK_T.start; maxProg = tProg; noScore = 0; reached = false;
       P.placeAt(startPose(), 0);
       hud.hidden = false; over.hidden = true; $('lives').hidden = true; $('dist').hidden = true;
       $('fsChain').textContent = '';
@@ -86,7 +86,8 @@ export function createFreestyleMode({ $, popup, vib = () => {}, sound = {}, onAg
     toStart(P) { if (!active) return; M.begin(P); },
     /** zurück an den letzten Kontrollpunkt; die laufende Combo verfällt, Punkte gibt es dafür keine */
     respawn(P, faded = false) {
-      S?.breakCombo(); const c = PARK.checkBefore(tProg); tProg = c.t; mem = {};
+      // was zwischen Kontrollpunkt und dem weitesten Punkt schon gefahren wurde, bringt keine Punkte mehr
+      S?.breakCombo(); noScore = Math.max(noScore, maxProg); const c = PARK.checkBefore(tProg); tProg = c.t; mem = {};
       P.placeAt(PARK.pose(c.t), c.v); P.invul = 1.6; if (!faded) flash(); M.respawns++;
     },
     respawns: 0,
@@ -94,10 +95,11 @@ export function createFreestyleMode({ $, popup, vib = () => {}, sound = {}, onAg
     bound(P, dt) { if (active && count <= 0 && P.crash <= 0) PARK.bound(P, dt, mem); },
     get progress() { return tProg; },
     /** nur für Tests und Bilder: an Stelle t der Strecke springen */
-    warp(P, t, v = 12) { tProg = t; mem = {}; P.placeAt(PARK.pose(t), v); },
+    warp(P, t, v = 12) { tProg = t; maxProg = t; noScore = 0; mem = {}; P.placeAt(PARK.pose(t), v); },
     /** Ereignis aus der Physik werten; gibt true zurück, wenn es hier behandelt wurde */
     event(e, P, next) {
       if (!active || !S || count > 0) return false;
+      if ((e.t === 'land' || e.t === 'rail') && tProg < noScore) return true;   // nach einem Neustart: Stück noch einmal, ohne Punkte
       if (e.t === 'land') {
         const r = S.land(e);
         if (r) {
@@ -131,6 +133,7 @@ export function createFreestyleMode({ $, popup, vib = () => {}, sound = {}, onAg
       if (fadeT > 0) { fadeT -= dt; if (fadeT <= 0) M.respawn(P, true); }
       else if (P.crash <= 0 && I.p?.park) {
         if (I.t - tProg < 30) tProg = Math.max(tProg, I.t);
+        maxProg = Math.max(maxProg, tProg);
         // echter Absturz (in die Schlucht, von der Kante): kurz abblenden, dann am Kontrollpunkt weiter
         if (PARK.fallen(P, tProg)) { fadeT = 0.35; flash(); }
         if (P.ground && P.speed < 1.5) { stuckT += dt; if (stuckT > 2.5) { stuckT = 0; M.respawn(P); } } else stuckT = 0;
@@ -146,7 +149,7 @@ export function createFreestyleMode({ $, popup, vib = () => {}, sound = {}, onAg
     get session() { return S; },
     /** Lauf vorbei (Ziel oder Zeitlimit): eintragen, Ergebnis zeigen, ggf. Rang enthüllen */
     finish() {
-      const sum = { ...S.finish(), reached, time: F.TIME - S.left }, res = F.recordRun(st, sum); st = res.st; save(); active = false; hud.hidden = true;
+      const sum = { ...S.finish(), reached, time: F.TIME - S.left, track: TRACK.id }, res = F.recordRun(st, sum); st = res.st; save(); active = false; hud.hidden = true;
       showResult(sum, res);
       if (res.rankAfter > res.rankBefore) setTimeout(() => showReveal(res.rankAfter), 1100);
       renderRow();
@@ -162,7 +165,7 @@ export function createFreestyleMode({ $, popup, vib = () => {}, sound = {}, onAg
   }
   function showResult(sum, res) {
     const p = F.activeProfile(st), R = F.rankProgress(p.best), land = sum.perfekt + sum.sauber + sum.unsicher;
-    const rec = res.newBest ? '<em class="fs-new">Neuer Rekord</em>' : `<span>Rekord ${de(p.best)}</span>`;
+    const rec = res.newBest ? '<em class="fs-new">Neuer Rekord</em>' : `<span>Rekord ${de(F.trackBest(p))}</span>`;
     const nextTxt = R.next ? `noch ${de(R.need)} bis ${R.next.name}` : 'Höchster Rang erreicht';
     over.innerHTML = `<div class="mn-panel fs-res">
       <div class="fs-res-head"><span>${TRACK.name} · ${sum.reached ? `im Ziel nach ${clock(sum.time)}` : 'Zeit vorbei, Ziel nicht erreicht'}</span><b>${esc(p.name)}</b></div>
@@ -215,29 +218,30 @@ export function createFreestyleMode({ $, popup, vib = () => {}, sound = {}, onAg
     const tabs = [['board', 'Bestenliste'], ['players', 'Spieler'], ['stats', 'Statistik'], ['code', 'Code']];
     let body = '';
     if (tab === 'board') {
-      const own = F.leaderboard(st), ext = F.externalBoard(st);
+      const own = F.leaderboard(st), ext = F.externalBoard(st), old = F.leaderboard(st, F.LEGACY).filter((r) => r.score > 0), oldExt = F.externalBoard(st, F.LEGACY);
       const line = (r, i) => `<div class="fs-lb ${r.id === p.id && !r.ext ? 'me' : ''}"><em>${i + 1}</em>${badge(r.rank, 'sm')}<span><b>${esc(r.name)}</b><small>${F.RANKS[r.rank].name}${r.combo ? ` · Combo ${de(r.combo)}` : ''}${r.ext ? ` · ${r.date.split('-').reverse().join('.')}` : ''}</small></span><strong>${de(r.score)}</strong>${r.ext ? `<button class="fs-x" data-rmx="${esc(r.id)}" aria-label="Entfernen">×</button>` : ''}</div>`;
-      body = `<div class="fs-sec">Alle Spieler auf diesem Gerät</div>${own.map(line).join('')}`
-        + (ext.length ? `<div class="fs-sec">Importiert <span class="fs-ext">extern · nicht verifiziert</span></div>${ext.map(line).join('')}` : '<p class="fs-note">Ergebnisse von anderen Geräten kannst du unter „Code“ einfügen. Sie werden getrennt angezeigt.</p>');
+      body = `<div class="fs-sec">${TRACK.name} · alle Spieler auf diesem Gerät</div>${own.map(line).join('')}`
+        + (ext.length ? `<div class="fs-sec">Importiert <span class="fs-ext">extern · nicht verifiziert</span></div>${ext.map(line).join('')}` : '<p class="fs-note">Ergebnisse von anderen Geräten kannst du unter „Code“ einfügen. Sie werden getrennt angezeigt.</p>')
+        + (old.length || oldExt.length ? `<div class="fs-sec fs-old">Alte Strecke <span class="fs-ext">nicht vergleichbar</span></div>${[...old, ...oldExt].sort((a, b) => b.score - a.score).map(line).join('')}` : '');
     } else if (tab === 'players') {
       body = st.profiles.map((q) => `<div class="fs-pl ${q.id === p.id ? 'me' : ''}">${editing === q.id ? `<input id="fsName" maxlength="${F.LIMITS.name}" value="${esc(q.name)}"><button class="fs-sm" data-ok="${esc(q.id)}">Fertig</button>`
-        : `<button class="fs-pick" data-sel="${esc(q.id)}">${badge(F.rankIndex(q.best), 'sm')}<span><b>${esc(q.name)}</b><small>${F.RANKS[F.rankIndex(q.best)].name} · Rekord ${de(q.best)} · ${q.stats.runs} Läufe</small></span>${q.id === p.id ? '<i class="fs-on">Aktiv</i>' : ''}</button><button class="fs-sm" data-ren="${esc(q.id)}">Umbenennen</button>${st.profiles.length > 1 ? `<button class="fs-sm fs-del" data-del="${esc(q.id)}">${delArm === q.id ? 'Wirklich?' : 'Löschen'}</button>` : ''}`}</div>`).join('')
+        : `<button class="fs-pick" data-sel="${esc(q.id)}">${badge(F.rankIndex(q.best), 'sm')}<span><b>${esc(q.name)}</b><small>${F.RANKS[F.rankIndex(q.best)].name} · Rekord ${de(F.trackBest(q))} · ${q.stats.runs} Läufe</small></span>${q.id === p.id ? '<i class="fs-on">Aktiv</i>' : ''}</button><button class="fs-sm" data-ren="${esc(q.id)}">Umbenennen</button>${st.profiles.length > 1 ? `<button class="fs-sm fs-del" data-del="${esc(q.id)}">${delArm === q.id ? 'Wirklich?' : 'Löschen'}</button>` : ''}`}</div>`).join('')
         + (st.profiles.length < F.LIMITS.profiles ? '<button class="ghost fs-add" id="fsAdd">Neuer Spieler</button>' : `<p class="fs-note">Höchstens ${F.LIMITS.profiles} Spieler.</p>`);
     } else if (tab === 'stats') {
-      const s = p.stats, land = s.perfekt + s.sauber + s.unsicher;
+      const s = p.stats, land = s.perfekt + s.sauber + s.unsicher, mine = p.runs.filter((r) => r.track === F.CURRENT), oldB = F.trackBest(p, F.LEGACY);
       body = `<div class="fs-st-head">${badge(R.i, 'md')}<div><b>${esc(p.name)} · ${R.rank.name}</b><small>${R.next ? `noch ${de(R.need)} bis ${R.next.name}` : 'Höchster Rang'}</small><div class="fs-bar"><i style="transform:scaleX(${R.p.toFixed(3)})"></i></div></div></div>
-        <div class="fs-stats sm"><div><span>Rekord</span><b>${de(p.best)}</b></div><div><span>Beste Combo</span><b>${de(s.bestCombo)}</b></div><div><span>Läufe</span><b>${s.runs}</b></div>
+        <div class="fs-stats sm"><div><span>Rekord ${TRACK.name}</span><b>${de(F.trackBest(p))}</b>${oldB ? `<small>alte Strecke ${de(oldB)}</small>` : ''}</div><div><span>Beste Combo</span><b>${de(s.bestCombo)}</b></div><div><span>Läufe</span><b>${s.runs}</b></div>
         <div><span>Tricks</span><b>${de(s.tricks)}</b></div><div><span>Perfekt gelandet</span><b>${land ? Math.round((s.perfekt / land) * 100) : 0} %</b></div><div><span>Stürze</span><b>${s.crashes}</b></div>
         <div><span>Bester Trick</span><b class="fs-trick">${s.bestTrick ? esc(s.bestTrick) : '–'}</b></div><div><span>Größte Drehung</span><b>${s.maxSpin ? `${s.maxSpin}°` : '–'}</b></div><div><span>Punkte gesamt</span><b>${de(s.total)}</b></div></div>
-        <div class="fs-sec">Deine zehn besten Läufe</div>${p.runs.length ? p.runs.map((r, i) => `<div class="fs-run"><em>${i + 1}</em><span>${r.date.split('-').reverse().join('.')}</span><small>${r.tricks} Tricks · Combo ${de(r.combo)}</small><strong>${de(r.score)}</strong></div>`).join('') : '<p class="fs-note">Noch keine Läufe.</p>'}`;
+        <div class="fs-sec">Deine zehn besten Läufe</div>${mine.length ? mine.map((r, i) => `<div class="fs-run"><em>${i + 1}</em><span>${r.date.split('-').reverse().join('.')}</span><small>${r.tricks} Tricks · Combo ${de(r.combo)}</small><strong>${de(r.score)}</strong></div>`).join('') : '<p class="fs-note">Noch keine Läufe.</p>'}`;
     } else {
-      const top = p.runs[0], code = top ? F.encodeResult({ name: p.name, score: top.score, combo: top.combo, date: top.date }) : '';
+      const top = p.runs.find((r) => r.track === F.CURRENT), code = top ? F.encodeResult({ name: p.name, score: top.score, combo: top.combo, date: top.date }) : '';
       body = `<div class="fs-sec">Dein bester Lauf als Code</div>${top ? `<div class="fs-code">${code}</div><button class="ghost" id="fsCopyBest">Code kopieren</button>` : '<p class="fs-note">Fahre zuerst einen Durchgang.</p>'}
-        <div class="fs-sec">Code von einem anderen Gerät einfügen</div><textarea id="fsIn" rows="3" placeholder="WFS1-…" spellcheck="false"></textarea><button class="go" id="fsImport">Importieren</button>
+        <div class="fs-sec">Code von einem anderen Gerät einfügen</div><textarea id="fsIn" rows="3" placeholder="WFS2-…" spellcheck="false"></textarea><button class="go" id="fsImport">Importieren</button>
         <p class="fs-msg ${msg.startsWith('!') ? 'bad' : ''}" id="fsMsg">${esc(msg.replace(/^!/, ''))}</p>
         <p class="fs-note">Codes enthalten Name, Punkte, Rang, beste Combo und Datum. Ohne Server kann niemand prüfen, ob ein Ergebnis echt ist. Importierte Ergebnisse stehen deshalb getrennt und zählen nicht für deinen Rang.</p>`;
     }
-    board.innerHTML = `<div class="mn-panel fs-board"><div class="fs-bhead"><b>Desert Freestyle</b><button class="fs-close" id="fsClose" aria-label="Schließen">Fertig</button></div>
+    board.innerHTML = `<div class="mn-panel fs-board"><div class="fs-bhead"><b>${TRACK.name}</b><button class="fs-close" id="fsClose" aria-label="Schließen">Fertig</button></div>
       <div class="seg fs-tabs">${tabs.map(([k, n]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${n}</button>`).join('')}</div><div class="fs-bbody">${body}</div></div>`;
     const q = (s) => board.querySelector(s), all = (s, f) => board.querySelectorAll(s).forEach((b) => { b.onclick = () => f(b); });
     q('#fsClose').onclick = () => { board.hidden = true; renderRow(); };

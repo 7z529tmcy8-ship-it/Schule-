@@ -97,7 +97,7 @@ test('Ergebnis-Code: kopieren, importieren, getrennt und als extern markiert', (
   const code = F.encodeResult({ name: 'Jonas', score: 26500, combo: 9100, date: '2026-12-20' });
   const d = F.decodeResult(code); assert.equal(d.ok, true);
   assert.deepEqual([d.entry.name, d.entry.score, d.entry.rank, d.entry.combo, d.entry.date, d.entry.ext], ['Jonas', 26500, 4, 9100, '2026-12-20', true]);
-  for (const bad of ['', 'hallo', code.slice(0, -2), code.replace('WFS1', 'WFS2'), `${code.slice(0, 12)}A${code.slice(13)}`]) assert.equal(F.decodeResult(bad).ok, false, bad);
+  for (const bad of ['', 'hallo', code.slice(0, -2), code.replace('WFS2', 'WFS1'), `${code.slice(0, 12)}A${code.slice(13)}`]) assert.equal(F.decodeResult(bad).ok, false, bad);
   // Rang passt nicht zu den Punkten -> abgelehnt (auch mit gültiger Prüfsumme)
   const forged = (() => { const body = btoa(JSON.stringify(['X', 100, 6, 0, '2026-12-20'])).replace(/=+$/, ''); return `WFS1-${body}-0000000`; })();
   assert.equal(F.decodeResult(forged).ok, false);
@@ -109,5 +109,31 @@ test('Ergebnis-Code: kopieren, importieren, getrennt und als extern markiert', (
   const own = F.encodeResult({ name: 'Spieler 1', score: 4000, combo: 100, date: '2026-12-21' });
   assert.equal(F.importResult(st, own).ok, false, 'eigenes Ergebnis wird nicht als extern importiert');
   st = F.removeImport(st, st.ext[0].id); assert.equal(st.ext.length, 0);
+});
+test('Rekorde je Strecke: alte Läufe bleiben, werden aber nicht mit Red Dunes vermischt', () => {
+  // alter Speicherstand (Version 1, ohne Strecke)
+  const old = { v: 1, active: 'a', profiles: [{ id: 'a', name: 'Mia', best: 9000, runs: [{ score: 9000, combo: 1200, tricks: 8, date: '2026-12-01' }, { score: 5000, combo: 300, tricks: 4, date: '2026-12-02' }], stats: { runs: 2 } }], ext: [] };
+  let st = F.loadFS(mem({ [F.FS_KEY]: JSON.stringify(old) }));
+  const p = F.activeProfile(st);
+  assert.equal(st.v, 2); assert.equal(p.best, 9000, 'Rang bleibt'); assert.equal(F.trackBest(p, F.LEGACY), 9000); assert.equal(F.trackBest(p), 0);
+  assert.ok(p.runs.every((r) => r.track === F.LEGACY));
+  assert.equal(F.leaderboard(st)[0].score, 0); assert.equal(F.leaderboard(st, F.LEGACY)[0].score, 9000);
+  // erster Red-Dunes-Lauf: neuer Rekord auf der neuen Strecke, Rang unverändert
+  let r = F.recordRun(st, { score: 4000, combo: 100, tricks: 3 }, '2026-12-29'); st = r.st;
+  assert.equal(r.newBest, true); assert.equal(r.prevBest, 0); assert.equal(r.runPlace, 1); assert.equal(r.track, F.CURRENT);
+  assert.equal(F.trackBest(F.activeProfile(st)), 4000); assert.equal(F.trackBest(F.activeProfile(st), F.LEGACY), 9000); assert.equal(F.activeProfile(st).best, 9000);
+  // Top 10 je Strecke: zehn neue Läufe verdrängen die alten nicht
+  for (let i = 0; i < 11; i++) st = F.recordRun(st, { score: 100 + i, combo: 0, tricks: 1 }).st;
+  const runs = F.activeProfile(st).runs;
+  assert.equal(runs.filter((x) => x.track === F.CURRENT).length, F.LIMITS.runs); assert.equal(runs.filter((x) => x.track === F.LEGACY).length, 2);
+  // speichern und laden behält alles
+  const m = mem(); F.saveFS(st, m); const back = F.activeProfile(F.loadFS(m));
+  assert.deepEqual(back.trackBest, { 'red-dunes': 4000, alt: 9000 });
+  // alte Codes (WFS1) landen bei der alten Strecke, neue (WFS2) bei Red Dunes
+  const legacyCode = (() => { const body = btoa(JSON.stringify(['Ben', 7000, F.rankIndex(7000), 50, '2026-11-11'])).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+    let h = 0x811c9dc5; const s2 = `WFS1${body}`; for (let i = 0; i < s2.length; i++) { h ^= s2.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return `WFS1-${body}-${h.toString(36).padStart(7, '0').slice(-7)}`; })();
+  const d = F.decodeResult(legacyCode); assert.equal(d.ok, true); assert.equal(d.entry.track, F.LEGACY);
+  assert.equal(F.decodeResult(F.encodeResult({ name: 'Ben', score: 7000, combo: 50 })).entry.track, F.CURRENT);
+  st = F.importResult(st, legacyCode).st; assert.equal(F.externalBoard(st).length, 0); assert.equal(F.externalBoard(st, F.LEGACY).length, 1);
 });
 // Strecke, Begrenzung, Kamera und ganze Läufe: siehe reddunes.test.mjs

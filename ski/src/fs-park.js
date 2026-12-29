@@ -47,7 +47,7 @@ const HOLE = { t0: 527.4, t1: 537.5, D: 12 };                            // Lüc
 const BRIDGES = [{ t0: 440, t1: 482, rail: true }, { t0: 594, t1: 634 }];
 const PIPE = { t0: 690, t1: 794, v0: 702, v1: 782, D: 4.4, W: 22 };
 /** Rails und Boxen: Anfang, Länge, Art, seitliche Lage, halbe Breite */
-const RAILS = [[104, 14, 'box', 0, 0.75], [322, 20, 'rail', -8.5, 0.04], [446, 20, 'rail', -2.8, 0.04], [487, 9, 'box', 2.5, 0.5], [812, 24, 'rail', 0, 0.04]];
+const RAILS = [[104, 14, 'box', 0, 0.75], [322, 20, 'rail', -8.5, 0.04], [446, 20, 'rail', -2.8, 0.04], [487, 12, 'box', 2.5, 0.5], [812, 24, 'rail', 0, 0.04]];
 /** Neustartpunkte: ruhige Stellen vor den Hindernissen, mit Tempo beim Neustart */
 const CHECKS = [[5, 5], [40, 11], [98, 12], [128, 13], [182, 14], [228, 15], [262, 15], [298, 16], [386, 16], [425, 14], [486, 14], [510, 16], [560, 14], [598, 14], [645, 14], [672, 14], [800, 13], [850, 13], [910, 10]];
 

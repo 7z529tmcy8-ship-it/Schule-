@@ -143,7 +143,11 @@ export function unlockRank(kind, value) { const i = UNLOCKS.findIndex((u) => u &
 
 // ---------- Lokale Profile und Bestenliste (localStorage, versioniert und geprüft)
 export const FS_KEY = 'whiteout-freestyle';
-export const FS_VERSION = 1;
+export const FS_VERSION = 2;
+// Rekorde gehören zu einer Strecke: neue Läufe zählen für Red Dunes, alte Läufe bleiben als „alte Strecke“ erhalten
+export const TRACKS = { 'red-dunes': 'Red Dunes', alt: 'Alte Strecke' };
+export const CURRENT = 'red-dunes', LEGACY = 'alt';
+const trk = (v) => (typeof v === 'string' && TRACKS[v] ? v : LEGACY);
 export const LIMITS = { profiles: 8, imports: 40, runs: 10, name: 16, score: 9999999 };
 const int = (v, max = LIMITS.score) => (Number.isFinite(+v) ? Math.max(0, Math.min(max, Math.round(+v))) : 0);
 const str = (v, n, d = '') => (typeof v === 'string' ? v.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n) : d);
@@ -152,14 +156,23 @@ export const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth
 let idN = 0;
 const newId = (p = 'p') => `${p}${Date.now().toString(36)}${(idN++).toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
 const blankStats = () => ({ runs: 0, tricks: 0, perfekt: 0, sauber: 0, unsicher: 0, crashes: 0, rails: 0, flips: 0, total: 0, bestCombo: 0, bestTrick: '', bestTrickPts: 0, maxSpin: 0 });
-function cleanRun(r) { return { score: int(r?.score), combo: int(r?.combo), tricks: int(r?.tricks, 9999), date: day(r?.date) }; }
+function cleanRun(r) { return { score: int(r?.score), combo: int(r?.combo), tricks: int(r?.tricks, 9999), date: day(r?.date), track: trk(r?.track) }; }
+/** je Strecke höchstens LIMITS.runs Läufe, beste zuerst */
+function topRuns(list) {
+  const out = []; for (const k of Object.keys(TRACKS)) out.push(...list.filter((r) => r.track === k).sort((a, c) => c.score - a.score).slice(0, LIMITS.runs));
+  return out.sort((a, c) => c.score - a.score);
+}
 function cleanProfile(p, i) {
   const st = p?.stats ?? {}, b = blankStats(), stats = {};
   for (const k of Object.keys(b)) stats[k] = typeof b[k] === 'string' ? str(st[k], 40) : int(st[k]);
-  const runs = (Array.isArray(p?.runs) ? p.runs : []).map(cleanRun).sort((a, c) => c.score - a.score).slice(0, LIMITS.runs);
-  return { id: str(p?.id, 24) || newId(), name: str(p?.name, LIMITS.name) || `Spieler ${i + 1}`, best: Math.max(int(p?.best), runs[0]?.score ?? 0), runs, stats };
+  const runs = topRuns((Array.isArray(p?.runs) ? p.runs : []).map(cleanRun));
+  const best = Math.max(int(p?.best), runs[0]?.score ?? 0), tb = {};
+  // ohne Angaben je Strecke (alter Speicherstand): der bisherige Rekord gehört zur alten Strecke
+  const raw = p?.trackBest && typeof p.trackBest === 'object' ? p.trackBest : { [LEGACY]: best };
+  for (const k of Object.keys(TRACKS)) { const v = Math.max(int(raw[k]), ...runs.filter((r) => r.track === k).map((r) => r.score), 0); if (v > 0) tb[k] = v; }
+  return { id: str(p?.id, 24) || newId(), name: str(p?.name, LIMITS.name) || `Spieler ${i + 1}`, best, trackBest: tb, runs, stats };
 }
-function cleanExt(e) { return { id: str(e?.id, 24) || newId('x'), name: str(e?.name, LIMITS.name) || 'Unbekannt', score: int(e?.score), rank: rankIndex(int(e?.score)), combo: int(e?.combo), date: day(e?.date), ext: true }; }
+function cleanExt(e) { return { id: str(e?.id, 24) || newId('x'), name: str(e?.name, LIMITS.name) || 'Unbekannt', score: int(e?.score), rank: rankIndex(int(e?.score)), combo: int(e?.combo), date: day(e?.date), track: trk(e?.track), ext: true }; }
 /** Rohdaten prüfen; alles Unbekannte fällt weg, fehlende Teile werden ergänzt */
 export function sanitizeStore(raw) {
   const profiles = (Array.isArray(raw?.profiles) ? raw.profiles : []).slice(0, LIMITS.profiles).map(cleanProfile);
@@ -190,54 +203,59 @@ export function removeProfile(st, id) {
   const profiles = st.profiles.filter((p) => p.id !== id); if (profiles.length === st.profiles.length) return st;
   return { ...st, profiles, active: st.active === id ? profiles[0].id : st.active };
 }
-/** Lokale Bestenliste: alle Profile auf diesem Gerät, nach Rekord sortiert (importierte Ergebnisse stehen getrennt) */
-export function leaderboard(st) {
-  return st.profiles.map((p) => ({ id: p.id, name: p.name, score: p.best, rank: rankIndex(p.best), combo: p.stats.bestCombo, ext: false })).sort((a, b) => b.score - a.score);
+/** Rekord eines Profils auf einer Strecke */
+export const trackBest = (p, track = CURRENT) => p.trackBest?.[track] ?? 0;
+/** Lokale Bestenliste einer Strecke: alle Profile auf diesem Gerät, nach Rekord sortiert (importierte stehen getrennt) */
+export function leaderboard(st, track = CURRENT) {
+  return st.profiles.map((p) => ({ id: p.id, name: p.name, score: trackBest(p, track), rank: rankIndex(p.best), combo: p.stats.bestCombo, ext: false })).sort((a, b) => b.score - a.score);
 }
-/** Importierte Ergebnisse (extern, nicht verifiziert), nach Punkten sortiert */
-export const externalBoard = (st) => [...st.ext].sort((a, b) => b.score - a.score);
+/** Importierte Ergebnisse einer Strecke (extern, nicht verifiziert), nach Punkten sortiert */
+export const externalBoard = (st, track = CURRENT) => st.ext.filter((e) => e.track === track).sort((a, b) => b.score - a.score);
 /** Durchgang beim aktiven Profil eintragen */
 export function recordRun(st, sum, date = today()) {
-  const p0 = activeProfile(st), before = rankIndex(p0.best), run = cleanRun({ score: sum.score, combo: sum.combo, tricks: sum.tricks, date });
-  const runs = [...p0.runs, run].sort((a, b) => b.score - a.score).slice(0, LIMITS.runs);
+  const track = trk(sum.track ?? CURRENT), p0 = activeProfile(st), before = rankIndex(p0.best), run = cleanRun({ score: sum.score, combo: sum.combo, tricks: sum.tricks, date, track });
+  const runs = topRuns([...p0.runs, run]);
   const s = { ...p0.stats };
   s.runs++; s.total = int(s.total + sum.score); s.tricks += int(sum.tricks, 9999); s.crashes += int(sum.crashes, 9999); s.rails += int(sum.rails, 9999); s.flips += int(sum.flips, 9999);
   for (const k of ['perfekt', 'sauber', 'unsicher']) s[k] += int(sum[k], 9999);
   s.bestCombo = Math.max(s.bestCombo, int(sum.combo)); s.maxSpin = Math.max(s.maxSpin, int(sum.maxSpin, 3600));
   if (sum.bestTrick && sum.bestTrick.pts > s.bestTrickPts) { s.bestTrick = str(sum.bestTrick.name, 40); s.bestTrickPts = int(sum.bestTrick.pts); }
-  const newBest = run.score > p0.best, p = { ...p0, best: Math.max(p0.best, run.score), runs, stats: s };
+  const prev = trackBest(p0, track), newBest = run.score > prev;
+  const p = { ...p0, best: Math.max(p0.best, run.score), trackBest: { ...p0.trackBest, [track]: Math.max(prev, run.score) }, runs, stats: s };
   const next = { ...st, profiles: st.profiles.map((x) => (x.id === p.id ? p : x)) };
-  const board = leaderboard(next), place = board.findIndex((r) => r.id === p.id) + 1;
-  return { st: next, newBest, rankBefore: before, rankAfter: rankIndex(p.best), place, of: board.length, runPlace: runs.indexOf(runs.find((r) => r === run)) + 1, prevBest: p0.best };
+  const board = leaderboard(next, track), place = board.findIndex((r) => r.id === p.id) + 1, mine = runs.filter((r) => r.track === track);
+  return { st: next, newBest, rankBefore: before, rankAfter: rankIndex(p.best), place, of: board.length, runPlace: mine.indexOf(run) + 1, prevBest: prev, track };
 }
 
 // ---------- Ergebnis-Code zum Kopieren und Einfügen (nicht serverseitig geprüft, nur gegen Tippfehler gesichert)
-const PREFIX = 'WFS1';
+const PREFIX = 'WFS2', OLD = 'WFS1';
 function fnv(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36).padStart(7, '0').slice(-7); }
 const b64e = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const b64d = (s) => new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)));
-export function encodeResult({ name, score, combo, date = today() }) {
-  const n = str(name, LIMITS.name) || 'Spieler', sc = int(score), body = b64e(JSON.stringify([n, sc, rankIndex(sc), int(combo), day(date)]));
+export function encodeResult({ name, score, combo, date = today(), track = CURRENT }) {
+  const n = str(name, LIMITS.name) || 'Spieler', sc = int(score), body = b64e(JSON.stringify([n, sc, rankIndex(sc), int(combo), day(date), trk(track)]));
   return `${PREFIX}-${body}-${fnv(PREFIX + body)}`;
 }
 /** Code lesen; { ok, entry } oder { ok: false, error } */
 export function decodeResult(code) {
   const c = String(code ?? '').trim().replace(/\s+/g, '');
-  const m = /^WFS1-([A-Za-z0-9_-]{8,200})-([0-9a-z]{7})$/.exec(c);
+  // WFS2 enthält die Strecke; ältere WFS1-Codes gehören zur alten Strecke
+  const m = /^(WFS[12])-([A-Za-z0-9_-]{8,200})-([0-9a-z]{7})$/.exec(c);
   if (!m) return { ok: false, error: 'Das ist kein Ergebnis-Code.' };
-  if (fnv(PREFIX + m[1]) !== m[2]) return { ok: false, error: 'Der Code ist unvollständig oder verändert.' };
-  let a; try { a = JSON.parse(b64d(m[1])); } catch { return { ok: false, error: 'Der Code ist beschädigt.' }; }
-  if (!Array.isArray(a) || a.length !== 5) return { ok: false, error: 'Der Code ist beschädigt.' };
-  const [name, score, rank, combo, date] = a;
+  if (fnv(m[1] + m[2]) !== m[3]) return { ok: false, error: 'Der Code ist unvollständig oder verändert.' };
+  let a; try { a = JSON.parse(b64d(m[2])); } catch { return { ok: false, error: 'Der Code ist beschädigt.' }; }
+  if (!Array.isArray(a) || a.length !== (m[1] === OLD ? 5 : 6)) return { ok: false, error: 'Der Code ist beschädigt.' };
+  const [name, score, rank, combo, date] = a, track = m[1] === OLD ? LEGACY : a[5];
+  if (!TRACKS[track]) return { ok: false, error: 'Der Code gehört zu einer unbekannten Strecke.' };
   if (typeof name !== 'string' || !Number.isInteger(score) || score < 0 || score > LIMITS.score || !Number.isInteger(combo) || combo < 0 || combo > score + 1) return { ok: false, error: 'Der Code enthält ungültige Werte.' };
   if (rank !== rankIndex(score)) return { ok: false, error: 'Rang und Punkte passen nicht zusammen.' };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: 'Der Code enthält ein ungültiges Datum.' };
-  return { ok: true, entry: cleanExt({ name, score, combo, date }) };
+  return { ok: true, entry: cleanExt({ name, score, combo, date, track }) };
 }
 /** Importierten Eintrag getrennt vom eigenen Fortschritt ablegen (doppelte werden erkannt) */
 export function importResult(st, code) {
   const r = decodeResult(code); if (!r.ok) return { st, ...r };
-  const e = r.entry, dup = st.ext.some((x) => x.name === e.name && x.score === e.score && x.date === e.date);
+  const e = r.entry, dup = st.ext.some((x) => x.name === e.name && x.score === e.score && x.date === e.date && x.track === e.track);
   if (dup) return { st, ok: false, error: 'Dieses Ergebnis ist schon importiert.' };
   if (st.profiles.some((p) => p.name === e.name && p.runs.some((r) => r.score === e.score && r.date === e.date))) return { st, ok: false, error: 'Das ist ein Ergebnis von diesem Gerät.' };
   const ext = [...st.ext, { ...e, id: newId('x') }].sort((a, b) => b.score - a.score).slice(0, LIMITS.imports);
