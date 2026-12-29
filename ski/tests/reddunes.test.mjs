@@ -11,7 +11,7 @@ const gh = (t, v) => { const q = K.at(t, v); return T.groundH(q.x, q.z); };
 
 /** einfacher Fahrer: lenkt auf einen Punkt voraus; lane −1 links (Rail), +1 rechts (Kicker) */
 function ride({ lane = 1, t0 = PARK_T.start, v0 = PARK_T.v0, until = PARK_T.finish, maxT = 95, cam = null, onStep = null } = {}) {
-  const P = createPlayer('board'), inp = { steer: 0 }, I = {}, mem = {}, R = { air: 0, rails: 0, crash: 0, falls: 0, hits: 0, time: 0, maxAir: 0, railsAt: [], jumpsAt: [] };
+  const P = createPlayer('board'), inp = { steer: 0 }, I = {}, mem = {}, R = { air: 0, rails: 0, crash: 0, falls: 0, hits: 0, time: 0, maxAir: 0, railsAt: [], jumpsAt: [], minV: 99 };
   P.placeAt(K.pose(t0), v0);
   let tp = t0;
   const target = (q) => (q > 296 && q < 378 ? lane * 8.5 : q > 442 && q < 462 ? -2.8 : q > 470 && q < 498 ? 2.5 : 0);
@@ -27,6 +27,7 @@ function ride({ lane = 1, t0 = PARK_T.start, v0 = PARK_T.v0, until = PARK_T.fini
       if (e.t === 'respawn') P.respawn();
     }
     if (P.crash <= 0 && K.fallen(P, tp)) { R.falls++; const c = K.checkBefore(tp); tp = c.t; P.placeAt(K.pose(c.t), c.v); }
+    if (tp > 30 && P.ground && !P.rail) R.minV = Math.min(R.minV, P.speed);
     cam?.(P, tp); onStep?.(P, tp, I);
   }
   R.tp = tp; return R;
@@ -44,6 +45,27 @@ test('Red Dunes: Länge, vier Abschnitte, Breite, stetiges Gefälle', () => {
   for (let t = 15; t <= PARK_T.finish; t += 5) assert.ok(K.hBase(t) <= K.hBase(t - 10) + 0.05, `Anstieg bei ${t}`);
   // der Park liegt weit hinter dem normalen Ziel der Abfahrt
   assert.ok(K.BOX.s0 > T.END + 500); assert.equal(K.ground(0, T.END + 400), null);
+});
+
+test('Höhenprofil: Start ganz oben, Ziel ganz unten, überall 8–15 % Grundgefälle, keine Gegenanstiege außer an Hindernissen', () => {
+  const feat = (t) => K.tables.some((B) => t > B.s - B.Lu - 1 && t < B.s + B.T + 1.5) || (t > K.hole.t0 - 1 && t < K.hole.t1 + 3) || (t > K.pipe.t0 && t < K.pipe.t1);
+  const lane = (t) => (K.islandW(t) > 0 ? K.islandW(t) + (K.limit(t) - K.islandW(t)) / 2 : 0);
+  const hS = gh(PARK_T.start, 0), hZ = gh(PARK_T.finish, 0);
+  for (let t = PARK_T.start; t <= PARK_T.finish; t += 0.5) {
+    if (t > K.hole.t0 && t < K.hole.t1) continue;
+    const h = gh(t, lane(t)); assert.ok(h <= hS + 0.01 && h >= hZ - 0.01, `t${t}: Höhe ${h.toFixed(2)} außerhalb von Start ${hS.toFixed(2)} / Ziel ${hZ.toFixed(2)}`);
+  }
+  // Grundgefälle der Strecke (ohne Hindernisse) je 10 m: nie unter 8 %, im Mittel 8–15 %
+  let sum = 0, n = 0; for (let t = PARK_T.start; t < PARK_T.finish; t += 10) { const g = (K.hBase(t) - K.hBase(t + 10)) / 10; assert.ok(g >= 0.085, `t${t}: nur ${(g * 100).toFixed(1)} %`); sum += g; n++; }
+  const mean = sum / n; assert.ok(mean >= 0.08 && mean <= 0.15, `Mittel ${(mean * 100).toFixed(1)} %`);
+  // auf fünf Spuren nirgends bergauf (außer an Kickern, der Lücke und in der Halfpipe)
+  for (const f of [0, -0.5, 0.5, -0.8, 0.8]) for (let t = PARK_T.start; t < PARK_T.finish; t += 1) {
+    if (feat(t) || feat(t + 2)) continue; const L = K.limit(t), v = f * L; if (K.islandW(t) > 0 && Math.abs(v) < K.islandW(t) + 0.8) continue;
+    const L2 = K.limit(t + 2), v2 = Math.max(-(L2 - 0.3), Math.min(L2 - 0.3, v));
+    assert.ok(gh(t + 2, v2) - gh(t, v) < 0.1, `Gegenanstieg bei t${t} Spur ${f}`);
+  }
+  // ohne Hindernisse kein ebenes Stück: auf der Fahrlinie je 5 m mindestens 5 % bergab
+  for (let t = PARK_T.start; t < PARK_T.finish; t += 5) { if (feat(t) || feat(t + 5)) continue; assert.ok((gh(t, lane(t)) - gh(t + 5, lane(t + 5))) / 5 >= 0.05, `eben bei t${t}`); }
 });
 
 test('Kollisionsfläche: keine Stufen, Löcher oder doppelten Flächen; sichtbar = befahrbar (außer auf Holzdecks)', () => {
@@ -102,12 +124,12 @@ test('Gabelung: links Rail und kleiner Sprung, rechts großer Kicker; beide Wege
   assert.ok(gh(330, 0) - gh(330, -8.5) > 4 && gh(330, 0) - gh(330, 8.5) > 4, 'Felsinsel');
 });
 
-test('Ganze Läufe (beide Wege): ins Ziel in 55–80 s, alle Sprünge gestanden, Lücke geschafft', () => {
+test('Ganze Läufe (beide Wege) aus dem Stand, nur mit Gefälle: ins Ziel in 55–80 s, nie langsamer als 8 m/s, alle Sprünge gestanden, Lücke geschafft', () => {
   for (const lane of [-1, 1]) {
     const r = ride({ lane });
     assert.ok(r.tp >= PARK_T.finish, `Weg ${lane}: Ziel nicht erreicht (t ${r.tp.toFixed(0)})`);
     assert.ok(r.time > 55 && r.time < 80, `Weg ${lane}: ${r.time.toFixed(1)} s`);
-    assert.equal(r.crash, 0); assert.equal(r.falls, 0);
+    assert.equal(r.crash, 0); assert.equal(r.falls, 0); assert.ok(r.minV > 8, `Weg ${lane}: zu langsam (${r.minV.toFixed(1)} m/s)`);
     assert.ok(r.air >= 8, `Sprünge ${r.air}`); assert.ok(r.rails >= 2, `Rails ${r.rails}`);
     assert.ok(r.jumpsAt.some((t) => t > K.hole.t1 && t < K.hole.t1 + 25), 'Lücke');
   }

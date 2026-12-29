@@ -7,7 +7,7 @@
 import { sm, clamp, fbm1, fbm2 } from './noise.js';
 
 export const TRACK = { id: 'red-dunes', name: 'Red Dunes' };
-export const PARK_T = { start: 5, finish: 920, v0: 5 };
+export const PARK_T = { start: 5, finish: 920, v0: 0 };   // Start aus dem Stand: das Gefälle beschleunigt
 /** Sand bremst über VMAX (sonst wird man auf dem langen Kurs immer schneller) */
 export const VMAX = 16.5;
 
@@ -22,13 +22,13 @@ export const SECTIONS = [
   { id: 'arena', name: 'Final Arena', t0: 664, t1: T_END },
 ];
 /** halbe Fahrbreite (= Begrenzung) */
-const WK = [[0, 6], [12, 7], [172, 7], [196, 9], [296, 9], [310, 14], [372, 14], [392, 9], [400, 8], [436, 7.5], [441, 6], [481, 6], [486, 7.5], [590, 7.5], [595, 6], [633, 6], [640, 8], [668, 16], [T_END, 16]];
+const WK = [[0, 6], [12, 7], [172, 7], [196, 9], [296, 9], [310, 14], [372, 14], [399, 9], [405, 8], [436, 7.5], [441, 6], [481, 6], [486, 7.5], [590, 7.5], [595, 6], [633, 6], [640, 8], [668, 16], [T_END, 16]];
 /** Rinne: so viel steigt der Boden zum Rand hin an (zum Carven, hält in der Mitte) */
-const GK = [[0, 0.6], [170, 0.9], [196, 1.6], [296, 1.6], [306, 0.5], [374, 0.5], [394, 1.2], [400, 0.6], [436, 0.6], [441, 0], [481, 0], [486, 0.5], [590, 0.5], [595, 0], [633, 0], [640, 0.6], [668, 1.2], [T_END, 1.2]];
+const GK = [[0, 0.6], [150, 0.9], [196, 1.6], [296, 1.6], [306, 0.5], [374, 0.5], [399, 0.8], [405, 0.6], [436, 0.6], [441, 0], [481, 0], [486, 0.5], [590, 0.5], [595, 0], [633, 0], [640, 0.6], [668, 1.2], [T_END, 1.2]];
 /** Gefälle (positiv = bergab) */
-const GR = [[0, 0], [9, 0], [13, 0.3], [26, 0.3], [34, 0.13], [128, 0.13], [130, 0.5], [133, 0.5], [135, 0.13], [190, 0.13], [195, 0.02], [205, 0.02], [206.5, 0.55], [214, 0.55], [222, 0.12],
-  [396, 0.12], [402, 0.06], [438, 0.06], [442, 0.08], [480, 0.08], [485, 0.1], [523, 0.1], [528, 0.3], [548, 0.3], [556, 0.09], [592, 0.09],
-  [596, 0.12], [632, 0.12], [638, 0.1], [690, 0.1], [694, 0.09], [790, 0.09], [796, 0.12], [838, 0.12], [844, 0.17], [862, 0.17], [866, 0.12], [915, 0.1], [925, 0.03], [945, -0.08], [T_END, -0.1]];
+const GR = [[0, 0.12], [9, 0.12], [13, 0.3], [26, 0.3], [34, 0.13], [128, 0.13], [130, 0.5], [133, 0.5], [135, 0.13], [190, 0.13], [196, 0.09], [204, 0.09], [206.5, 0.55], [214, 0.55], [222, 0.12],
+  [396, 0.12], [402, 0.1], [438, 0.1], [442, 0.1], [480, 0.1], [485, 0.1], [523, 0.1], [528, 0.3], [548, 0.3], [556, 0.09], [592, 0.09],
+  [596, 0.12], [632, 0.12], [638, 0.1], [690, 0.1], [694, 0.09], [790, 0.09], [796, 0.12], [838, 0.12], [844, 0.17], [862, 0.17], [866, 0.12], [915, 0.1], [928, 0.06], [T_END, 0.04]];
 
 // ---------- Hindernisse (t = Lippe/Anfang). Tables: Anlauf Lu, Plateau T, Landung Ld, Breite W, seitliche Mitte vc
 const TABLES = [
@@ -49,7 +49,7 @@ const PIPE = { t0: 690, t1: 794, v0: 702, v1: 782, D: 4.4, W: 22 };
 /** Rails und Boxen: Anfang, Länge, Art, seitliche Lage, halbe Breite */
 const RAILS = [[29, 10, 'rail', 3.2, 0.04], [104, 14, 'box', 0, 0.75], [322, 20, 'rail', -8.5, 0.04], [446, 20, 'rail', -2.8, 0.04], [487, 12, 'box', 2.5, 0.5], [812, 24, 'rail', 0, 0.04]];
 /** Neustartpunkte: ruhige Stellen vor den Hindernissen, mit Tempo beim Neustart */
-const CHECKS = [[5, 5], [40, 11], [98, 12], [128, 13], [182, 14], [228, 15], [262, 15], [298, 16], [386, 16], [425, 14], [486, 14], [510, 16], [560, 14], [598, 14], [645, 14], [672, 14], [800, 13], [850, 13], [910, 10]];
+const CHECKS = [[5, 0], [40, 11], [98, 12], [128, 13], [182, 14], [228, 15], [262, 15], [298, 16], [386, 16], [425, 14], [486, 14], [510, 16], [560, 14], [598, 14], [645, 14], [672, 14], [800, 13], [850, 13], [910, 10]];
 
 const keyed = (K) => (t) => {
   if (t <= K[0][0]) return K[0][1];
@@ -95,6 +95,9 @@ const exactW = (t) => Math.max(t <= PLAT.end ? 1 : ramp(t, -99, PLAT.end), ...BR
 const exactZone = (t) => exactW(t) > 0;
 const deckZone = (t) => t <= PLAT.end + 2 || BRIDGES.some((B) => t >= B.t0 - 3 && t <= B.t1 + 3);
 
+/** Ausgang der Halfpipe: so weit sinkt die Grundhöhe zusätzlich, wie die Pipe flacher wird (Boden bleibt bergab) */
+const pipeOut = (t) => (t < (PIPE.t0 + PIPE.t1) / 2 ? 0 : PIPE.D * (1 - sm(clamp((PIPE.t1 - t) / 10))));
+
 export function makePark({ xc, s0 }) {
   // ---------- Mittellinie abtasten (alle 0,5 m)
   const DS = 0.5, N = Math.round(T_END / DS) + 1;
@@ -104,8 +107,11 @@ export function makePark({ xc, s0 }) {
   for (let i = 0; i < N; i++) {
     const t = i * DS; X[i] = x; S[i] = s; TH[i] = th; K[i] = turnRate(t); HR[i] = hr;
     const tm = t + DS / 2, thm = th + turnRate(tm) * DS / 2;
-    x += Math.sin(thm) * DS; s += Math.cos(thm) * DS; th += turnRate(tm) * DS; hr -= grade(tm) * DS;
+    x += Math.sin(thm) * DS; s += Math.cos(thm) * DS; th += turnRate(tm) * DS; hr -= (grade(tm) + (pipeOut(tm + DS / 2) - pipeOut(tm - DS / 2)) / DS) * DS;
   }
+  // geglättete Krümmung für die Kurvenneigung
+  const KB = new Float64Array(N), RW = 30;
+  for (let i = 0; i < N; i++) { let a = 0, w = 0; for (let j = -RW; j <= RW; j++) { const k = i + j; if (k < 0 || k >= N) continue; const q = 1 - Math.abs(j) / (RW + 1); a += K[k] * q; w += q; } KB[i] = a / w; }
   let bx0 = 1e9, bx1 = -1e9, sA = 1e9, sB = -1e9;
   for (let i = 0; i < N; i++) { bx0 = Math.min(bx0, X[i]); bx1 = Math.max(bx1, X[i]); }
   const dx = xc - (bx0 + bx1) / 2;
@@ -150,7 +156,7 @@ export function makePark({ xc, s0 }) {
     const av = Math.abs(v), q = clamp((av - 0.5 * L) / (0.5 * L));
     const flat = 1 - deckOpen(t);   // Holzdecks sind eben
     h += gutK(t) * q * q * flat;
-    h += clamp(-lerpA(K, t) * v * 9, 0, 1.4) * flat;   // Kurven: außen etwas höher
+    h += clamp(-lerpA(KB, t) * v * 9, 0, 1.4) * flat;   // Kurven: außen etwas höher (geglättet über ±15 m)
     for (const T of TABLES) h += tableH(T, t, v);
     const P = PIPE; if (t > P.t0 && t < P.t1) { const e = sm(clamp((t - P.t0) / 10)) * sm(clamp((P.t1 - t) / 10)), qq = clamp(av / (P.W / 2)); h -= P.D * (1 - qq ** 4) * e; }
     if (t > HOLE.t0 - 1 && t < HOLE.t1 + 1) h -= HOLE.D * sm(clamp((t - HOLE.t0) / 1.2)) * sm(clamp((HOLE.t1 - t) / 1.2));

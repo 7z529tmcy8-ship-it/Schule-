@@ -18,7 +18,7 @@ Die 4-km-Abfahrt und das Rennen sind unverändert.
 
 ## Strecke „Red Dunes“
 Der Park liegt hinter dem Dünenkamm am Talende, rund 700 m hinter dem Ziel der Abfahrt. Von der Abfahrt aus ist er nicht zu sehen.
-Eine feste Strecke von 915 m (Start bei 5 m, Ziel bei 920 m), stetig bergab, rund 100 m Höhenunterschied. Sie wird aus einer Mittellinie
+Eine feste Strecke von 915 m (Start bei 5 m, Ziel bei 920 m), rund 123 m Höhenunterschied. Sie wird aus einer Mittellinie
 (Spline) berechnet; Physik, sichtbares Gelände, Begrenzung, Kamera, Hindernisse und Neustart nutzen dieselbe Grundlage.
 
 | Abschnitt | Weg | Inhalt |
@@ -44,7 +44,7 @@ Eine feste Strecke von 915 m (Start bei 5 m, Ziel bei 920 m), stetig bergab, run
   links bleibt (mit Abstand zwischen An und Aus, damit es nicht flattert). Empfindlichkeit unverändert.
 - **Punkteanzeige**: Beim Neustart steht sie schon im Countdown auf 0. Der Rang zählt alle Läufe; hat man auf Red Dunes noch keinen
   Rekord, steht dabei „(alte Strecke) · Red Dunes noch ohne Rekord“.
-- **Ziel**: Mit dem Zieltor endet der Lauf. Keine Runden, keine sichtbare Uhr. **Zeitlimit** 90 s, ohne Anzeige vorher. Ein Bot braucht 64–66 s.
+- **Ziel**: Mit dem Zieltor endet der Lauf. Keine Runden, keine sichtbare Uhr. **Zeitlimit** 90 s, ohne Anzeige vorher. Ein Bot braucht 66–68 s.
 
 ## Punkte
 | Trick | Punkte |
@@ -99,6 +99,17 @@ Nur Optik, keine Vorteile beim Fahren. Die eigene Farbwahl in der Werkstatt blei
 - **Ergebnis-Code** `WFS2-…-…`: Name, Punkte, Rang, beste Combo, Datum, Strecke (alte `WFS1`-Codes gehören zur alten Strecke), mit Prüfsumme gegen Tippfehler. Rang und Punkte müssen
   zusammenpassen. Importierte Ergebnisse stehen getrennt als „extern · nicht verifiziert“ und zählen nicht für den eigenen Rang.
   Ehrlich gesagt: Ohne Server kann ein Code nicht beweisen, dass ein Ergebnis echt ist.
+
+## Höhenprofil
+- Der Start ist der höchste Punkt, das Ziel der tiefste. Grundgefälle überall mindestens 8,5 %, meist 9–13 %, im Mittel rund 13 %
+  (dazu kurze steile Drops). Auch Startplattform, Kurven, Brücken, Plateaus und Verbindungen fallen ab.
+- Gegenanstiege gibt es nur an Kickern, an der Lücke und in der Halfpipe. Am Ausgang der Halfpipe steigt der Boden nicht mehr an:
+  Die Strecke liegt danach um die Tiefe der Pipe tiefer.
+- Kurvenneigung und Rinne wachsen langsamer an, damit die Randspuren nicht bergauf führen.
+- Start aus dem Stand (0 m/s): Das Tempo kommt nur aus dem Gefälle, ohne Anschub. Ein Bot ist nach dem Start nie unter 9,8 m/s
+  und höchstens 19 m/s schnell (über 16,5 m/s bremst der Sand wie bisher).
+- Geprüft im Test „Höhenprofil“: Start oben, Ziel unten, Grundgefälle je 10 m mindestens 8,5 %, auf fünf Spuren keine Gegenanstiege
+  außer an Hindernissen, auf der Fahrlinie je 5 m mindestens 5 % bergab.
 
 ## Prüfung (Fehlerbehebung Dezember 2026)
 - Alle Tests: 119 bestanden (neu: Kamera hält den Fahrer quer und hochkant nah der Bildmitte, Lenkung dreht beim Fahren auf die
