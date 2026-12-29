@@ -18,7 +18,8 @@ import { createTrails } from './trails.js';
 import { createRaceMode } from './race-mode.js';
 import { createShop } from './shop.js';
 import { createFreestyleMode } from './freestyle-mode.js';
-import { PARK } from './terrain-sahara.js';
+import { PARK, groundH as parkGH } from './terrain-sahara.js';
+import { createParkCam } from './fs-camera.js';
 import { loadStore, current as currentDesign } from './board-design.js';
 import { heightAt, pisteInfo, pathById, END, pose } from './terrain.js';
 
@@ -71,7 +72,7 @@ let stuckT = 0;
 const cam = { pitch: 0, roll: 0, eye: 1.6, fov: 74, yawOff: 0 };
 
 function newRun() {
-  P = createPlayer(gear); vm.setGear(gear); rider.reset(); tp.init = false; trails.clear(); input.mode = gear; recent = [];
+  P = createPlayer(gear); vm.setGear(gear); rider.reset(); tp.init = false; parkCam.reset(); trails.clear(); input.mode = gear; recent = [];
   score = 0; lives = 3; combo = 1; comboT = 0; bestTrick = ''; bestPts = 0; runT = 0; lastPath = null; finished = false; runs = 0;
   RM.stop(); FM.stop(); if (FM.on) FM.begin(P); else if (RM.enabled) RM.begin(P);
   world.prime(P.x, P.z);
@@ -227,6 +228,19 @@ function updateCameraTP(dt) {
   camera.userData.pitch = 0; camera.userData.roll = 0;
 }
 
+// ---------- Red Dunes: Kamera folgt der Strecke
+const parkCam = createParkCam(PARK, parkGH);
+function updateCameraPark(dt) {
+  const C = parkCam.update(dt, P);
+  tp.bump = Math.max(0, tp.bump - dt * 1.5);
+  camera.position.set(C.pos.x, C.pos.y - tp.bump * 0.5 * Math.sin(Math.min(1, tp.bump * 3) * Math.PI), C.pos.z);
+  camera.lookAt(C.look.x, C.look.y, C.look.z);
+  camera.fov = C.fov; camera.updateProjectionMatrix();
+  camera.userData.pitch = 0; camera.userData.roll = 0;
+  tp.init = false;
+}
+const camTP = (dt) => (FM.active ? updateCameraPark(dt) : updateCameraTP(dt));
+
 // ---------- Spielschleife
 let last = performance.now(), acc = 0, fpsT = 0, fpsN = 0;
 function frame(now) {
@@ -234,11 +248,11 @@ function frame(now) {
   let dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
   if (state === 'shop') { shop.render(dt); return; }
   if (state === 'menu' || !P) { menuView(dt); return; }
-  if (state === 'run' && DBG.freeze) { world.update(P.x, P.z, 99, P.vx, P.vz); if (DBG.cam) { camera.position.set(...DBG.cam.pos); camera.lookAt(...DBG.cam.look); camera.fov = DBG.cam.fov ?? 60; camera.updateProjectionMatrix(); if (DBG.cam.world) world.update(DBG.cam.pos[0], DBG.cam.pos[2], 99, DBG.cam.look[0] - DBG.cam.pos[0], DBG.cam.look[2] - DBG.cam.pos[2]); } else if (thirdP()) { for (let i = 0; i < 8; i++) { rider.update(dt, P); updateCameraTP(dt); } } else updateCamera(dt); render(dt); return; }
+  if (state === 'run' && DBG.freeze) { world.update(P.x, P.z, 99, P.vx, P.vz); if (DBG.cam) { camera.position.set(...DBG.cam.pos); camera.lookAt(...DBG.cam.look); camera.fov = DBG.cam.fov ?? 60; camera.updateProjectionMatrix(); if (DBG.cam.world) world.update(DBG.cam.pos[0], DBG.cam.pos[2], 99, DBG.cam.look[0] - DBG.cam.pos[0], DBG.cam.look[2] - DBG.cam.pos[2]); } else if (thirdP()) { for (let i = 0; i < 8; i++) { rider.update(dt, P); camTP(dt); } } else updateCamera(dt); render(dt); return; }
   if (state === 'run') {
     input.update(!P.ground && !P.rail, dt);
     acc += dt; const H = 1 / 120; let n = 0;
-    while (acc >= H && n < 8) { if (!RM.frozen() && !FM.frozen()) { P.step(H, input, world); if (FM.active) PARK.drag(P, H); if (RM.padStep(P, H)) { audio.jump(); spray.emit(P.x, P.y + 0.2, P.z, P.vx * 0.3, 2, P.vz * 0.3, 4, 26, 1.2); vib(10); } } RM.stepBots(H); acc -= H; n++; }
+    while (acc >= H && n < 8) { if (!RM.frozen() && !FM.frozen()) { P.step(H, input, world); if (FM.active) { PARK.drag(P, H); FM.bound(P, H); } if (RM.padStep(P, H)) { audio.jump(); spray.emit(P.x, P.y + 0.2, P.z, P.vx * 0.3, 2, P.vz * 0.3, 4, 26, 1.2); vib(10); } } RM.stepBots(H); acc -= H; n++; }
     // wer abseits der Linien in einer Düne stehen bleibt, wird nach kurzer Zeit auf die nächste Linie gesetzt
     if (!FM.active && P.crash <= 0 && P.ground && P.speed < 1.2 && pisteInfo(P.x, -P.z, PI).d > 6) { stuckT += dt; if (stuckT > 2.5) { stuckT = 0; P.respawn(); popup('Zurück auf die Linie', 'In der Düne stecken geblieben', 'zone'); } } else stuckT = 0;
     handleEvents(dt);
@@ -281,7 +295,7 @@ function frame(now) {
     { const hv = Math.hypot(P.vx, P.vz) || 1, rx = -P.vz / hv, rz = P.vx / hv; trails.add(P.x, P.y, P.z, rx, rz, 0.3, P.ground && !P.rail && P.crash <= 0 && P.speed > 2); }
     audio.update(P.speed, P.side + P.brake * 4, !P.ground, P.crash > 0, P.ice ?? 0, P.powder ?? 0, 0);
     world.update(P.x, P.z, 1, P.vx, P.vz);
-    thirdP() ? updateCameraTP(dt) : updateCamera(dt);
+    thirdP() ? camTP(dt) : updateCamera(dt);
     // HUD
     $('speed').innerHTML = `${Math.round(P.speed * 3.6)}<small>km/h</small>`;
     if (!FM.active) $('score').textContent = Math.round(score).toLocaleString('de-DE');

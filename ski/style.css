@@ -445,3 +445,8 @@ body.lite .sh-panel { background: var(--panel-solid); -webkit-backdrop-filter: n
 body.lite .fs-rv-glow { display: none; }
 .fs-acts .ghost, .fs-acts .go, .fs-add { min-width: 0; }
 @media (max-width: 600px) { .fs-hud { top: calc(max(14px, env(safe-area-inset-top)) + 50px); } }
+/* Red Dunes: kurzes Abblenden beim Neustart */
+.fs-fade { position: fixed; inset: 0; background: #1a0d06; opacity: 0; pointer-events: none; z-index: 40; }
+.fs-fade.on { animation: fsFade 0.75s ease-in-out; }
+@keyframes fsFade { 0% { opacity: 0; } 45% { opacity: 0.92; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .fs-fade.on { animation-duration: 0.3s; } }

@@ -80,7 +80,7 @@ export const PATHS = [
   { id: 'daecher', name: 'Dächer-Line', diff: 'park', s0: 2080, s1: 2640, off: (s) => env(s, 2080, 2640, 80) * 33, w: () => 11,
     tables: [{ s: 2220, H: 2.6, Lu: 11, T: 9, Ld: 15, W: 9, roof: 1 }, { s: 2380, H: 3.4, Lu: 13, T: 10, Ld: 18, W: 9, roof: 1 }, { s: 2540, H: 3.0, Lu: 12, T: 9, Ld: 16, W: 9, roof: 1 }] },
   { id: 'oase', name: 'Oasenweg', diff: 'blue', s0: 2600, s1: 3300, off: (s) => 24 * Math.sin((s - 2600) / 140) * env(s, 2600, 3300, 100), w: () => 20 },
-  { id: 'tal', name: 'Wüstental', diff: 'blue', s0: 3220, s1: 5600, off: () => 0, w: (s) => (s > 3880 ? 70 : 26),
+  { id: 'tal', name: 'Wüstental', diff: 'blue', s0: 3220, s1: 6600, off: () => 0, w: (s) => (s > 3880 ? 70 : 26),
     tables: [{ s: 3420, H: 1.8, Lu: 9, T: 4, Ld: 14, W: 8 }, { s: 3600, H: 2.4, Lu: 10, T: 5, Ld: 16, W: 9 }, { s: 3760, H: 2.0, Lu: 9, T: 4, Ld: 15, W: 8 }] },
   { id: 'freestyle', name: 'Freestyle-Line', diff: 'park', s0: 3260, s1: 3900, off: (s) => -env(s, 3260, 3900, 110) * 46, w: () => 20,
     tables: [{ s: 3400, H: 3.0, Lu: 12, T: 7, Ld: 20, W: 10 }, { s: 3540, H: 4.2, Lu: 15, T: 9, Ld: 26, W: 12 }, { s: 3700, H: 5.2, Lu: 17, T: 11, Ld: 30, W: 13 }, { s: 3830, H: 3.6, Lu: 13, T: 8, Ld: 22, W: 11 }] },
@@ -198,8 +198,11 @@ function shapeH(x, s) {
 }
 
 /** Geländehöhe (im Park: eigenes Gelände, am Rand weich ins normale Gelände) */
-export function groundH(x, z) {
-  const K = PARK.ground(x, -z);
+export function groundH(x, z) { return groundAny(x, z, false); }
+/** sichtbares Gelände (wie groundH, nur unter den Park-Brücken die Schlucht statt des Brückendecks) */
+export function groundVis(x, z) { return groundAny(x, z, true); }
+function groundAny(x, z, vis) {
+  const K = PARK.ground(x, -z, vis);
   if (K && K.m >= 1) return K.h;
   if (!K) return groundOld(x, z);
   const hp = K.h, m = K.m; return groundOld(x, z) * (1 - m) + hp * m;
@@ -269,12 +272,12 @@ export function rails() {
     y0 += lift; y1 += lift;
     return { kind, log, x, s0, s1: s0 + len, x0: x, y0, z0, x1: x, y1, z1, half: 0.04, tol: 0.5 };
   });
-  for (const [t0, len, kind] of PARK.railDefs) {
-    const A0 = PARK.at(t0), A1 = PARK.at(t0 + len);
+  for (const [t0, len, kind, v, half] of PARK.railDefs) {
+    const A0 = PARK.at(t0, v), A1 = PARK.at(t0 + len, v);
     let y0 = groundH(A0.x, A0.z) + 0.3, y1 = groundH(A1.x, A1.z) + (kind === 'box' ? 0.45 : 0.6), lift = 0;
     for (let k = 1; k < 10; k++) { const t = k / 10, x = A0.x + (A1.x - A0.x) * t, z = A0.z + (A1.z - A0.z) * t, y = y0 + (y1 - y0) * t; lift = Math.max(lift, groundH(x, z) + 0.25 - y); }
     y0 += lift; y1 += lift;
-    railCache.push({ kind, log: false, park: true, t0, t1: t0 + len, x0: A0.x, y0, z0: A0.z, x1: A1.x, y1, z1: A1.z, half: kind === 'box' ? 0.4 : 0.04, tol: kind === 'box' ? 0.85 : 0.6 });
+    railCache.push({ kind, log: false, park: true, t0, t1: t0 + len, v, x0: A0.x, y0, z0: A0.z, x1: A1.x, y1, z1: A1.z, half, tol: kind === 'box' ? half + 0.45 : 0.6 });
   }
   return railCache;
 }

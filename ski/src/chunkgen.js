@@ -1,6 +1,6 @@
 // Reine Berechnung eines Gelände-Stücks (ohne Three.js): Höhen, Normalen, Farben, Bäume, Felsen, Markierungen,
 // Kollider. Läuft im Hintergrund (Web Worker) oder, falls nicht möglich, direkt im Hauptthread.
-import { groundH, center, pisteInfo, PATHS, END } from './terrain.js';
+import { groundVis as groundH, center, pisteInfo, PATHS, END } from './terrain.js';
 import { hash2, sm, clamp, fbm2 } from './noise.js';
 import { LAKE as SL, CANALS, wCanyon, wOase, wDorf, wTal, lakeLevel, baseH as sBase } from './terrain-sahara.js';
 
@@ -16,12 +16,12 @@ const SC = { sand: hex(0xeab96c), sand2: hex(0xf5d08e), packed: hex(0xdba862), l
 // Sandstein-Schichten: Rot, Orange, Braun, helle Bänder; Folge mit Rauschen verzogen
 const STRATA = [0xa9603f, 0xb46c47, 0xc78a5c, 0x9a573a, 0xd6a272, 0xae6745, 0x8e5136].map(hex);   // v2: gedämpft, näher am Sand
 const tc = [0, 0, 0];
-export function sandColor(c, x, z, h, ny, onP, steep, ia, ja) {
+export function sandColor(c, x, z, h, ny, onP, steep, ia, ja, rock = 0) {
   const s = -z, wc = wCanyon(s), wo = wOase(s), wv = wDorf(s);
   set(c, SC.sand); mix(c, SC.sand2, fbm2(x / 70, z / 70) * 0.9); mix(c, SC.lee, steep * 0.75); mix(c, SC.packed, onP * 0.55 * (1 - wv)); mix(c, SC.earth, onP * wv * 0.6);
   // Felsplateaus im Canyon: oben blanker Sandstein mit Sandflecken, Wände in Schichten
   const plat = wc * sm(clamp((h - sBase(s) - 9) / 6)) * sm(clamp((fbm2(x / 22, z / 22) - 0.32) / 0.2)) * 0.85;
-  const rk = Math.max(plat, clamp((0.86 - ny) / 0.2) * Math.max(wc, clamp((0.62 - ny) / 0.15) * 0.6));
+  const rk = Math.max(plat, clamp((0.86 - ny) / 0.2) * Math.max(wc, rock, clamp((0.62 - ny) / 0.15) * 0.6));
   if (rk > 0) { const b = h * 0.42 + fbm2(x / 40, z / 40) * 2.2, k = Math.floor(b), f = b - k, A = STRATA[((k % 7) + 7) % 7], B = STRATA[(((k + 1) % 7) + 7) % 7];
     set(tc, A); mix(tc, B, sm(clamp((f - 0.8) / 0.2))); if (ny > 0.8) mix(tc, SC.sand, 0.3); mix(c, tc, rk); }
   if (wo > 0) {
@@ -58,9 +58,10 @@ export function computeChunk(cx, cz) {
     let nx = H[b - 1] - H[b + 1], ny = 2 * STEP, nz = H[b - NB] - H[b + NB]; const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
     nor[k * 3] = nx; nor[k * 3 + 1] = ny; nor[k * 3 + 2] = nz;
     pisteInfo(x, -z, INFO); const onP = 1 - sm(clamp((INFO.d + 0.5) / 2.5)); pis[k] = onP;
-    sandColor(c, x, z, h, ny, onP, clamp((0.94 - ny) / 0.28), i + cx * 977, j + cz * 613);
-    // Freestyle-Park: festgefahrene Bahn, rötlicher Sand auf den Wällen, damit man den Weg von weitem sieht
-    if (INFO.p?.park) { mix(c, SC.packed, onP * 0.5); mix(c, SC.red2, (1 - onP) * (1 - sm(clamp((INFO.d - 5) / 4))) * 0.42); }
+    const park = INFO.p?.park;
+    sandColor(c, x, z, h, ny, onP, clamp((0.94 - ny) / 0.28), i + cx * 977, j + cz * 613, park ? INFO.rock : 0);
+    // Red Dunes: festgefahrene Bahn, rötlicher Sand an den Rändern und auf dem Dünenkamm
+    if (park) { mix(c, SC.packed, onP * 0.45); mix(c, SC.red2, (1 - onP) * (1 - sm(clamp((INFO.d - 2) / 10))) * 0.35 * (1 - clamp((0.86 - ny) / 0.2))); }
     col[k * 3] = c[0]; col[k * 3 + 1] = c[1]; col[k * 3 + 2] = c[2];
   }
   const hAt = (x, z) => { const fi = (x - x0) / STEP + 1, fj = (z - z0) / STEP + 1, i = Math.max(0, Math.min(NB - 2, Math.floor(fi))), j = Math.max(0, Math.min(NB - 2, Math.floor(fj))), a = fi - i, bb = fj - j; return (H[j * NB + i] * (1 - a) + H[j * NB + i + 1] * a) * (1 - bb) + (H[(j + 1) * NB + i] * (1 - a) + H[(j + 1) * NB + i + 1] * a) * bb; };
@@ -114,7 +115,7 @@ export function transferList(d) { return [d.pos.buffer, d.nor.buffer, d.col.buff
 /** Grobes Gelände für die Fernsicht: liegt etwas tiefer und nimmt in Mulden den tiefsten Nachbarpunkt */
 export function computeFar() {
   let W, S0, S1, dx, cxf = (s) => center(s) - W / 2;
-  W = 1000; S0 = -400; S1 = END + 1700; dx = 20;
+  W = 1000; S0 = -400; S1 = END + 2300; dx = 20;
   const nx = Math.round(W / dx) + 1, ns = Math.round((S1 - S0) / dx) + 1, pos = new Float32Array(nx * ns * 3), col = new Float32Array(nx * ns * 3), c = [0, 0, 0];
   for (let j = 0; j < ns; j++) for (let i = 0; i < nx; i++) {
     const s = S0 + j * dx, x = cxf(s) + i * dx, z = -s, k = j * nx + i;

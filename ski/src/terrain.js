@@ -1,7 +1,7 @@
 // Gelände der Sahara. Alle anderen Module holen Höhen, Strecken und Rails nur von hier.
 import * as S from './terrain-sahara.js';
 export const END = S.END, PATHS = S.PATHS, PARK = S.PARK;
-export const { baseH, center, pathById, pathX, pisteInfo, groundH, heightAt, slopeH, rails } = S;
+export const { baseH, center, pathById, pathX, pisteInfo, groundH, groundVis, heightAt, slopeH, rails } = S;
 /** Startlinie (oben) und letzte Linie (unten, für Neustart ohne Linie in der Nähe) */
 export const START_ID = 'duene', LAST_ID = 'tal';
 /** Pose auf einer Strecke: Länge gleich s */

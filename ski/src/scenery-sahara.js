@@ -2,7 +2,7 @@
 // See, Kanäle und Holzbrücken in der Oase, Palmstamm-Rails, Zeltlager an Start und Ziel, Kamele und Geländewagen.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
-import { baseH, center, groundH, pathById, pathX, rails, END, pisteInfo } from './terrain.js';
+import { baseH, center, groundH, groundVis, pathById, pathX, rails, END, pisteInfo } from './terrain.js';
 import { LAKE, CANALS, lakeLevel, PARK } from './terrain-sahara.js';
 import { PARK_T } from './fs-park.js';
 import { propMat, boxG, col } from './world.js';
@@ -56,7 +56,7 @@ function buildRanges(scene) {
     g.translate(center(s) + u, base(s) - 20, -s); mesas.push(g); seed++;
   }
   // Riesendüne hinter dem Start und Dünen am Talende
-  for (const [s, u, len, H] of [[-560, 0, 1100, 240], [-420, -420, 800, 170], [-460, 430, 900, 190], [END + 1550, 0, 1500, 160]]) { const g = megaDune(len, len * 0.5, H, seed++); g.rotateY(Math.PI / 2 * 0 + (hash1(seed) - 0.5) * 0.3); g.translate(center(s) + u, base(s) - 30, -s); dunes.push(g); }
+  for (const [s, u, len, H] of [[-560, 0, 1100, 240], [-420, -420, 800, 170], [-460, 430, 900, 190], [END + 2450, 0, 1500, 160]]) { const g = megaDune(len, len * 0.5, H, seed++); g.rotateY(Math.PI / 2 * 0 + (hash1(seed) - 0.5) * 0.3); g.translate(center(s) + u, base(s) - 30, -s); dunes.push(g); }
   scene.add(new THREE.Mesh(mergeGeometries(dunes), bgMat));
   const m = new THREE.Mesh(mergeGeometries(mesas), mesaMat); scene.add(m);
 }
@@ -283,6 +283,42 @@ function buildLife(scene, colliders) {
 
 // ---------- Desert Freestyle: Holzboxen, Eisenrohre, Startbogen, Wegweiser, Fähnchen an der Halfpipe
 const sand0 = '#f3e3c3';
+/** Band entlang der Strecke von t0 bis t1 zwischen v0 und v1: Oberkante top(t, v), Dicke th; Farbe je Abschnitt */
+function ribbon(t0, t1, v0, v1, top, th, color, step = 0.5) {
+  const pos = [], cl = [], c = new THREE.Color();
+  const P = (t, v, dy) => { const q = PARK.at(t, v); return [q.x, top(t, v) + dy, q.z]; };
+  for (let t = t0; t < t1 - 1e-6; t += step) {
+    const u = Math.min(t1, t + step); c.setHex(color(t));
+    const a0 = P(t, v0, 0), a1 = P(t, v1, 0), b0 = P(u, v0, 0), b1 = P(u, v1, 0), a0d = P(t, v0, -th), a1d = P(t, v1, -th), b0d = P(u, v0, -th), b1d = P(u, v1, -th);
+    const quad = (p, q, r, s2) => { pos.push(...p, ...q, ...r, ...p, ...r, ...s2); for (let k = 0; k < 6; k++) cl.push(c.r, c.g, c.b); };
+    quad(a0, b0, b1, a1); quad(a0d, a1d, b1d, b0d); quad(a0, a0d, b0d, b0); quad(a1, b1, b1d, a1d);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); g.computeVertexNormals(); return g;
+}
+/** Holzbrücke über eine Schlucht; das Deck liegt exakt auf dem Fahrboden (groundH), es gibt keine Stufe */
+function bridge(parts, B) {
+  const t0 = B.t0 - 2, t1 = B.t1 + 2, Lm = (t) => PARK.limit(t);
+  const deck = (t, v) => { const q = PARK.at(t, v); return groundH(q.x, q.z) + 0.02; };
+  const W = Math.max(...[B.t0, (B.t0 + B.t1) / 2, B.t1].map(Lm)) + 0.5;
+  parts.push(ribbon(t0, t1, -W, W, deck, 0.3, (t) => (Math.floor(t * 2.2) % 2 ? 0xa8743f : 0x93612f), 0.45));
+  for (const sd of [-1, 1]) {
+    const e = (t) => sd * (Lm(t) + 0.25);
+    // Längsträger unter dem Deck
+    parts.push(ribbon(B.t0 - 0.5, B.t1 + 0.5, sd * (W - 0.6), sd * (W - 0.1), (t, v) => deck(t, v) - 0.3, 0.7, () => 0x5a3a1e, 1));
+    // Geländer: Pfosten und zwei Holme
+    for (let t = B.t0; t <= B.t1 + 0.01; t += 2) { const q = PARK.at(t, e(t)); parts.push(boxG(0.14, 1.15, 0.14, 0x6b4524, q.x, deck(t, e(t)), q.z)); }
+    for (const hh of [1.05, 0.55]) parts.push(ribbon(B.t0, B.t1, e(B.t0) - 0.05, e(B.t0) + 0.05, (t, v) => deck(t, v) + hh + 0.08, 0.1, () => 0x7a5129, 1));
+  }
+  // Holzböcke: zwei Stützen bis auf den Schluchtgrund, Querbalken, Diagonale
+  for (let t = B.t0 + 3; t <= B.t1 - 2; t += 6) {
+    const pts = [-1, 1].map((sd) => { const q = PARK.at(t, sd * (W - 0.4)); return { q, top: deck(t, sd * (W - 0.4)) - 0.9, bot: groundVis(q.x, q.z) - 0.5 }; });
+    for (const { q, top, bot } of pts) parts.push(boxG(0.4, top - bot, 0.4, 0x5e3d20, q.x, bot, q.z));
+    const yaw = PARK.pose(t).yaw;
+    for (const f of [0.15, 0.55, 0.92]) {
+      const y = pts[0].bot + (pts[0].top - pts[0].bot) * f, b = boxG(W * 2 - 0.4, 0.26, 0.26, 0x6b4524, 0, -0.13, 0); b.rotateY(yaw); const c = PARK.at(t, 0); b.translate(c.x, y, c.z); parts.push(b);
+    }
+  }
+}
 function buildPark(g, colliders, sand) {
   void sand;
   const parts = [], up = new THREE.Vector3(0, 1, 0), m4 = new THREE.Matrix4(), A = new THREE.Vector3(), B = new THREE.Vector3();
@@ -304,21 +340,16 @@ function buildPark(g, colliders, sand) {
   }
   const flag = (x, z, c, hgt = 2.2) => { const y = groundH(x, z); parts.push(boxG(0.08, hgt, 0.08, 0x4a3420, x, y, z), boxG(0.9, 0.6, 0.04, c, x + 0.45, y + hgt - 0.7, z)); };
   const pt = (t, v) => PARK.at(t, v);
-  // Steilkurven: Fahnen oben auf der Außenwand, abwechselnd Orange und Türkis
-  let n = 0;
-  for (const p of PARK.pieces) if (p.type === 'arc') for (let t = p.t0 + 3; t < p.t1 - 2; t += 5.5) { const q = pt(t, p.sg * (p.w + 6.2)); flag(q.x, q.z, n++ % 2 ? 0x1f8a7a : 0xd9701a, 2.6); }
-  // Fahnenstangen auf dem Wall talwärts, damit man die Strecke von oben verfolgen kann
-  for (const p of PARK.pieces) if (p.type === 'lane') for (let t = p.t0 + 14; t < p.t1 - 8; t += 26) { const q = pt(t, p.down * (p.w + 2.6)); flag(q.x, q.z, 0xd9701a); }
-  // Kicker: Fahnen an der Absprungkante
-  for (const T of PARK.tables) for (const sd of [-1, 1]) { const q = pt(T.s, sd * (T.W / 2 + 1.6)); flag(q.x, q.z, 0xff7a1a); }
+  // Kicker: Fahnen knapp außerhalb der Begrenzung an der Absprungkante
+  for (const T of PARK.tables) for (const sd of [-1, 1]) { const L = PARK.limit(T.s), v = T.vc + sd * (T.W / 2 + 0.8), r = pt(T.s, Math.abs(v) > L - 0.5 ? Math.sign(v) * (L + 0.8) : v); flag(r.x, r.z, 0xff7a1a); }
   // Halfpipe: Fahnen an beiden Kanten
   for (let t = PARK.pipe.t0 + 18; t <= PARK.pipe.t1 - 10; t += 16) for (const sd of [-1, 1]) { const q = pt(t, sd * (PARK.pipe.W / 2 + 2.2)); flag(q.x, q.z, sd > 0 ? 0xd9701a : 0x1f8a7a); }
-  // Zelte und Kisten neben dem Start
-  for (const [t, v, yaw] of [[-6, -16, 0.4], [10, 17, -0.2], [-12, 12, 2.9]]) { const q = pt(t, v), y = groundH(q.x, q.z); tent(parts, q.x, y - 0.2, q.z, yaw, 0xd9701a, 0xf0e2c4); colliders.push({ x: q.x, z: q.z, r: 3.4, top: y + 3, kind: 'haus', msg: 'Zelt!' }); }
+  // Brücken: Plankendeck genau auf dem Fahrboden, Längsträger, Geländer, Holzböcke bis in die Schlucht
+  for (const Bq of PARK.bridges) bridge(parts, Bq);
   g.add(shade(new THREE.Mesh(mergeGeometries(parts.map((q) => { q = q.index ? q.toNonIndexed() : q; if (q.attributes.uv) q.deleteAttribute('uv'); return q; })), propMat)));
   // Startbogen und Zielbogen quer über die Bahn
-  for (const [t, txt, c, sx] of [[PARK_T.start + 16, 'DESERT FREESTYLE', '#d9701a', 1.5], [PARK_T.finish, 'ZIEL', '#1f5fd6', 1.1]]) {
-    const P = PARK.pose(t), a = arch(txt, c, 0x6a4a2c); a.position.set(P.x, groundH(P.x, P.z) - 0.3, P.z); a.rotation.y = P.yaw; a.scale.set(sx, 1, 1); g.add(a);
+  for (const [t, txt, c] of [[PARK_T.start + 12, 'RED DUNES', '#b8461c'], [PARK_T.finish, 'ZIEL', '#1f5fd6']]) {
+    const P = PARK.pose(t), a = arch(txt, c, 0x6a4a2c); a.position.set(P.x, groundH(P.x, P.z) - 0.3, P.z); a.rotation.y = P.yaw; a.scale.set((PARK.limit(t) * 2 + 2.5) / 18, 1, 1); g.add(a);
   }
 }
 
@@ -328,7 +359,7 @@ export function createScenery(scene) {
   // Abschnitte nur zeichnen, wenn sie in Reichweite liegen (Blick geht talwärts: weit voraus, kurz zurück)
   const cull = [];
   const zone = (fn, s0, s1) => { const g = new THREE.Group(); scene.add(g); fn(g, colliders); cull.push([g, s0, s1]); };
-  { const g = new THREE.Group(); scene.add(g); buildPark(g, colliders, sand0); cull.push([g, 5600, 5200]); }   // nur sichtbar, wenn man im Park ist
+  { const g = new THREE.Group(); scene.add(g); buildPark(g, colliders, sand0); cull.push([g, 4700, 5700]); }   // nur sichtbar, wenn man im Park ist
   zone(buildArches, 1100, 1950); zone(buildVillage, 2050, 2700); zone(buildOasis, 2600, 3300);
   updaters.push((time, cam) => { if (!cam) return; const sc = -cam.z; for (const [g, s0, s1] of cull) g.visible = sc > s0 - 1300 && sc < s1 + 500; });
   updaters.push(buildLife(scene, colliders));

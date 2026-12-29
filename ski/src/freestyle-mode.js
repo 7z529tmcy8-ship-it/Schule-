@@ -1,9 +1,9 @@
-// Desert Freestyle im Spiel: Menüzeile, Countdown, ein Lauf über die feste Parkstrecke bis ins Ziel, Neustart nach Sturz,
-// HUD, Ergebnisbildschirm, Rang-Enthüllung, Bestenliste, Spielerprofile und Ergebnis-Codes. Logik in freestyle.js (getestet).
-// Es gibt keine sichtbare Uhr; wer länger als 90 Sekunden braucht, dessen Lauf endet einfach.
+// Desert Freestyle im Spiel: Menüzeile, Countdown, ein Lauf über die Strecke „Red Dunes“ bis ins Ziel, Neustart am
+// letzten Kontrollpunkt nach einem Absturz, HUD, Ergebnisbildschirm, Rang-Enthüllung, Bestenliste, Spielerprofile und
+// Ergebnis-Codes. Logik in freestyle.js (getestet). Es gibt keine sichtbare Uhr; nach 90 Sekunden endet der Lauf einfach.
 import * as F from './freestyle.js';
-import { PARK, groundH, rails } from './terrain-sahara.js';
-import { PARK_T } from './fs-park.js';
+import { PARK } from './terrain-sahara.js';
+import { PARK_T, TRACK } from './fs-park.js';
 import { pisteInfo } from './terrain.js';
 import { LANDING } from './landing.js';
 
@@ -34,7 +34,7 @@ export function badge(i, cls = '') {
 }
 
 export function createFreestyleMode({ $, popup, vib = () => {}, sound = {}, onAgain, onMenu, onStore }) {
-  let st = F.loadFS(), S = null, count = 0, active = false, stuckT = 0, offT = 0, ended = false, tProg = 0, reached = false;
+  let st = F.loadFS(), S = null, count = 0, active = false, stuckT = 0, ended = false, tProg = 0, reached = false, fadeT = 0, mem = {};
   const save = () => { F.saveFS(st); onStore?.(st); };
   const rankNow = () => F.rankIndex(F.activeProfile(st).best);
 
@@ -59,18 +59,12 @@ export function createFreestyleMode({ $, popup, vib = () => {}, sound = {}, onAg
   const reveal = document.createElement('div'); reveal.id = 'fsReveal'; reveal.className = 'fs-reveal'; reveal.hidden = true; document.body.append(reveal);
   const board = document.createElement('div'); board.id = 'fsBoard'; board.className = 'screen dim fs-boardscr'; board.hidden = true; document.body.append(board);
 
-  // ---------- Park: Start und sichere Stellen für den Neustart
+  // kurzes Abblenden beim Neustart (keine Meldung)
+  const fade = document.createElement('div'); fade.className = 'fs-fade'; document.body.append(fade);
+  const flash = () => { fade.classList.remove('on'); void fade.offsetWidth; fade.classList.add('on'); };
+
+  // ---------- Park: Start und Kontrollpunkte für den Neustart
   const startPose = () => PARK.pose(PARK_T.start);
-  const railAt = (t) => rails().some((R) => R.park && t > R.t0 - 4 && t < R.t1 + 4);
-  /** nächste ruhige Stelle auf der Strecke ab Weg t: kein Kicker, kein Drop, kein Rail (bis 45 m voraus) */
-  function safePose(t0) {
-    const s0 = Math.max(PARK_T.start, t0);
-    for (let t = s0; t < s0 + 45 && t < PARK_T.finish - 6; t += 2) {
-      const h = (k) => { const q = PARK.at(t + k); return groundH(q.x, q.z); }, d2 = Math.abs(h(4) - 2 * h(0) + h(-4)), d2b = Math.abs(h(10) - 2 * h(5) + h(0));
-      if (d2 < 0.15 && d2b < 0.3 && !railAt(t)) return PARK.pose(t);
-    }
-    return PARK.pose(Math.min(s0, PARK_T.finish - 6));
-  }
   const PI = {};
   const M = {
     get enabled() { return M.on; },
@@ -81,18 +75,26 @@ export function createFreestyleMode({ $, popup, vib = () => {}, sound = {}, onAg
     renderRow,
     /** neuer Durchgang: an den Parkstart, Countdown */
     begin(P) {
-      S = F.createSession(); count = 3.4; active = true; ended = false; stuckT = 0; offT = 0; tProg = PARK_T.start; reached = false;
+      S = F.createSession(); count = 3.4; active = true; ended = false; stuckT = 0; fadeT = 0; mem = {}; tProg = PARK_T.start; reached = false;
       P.placeAt(startPose(), 0);
       hud.hidden = false; over.hidden = true; $('lives').hidden = true; $('dist').hidden = true;
       $('fsChain').textContent = '';
-      popup('3', 'Desert Freestyle', 'big');
+      popup('3', TRACK.name, 'big');
     },
     frozen() { return active && count > 0; },
     /** Knopf oben: Lauf von vorn */
     toStart(P) { if (!active) return; M.begin(P); },
-    respawn(P) { S?.breakCombo(); P.placeAt(safePose(tProg), 7); P.invul = 1.6; },
+    /** zurück an den letzten Kontrollpunkt; die laufende Combo verfällt, Punkte gibt es dafür keine */
+    respawn(P, faded = false) {
+      S?.breakCombo(); const c = PARK.checkBefore(tProg); tProg = c.t; mem = {};
+      P.placeAt(PARK.pose(c.t), c.v); P.invul = 1.6; if (!faded) flash(); M.respawns++;
+    },
+    respawns: 0,
+    /** nach P.step: Streckenrand (auch in der Luft) */
+    bound(P, dt) { if (active && count <= 0 && P.crash <= 0) PARK.bound(P, dt, mem); },
+    get progress() { return tProg; },
     /** nur für Tests und Bilder: an Stelle t der Strecke springen */
-    warp(P, t, v = 12) { tProg = t; P.placeAt(PARK.pose(t), v); },
+    warp(P, t, v = 12) { tProg = t; mem = {}; P.placeAt(PARK.pose(t), v); },
     /** Ereignis aus der Physik werten; gibt true zurück, wenn es hier behandelt wurde */
     event(e, P, next) {
       if (!active || !S || count > 0) return false;
@@ -124,14 +126,13 @@ export function createFreestyleMode({ $, popup, vib = () => {}, sound = {}, onAg
         return null;
       }
       const done = S.tick(dt, (P.ground && !P.rail) || P.crash > 0);
-      // Fortschritt auf der Strecke; wer über einen Wall auf eine tiefere Bahn springt, kommt zurück
+      // Fortschritt auf der Strecke (die Begrenzung hält den Fahrer auf der Bahn, Sprünge um mehr als 30 m zählen nicht)
       const I = pisteInfo(P.x, -P.z, PI);
-      if (P.crash <= 0 && I.p?.park) {
-        const jump = I.t - tProg;
-        if ((P.ground || P.rail) && (jump > 30 || jump < -30)) { offT = 0; stuckT = 0; M.respawn(P); }
-        else if (jump < 30) tProg = Math.max(tProg, I.t);
-        // neben der Bahn (auf dem Wall oder dahinter) oder stehen geblieben: an die nächste ruhige Stelle
-        if (P.ground && I.d > 4.5) { offT += dt; if (offT > 1.2) { offT = 0; M.respawn(P); } } else offT = 0;
+      if (fadeT > 0) { fadeT -= dt; if (fadeT <= 0) M.respawn(P, true); }
+      else if (P.crash <= 0 && I.p?.park) {
+        if (I.t - tProg < 30) tProg = Math.max(tProg, I.t);
+        // echter Absturz (in die Schlucht, von der Kante): kurz abblenden, dann am Kontrollpunkt weiter
+        if (PARK.fallen(P, tProg)) { fadeT = 0.35; flash(); }
         if (P.ground && P.speed < 1.5) { stuckT += dt; if (stuckT > 2.5) { stuckT = 0; M.respawn(P); } } else stuckT = 0;
       }
       $('fsChain').textContent = S.chainN > 1 ? `Combo ${de(S.chain)}` : '';
@@ -164,7 +165,7 @@ export function createFreestyleMode({ $, popup, vib = () => {}, sound = {}, onAg
     const rec = res.newBest ? '<em class="fs-new">Neuer Rekord</em>' : `<span>Rekord ${de(p.best)}</span>`;
     const nextTxt = R.next ? `noch ${de(R.need)} bis ${R.next.name}` : 'Höchster Rang erreicht';
     over.innerHTML = `<div class="mn-panel fs-res">
-      <div class="fs-res-head"><span>Desert Freestyle · ${sum.reached ? `im Ziel nach ${clock(sum.time)}` : 'Zeit vorbei, Ziel nicht erreicht'}</span><b>${esc(p.name)}</b></div>
+      <div class="fs-res-head"><span>${TRACK.name} · ${sum.reached ? `im Ziel nach ${clock(sum.time)}` : 'Zeit vorbei, Ziel nicht erreicht'}</span><b>${esc(p.name)}</b></div>
       <div class="fs-res-main">${badge(R.i, 'lg')}
         <div class="fs-res-num"><div class="fs-res-score" id="fsResScore">0</div><div class="fs-res-sub">${rec}</div>
           <div class="fs-rank-line"><b>${R.rank.name}</b><span>${nextTxt}</span></div><div class="fs-bar"><i style="transform:scaleX(${R.p.toFixed(3)})"></i></div></div></div>
