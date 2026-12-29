@@ -152,3 +152,20 @@ test('Kamera: folgt der Strecke, bleibt in der Bahn und frei, springt nicht, dre
   assert.ok(worstLos < 0.4, `Sicht zum Fahrer verdeckt (${worstLos.toFixed(2)} m)`);
   assert.ok(diff < 1e-9, 'Kamera hängt von der Board-Drehung ab');
 });
+
+test('Kamera: Fahrer immer nah der Bildmitte, quer und hochkant; Lenkung dreht um, wenn er auf die Kamera zufährt', () => {
+  for (const aspect of [1.6, 0.6]) {
+    const cam = createParkCam(K, T.groundH); let worst = 0;
+    ride({ lane: aspect > 1 ? 1 : -1, cam: (P) => {
+      const C = cam.update(H, P, aspect);
+      const lx = C.look.x - C.pos.x, ly = C.look.y - C.pos.y, lz = C.look.z - C.pos.z, rx = P.x - C.pos.x, ry = P.y + 0.9 - C.pos.y, rz = P.z - C.pos.z;
+      worst = Math.max(worst, Math.acos((lx * rx + ly * ry + lz * rz) / Math.hypot(lx, ly, lz) / Math.hypot(rx, ry, rz)) * 180 / Math.PI);
+    } });
+    // halber Blickwinkel waagerecht ist hochkant gut 22°, quer über 40°
+    assert.ok(worst < 18, `Fahrer ${worst.toFixed(1)}° neben der Bildmitte (Seitenverhältnis ${aspect})`);
+  }
+  const cam = createParkCam(K, T.groundH), P = createPlayer('board'); P.placeAt(K.pose(100), 10); cam.update(H, P);
+  assert.equal(cam.state.reversed, false);
+  const yaw = K.pose(100).yaw + Math.PI; P.vx = -Math.sin(yaw) * 6; P.vz = -Math.cos(yaw) * 6;
+  cam.update(H, P); assert.equal(cam.state.reversed, true, 'rückwärts zur Kamera: Lenkung gespiegelt');
+});

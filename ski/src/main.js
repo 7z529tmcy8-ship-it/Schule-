@@ -231,7 +231,7 @@ function updateCameraTP(dt) {
 // ---------- Red Dunes: Kamera folgt der Strecke
 const parkCam = createParkCam(PARK, parkGH);
 function updateCameraPark(dt) {
-  const C = parkCam.update(dt, P);
+  const C = parkCam.update(dt, P, camera.aspect);
   tp.bump = Math.max(0, tp.bump - dt * 1.5);
   camera.position.set(C.pos.x, C.pos.y - tp.bump * 0.5 * Math.sin(Math.min(1, tp.bump * 3) * Math.PI), C.pos.z);
   camera.lookAt(C.look.x, C.look.y, C.look.z);
@@ -251,6 +251,8 @@ function frame(now) {
   if (state === 'run' && DBG.freeze) { world.update(P.x, P.z, 99, P.vx, P.vz); if (DBG.cam) { camera.position.set(...DBG.cam.pos); camera.lookAt(...DBG.cam.look); camera.fov = DBG.cam.fov ?? 60; camera.updateProjectionMatrix(); if (DBG.cam.world) world.update(DBG.cam.pos[0], DBG.cam.pos[2], 99, DBG.cam.look[0] - DBG.cam.pos[0], DBG.cam.look[2] - DBG.cam.pos[2]); } else if (thirdP()) { for (let i = 0; i < 8; i++) { rider.update(dt, P); camTP(dt); } } else updateCamera(dt); render(dt); return; }
   if (state === 'run') {
     input.update(!P.ground && !P.rail, dt);
+    // Red Dunes: fährt der Fahrer auf die Kamera zu, bleibt links trotzdem links auf dem Bildschirm
+    if (FM.active && thirdP() && parkCam.state.reversed) input.steer = -input.steer;
     acc += dt; const H = 1 / 120; let n = 0;
     while (acc >= H && n < 8) { if (!RM.frozen() && !FM.frozen()) { P.step(H, input, world); if (FM.active) { PARK.drag(P, H); FM.bound(P, H); } if (RM.padStep(P, H)) { audio.jump(); spray.emit(P.x, P.y + 0.2, P.z, P.vx * 0.3, 2, P.vz * 0.3, 4, 26, 1.2); vib(10); } } RM.stepBots(H); acc -= H; n++; }
     // wer abseits der Linien in einer Düne stehen bleibt, wird nach kurzer Zeit auf die nächste Linie gesetzt
@@ -376,7 +378,7 @@ $('btnPause').addEventListener('click', (e) => { e.stopPropagation(); if (state 
 $('btnResume').addEventListener('click', () => { state = 'run'; $('pause').hidden = true; last = performance.now(); input.reset(); });
 $('btnQuit').addEventListener('click', () => { tut.stop(); $('pause').hidden = true; if (FM.active) { FM.stop(); state = 'menu'; P = null; $('hud').hidden = true; $('menu').hidden = false; return; } if (RM.active) { RM.stop(); state = 'menu'; P = null; $('hud').hidden = true; $('menu').hidden = false; return; } lives = 0; gameOver(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'run') pauseOpen(); });
-window.__ski = { FM, colliders: scenery.colliders, rider, vm, shop, RM, setCam, toSummit, get P() { return P; }, get state() { return state; }, input, camera, scene, renderer, start, world, DBG };
+window.__ski = { FM, parkCam, colliders: scenery.colliders, rider, vm, shop, RM, setCam, toSummit, get P() { return P; }, get state() { return state; }, input, camera, scene, renderer, start, world, DBG };
 requestAnimationFrame(frame);
 // Ladebild ausblenden, sobald die ersten Bilder gezeichnet sind (mindestens 1,2 s sichtbar)
 { const L = document.getElementById('loading'), t0 = performance.now(); let n = 0;
