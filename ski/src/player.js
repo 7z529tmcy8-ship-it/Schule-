@@ -252,6 +252,7 @@ export function createPlayer(gearKey = 'board') {
   }
   function leaveRail() { P.events.push({ t: 'rail', time: P.railT, kind: P.rail.kind }); P.rail = null; P.ground = false; P.air = 0; P.spin = 0; P.flip = 0; }
 
+  const GETUP = 0.75;   // Board: Zeit zum Aufstehen am Ende eines Sturzes (rider.js spielt sie ab)
   function crash(why, cause = 'kollision', detail = LANDING[cause]?.detail ?? '', vn = 0) {
     P.save = null; P.grab = 0; P.grabT = {}; P.grabName = '';
     if (P.gear.motor) {
@@ -260,14 +261,15 @@ export function createPlayer(gearKey = 'board') {
     }
     // Board: Heftigkeit aus Tempo und Aufprall, Sturzbild je Ursache (Überschlag, Rutschen, Wegrollen)
     const sev = crashSeverity(Math.hypot(P.vx, P.vz), vn), M = crashMotion(cause, sev);
-    P.crash = M.dur; P.crashT = 0; P.crashSev = sev; P.crashSlide = M.slide; P.crashBounce = M.bounce; P.crashSpin = M.spin;
+    P.crash = M.dur + GETUP; P.crashDur = P.crash; P.crashT = 0; P.crashSev = sev; P.crashSlide = M.slide; P.crashBounce = M.bounce; P.crashSpin = M.spin;
     P.ground = true; P.rail = null; P.events.push({ t: 'crash', why, cause, detail, sev, heavy: sev > 0.6 });
   }
   function crashStep(dt) {
     P.crash -= dt; P.crashT += dt;
     // rutscht mit Reibung weiter, am Hang zieht die Schwerkraft mit (Board: je nach Sturzbild mehr oder weniger)
-    const d = Math.exp(-(2.2 - (P.crashSlide ?? 0) * 1.2) * dt); P.vx *= d; P.vz *= d; P.vy = 0;
-    if (P.crashSlide) { const [nx, , nz] = normalAt(P.x, P.z); P.vx += nx * G * 0.35 * P.crashSlide * dt; P.vz += nz * G * 0.35 * P.crashSlide * dt; }
+    const up = !P.gear.motor && P.crash < GETUP;   // Board: steht gerade auf, rutscht nicht mehr
+    const d = Math.exp(-(up ? 9 : 2.2 - (P.crashSlide ?? 0) * 1.2) * dt); P.vx *= d; P.vz *= d; P.vy = 0;
+    if (P.crashSlide && !up) { const [nx, , nz] = normalAt(P.x, P.z); P.vx += nx * G * 0.35 * P.crashSlide * dt; P.vz += nz * G * 0.35 * P.crashSlide * dt; }
     for (let i = 0; i < 3; i++) P.crashSpin[i] *= Math.exp(-1.6 * dt);
     P.x += P.vx * dt; P.z += P.vz * dt; P.y = heightAt(P.x, P.z);
     // Aufschlagen und Nachhüpfen (klingt ab)
@@ -296,7 +298,12 @@ export function createPlayer(gearKey = 'board') {
     P.gas = 0; P.wheelie = 0; P.wheelT = 0; P.pose = 0; P.poseT = 0;
     P.grab = 0; P.grabName = ''; P.grabT = {}; P.save = null; P.crashSlide = 0; P.crashBounce = 0;
   }
-  P.respawn = function () { place(respawnPose(P.x, P.z), 7); P.invul = 1.6; };
+  P.respawn = function () {
+    const Q = respawnPose(P.x, P.z);
+    // Board: nach dem Aufstehen auf der Linie einfach an Ort und Stelle weiterfahren (kein Sprung zurück auf die Mitte)
+    if (!P.gear.motor && pisteInfo(P.x, -P.z, PI).d < 1.5 && !PI.p?.park) { place({ x: P.x, z: P.z, yaw: Q.yaw }, 5); P.invul = 1.6; return; }
+    place(Q, 7); P.invul = 1.6;
+  };
   /** Zurück zum Gipfel */
   /** Zum Startpunkt (offene Welt: Schnellreise-Ziel per ID) */
   P.toSummit = function (id) { place(startPose(id), 8); P.invul = 1; P.maxS = START_S; P.events.length = 0; };

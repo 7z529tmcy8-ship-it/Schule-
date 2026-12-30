@@ -59,10 +59,13 @@ export function attachSilbon(parent, { face = 0, leg = 0.9, onReady } = {}) {
     // Arme mit echter Zwei-Gelenk-IK: die Hand landet an der Zielstelle (z. B. am Board beim Grab), obwohl Rumpf und Arme
     // von El Silbón länger sind als beim Voxel-Fahrer; der Ellbogen zeigt dorthin, wohin ihn die Haltung schickt
     const iS = new THREE.Vector3(), iT = new THREE.Vector3(), iE = new THREE.Vector3(), iU = new THREE.Vector3(), iP = new THREE.Vector3(), iC = new THREE.Vector3();
-    function armIK(arm, fore, hand, elbowL, handL) {
+    // w = 1: Hand genau an die Zielstelle (Grab); w = 0: Haltung relativ zur eigenen Schulter (lockere Balance-Arme)
+    const iO = new THREE.Vector3();
+    function armIK(arm, fore, hand, shL, elbowL, handL, w) {
       arm.updateWorldMatrix(true, true);
       arm.getWorldPosition(iS); fore.getWorldPosition(iC); const L1 = iS.distanceTo(iC); hand.getWorldPosition(iE); const L2 = iC.distanceTo(iE);
-      iT.copy(handL).applyMatrix4(parent.matrixWorld); iP.copy(elbowL).applyMatrix4(parent.matrixWorld);
+      iO.copy(shL).applyMatrix4(parent.matrixWorld); iO.subVectors(iS, iO).multiplyScalar(1 - w);
+      iT.copy(handL).applyMatrix4(parent.matrixWorld).add(iO); iP.copy(elbowL).applyMatrix4(parent.matrixWorld).add(iO);
       iU.copy(iT).sub(iS); let d = iU.length(); if (d < 1e-5) return; iU.divideScalar(d);
       d = Math.min(L1 + L2 - 1e-4, Math.max(Math.abs(L1 - L2) + 1e-4, d));
       iP.sub(iS); iP.addScaledVector(iU, -iP.dot(iU)); if (iP.lengthSq() < 1e-8) iP.set(0, -1, 0).addScaledVector(iU, iU.y); iP.normalize();
@@ -84,7 +87,7 @@ export function attachSilbon(parent, { face = 0, leg = 0.9, onReady } = {}) {
       for (const [side, k] of [['Left', 0], ['Right', 1]]) {
         aim(B[side + 'UpLeg'], B[side + 'Leg'], P.hips[k], P.knees[k]);
         aim(B[side + 'Leg'], B[side + 'Foot'], P.knees[k], P.ankles[k]);
-        armIK(B[side + 'Arm'], B[side + 'ForeArm'], B[side + 'Hand'], P.elbows[k], P.hands[k]);
+        armIK(B[side + 'Arm'], B[side + 'ForeArm'], B[side + 'Hand'], P.shoulders[k], P.elbows[k], P.hands[k], P.handW?.[k] ?? 0);
       }
     };
     R.ready = true; onReady?.();

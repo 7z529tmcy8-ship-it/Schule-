@@ -90,6 +90,7 @@ function deckTex(base, surf = false, kite = false) {
 }
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const wrap = (a) => { a %= Math.PI * 2; if (a > Math.PI) a -= Math.PI * 2; if (a < -Math.PI) a += Math.PI * 2; return a; };
+const sm = (x) => x * x * (3 - 2 * x);
 
 // Griffe (lokal: x = Zehenkante, y = hoch, z = Boardlänge, Nose bei -z): Hand 0 = vordere, 1 = hintere Hand
 const GRAB_POSE = {
@@ -162,7 +163,7 @@ export function createRider(scene, opts = {}) {
   lean.add(...thigh, ...shin, ...cuffs, pelvis, torso, head, ...upper, ...fore, ...hands);
   // El Silbón (im Menü wählbar): GLB-Figur folgt denselben Gelenkpunkten, der Voxel-Körper wird ausgeblendet
   const body = [...thigh, ...shin, ...cuffs, pelvis, torso, head, ...upper, ...fore, ...hands];
-  const V = () => new THREE.Vector3(), PT = { hip: V(), neck: V(), head: V(), hips: [V(), V()], knees: [V(), V()], ankles: [V(), V()], shoulders: [V(), V()], elbows: [V(), V()], hands: [V(), V()], headYaw: 0 };
+  const V = () => new THREE.Vector3(), PT = { handW: [0, 0], hip: V(), neck: V(), head: V(), hips: [V(), V()], knees: [V(), V()], ankles: [V(), V()], shoulders: [V(), V()], elbows: [V(), V()], hands: [V(), V()], headYaw: 0 };
   let silb = null, skinOn = false;
   const showSkin = () => { const on = skinOn && !!silb?.ready; for (const m of body) m.visible = !on; if (silb) silb.holder.visible = on; };
   function setSkin(v) { skinOn = v === 'silbon'; if (skinOn && !silb) silb = attachSilbon(lean, { face: Math.PI / 2, leg: 0.9, onReady: showSkin }); showSkin(); }
@@ -210,7 +211,7 @@ export function createRider(scene, opts = {}) {
       if (air) S.visFlip = P.flip; else S.visFlip = damp(S.visFlip, 0, 10, dt);
       // Haltung: Hocke bei Tempo/Landung, Kantengewicht in Kurven, Rutschen beim Bremsen
       const side = S.sw ? -1 : 1;
-      const tc = crash ? 0.9 : air ? 0.55 + Math.min(0.35, P.air * 0.5) : 0.18 + P.tuck * 0.45 + P.landDip * 1.4 + P.brake * 0.25;
+      const tc = crash ? (P.crash < 0.75 ? 0.95 - (0.75 - P.crash) * 0.9 : 0.5 + 0.4 * Math.abs(Math.sin(t * 6.5)) * Math.min(1, (Math.abs(P.crashSpin[0]) + Math.abs(P.crashSpin[2])) / 8)) : air ? 0.55 + Math.min(0.35, P.air * 0.5) : 0.18 + P.tuck * 0.45 + P.landDip * 1.4 + P.brake * 0.25;
       S.crouch = damp(S.crouch, Math.min(1, tc), P.landDip > 0.05 ? 18 : 7, dt);
       S.edge = damp(S.edge, air || crash ? 0 : P.steerS * 0.4 * sf * side + P.brake * -0.22 + (KITM && P.kite ? -Math.max(-.25,Math.min(.25,(P.kite.ax*Math.cos(P.yaw)-P.kite.az*Math.sin(P.yaw))*.035)):0), 8, dt);
       S.brake = damp(S.brake, P.brake, 6, dt);
@@ -222,8 +223,27 @@ export function createRider(scene, opts = {}) {
       S.save = damp(S.save ?? 0, P.save ? 1 : 0, 16, dt);
       S.rail = damp(S.rail ?? 0, P.rail ? 1 : 0, 12, dt);
       lean.rotation.set(0, (P.two ? P.skidVis : S.brake * 0.9) + S.rail * 1.45, -S.edge + S.save * Math.sin(t * 21) * 0.28);
-      if (crash) { for (let i = 0; i < 3; i++) S.crashR[i] += P.crashSpin[i] * dt * 0.6; pivot.rotation.set(S.crashR[0], S.crashR[1], S.crashR[2]); }
-      else { S.crashR = [0, 0, 0]; pivot.rotation.set(S.visFlip, 0, 0); }
+      // Sturz in drei Phasen: überschlagen (Drehung aus der Physik), flach liegen bleiben, aufstehen
+      let getUp = 0, tumble = 0;
+      if (crash) {
+        const sp = P.crashSpin, mot = Math.abs(sp[0]) + Math.abs(sp[1]) + Math.abs(sp[2]);
+        tumble = Math.min(1, mot / 9); getUp = Math.max(0, Math.min(1, (0.75 - P.crash) / 0.75));
+        if (!S.crashing) { S.crashing = true; S.crashR = [0, 0, 0]; S.upTurn = false; }
+        for (let i = 0; i < 3; i++) S.crashR[i] += sp[i] * dt * 0.6;
+        if (getUp <= 0) {
+          // wenn der Schwung nachlässt: Körper legt sich flach in den Sand (Rücken, Bauch oder Seite – was am nächsten liegt)
+          const k = (1 - tumble) * (1 - Math.exp(-5 * dt)), HP = Math.PI / 2;
+          const rx = S.crashR[0], rz = S.crashR[2], lieX = Math.round((rx - HP) / Math.PI) * Math.PI + HP, lieZ = Math.round(rz / Math.PI) * Math.PI;
+          const sideLie = Math.abs(wrap(rz)) > 0.9 && Math.abs(wrap(rz)) < 2.3;
+          if (sideLie) { S.crashR[2] += ((Math.round((rz - HP) / Math.PI) * Math.PI + HP) - rz) * k; S.crashR[0] += (Math.round(rx / Math.PI) * Math.PI - rx) * k; }
+          else { S.crashR[0] += (lieX - rx) * k; S.crashR[2] += (lieZ - rz) * k; }
+        } else if (!S.upTurn) { S.upTurn = true; S.crashR = S.crashR.map(wrap); S.upFrom = S.crashR.slice(); }
+        const e = getUp > 0 ? sm(getUp) : 0, R0 = getUp > 0 ? S.upFrom : S.crashR;
+        pivot.rotation.set(R0[0] * (1 - e), R0[1] * (1 - e), R0[2] * (1 - e));
+        // Körper liegt auf dem Boden statt in Hüfthöhe zu schweben: absenken, je flacher er liegt
+        const q = pivot.quaternion, upY = 1 - 2 * (q.x * q.x + q.z * q.z);
+        pivot.position.y = 0.85 - 0.6 * Math.min(1, 1 - upY) - 0.12 * Math.max(0, -upY);
+      } else { S.crashing = false; S.crashR = [0, 0, 0]; pivot.rotation.set(S.visFlip, 0, 0); pivot.position.y = 0.85; }
       // Beine (IK)
       // Körperdynamik: Trägheit aus der echten Beschleunigung (Landen, Bremsen, Kurven, Bodenwellen, freier Fall)
       const D = DYN.update(dt, P, tq0.copy(root.quaternion));
@@ -258,7 +278,7 @@ export function createRider(scene, opts = {}) {
         sh.set(top.x - 0.05, top.y - 0.08, z);
         // Balance-Arme: locker aufgehängt (nachschwingen), im freien Fall heben sie ab, bei schnellen Drehungen werden sie angezogen
         const tuck = 1 - Math.min(0.55, Math.abs(D.yawRate) * 0.07);
-        const bal = new THREE.Vector3(0.14 + S.edge * 0.35 + D.arms.x * 0.9, -0.42 + Math.abs(S.edge) * 0.22 + wob + D.arms.y * 1.4, (z + f * (0.24 + S.edge * f * 0.08)) * tuck + D.arms.z * 1.1);
+        const bal = new THREE.Vector3(0.2 + S.edge * 0.35 + D.arms.x * 0.9, -0.5 + Math.abs(S.edge) * 0.2 + (air ? 0.16 : 0) + wob + D.arms.y * 1.4, (z + f * (0.1 + Math.abs(S.edge) * 0.12)) * tuck + D.arms.z * 1.1);   // locker hängende Arme, beim Carven und in der Luft etwas höher
         hd.copy(sh).add(bal);
         if (gk > 0.01) {
           // greifende Hand ans Board, die andere Hand weit nach oben/außen (Stil)
@@ -267,9 +287,16 @@ export function createRider(scene, opts = {}) {
         }
         if (S.save > 0.05) hd.lerp(tv.set(sh.x + 0.1, sh.y + 0.25 + Math.sin(t * 17 + i * 2) * 0.25, z * 2.4), S.save);
         if(bar && !crash)hd.copy(barPos).addScaledVector(barAxis,f*.27);
-        if (crash) hd.set(sh.x + 0.2, sh.y + 0.3, z * 2.2);
+        if (crash) {
+          // Arme rudern beim Überschlagen, liegen dann ausgebreitet im Sand; beim Aufstehen stützen sie sich ab
+          const ph = t * (8.5 + i * 1.9) + i * 2.1, amp = 0.12 + 0.38 * tumble;
+          tv.set(sh.x + 0.1 + Math.sin(ph) * amp * 0.7, sh.y - 0.05 + Math.cos(ph * 0.8) * amp * 1.2 - (1 - tumble) * 0.18, z * (2.1 - (1 - tumble) * 0.2) + f * Math.sin(ph * 1.3) * amp * 0.4);
+          if (getUp > 0) { const g2 = sm(getUp); const push = Math.sin(Math.min(1, getUp * 1.6) * Math.PI); tv.lerp(hd, g2); tv.y -= push * 0.35; tv.x += push * 0.15; }
+          hd.copy(tv);
+        }
         joint(sh, hd, 0.31, 0.3, down, el); span(upper[i], sh, el); span(fore[i], el, hd); hands[i].position.copy(hd);
         PT.shoulders[i].copy(sh); PT.elbows[i].copy(el); PT.hands[i].copy(hd);
+        PT.handW[i] = i === G0.hand ? gk : 0;   // nur die greifende Hand muss genau ans Board
       }
       if (skinOn && silb?.ready) silb.pose(PT);
     },
