@@ -2,6 +2,7 @@
 // Gleiche Schnittstelle wie rider.js. Physik bleibt in player.js – hier nur Darstellung.
 // Wenige Zeichenaufrufe: feste Teile der Maschine sind je Material zu einem Netz zusammengefasst (Farben als Vertexfarben).
 import * as THREE from 'three';
+import { createBodyDyn } from './bodydyn.js';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 import { heightAt } from './terrain.js';
 import { sanitize } from './board-design.js';
@@ -61,6 +62,7 @@ function joint(a, b, L1, L2, dir, out) {
 const RR = 0.34, RF = 0.36, AXR = [0, RR, 0.68], AXF = [0, RF, -0.8], HEAD = [0, 1.02, -0.5], RAKE = Math.atan2(0.28, 0.66), FORK = 0.72;
 
 export function createMotoRider(scene, opts = {}) {
+  const DYN = createBodyDyn(), tq0 = new THREE.Quaternion();
   let S_lamp = null;
   const root = new THREE.Group(), flipP = new THREE.Group(), lean = new THREE.Group(), wPiv = new THREE.Group(), bike = new THREE.Group();
   root.add(flipP); flipP.position.y = 0.8; flipP.add(lean); lean.position.y = -0.8; lean.add(wPiv); wPiv.position.z = AXR[2]; wPiv.add(bike); bike.position.z = -AXR[2];
@@ -156,7 +158,7 @@ export function createMotoRider(scene, opts = {}) {
     makeGhost(opacity = 0.38) { root.traverse((o) => { if (!o.isMesh) return; o.castShadow = false; const c = o.material.clone(); c.transparent = true; c.opacity = opacity; c.depthWrite = false; o.material = c; }); },
     set visible(v) { root.visible = v; },
     get visible() { return root.visible; },
-    reset() { S.visFlip = 0; S.crashR = [0, 0, 0]; S.wheelie = 0; S.roll = 0; },
+    reset() { S.visFlip = 0; S.crashR = [0, 0, 0]; S.wheelie = 0; S.roll = 0; DYN.reset(); },
     onLand() { S.visFlip = wrap(S.visFlip); },
     update(dt, P) {
       t += dt;
@@ -189,11 +191,14 @@ export function createMotoRider(scene, opts = {}) {
       const st = S.stand, c = S.crouch, wob = Math.sin(t * 13) * 0.006 * sf;
       hip.set(0, 1.13 + st * 0.3 - c * 0.16 + wob, 0.24 + st * 0.04);
       hip.lerp(tv.set(0, 1.42, 0.62), S.sup);
+      // Körperdynamik: Beine federn Landungen und Wellen ab, beim Gas rutscht der Körper nach hinten, beim Bremsen nach vorn
+      const D = DYN.update(dt, P, tq0.copy(root.quaternion));
+      hip.x += D.hip.x * 0.7; hip.y += Math.max(-0.16, D.hip.y * 1.3); hip.z += D.hip.z * 0.9;
       pelvis.position.copy(hip); pelvis.position.y -= 0.05;
       // Oberkörper nach vorn geneigt (Angriffshaltung), im Superman fast waagerecht
-      const lf = 0.32 + st * 0.22 + c * 0.25 + S.sup * 0.95 - S.wheelie * 0.25;
-      sh.set(0, hip.y + Math.cos(lf) * 0.5, hip.z - Math.sin(lf) * 0.5);
-      torso.position.copy(hip); torso.rotation.set(-lf, 0, 0);
+      const lf = Math.max(0, 0.32 + st * 0.22 + c * 0.25 + S.sup * 0.95 - S.wheelie * 0.25 - D.torso.z * 2.0 + D.breathe * 0.008);
+      sh.set(D.torso.x * 0.6, hip.y + Math.cos(lf) * 0.5, hip.z - Math.sin(lf) * 0.5);   // die Arme an den Griffen beugen sich dabei von selbst
+      torso.position.copy(hip); torso.rotation.set(-lf, 0, -D.torso.x * 1.0);
       headG.position.set(0, sh.y + Math.cos(lf * 0.5) * 0.17, sh.z - Math.sin(lf * 0.5) * 0.17 - 0.03); headG.rotation.set(-lf * 0.25 + S.sup * 0.6, 0, 0);
       PT.hip.copy(hip); PT.neck.copy(sh); PT.head.copy(headG.position);
       bike.updateMatrixWorld(true);
@@ -224,6 +229,8 @@ export function createMotoRider(scene, opts = {}) {
     roostPoint(out) { return bike.localToWorld(out.set(0, 0.05, AXR[2] + RR * 0.8)); },
     /** Scheinwerferglas leuchtet nachts */
     set lampGlow(k) { if (S_lamp) S_lamp.material.emissiveIntensity = 0.2 + k * 3; },
+    /** Körperdynamik (zum Prüfen) */
+    get dyn() { return DYN.out; },
     get edge() { return -S.roll; },
     get sw() { return false; },
   };

@@ -151,3 +151,14 @@ Die Wunschliste war für Schnee formuliert. Sie wurde auf die Sahara übertragen
 - Größter Einzelposten ist das Himmelslicht, das im Software-Renderer etwa 25 % kostet.
 
 Auf einer echten Grafikkarte dürfte der Unterschied deutlich kleiner sein. Das ist aber nicht gemessen.
+
+## Körperdynamik der Fahrer (`src/bodydyn.js`)
+Gilt für den Voxel-Fahrer und für El Silbón, auf dem Board und auf dem Motorrad.
+- Aus der echten Beschleunigung des Fahrers wird eine Trägheitskraft berechnet.
+- Hüfte, Oberkörper und Arme hängen an Federn mit Dämpfer. Die Beine sind am härtesten, der Oberkörper weicher, die Arme am lockersten.
+- Landungen und Bodenwellen drücken in die Knie.
+- Beim Bremsen kippt der Oberkörper nach vorn, beim Gasgeben fällt er zurück.
+- In Kurven schwingt der Körper nach außen und fängt sich wieder.
+- In der Luft heben Arme und Oberkörper leicht ab. Bei schnellen Drehungen werden die Arme angezogen.
+- Der Kopf bleibt ruhiger als der Rumpf. Dazu kommt leichtes Atmen.
+- Die Federn rechnen in kleinen Teilschritten, damit sie auch bei wenigen Bildern pro Sekunde nicht aufschwingen.

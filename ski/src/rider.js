@@ -6,6 +6,7 @@ import { THEME } from './theme.js';
 import { createBoardModel } from './board-look.js';
 import { sanitize } from './board-design.js';
 import { attachSilbon } from './silbon.js';
+import { createBodyDyn } from './bodydyn.js';
 
 const Y = new THREE.Vector3(0, 1, 0);
 const M = (c, r = 0.6, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
@@ -169,6 +170,7 @@ export function createRider(scene, opts = {}) {
   const A = new THREE.Vector3(), H = new THREE.Vector3(), K = new THREE.Vector3(), hip = new THREE.Vector3(), top = new THREE.Vector3(), sh = new THREE.Vector3(), el = new THREE.Vector3(), hd = new THREE.Vector3();
   const toe = new THREE.Vector3(1, 0, 0), down = new THREE.Vector3(0.3, -1, 0);
   let t = 0;
+  const DYN = createBodyDyn(), tq0 = new THREE.Quaternion();
 
   /** Werkstatt-Design: Board, Bindungen und Farben von Jacke, Akzent, Kappe/Helm und Brille (Formen bleiben gleich) */
   function applyDesign(dIn) {
@@ -186,7 +188,7 @@ export function createRider(scene, opts = {}) {
     makeGhost(opacity = 0.38) { root.traverse((o) => { if (!o.isMesh) return; o.castShadow = false; const ms = Array.isArray(o.material) ? o.material : [o.material]; o.material = ms.map((m) => { const c = m.clone(); c.transparent = true; c.opacity = opacity; c.depthWrite = false; return c; }); if (o.material.length === 1) o.material = o.material[0]; }); },
     set visible(v) { root.visible = v; },
     get visible() { return root.visible; },
-    reset() { S.sw = false; S.visFlip = 0; S.crashR = [0, 0, 0]; },
+    reset() { S.sw = false; S.visFlip = 0; S.crashR = [0, 0, 0]; DYN.reset(); },
     onLand(e) { if (e.sw) S.sw = !S.sw; S.visFlip = wrap(S.visFlip); },
     update(dt, P) {
       t += dt;
@@ -211,10 +213,12 @@ export function createRider(scene, opts = {}) {
       if (crash) { for (let i = 0; i < 3; i++) S.crashR[i] += P.crashSpin[i] * dt * 0.6; pivot.rotation.set(S.crashR[0], S.crashR[1], S.crashR[2]); }
       else { S.crashR = [0, 0, 0]; pivot.rotation.set(S.visFlip, 0, 0); }
       // Beine (IK)
-      const c = S.crouch, hipH = 0.82 - c * 0.34, hx = -0.06 * c + S.edge * 0.12;
-      hip.set(hx, 0.2 + hipH, 0);
+      // Körperdynamik: Trägheit aus der echten Beschleunigung (Landen, Bremsen, Kurven, Bodenwellen, freier Fall)
+      const D = DYN.update(dt, P, tq0.copy(root.quaternion));
+      const c = Math.max(0, Math.min(1, S.crouch - D.hip.y * 2.4)), hipH = 0.82 - c * 0.34, hx = -0.06 * c + S.edge * 0.12 + D.hip.x * 0.8, hz = D.hip.z * 0.8;
+      hip.set(hx, 0.2 + hipH, hz);
       for (let i = 0; i < 2; i++) {
-        A.set(-0.03, 0.24, feet[i]); H.set(hx, hip.y, feet[i] * 0.55);
+        A.set(-0.03, 0.24, feet[i]); H.set(hx, hip.y, feet[i] * 0.55 + hz);
         joint(A, H, 0.45, 0.45, toe, K); span(shin[i], A, K); span(thigh[i], K, H);
         PT.ankles[i].copy(A); PT.knees[i].copy(K); PT.hips[i].copy(H);
         cuffs[i].position.set(A.x, A.y - 0.06, A.z);
@@ -222,9 +226,11 @@ export function createRider(scene, opts = {}) {
       pelvis.position.copy(hip); pelvis.position.y -= 0.08; pelvis.rotation.set(0, 0, 0);
       // Oberkörper nach vorne/zur Kante geneigt
       const lf = 0.2 + c * 0.36 + S.edge * 0.3;
-      top.set(hip.x + Math.sin(lf) * 0.56, hip.y + Math.cos(lf) * 0.56, 0);
-      torso.position.copy(hip); torso.rotation.set(0, 0, -lf);
-      hd.copy(top).addScaledVector(tv.set(Math.sin(lf * 0.6), Math.cos(lf * 0.6), 0), 0.1);
+      // Oberkörper hängt weicher an der Hüfte als die Beine: er schwingt bei Ruck, Kurve und Landung nach und fängt sich
+      top.set(Math.sin(lf) * 0.56 + D.torso.x * 1.1, Math.cos(lf) * 0.56 + D.torso.y * 0.5 + D.breathe * 0.004, D.torso.z * 1.3).setLength(0.56).add(hip);
+      torso.position.copy(hip); torso.quaternion.setFromUnitVectors(Y, tv.copy(top).sub(hip).normalize());
+      // Kopf bleibt ruhiger als der Rumpf (Blick stabil zum Horizont)
+      hd.copy(top).addScaledVector(tv.set(Math.sin(lf * 0.6), Math.cos(lf * 0.6), 0), 0.1).addScaledVector(tv.set(D.torso.x, 0, D.torso.z), -0.35);
       head.position.copy(hd); head.rotation.set(0, 1.15 - S.brake * 0.4, -lf * 0.5);
       PT.hip.copy(hip); PT.neck.copy(top); PT.head.copy(hd); PT.headYaw = 1.15 - S.brake * 0.4;
       // Arme: Balance, beim Carven mitgehen, in der Luft Grab an der Kante
@@ -238,7 +244,9 @@ export function createRider(scene, opts = {}) {
       for (let i = 0; i < 2; i++) {
         const z = i ? 0.25 : -0.25, f = i ? 1 : -1;
         sh.set(top.x - 0.05, top.y - 0.08, z);
-        const bal = new THREE.Vector3(0.14 + S.edge * 0.35, -0.42 + Math.abs(S.edge) * 0.22 + wob, z + f * (0.24 + S.edge * f * 0.08));
+        // Balance-Arme: locker aufgehängt (nachschwingen), im freien Fall heben sie ab, bei schnellen Drehungen werden sie angezogen
+        const tuck = 1 - Math.min(0.55, Math.abs(D.yawRate) * 0.07);
+        const bal = new THREE.Vector3(0.14 + S.edge * 0.35 + D.arms.x * 0.9, -0.42 + Math.abs(S.edge) * 0.22 + wob + D.arms.y * 1.4, (z + f * (0.24 + S.edge * f * 0.08)) * tuck + D.arms.z * 1.1);
         const grabP = new THREE.Vector3(0.17, 0.2 + c * 0.05, i ? 0.12 : -0.15);
         hd.copy(sh).add(bal).lerp(grabP, S.grab * (i ? 0.4 : 1));
         if(bar && !crash)hd.copy(barPos).addScaledVector(barAxis,f*.27);
@@ -251,6 +259,8 @@ export function createRider(scene, opts = {}) {
     barPoint(side,out) { return lean.localToWorld(out.copy(barPos).addScaledVector(barAxis,side*.25)); },
     /** Weltposition eines Punktes am Board (lokal: x = Kante, z = Länge) */
     boardPoint(x, z, out) { return lean.localToWorld(out.set(x, 0.01, z)); },
+    /** Körperdynamik (zum Prüfen) */
+    get dyn() { return DYN.out; },
     get edge() { return S.edge; },
     get sw() { return S.sw; },
   };

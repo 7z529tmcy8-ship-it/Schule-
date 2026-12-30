@@ -435,7 +435,7 @@ $('btnPause').addEventListener('click', (e) => { e.stopPropagation(); if (state 
 $('btnResume').addEventListener('click', () => { state = 'run'; $('pause').hidden = true; last = performance.now(); input.reset(); });
 $('btnQuit').addEventListener('click', () => { tut.stop(); $('pause').hidden = true; if (FM.active) { FM.stop(); state = 'menu'; P = null; $('hud').hidden = true; $('menu').hidden = false; return; } if (RM.active) { RM.stop(); state = 'menu'; P = null; $('hud').hidden = true; $('menu').hidden = false; return; } lives = 0; gameOver(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'run') pauseOpen(); });
-window.__ski = { sky, setTod, settings, applySettings, post, env, FM, parkCam, colliders: scenery.colliders, rider, vm, shop, RM, setCam, toSummit, get P() { return P; }, get state() { return state; }, input, camera, scene, renderer, start, world, DBG };
+window.__ski = { riders, sky, setTod, settings, applySettings, post, env, FM, parkCam, colliders: scenery.colliders, rider, vm, shop, RM, setCam, toSummit, get P() { return P; }, get state() { return state; }, input, camera, scene, renderer, start, world, DBG };
 requestAnimationFrame(frame);
 // Ladebild ausblenden, sobald die ersten Bilder gezeichnet sind (mindestens 1,2 s sichtbar)
 { const L = document.getElementById('loading'), t0 = performance.now(); let n = 0;
