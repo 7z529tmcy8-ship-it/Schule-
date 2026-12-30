@@ -77,10 +77,11 @@ const PI = { d: 0, du: 0, w: 0, p: null };
 const DIFF = THEME.diff;
 let lastZone = null;
 const DBG = { freeze: false };
-let stuckT = 0;
+let stuckT = 0, silbT = 2.5;
 const cam = { pitch: 0, roll: 0, eye: 1.6, fov: 74, yawOff: 0 };
 
 function newRun() {
+  silbT = 2.5;
   P = createPlayer(gear); vm.setGear(gear); for (const r of Object.values(riders)) r.visible = false; rider = riders[gear]; rider.reset(); trails.tread = gear === 'moto'; RM.setGear?.(gear);
   $('motoPad').hidden = gear !== 'moto' || !touch; audio.engine(false); tp.init = false; parkCam.reset(); trails.clear(); input.mode = gear; recent = [];
   score = 0; lives = 3; combo = 1; comboT = 0; bestTrick = ''; bestPts = 0; runT = 0; lastPath = null; finished = false; runs = 0;
@@ -310,6 +311,9 @@ function frame(now) {
     trails.strength = FM.active ? 0.4 : 1;
     { const hv = Math.hypot(P.vx, P.vz) || 1, rx = -P.vz / hv, rz = P.vx / hv; trails.add(P.x, P.y, P.z, rx, rz, 0.3, P.ground && !P.rail && P.crash <= 0 && P.speed > 2); }
     audio.update(P.speed, P.side + P.brake * 4, !P.ground, P.crash > 0, P.ice ?? 0, P.powder ?? 0, 0);
+    // El Silbón pfeift ab und zu seine Tonleiter, mal laut, mal leise, mal links, mal rechts
+    // (der Sage nach: laut gehört ist er weit weg, leise gehört ist er ganz nah)
+    if (riderSkin() === 'silbon' && (silbT -= dt) <= 0) { silbT = 35 + Math.random() * 40; audio.whistle(0.07 + Math.random() * 0.15, Math.random() * 1.6 - 0.8); }
     if (P.gear.motor) {
       audio.engine(state === 'run' && P.crash <= 0, P.speed, P.gas, !P.ground);
       // Sandfontäne hinter dem Hinterrad beim Gasgeben
@@ -414,7 +418,7 @@ document.querySelectorAll('[data-gear]').forEach((b) => b.addEventListener('clic
 setGear(gear); input.bindPad($('motoPad'));
 // Fahrer-Figur: Standard (Voxel) oder El Silbón (gemerkt im Browser)
 function setSkin(v) { setRiderSkin(v); for (const r of Object.values(riders)) r.setSkin?.(v); document.querySelectorAll('[data-skin]').forEach((b) => b.classList.toggle('on', b.dataset.skin === v)); }
-document.querySelectorAll('[data-skin]').forEach((b) => b.addEventListener('click', () => setSkin(b.dataset.skin)));
+document.querySelectorAll('[data-skin]').forEach((b) => b.addEventListener('click', () => { setSkin(b.dataset.skin); if (b.dataset.skin === 'silbon') { audio.init(); audio.resume(); audio.whistle(0.16, 0); } }));
 setSkin(riderSkin());
 $('best').textContent = best ? `Rekord ${best.toLocaleString('de-DE')}` : '';
 const start = () => { audio.init(); audio.resume(); newRun(); };
