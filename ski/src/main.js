@@ -22,6 +22,8 @@ import { createTrails } from './trails.js';
 import { createRaceMode } from './race-mode.js';
 import { createShop } from './shop.js';
 import { createFreestyleMode } from './freestyle-mode.js';
+import { grabPoints } from './freestyle.js';
+import { SAVE } from './landing.js';
 import { PARK, groundH as parkGH } from './terrain-sahara.js';
 import { createParkCam } from './fs-camera.js';
 import { loadStore, current as currentDesign } from './board-design.js';
@@ -109,9 +111,12 @@ function popup(t, s, cls = '', tag = null) {
   const el = $('pop'); el.className = `pop ${cls}`; el.innerHTML = `${tag ? `<em class="pt ${tag.cls}">${tag.text}</em>` : ''}<b>${t}</b>${s ? `<span>${s}</span>` : ''}`;
   void el.offsetWidth; el.classList.add('show'); clearTimeout(popT); popT = setTimeout(() => el.classList.remove('show'), 1400);
 }
+// Retten in letzter Sekunde: großer Tipp-Hinweis mitten im Bild (kein Fenster, verschwindet von selbst)
+function savePrompt(on) { const el = $('savePrompt'); if (el) el.classList.toggle('show', !!on); }
 function trickName(e) {
   const parts = [];
   if (e.pose) parts.push(e.pose);
+  if (e.grab && e.grabT >= 0.25) parts.push(e.grab);
   if (e.spins >= 180) parts.push(`${e.spins}`);
   if (e.flips) parts.push(`${e.flips > 1 ? `${e.flips}× ` : ''}${e.dir > 0 ? 'Backflip' : 'Frontflip'}`);
   return parts.join(' + ');
@@ -141,6 +146,7 @@ function handleEvents(dt) {
   for (let i = 0; i < evs.length; i++) {
     const e = evs[i];
     if (e.t === 'jump') audio.jump();
+    else if (e.t === 'save') { savePrompt(true); audio.miss(); vib(25); shake = 0.5; }
     else if (e.t === 'railOn') audio.miss();
     else if (e.t === 'rail' && FM.active) FM.event(e, P, evs[i + 1]);
     else if (e.t === 'respawn' && FM.active) FM.event(e, P);
@@ -149,6 +155,7 @@ function handleEvents(dt) {
     else if (e.t === 'wheelie') { if (FM.active) FM.event(e, P); else if (!RM.active) addScore(120 + e.time * 260, 'Wheelie', `${e.time.toFixed(1).replace('.', ',')} s`, 0.25); }
     else if (e.t === 'miss') { audio.miss(); addScore(150, 'Knapp!'); }
     else if (e.t === 'land') {
+      if (e.saved) { savePrompt(false); vib([10, 30, 10]); }
       audio.land(e.hard); shake = Math.min(1, e.hard * 0.06); rider.onLand(e); tp.bump = Math.min(0.35, e.hard * 0.02);
       const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
       spray.emit(P.x + fx * 1.2, P.y + 0.1, P.z + fz * 1.2, P.vx * 0.5, 2.5, P.vz * 0.5, 5, Math.min(60, 14 + e.hard * 3), 1.4);
@@ -156,8 +163,8 @@ function handleEvents(dt) {
       else if (e.grade && e.grade !== 'klein' && e.air > 0.45) {
         const name = trickName(e), key = name || 'air', rep = recent.filter((k) => k === key).length;
         recent.push(key); if (recent.length > 6) recent.shift();
-        const GM = { perfekt: 1.5, sauber: 1, unsicher: 0.4 }, LG = e.heavy ? LANDING.hart : LANDING[e.grade];
-        const vary = rep ? 0.6 ** rep : 1.2, base = e.air * 220 + e.spins * 2.4 + e.flips * 1200 + (e.pose ? 300 + e.poseT * 500 : 0);
+        const GM = { perfekt: 1.5, sauber: 1, unsicher: 0.4 }, LG = e.saved ? LANDING.gerettet : e.heavy ? LANDING.hart : LANDING[e.grade];
+        const vary = rep ? 0.6 ** rep : 1.2, base = e.air * 220 + e.spins * 2.4 + e.flips * 1200 + (e.pose ? 300 + e.poseT * 500 : 0) + grabPoints(e.grab, e.grabT);
         const step = e.grade === 'unsicher' ? -0.5 : (rep ? 0.25 : 0.6) * (e.grade === 'perfekt' ? 1.3 : 1);
         addScore(base * GM[e.grade] * vary, name || (e.air > 1.2 ? 'Big Air' : 'Air'), `${e.air.toFixed(1).replace('.', ',')} s${e.sw ? ' · Switch' : ''}${rep ? ' · schon gezeigt' : ''}`, step, { text: LG.title, cls: LG.cls });
         if (name && (base > bestPts)) { bestTrick = name; bestPts = base; }
@@ -165,9 +172,14 @@ function handleEvents(dt) {
         vib(e.grade === 'perfekt' ? [12, 40, 12] : e.grade === 'unsicher' ? 40 : 15);
       }
     } else if (e.t === 'crash') {
+      savePrompt(false);
       if (FM.active) FM.event(e, P);
-      audio.crash(); vib(70); flash = 0.9; shake = 1; combo = 1; if (!RM.active && !FM.active) { lives--; updLives(); } popup(e.why, `${e.detail ? `${e.detail} · ` : ''}${FM.active ? 'Keine Punkte für den Trick' : RM.active ? 'Aufstehen und weiter' : lives > 0 ? `noch ${lives} Leben` : 'Ende der Abfahrt'}`, 'bad', { text: e.cause === 'kollision' || e.cause === 'wasser' ? 'Sturz' : 'Landung misslungen', cls: 'bad' });
-      spray.emit(P.x, P.y + 0.5, P.z, P.vx * 0.3, 3, P.vz * 0.3, 7, 90, 1.8, 1.3);
+      const sev = e.sev ?? 0.6; audio.crash(); vib(sev > 0.6 ? [60, 40, 90] : 50 + sev * 40); flash = 0.5 + sev * 0.5; shake = 0.55 + sev * 0.45; combo = 1;
+      // Board: leichter Sturz (langsam, kaum Aufprall) kostet kein Leben
+      const light = e.sev != null && e.sev < 0.22;
+      if (!RM.active && !FM.active && !light) { lives--; updLives(); }
+      popup(e.why, `${e.detail ? `${e.detail} · ` : ''}${FM.active ? 'Keine Punkte für den Trick' : RM.active ? 'Aufstehen und weiter' : light ? 'Nur gestolpert, kein Leben weg' : lives > 0 ? `noch ${lives} Leben` : 'Ende der Abfahrt'}`, 'bad', { text: light ? 'Gestolpert' : e.heavy ? 'Schwerer Sturz' : e.cause === 'kollision' || e.cause === 'wasser' ? 'Sturz' : 'Landung misslungen', cls: 'bad' });
+      spray.emit(P.x, P.y + 0.5, P.z, P.vx * 0.3, 3, P.vz * 0.3, 7, Math.round(50 + sev * 90), 1.8, 1.3);
     } else if (e.t === 'respawn') { if (lives <= 0) gameOver(); else P.respawn(); }
   }
 }
@@ -267,7 +279,7 @@ function frame(now) {
     input.update(!P.ground && !P.rail, dt);
     // Red Dunes: fährt der Fahrer auf die Kamera zu, bleibt links trotzdem links auf dem Bildschirm
     if (FM.active && thirdP() && parkCam.state.reversed) input.steer = -input.steer;
-    acc += dt; const H = 1 / 120; let n = 0;
+    acc += dt * (P.save ? SAVE.slow : 1); const H = 1 / 120; let n = 0;
     while (acc >= H && n < 8) { if (!RM.frozen() && !FM.frozen()) { P.step(H, input, world); if (FM.active) { PARK.drag(P, H); FM.bound(P, H); } if (RM.padStep(P, H)) { audio.jump(); spray.emit(P.x, P.y + 0.2, P.z, P.vx * 0.3, 2, P.vz * 0.3, 4, 26, 1.2); vib(10); } } RM.stepBots(H); acc -= H; n++; }
     // wer abseits der Linien in einer Düne stehen bleibt, wird nach kurzer Zeit auf die nächste Linie gesetzt
     if (!FM.active && P.crash <= 0 && P.ground && P.speed < 1.2 && pisteInfo(P.x, -P.z, PI).d > 6) { stuckT += dt; if (stuckT > 2.5) { stuckT = 0; P.respawn(); popup('Zurück auf die Linie', 'In der Düne stecken geblieben', 'zone'); } } else stuckT = 0;

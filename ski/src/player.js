@@ -1,6 +1,6 @@
 // Fahrphysik: Carven auf dem Hang, Tiefschnee bremst, Sprünge aus dem Gelände, Rails, Tricks, Landung oder Sturz.
 import { heightAt, pisteInfo, rails, startPose, respawnPose, iceAt } from './terrain.js';
-import { crashCause, LANDING } from './landing.js';
+import { crashCause, LANDING, crashSeverity, crashMotion, IMPACT, SAVE } from './landing.js';
 
 const G = 9.81;
 export const GEAR = {
@@ -25,12 +25,15 @@ export function createPlayer(gearKey = 'board') {
     steerS: 0, side: 0, speed: 0, tuck: 0, brake: 0, landDip: 0, crash: 0, crashSpin: [0, 0, 0], invul: 0,
     powder: 0, ice: 0, rail: null, railT: 0, skidVis: 0, spinVel: 0, flipVel: 0, grade: '',
     events: [], gpitch: 0, maxS: 0, gas: 0, wheelie: 0, wheelT: 0, pose: 0, poseT: 0,
+    grab: 0, grabName: '', grabT: {}, save: null, crashSev: 0, crashSlide: 0, crashBounce: 0, crashT: 0, lastTap: 0,
   };
 
   P.step = function (dt, inp, world) {
     const g = P.gear;
     if (P.invul > 0) P.invul -= dt;
     if (P.crash > 0) { crashStep(dt); return; }
+    if (P.save) { saveStep(dt, inp, g); return; }
+    P.lastTap = inp.tap ?? 0;
     P.two = true;   // Board-Steuerung (einzige Ausrüstung)
     P.steerS += (inp.steer - P.steerS) * Math.min(1, dt * 13);
     // einfaches Board: nur lenken, Tempo kommt vom Hang; leichte Hocke bei Tempo (Optik), kein Bremsen
@@ -105,7 +108,7 @@ export function createPlayer(gearKey = 'board') {
     if (!P.ground && P.wheelT > 0) { if (P.wheelT > 0.4) P.events.push({ t: 'wheelie', time: P.wheelT }); P.wheelT = 0; P.wheelie = 0; }
   }
   function takeoff() {
-    P.ground = false; P.air = 0; P.spin = 0; P.flip = 0; P.spinVel = 0; P.flipVel = 0; P.maxRot = 0; P.trickIn = 0; P.sinceIn = 9; P.pose = 0; P.poseT = 0;
+    P.ground = false; P.air = 0; P.spin = 0; P.flip = 0; P.spinVel = 0; P.flipVel = 0; P.maxRot = 0; P.trickIn = 0; P.sinceIn = 9; P.pose = 0; P.poseT = 0; P.grab = 0; P.grabName = ''; P.grabT = {};
     // Halfpipe: von der Wand senkrecht nach oben (wie eine echte Vert-Wand), damit man wieder in die Pipe fällt
     pisteInfo(P.x, -P.z, PI); const pp = PI.p?.pipe, s = PI.t ?? -P.z;
     // Richtung „seitlich“ der Strecke (im Freestyle-Park liegt die Halfpipe schräg, sonst ist es x)
@@ -131,6 +134,12 @@ export function createPlayer(gearKey = 'board') {
     }
     P.maxRot = Math.max(P.maxRot ?? 0, Math.abs(P.spinVel) + Math.abs(P.flipVel));
     // Motorrad: Trick-Taste in der Luft = Freihand-Pose (erst No-Hander, länger gehalten Superman); vor der Landung loslassen
+    // Board: Grab – zweiter Finger (oder Taste) hält das Board; je länger, desto mehr Punkte; vor der Landung loslassen
+    if (!g.motor) {
+      const want = inp.grab && P.air > 0.12 ? 1 : 0; P.grab += (want - P.grab) * Math.min(1, dt * (want ? 9 : 11));
+      if (want) P.grabName = inp.grab;
+      if (P.grab > 0.6 && P.grabName) P.grabT[P.grabName] = (P.grabT[P.grabName] ?? 0) + dt;
+    }
     if (g.motor) { const want = inp.trick ? 1 : 0; P.pose += (want - P.pose) * Math.min(1, dt * (want ? 7 : 9)); if (P.pose > 0.6) P.poseT += dt; }
     P.spin += P.spinVel * dt; P.yaw += P.spinVel * dt; P.flip += P.flipVel * dt;
     P.x += P.vx * dt; P.y += P.vy * dt; P.z += P.vz * dt;
@@ -183,11 +192,26 @@ export function createPlayer(gearKey = 'board') {
     // Motorrad: noch in der Pose (Hände/Füße nicht dran) aufgekommen = Sturz
     const pose = P.gear.motor && P.poseT > 0.15 ? (P.poseT > 0.55 ? 'Superman' : 'No-Hander') : '', poseT = P.poseT;
     if (P.gear.motor) { const still = P.pose > 0.5; P.pose = 0; P.poseT = 0; if (still && P.air > 0.35) { crash(LANDING.pose.title, 'pose'); return; } }
+    // Board: längster Grab dieses Sprungs; noch am Board gegriffen aufgekommen = Sturz
+    let grab = '', grabT = 0;
+    if (!P.gear.motor) {
+      for (const k in P.grabT) { grabT += P.grabT[k]; if (!grab || P.grabT[k] > P.grabT[grab]) grab = k; }
+      const holding = P.grab > 0.55; P.grab = 0; P.grabT = {}; P.grabName = '';
+      if (holding && P.air > 0.35 && grade !== 'klein') { crash(LANDING.grab.title, 'grab', undefined, vn); return; }
+      // Board: zu harter Aufprall senkrecht zum Hang (aus großer Höhe auf flachen Sand); perfekt gelandet fängt man mehr ab
+      if (grade !== 'klein' && vn > (grade === 'perfekt' ? IMPACT.perfekt : IMPACT.crash)) { crash(LANDING.aufprall.title, 'aufprall', undefined, vn); return; }
+    }
     if (grade === 'sturz') {
       // Ursache nur benennen (Sturzbedingung bleibt dieselbe): Hangneigung in Fahrtrichtung für Spitze/Heck
       const hx = tsp > 0.01 ? tx / tsp : -Math.sin(P.yaw), hz = tsp > 0.01 ? tz / tsp : -Math.cos(P.yaw), slopePitch = Math.atan(-(nx * hx + nz * hz) / Math.max(0.2, ny));
       const cause = crashCause({ flip: P.flip, spin: P.spin, dYaw, slopePitch, rot, vn, slow });
-      crash(LANDING[cause].title, cause); return;
+      // Board: knapp daneben – kurze Zeitlupe, ein Tipp rettet die Landung (wird dann wackelig)
+      if (!P.gear.motor && tilt < SAVE.tilt && cause !== 'koerper') {
+        P.vx += vn * nx; P.vy += vn * ny; P.vz += vn * nz; P.spinVel = 0; P.flipVel = 0;
+        P.save = { t: SAVE.time, cause, vn, tap: P.lastTap, ev: { t: 'land', air: P.air, spins, flips, dir: Math.sign(P.flip), sw: false, wobbly: true, grade: 'unsicher', hard: vn, heavy: false, pose: '', poseT: 0, grab, grabT, saved: true } };
+        P.landDip = 0.75; P.events.push({ t: 'save', cause }); P.flip = 0; P.spin = 0; return;
+      }
+      crash(LANDING[cause].title, cause, undefined, vn); return;
     }
     const wobbly = grade === 'unsicher';
     if (wobbly || (slow && !(fwd || sw))) { P.yaw = hv; if (wobbly) { P.vx *= 0.65; P.vz *= 0.65; } }
@@ -196,7 +220,7 @@ export function createPlayer(gearKey = 'board') {
     P.vx += vn * nx; P.vy += vn * ny; P.vz += vn * nz;
     P.landDip = Math.min(0.75, vn * 0.05 + (wobbly ? 0.25 : 0) + (hard ? 0.15 : 0));
     P.grade = grade;
-    P.events.push({ t: 'land', air: P.air, spins, flips, dir: Math.sign(P.flip), sw: P.gear.motor ? false : sw, wobbly, grade, hard: vn, heavy: hard, pose: grade === 'klein' ? '' : pose, poseT });
+    P.events.push({ t: 'land', air: P.air, spins, flips, dir: Math.sign(P.flip), sw: P.gear.motor ? false : sw, wobbly, grade, hard: vn, heavy: hard, pose: grade === 'klein' ? '' : pose, poseT, grab: grade === 'klein' ? '' : grab, grabT });
     P.flip = 0; P.spin = 0;
   }
 
@@ -228,17 +252,40 @@ export function createPlayer(gearKey = 'board') {
   }
   function leaveRail() { P.events.push({ t: 'rail', time: P.railT, kind: P.rail.kind }); P.rail = null; P.ground = false; P.air = 0; P.spin = 0; P.flip = 0; }
 
-  function crash(why, cause = 'kollision', detail = LANDING[cause]?.detail ?? '') {
-    P.crash = 1.9; P.ground = true; P.rail = null; P.events.push({ t: 'crash', why, cause, detail });
-    P.crashSpin = [(Math.random() - 0.5) * 14, (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 12];
+  function crash(why, cause = 'kollision', detail = LANDING[cause]?.detail ?? '', vn = 0) {
+    P.save = null; P.grab = 0; P.grabT = {}; P.grabName = '';
+    if (P.gear.motor) {
+      P.crash = 1.9; P.ground = true; P.rail = null; P.events.push({ t: 'crash', why, cause, detail });
+      P.crashSpin = [(Math.random() - 0.5) * 14, (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 12]; P.crashSlide = 0; P.crashBounce = 0; P.crashSev = 0.5; return;
+    }
+    // Board: Heftigkeit aus Tempo und Aufprall, Sturzbild je Ursache (Überschlag, Rutschen, Wegrollen)
+    const sev = crashSeverity(Math.hypot(P.vx, P.vz), vn), M = crashMotion(cause, sev);
+    P.crash = M.dur; P.crashT = 0; P.crashSev = sev; P.crashSlide = M.slide; P.crashBounce = M.bounce; P.crashSpin = M.spin;
+    P.ground = true; P.rail = null; P.events.push({ t: 'crash', why, cause, detail, sev, heavy: sev > 0.6 });
   }
   function crashStep(dt) {
-    P.crash -= dt;
-    const d = Math.exp(-2.2 * dt); P.vx *= d; P.vz *= d; P.vy = 0;
+    P.crash -= dt; P.crashT += dt;
+    // rutscht mit Reibung weiter, am Hang zieht die Schwerkraft mit (Board: je nach Sturzbild mehr oder weniger)
+    const d = Math.exp(-(2.2 - (P.crashSlide ?? 0) * 1.2) * dt); P.vx *= d; P.vz *= d; P.vy = 0;
+    if (P.crashSlide) { const [nx, , nz] = normalAt(P.x, P.z); P.vx += nx * G * 0.35 * P.crashSlide * dt; P.vz += nz * G * 0.35 * P.crashSlide * dt; }
     for (let i = 0; i < 3; i++) P.crashSpin[i] *= Math.exp(-1.6 * dt);
     P.x += P.vx * dt; P.z += P.vz * dt; P.y = heightAt(P.x, P.z);
+    // Aufschlagen und Nachhüpfen (klingt ab)
+    if (P.crashBounce) P.y += Math.abs(Math.sin(P.crashT * 8.5)) * P.crashBounce * Math.exp(-P.crashT * 2.2);
     P.speed = Math.hypot(P.vx, P.vz);
     if (P.crash <= 0) P.events.push({ t: 'respawn' });
+  }
+  /** Board: Rettungsfenster nach einer knappen Landung (läuft in Zeitlupe, siehe main.js) */
+  function saveStep(dt, inp, g) {
+    const S = P.save; S.t -= dt;
+    if ((inp.tap ?? 0) !== S.tap) {
+      P.save = null; P.lastTap = inp.tap;
+      P.yaw = Math.atan2(-P.vx, -P.vz); P.vx *= SAVE.keep; P.vz *= SAVE.keep; P.vy *= SAVE.keep; P.grade = 'unsicher';
+      P.landDip = 0.6; P.events.push(S.ev); return;
+    }
+    if (S.t <= 0) { const c = S.cause; P.save = null; crash(LANDING[c].title, c, undefined, S.vn); return; }
+    groundStep(dt, { ...inp, jump: false, steer: 0 }, g);
+    P.speed = Math.hypot(P.vx, P.vy, P.vz);
   }
   /** Fahrer sauber an eine Pistenstelle setzen: Tempo, Haltung, Ausrichtung zurück */
   function place(Q, sp) {
@@ -247,6 +294,7 @@ export function createPlayer(gearKey = 'board') {
     P.ground = true; P.crash = 0; P.flip = 0; P.spin = 0; P.spinVel = 0; P.flipVel = 0; P.air = 0; P.rail = null;
     P.steerS = 0; P.tuck = 0; P.brake = 0; P.landDip = 0; P.side = 0; P.powder = 0; P.speed = sp; P.crashSpin = [0, 0, 0]; P.gpitch = 0;
     P.gas = 0; P.wheelie = 0; P.wheelT = 0; P.pose = 0; P.poseT = 0;
+    P.grab = 0; P.grabName = ''; P.grabT = {}; P.save = null; P.crashSlide = 0; P.crashBounce = 0;
   }
   P.respawn = function () { place(respawnPose(P.x, P.z), 7); P.invul = 1.6; };
   /** Zurück zum Gipfel */

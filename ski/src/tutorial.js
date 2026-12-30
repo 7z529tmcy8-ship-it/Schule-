@@ -6,7 +6,8 @@ const STEPS = [
   { t: 'Schanze anfahren', s: 'Gesprungen wird nur über Schanzen und Kanten. Je schneller, desto weiter.', ok: (q) => !q.P.ground && q.P.air > 0.3 },
   { t: 'In der Luft hoch oder runter wischen', s: 'Hoch = Frontflip, runter = Backflip.', ok: (q) => !q.P.ground && Math.abs(q.P.flip) > 1.4 },
   { t: 'In der Luft seitlich wischen', s: 'Drehung in diese Richtung. Finger still halten bremst sie.', ok: (q) => !q.P.ground && Math.abs(q.P.spin) > 2.2 },
-  { t: 'Sauber landen', s: 'Ohne Trick landest du automatisch. Mit Trick: rechtzeitig Finger still halten.', ok: (q) => q.ev.some((e) => e.t === 'land' && e.air > 0.5 && (e.grade === 'sauber' || e.grade === 'perfekt')) },
+  { t: 'Grab: zweiten Finger auflegen', s: 'In der Luft halten. Oben = Nose, unten = Tail, links = Melon, rechts = Indy. Vor der Landung loslassen.', ok: (q) => !q.P.ground && q.P.grab > 0.6 },
+  { t: 'Sauber landen', s: 'Ohne Trick landest du automatisch. Mit Trick: rechtzeitig Finger still halten. Knapp daneben? Schnell tippen.', ok: (q) => q.ev.some((e) => e.t === 'land' && e.air > 0.5 && (e.grade === 'sauber' || e.grade === 'perfekt')) },
 ];
 export function createTutorial(el, fx) {
   let on = false, i = 0, hold = 0, wait = 0;

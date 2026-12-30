@@ -3,6 +3,9 @@
 //            · kurz und schnell nach unten wischen = Ollie · Schanzen springen von selbst
 //   Luft:    seitlich wischen = Drehung in diese Richtung · hoch wischen = Frontflip · runter wischen = Backflip
 //            · Finger still halten = Drehung bremsen · nichts tun = Landung wird automatisch sauber
+//            · zweiten Finger auflegen und halten = Grab (oben Nose, unten Tail, links Melon, rechts Indy), vor der Landung loslassen
+//   Knapp daneben gelandet: kurz Zeitlupe, dann antippen = retten. Tasten: G/Umschalt = Indy, F = Melon, Q = Nose, E = Tail,
+//   Leertaste/Enter = retten.
 // Tastatur: Pfeile/WASD (in der Luft: drehen/Salto), Leertaste = Ollie.
 // Motorrad: Gas = Pfeil hoch/W bzw. Gas-Knopf, Bremse = Pfeil runter/S bzw. Bremse-Knopf, Trick = Leertaste/Umschalt bzw. Trick-Knopf
 //   (am Boden mit Gas: Wheelie, in der Luft: Freihand-Pose). Salto in der Luft nur mit Tasten, die erst in der Luft gedrückt wurden,
@@ -10,7 +13,7 @@
 const clamp = (v, a = -1, b = 1) => (v < a ? a : v > b ? b : v);
 
 export function createInput(el) {
-  const st = { mode: 'board', steer: 0, flip: 0, tuck: false, brake: false, jump: false, active: false, carve: 0, spinImp: 0, flipImp: 0, hold: false, fingers: 0 };
+  const st = { mode: 'board', grab: '', tap: 0, steer: 0, flip: 0, tuck: false, brake: false, jump: false, active: false, carve: 0, spinImp: 0, flipImp: 0, hold: false, fingers: 0 };
   const touches = new Map(); let keys = new Set(); const downAt = new Map(), pad = { gas: false, brake: false, trick: false }; let airAt = 0, wasAir = false;
   const W = () => el.clientWidth, H = () => el.clientHeight, U = () => Math.min(W(), H()) * 0.12;
   let ignoreUntil = 0, steerId = null;
@@ -18,7 +21,7 @@ export function createInput(el) {
     const now = performance.now();
     touches.set(e.pointerId, { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, t0: now, lt: now, vy: 0, still: 0, hist: [[now, e.clientY]] });
     if (steerId == null || !touches.has(steerId)) steerId = e.pointerId;   // der erste Finger lenkt
-    st.active = true;
+    st.active = true; st.tap++;
   });
   el.addEventListener('pointermove', (e) => {
     const t = touches.get(e.pointerId); if (!t) return;
@@ -32,7 +35,7 @@ export function createInput(el) {
     if (e.pointerId === steerId) { steerId = touches.size ? [...touches.keys()][0] : null; if (steerId != null) { const n = touches.get(steerId); n.x0 = n.x - (t.x - t.x0); } }
   };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-  addEventListener('keydown', (e) => { if (!keys.has(e.code)) downAt.set(e.code, performance.now()); keys.add(e.code); if (e.code === 'Space') e.preventDefault(); });
+  addEventListener('keydown', (e) => { if (!keys.has(e.code)) { downAt.set(e.code, performance.now()); if (e.code === 'Space' || e.code === 'Enter') st.tap++; } keys.add(e.code); if (e.code === 'Space') e.preventDefault(); });
   addEventListener('keyup', (e) => keys.delete(e.code));
   addEventListener('blur', () => { keys = new Set(); touches.clear(); steerId = null; pad.gas = pad.brake = pad.trick = false; });
   /** Knöpfe für Gas, Bremse und Trick (nur Motorrad, auf Touch-Geräten): halten = aktiv */
@@ -77,6 +80,17 @@ export function createInput(el) {
     st.trick = moto && (k('Space', 'ShiftLeft') || keys.has('ShiftRight') || pad.trick);
     // Finger liegt still (oder Taste los, aber Finger drauf) = Drehung bremsen
     st.hold = touches.size > 0 && [...touches.values()].every((t) => t.still > 0.08);
+    // Grab (nur Board): ein zweiter Finger, der liegt; seine Lage auf dem Bildschirm wählt den Griff
+    st.grab = '';
+    if (!moto && air) {
+      for (const [id, t] of touches) {
+        if (id === steerId) continue;
+        const fy = t.y / Math.max(1, H()), fx = t.x / Math.max(1, W());
+        st.grab = fy < 0.33 ? 'Nose' : fy > 0.72 ? 'Tail' : fx < 0.5 ? 'Melon' : 'Indy'; break;
+      }
+      if (keys.has('KeyG') || keys.has('ShiftLeft') || keys.has('ShiftRight')) st.grab = 'Indy';
+      if (keys.has('KeyF')) st.grab = 'Melon'; if (keys.has('KeyQ')) st.grab = 'Nose'; if (keys.has('KeyE')) st.grab = 'Tail';
+    }
     st.carve = clamp(carve); st.spinImp = spinImp; st.flipImp = flipImp;
     st.steer = st.carve; st.brake = false; st.tuck = false; st.flip = 0;
   };
@@ -86,6 +100,6 @@ export function createInput(el) {
     const S = steerId != null ? touches.get(steerId) : null;
     layer.innerHTML = S ? `<b style="transform:translate(${S.x0}px,${S.y}px)"></b><i style="transform:translate(${S.x}px,${S.y}px)"></i>` : '';
   };
-  st.reset = () => { touches.clear(); steerId = null; st.jump = false; st.gas = false; st.brakeM = false; st.trick = false; st.spinImp = 0; st.flipImp = 0; st.carve = 0; st.hold = false; };
+  st.reset = () => { touches.clear(); steerId = null; st.grab = ''; st.jump = false; st.gas = false; st.brakeM = false; st.trick = false; st.spinImp = 0; st.flipImp = 0; st.carve = 0; st.hold = false; };
   return st;
 }

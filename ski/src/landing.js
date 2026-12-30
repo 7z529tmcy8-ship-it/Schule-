@@ -17,6 +17,9 @@ export const LANDING = {
   hart: { title: 'Harte Landung', detail: 'Aus großer Höhe, kurz in die Knie', cls: 'warn' },
   kollision: { title: 'Kollision', detail: 'Hindernis getroffen' },
   wasser: { title: 'Ins Wasser', detail: 'Kein Sand mehr unter dem Board' },
+  grab: { title: 'Grab nicht gelöst', detail: 'Board vor der Landung loslassen' },
+  aufprall: { title: 'Zu hart gelandet', detail: 'Aus zu großer Höhe auf flachen Sand' },
+  gerettet: { title: 'Gerettet!', cls: 'warn' },
   pose: { title: 'Abgeworfen', detail: 'Hände und Füße nicht rechtzeitig zurück an die Maschine' },
 };
 
@@ -53,4 +56,23 @@ function flipDir(m) {
 function spinDir(m, res) {
   const sd = Math.sign(m.spin) || 1;
   return res * sd > 0 ? 'ueberdreht' : 'unterdreht';
+}
+
+/** Board: Wie heftig ist ein Sturz (0 = Stolpern, 1 = schwerer Sturz)? Aus Tempo und Aufprall senkrecht zum Hang. */
+export function crashSeverity(speed, vn = 0) { return Math.max(0, Math.min(1, (speed - 6) / 22 * 0.6 + Math.max(0, vn - 8) / 18 * 0.6)); }
+/** Board: Aufprall senkrecht zum Hang, ab dem man stürzt (perfekte Landung fängt etwas mehr ab) */
+export const IMPACT = { crash: 27, perfekt: 31 };
+/** Board: knapp daneben – so viel Schieflage lässt sich mit einem Tipp in letzter Sekunde noch retten */
+export const SAVE = { tilt: 1.75, time: 0.24, slow: 0.3, keep: 0.55 };
+/** Sturzbild je Ursache: Drehung (x = nach vorn/hinten, y = um die Hochachse, z = seitlich), Dauer und Rutschen */
+export function crashMotion(cause, sev, rnd = Math.random) {
+  const s = 0.5 + sev, r = () => rnd() - 0.5, side = rnd() < 0.5 ? -1 : 1;
+  switch (cause) {
+    case 'spitze': case 'unterdreht': return { spin: [-(7 + 9 * sev), r() * 2, r() * 3], dur: 1.3 + sev * 1.2, slide: 0.55, bounce: 0.25 * s };   // Überschlag nach vorn
+    case 'heck': return { spin: [3.4, r() * 2, r() * 1.5], dur: 1.2 + sev * 0.6, slide: 0.85, bounce: 0.05 };                                       // auf den Hintern, rutscht weiter
+    case 'verkanten': case 'ueberdreht': return { spin: [r() * 2, side * (2 + 3 * sev), side * (7 + 8 * sev)], dur: 1.3 + sev * 1.1, slide: 0.6, bounce: 0.2 * s };   // seitlich wegrollen
+    case 'koerper': case 'aufprall': return { spin: [-(3.6 + 2 * sev), r() * 2, side * (3 + 5 * sev)], dur: 1.7 + sev * 1.2, slide: 0.45, bounce: 0.35 * s };    // flach hingeschlagen, rollt aus
+    case 'grab': return { spin: [-(5 + 6 * sev), r() * 3, side * 4], dur: 1.4 + sev, slide: 0.5, bounce: 0.25 * s };
+    default: return { spin: [r() * 14, r() * 9, r() * 12], dur: 1.9, slide: 0.35, bounce: 0.15 * s };
+  }
 }

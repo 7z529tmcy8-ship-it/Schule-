@@ -78,10 +78,13 @@ test('Kollision mit Hindernis wird als Kollision gemeldet', () => {
 });
 
 test('Fair: gerade aus großer Höhe gelandet ist kein Sturz, nur eine harte Landung', () => {
-  for (const vy of [-18, -26, -35]) {
+  for (const vy of [-18, -26]) {
     const e = dropWith({ flip: 0.05, vy, trickIn: 0 });
     assert.equal(e.t, 'land', `vy=${vy}: ${e.cause}`); if (vy < -20) assert.ok(e.heavy, `vy=${vy}: nicht als hart erkannt`);
   }
+  // aus extremer Höhe (Aufprall über der Grenze) hält es auch gerade gelandet niemand mehr
+  const ex = dropWith({ flip: 0.05, vy: -40, trickIn: 0 });
+  assert.equal(ex.t, 'crash'); assert.equal(ex.cause, 'aufprall');
   // schief aus derselben Höhe bleibt ein Sturz
   assert.equal(dropWith({ flip: -1.5, vy: -26 }).t, 'crash');
 });

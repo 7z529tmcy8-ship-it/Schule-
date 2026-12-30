@@ -462,3 +462,11 @@ body.lite .fs-rv-glow { display: none; }
 .mp-gas.on { background: rgba(255, 106, 42, 0.7); }
 .mp-brake { width: 70px; height: 70px; }
 .mp-trick { width: 62px; height: 62px; margin-bottom: 40px; }
+
+/* Retten in letzter Sekunde: großer Tipp-Hinweis, nur transform/opacity animiert */
+.save-prompt { position: fixed; z-index: 5; left: 50%; top: 42%; width: 168px; height: 168px; margin: -84px 0 0 -84px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; opacity: 0; transform: scale(0.6); transition: opacity 0.12s, transform 0.12s; background: radial-gradient(circle, rgba(255, 90, 40, 0.55) 0%, rgba(255, 90, 40, 0.18) 55%, rgba(255, 90, 40, 0) 72%); box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.85); }
+.save-prompt.show { opacity: 1; transform: scale(1); animation: savePulse 0.32s ease-in-out infinite alternate; }
+.save-prompt b { font-size: 34px; font-weight: 900; font-style: italic; color: #fff; text-shadow: 0 3px 12px rgba(80, 10, 0, 0.6); }
+.save-prompt span { font-size: 13px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: #ffe2b0; }
+@keyframes savePulse { from { transform: scale(0.94); } to { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .save-prompt.show { animation: none; } }

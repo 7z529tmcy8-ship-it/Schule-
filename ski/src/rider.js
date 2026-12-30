@@ -91,6 +91,13 @@ function deckTex(base, surf = false, kite = false) {
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const wrap = (a) => { a %= Math.PI * 2; if (a > Math.PI) a -= Math.PI * 2; if (a < -Math.PI) a += Math.PI * 2; return a; };
 
+// Griffe (lokal: x = Zehenkante, y = hoch, z = Boardlänge, Nose bei -z): Hand 0 = vordere, 1 = hintere Hand
+const GRAB_POSE = {
+  Indy: { hand: 1, p: [0.2, 0.22, 0.06], lean: 0.5, tz: 0.05 },
+  Melon: { hand: 0, p: [-0.16, 0.22, -0.06], lean: 0.32, tz: -0.08 },
+  Nose: { hand: 0, p: [0.06, 0.2, -0.72], lean: 0.45, tz: -0.62 },
+  Tail: { hand: 1, p: [0.06, 0.2, 0.72], lean: 0.45, tz: 0.62 },
+};
 export function createRider(scene, opts = {}) {
   const KITM=!!opts.kite, SURFM = !!opts.surf || KITM;   // Surfmodus: Surfboard, Neopren, barfuß, ohne Helm/Brille
   const root = new THREE.Group(), pivot = new THREE.Group(), lean = new THREE.Group();
@@ -207,15 +214,20 @@ export function createRider(scene, opts = {}) {
       S.crouch = damp(S.crouch, Math.min(1, tc), P.landDip > 0.05 ? 18 : 7, dt);
       S.edge = damp(S.edge, air || crash ? 0 : P.steerS * 0.4 * sf * side + P.brake * -0.22 + (KITM && P.kite ? -Math.max(-.25,Math.min(.25,(P.kite.ax*Math.cos(P.yaw)-P.kite.az*Math.sin(P.yaw))*.035)):0), 8, dt);
       S.brake = damp(S.brake, P.brake, 6, dt);
-      S.grab = damp(S.grab, air && P.air > 0.3 && !P.rail ? 1 : 0, 6, dt);
+      // Grab: echter Griff ans Board (zweiter Finger); Griff-Art bleibt beim Loslassen stehen, bis die Hand zurück ist
+      if (air && P.grab > 0.3 && P.grabName) S.gType = P.grabName;
+      S.grab = damp(S.grab, air && P.grab > 0.3 && !P.rail ? 1 : 0, 14, dt);
+      const G0 = GRAB_POSE[S.gType] ?? GRAB_POSE.Indy, gk = S.grab;
+      // Retten: Arme rudern, Oberkörper wackelt
+      S.save = damp(S.save ?? 0, P.save ? 1 : 0, 16, dt);
       S.rail = damp(S.rail ?? 0, P.rail ? 1 : 0, 12, dt);
-      lean.rotation.set(0, (P.two ? P.skidVis : S.brake * 0.9) + S.rail * 1.45, -S.edge);
+      lean.rotation.set(0, (P.two ? P.skidVis : S.brake * 0.9) + S.rail * 1.45, -S.edge + S.save * Math.sin(t * 21) * 0.28);
       if (crash) { for (let i = 0; i < 3; i++) S.crashR[i] += P.crashSpin[i] * dt * 0.6; pivot.rotation.set(S.crashR[0], S.crashR[1], S.crashR[2]); }
       else { S.crashR = [0, 0, 0]; pivot.rotation.set(S.visFlip, 0, 0); }
       // Beine (IK)
       // Körperdynamik: Trägheit aus der echten Beschleunigung (Landen, Bremsen, Kurven, Bodenwellen, freier Fall)
       const D = DYN.update(dt, P, tq0.copy(root.quaternion));
-      const c = Math.max(0, Math.min(1, S.crouch - D.hip.y * 2.4)), hipH = 0.82 - c * 0.34, hx = -0.06 * c + S.edge * 0.12 + D.hip.x * 0.8, hz = D.hip.z * 0.8;
+      const c = Math.max(0, Math.min(1, S.crouch - D.hip.y * 2.4)), hipH = 0.82 - c * 0.34 - gk * 0.3, hx = -0.06 * c + S.edge * 0.12 + D.hip.x * 0.8, hz = D.hip.z * 0.8;
       hip.set(hx, 0.2 + hipH, hz);
       for (let i = 0; i < 2; i++) {
         A.set(-0.03, 0.24, feet[i]); H.set(hx, hip.y, feet[i] * 0.55 + hz);
@@ -225,9 +237,9 @@ export function createRider(scene, opts = {}) {
       }
       pelvis.position.copy(hip); pelvis.position.y -= 0.08; pelvis.rotation.set(0, 0, 0);
       // Oberkörper nach vorne/zur Kante geneigt
-      const lf = 0.2 + c * 0.36 + S.edge * 0.3;
+      const lf = 0.2 + c * 0.36 + S.edge * 0.3 + gk * G0.lean;
       // Oberkörper hängt weicher an der Hüfte als die Beine: er schwingt bei Ruck, Kurve und Landung nach und fängt sich
-      top.set(Math.sin(lf) * 0.56 + D.torso.x * 1.1, Math.cos(lf) * 0.56 + D.torso.y * 0.5 + D.breathe * 0.004, D.torso.z * 1.3).setLength(0.56).add(hip);
+      top.set(Math.sin(lf) * 0.56 + D.torso.x * 1.1, Math.cos(lf) * 0.56 + D.torso.y * 0.5 + D.breathe * 0.004, D.torso.z * 1.3 + gk * G0.tz).setLength(0.56).add(hip);
       torso.position.copy(hip); torso.quaternion.setFromUnitVectors(Y, tv.copy(top).sub(hip).normalize());
       // Kopf bleibt ruhiger als der Rumpf (Blick stabil zum Horizont)
       hd.copy(top).addScaledVector(tv.set(Math.sin(lf * 0.6), Math.cos(lf * 0.6), 0), 0.1).addScaledVector(tv.set(D.torso.x, 0, D.torso.z), -0.35);
@@ -247,8 +259,13 @@ export function createRider(scene, opts = {}) {
         // Balance-Arme: locker aufgehängt (nachschwingen), im freien Fall heben sie ab, bei schnellen Drehungen werden sie angezogen
         const tuck = 1 - Math.min(0.55, Math.abs(D.yawRate) * 0.07);
         const bal = new THREE.Vector3(0.14 + S.edge * 0.35 + D.arms.x * 0.9, -0.42 + Math.abs(S.edge) * 0.22 + wob + D.arms.y * 1.4, (z + f * (0.24 + S.edge * f * 0.08)) * tuck + D.arms.z * 1.1);
-        const grabP = new THREE.Vector3(0.17, 0.2 + c * 0.05, i ? 0.12 : -0.15);
-        hd.copy(sh).add(bal).lerp(grabP, S.grab * (i ? 0.4 : 1));
+        hd.copy(sh).add(bal);
+        if (gk > 0.01) {
+          // greifende Hand ans Board, die andere Hand weit nach oben/außen (Stil)
+          if (i === G0.hand) hd.lerp(tv.set(G0.p[0], G0.p[1], G0.p[2]), gk);
+          else hd.lerp(tv.set(sh.x - 0.22, sh.y + 0.52, z * 1.7), gk * 0.9);
+        }
+        if (S.save > 0.05) hd.lerp(tv.set(sh.x + 0.1, sh.y + 0.25 + Math.sin(t * 17 + i * 2) * 0.25, z * 2.4), S.save);
         if(bar && !crash)hd.copy(barPos).addScaledVector(barAxis,f*.27);
         if (crash) hd.set(sh.x + 0.2, sh.y + 0.3, z * 2.2);
         joint(sh, hd, 0.31, 0.3, down, el); span(upper[i], sh, el); span(fore[i], el, hd); hands[i].position.copy(hd);

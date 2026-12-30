@@ -4,9 +4,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/GLTFLoader.js';
 
 const KEY = 'whiteout-rider';
-export const SKINS = ['std', 'silbon'];
-export function riderSkin() { try { const v = localStorage.getItem(KEY); return SKINS.includes(v) ? v : 'std'; } catch { return 'std'; } }
-export function setRiderSkin(v) { try { localStorage.setItem(KEY, v); } catch { /* egal */ } }
+// Es gibt nur noch einen Fahrer: El Silbón (der Standard-Skin ist raus)
+export const SKINS = ['silbon'];
+export function riderSkin() { return 'silbon'; }
+export function setRiderSkin(v) { try { localStorage.setItem(KEY, 'silbon'); } catch { /* egal */ } }
 
 let bytes = null;
 /** Datei nur einmal laden, jede Figur bekommt eine eigene Kopie (eigenes Skelett) */
@@ -46,6 +47,32 @@ export function attachSilbon(parent, { face = 0, leg = 0.9, onReady } = {}) {
       bone.getWorldQuaternion(q2); q2.premultiply(q1);
       bone.parent.getWorldQuaternion(q1).invert(); bone.quaternion.copy(q1.multiply(q2));
     }
+    /** wie aim, aber Start- und Zielpunkt in Weltkoordinaten */
+    function aimW(bone, child, a, b) {
+      child.updateWorldMatrix(true, false);
+      bone.getWorldPosition(v1); child.getWorldPosition(v2); v2.sub(v1); v3.copy(b).sub(a);
+      if (v2.lengthSq() < 1e-8 || v3.lengthSq() < 1e-8) return;
+      q1.setFromUnitVectors(v2.normalize(), v3.normalize());
+      bone.getWorldQuaternion(q2); q2.premultiply(q1);
+      bone.parent.getWorldQuaternion(q1).invert(); bone.quaternion.copy(q1.multiply(q2));
+    }
+    // Arme mit echter Zwei-Gelenk-IK: die Hand landet an der Zielstelle (z. B. am Board beim Grab), obwohl Rumpf und Arme
+    // von El Silbón länger sind als beim Voxel-Fahrer; der Ellbogen zeigt dorthin, wohin ihn die Haltung schickt
+    const iS = new THREE.Vector3(), iT = new THREE.Vector3(), iE = new THREE.Vector3(), iU = new THREE.Vector3(), iP = new THREE.Vector3(), iC = new THREE.Vector3();
+    function armIK(arm, fore, hand, elbowL, handL) {
+      arm.updateWorldMatrix(true, true);
+      arm.getWorldPosition(iS); fore.getWorldPosition(iC); const L1 = iS.distanceTo(iC); hand.getWorldPosition(iE); const L2 = iC.distanceTo(iE);
+      iT.copy(handL).applyMatrix4(parent.matrixWorld); iP.copy(elbowL).applyMatrix4(parent.matrixWorld);
+      iU.copy(iT).sub(iS); let d = iU.length(); if (d < 1e-5) return; iU.divideScalar(d);
+      d = Math.min(L1 + L2 - 1e-4, Math.max(Math.abs(L1 - L2) + 1e-4, d));
+      iP.sub(iS); iP.addScaledVector(iU, -iP.dot(iU)); if (iP.lengthSq() < 1e-8) iP.set(0, -1, 0).addScaledVector(iU, iU.y); iP.normalize();
+      const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+      iE.copy(iS).addScaledVector(iU, a).addScaledVector(iP, h);
+      aimW(arm, fore, iS, iE);
+      fore.updateWorldMatrix(true, true); fore.getWorldPosition(iC);
+      iT.copy(iS).addScaledVector(iU, d);
+      aimW(fore, hand, iC, iT);
+    }
     R.pose = (P) => {
       for (const n of BONES) B[n].quaternion.copy(rest[n]);
       // Hüfte des Modells auf die Hüfte der Haltung setzen
@@ -57,8 +84,7 @@ export function attachSilbon(parent, { face = 0, leg = 0.9, onReady } = {}) {
       for (const [side, k] of [['Left', 0], ['Right', 1]]) {
         aim(B[side + 'UpLeg'], B[side + 'Leg'], P.hips[k], P.knees[k]);
         aim(B[side + 'Leg'], B[side + 'Foot'], P.knees[k], P.ankles[k]);
-        aim(B[side + 'Arm'], B[side + 'ForeArm'], P.shoulders[k], P.elbows[k]);
-        aim(B[side + 'ForeArm'], B[side + 'Hand'], P.elbows[k], P.hands[k]);
+        armIK(B[side + 'Arm'], B[side + 'ForeArm'], B[side + 'Hand'], P.elbows[k], P.hands[k]);
       }
     };
     R.ready = true; onReady?.();
