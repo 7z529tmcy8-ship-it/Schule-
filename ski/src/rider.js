@@ -173,7 +173,7 @@ export function createRider(scene, opts = {}) {
   const barAxis=new THREE.Vector3(0,0,1), barPos=new THREE.Vector3(.35,1.3,0);
   if(bar)lean.add(bar);
   const localPull=new THREE.Vector3(), qWorld=new THREE.Quaternion();
-  const S = { crouch: 0.2, edge: 0, brake: 0, visFlip: 0, sw: false, up: new THREE.Vector3(0, 1, 0), grab: 0, armT: 0, crashR: [0, 0, 0] };
+  const S = { crouch: 0.2, edge: 0, brake: 0, visFlip: 0, sw: false, up: new THREE.Vector3(0, 1, 0), grab: 0, armT: 0, crashR: [0, 0, 0], airT: 0, airPitch: 0, cv: 0, pre: 0, landLean: 0, armDrop: 0, armUp: 0, wobT: 0, wasAir: false };
   const qUp = new THREE.Quaternion(), qYaw = new THREE.Quaternion(), n = new THREE.Vector3();
   const A = new THREE.Vector3(), H = new THREE.Vector3(), K = new THREE.Vector3(), hip = new THREE.Vector3(), top = new THREE.Vector3(), sh = new THREE.Vector3(), el = new THREE.Vector3(), hd = new THREE.Vector3();
   const toe = new THREE.Vector3(1, 0, 0), down = new THREE.Vector3(0.3, -1, 0);
@@ -197,7 +197,13 @@ export function createRider(scene, opts = {}) {
     set visible(v) { root.visible = v; },
     get visible() { return root.visible; },
     reset() { S.sw = false; S.visFlip = 0; S.crashR = [0, 0, 0]; DYN.reset(); },
-    onLand(e) { if (e.sw) S.sw = !S.sw; S.visFlip = wrap(S.visFlip); },
+    onLand(e) {
+      if (e.sw) S.sw = !S.sw; S.visFlip = wrap(S.visFlip);
+      // Landung: in die Knie federn (je härter, desto tiefer), Oberkörper nickt nach vorn, Arme schwingen runter
+      const h = e.hard ?? 0, air = e.air ?? 0;
+      if (air > 0.2) { S.cv = (S.cv ?? 0) + Math.min(9, 2.5 + h * 0.4); S.landLean = Math.min(0.55, 0.08 + h * 0.025); S.armDrop = Math.min(0.4, 0.1 + h * 0.015); }
+      if (e.wobbly || e.grade === 'unsicher') S.wobT = 1;
+    },
     update(dt, P) {
       t += dt;
       const air = !P.ground && P.crash <= 0 && !P.rail, crash = P.crash > 0, sf = Math.min(1, P.speed / 12);
@@ -212,7 +218,29 @@ export function createRider(scene, opts = {}) {
       // Haltung: Hocke bei Tempo/Landung, Kantengewicht in Kurven, Rutschen beim Bremsen
       const side = S.sw ? -1 : 1;
       const tc = crash ? (P.crash < 0.75 ? 0.95 - (0.75 - P.crash) * 0.9 : 0.5 + 0.4 * Math.abs(Math.sin(t * 6.5)) * Math.min(1, (Math.abs(P.crashSpin[0]) + Math.abs(P.crashSpin[2])) / 8)) : air ? 0.55 + Math.min(0.35, P.air * 0.5) : 0.18 + P.tuck * 0.45 + P.landDip * 1.4 + P.brake * 0.25;
-      S.crouch = damp(S.crouch, Math.min(1, tc), P.landDip > 0.05 ? 18 : 7, dt);
+      // Sprungablauf: Absprung (Beine strecken), in der Luft Knie anziehen, kurz vor dem Boden Beine zum Boden strecken
+      if (air && !S.wasAir) { S.airT = 0; S.cv = (S.cv ?? 0) - 3.2; S.armUp = 1; }
+      S.wasAir = air; if (air) S.airT += dt;
+      let tgt = Math.min(1, tc), pre = 0;
+      if (air && !P.rail) {
+        const gh = heightAt(P.x, P.z), tg = P.vy < 0 ? (P.y - gh) / Math.max(0.5, -P.vy) : 9;
+        pre = tg < 0.32 ? sm(1 - tg / 0.32) : 0;
+        const tuckA = sm(Math.min(1, Math.max(0, (S.airT - 0.06) / 0.3)));
+        tgt = 0.3 + (0.45 + Math.min(0.25, P.air * 0.2)) * tuckA;   // Knie hoch
+        S.tuckA = tuckA * (1 - pre);
+        tgt += (0.32 - tgt) * pre;                                   // zur Landung strecken
+        // Board folgt der Flugkurve, vor der Landung passt es sich dem Hang an
+        const hv = Math.hypot(P.vx, P.vz), ap = Math.max(-0.35, Math.min(0.35, Math.atan2(P.vy, Math.max(4, hv)) * 0.55));
+        const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), sl = Math.atan2(heightAt(P.x + fx * 1.2, P.z + fz * 1.2) - heightAt(P.x - fx * 1.2, P.z - fz * 1.2), 2.4);
+        const want = Math.abs(P.flip) > 0.6 ? 0 : ap + (sl - ap) * pre;
+        S.airPitch = damp(S.airPitch ?? 0, want, 6, dt);
+      } else { S.airPitch = damp(S.airPitch ?? 0, 0, 14, dt); S.tuckA = 0; }
+      S.pre = pre;
+      // Hocke als Feder: federt bei Absprung und Landung über und schwingt aus
+      const kS = 100, cS = 2 * Math.sqrt(kS) * 0.45;
+      S.cv = (S.cv ?? 0) + ((tgt - S.crouch) * kS - S.cv * cS) * dt; S.crouch = Math.max(0, Math.min(1.15, S.crouch + S.cv * dt));
+      S.landLean = damp(S.landLean ?? 0, 0, 4, dt); S.armDrop = damp(S.armDrop ?? 0, 0, 5, dt); S.armUp = damp(S.armUp ?? 0, 0, 3, dt);
+      S.wobT = Math.max(0, (S.wobT ?? 0) - dt * 1.2);
       S.edge = damp(S.edge, air || crash ? 0 : P.steerS * 0.4 * sf * side + P.brake * -0.22 + (KITM && P.kite ? -Math.max(-.25,Math.min(.25,(P.kite.ax*Math.cos(P.yaw)-P.kite.az*Math.sin(P.yaw))*.035)):0), 8, dt);
       S.brake = damp(S.brake, P.brake, 6, dt);
       // Grab: echter Griff ans Board (zweiter Finger); Griff-Art bleibt beim Loslassen stehen, bis die Hand zurück ist
@@ -222,7 +250,7 @@ export function createRider(scene, opts = {}) {
       // Retten: Arme rudern, Oberkörper wackelt
       S.save = damp(S.save ?? 0, P.save ? 1 : 0, 16, dt);
       S.rail = damp(S.rail ?? 0, P.rail ? 1 : 0, 12, dt);
-      lean.rotation.set(0, (P.two ? P.skidVis : S.brake * 0.9) + S.rail * 1.45, -S.edge + S.save * Math.sin(t * 21) * 0.28);
+      lean.rotation.set(0, (P.two ? P.skidVis : S.brake * 0.9) + S.rail * 1.45, -S.edge + S.save * Math.sin(t * 21) * 0.28 + S.wobT * Math.sin(t * 13) * 0.22);
       // Sturz in drei Phasen: überschlagen (Drehung aus der Physik), flach liegen bleiben, aufstehen
       let getUp = 0, tumble = 0;
       if (crash) {
@@ -243,11 +271,11 @@ export function createRider(scene, opts = {}) {
         // Körper liegt auf dem Boden statt in Hüfthöhe zu schweben: absenken, je flacher er liegt
         const q = pivot.quaternion, upY = 1 - 2 * (q.x * q.x + q.z * q.z);
         pivot.position.y = 0.85 - 0.6 * Math.min(1, 1 - upY) - 0.12 * Math.max(0, -upY);
-      } else { S.crashing = false; S.crashR = [0, 0, 0]; pivot.rotation.set(S.visFlip, 0, 0); pivot.position.y = 0.85; }
+      } else { S.crashing = false; S.crashR = [0, 0, 0]; pivot.rotation.set(S.visFlip + S.airPitch, 0, 0); pivot.position.y = 0.85; }
       // Beine (IK)
       // Körperdynamik: Trägheit aus der echten Beschleunigung (Landen, Bremsen, Kurven, Bodenwellen, freier Fall)
       const D = DYN.update(dt, P, tq0.copy(root.quaternion));
-      const c = Math.max(0, Math.min(1, S.crouch - D.hip.y * 2.4)), hipH = 0.82 - c * 0.34 - gk * 0.3, hx = -0.06 * c + S.edge * 0.12 + D.hip.x * 0.8, hz = D.hip.z * 0.8;
+      const c = Math.max(0, Math.min(1, S.crouch - D.hip.y * 2.4)), hipH = 0.82 - c * 0.34 - Math.max(gk * 0.3, (S.tuckA ?? 0) * 0.16), hx = -0.06 * c + S.edge * 0.12 + D.hip.x * 0.8, hz = D.hip.z * 0.8;
       hip.set(hx, 0.2 + hipH, hz);
       for (let i = 0; i < 2; i++) {
         A.set(-0.03, 0.24, feet[i]); H.set(hx, hip.y, feet[i] * 0.55 + hz);
@@ -257,7 +285,7 @@ export function createRider(scene, opts = {}) {
       }
       pelvis.position.copy(hip); pelvis.position.y -= 0.08; pelvis.rotation.set(0, 0, 0);
       // Oberkörper nach vorne/zur Kante geneigt
-      const lf = 0.2 + c * 0.36 + S.edge * 0.3 + gk * G0.lean;
+      const lf = 0.2 + c * 0.36 + S.edge * 0.3 + gk * G0.lean + S.landLean + S.pre * 0.12;
       // Oberkörper hängt weicher an der Hüfte als die Beine: er schwingt bei Ruck, Kurve und Landung nach und fängt sich
       top.set(Math.sin(lf) * 0.56 + D.torso.x * 1.1, Math.cos(lf) * 0.56 + D.torso.y * 0.5 + D.breathe * 0.004, D.torso.z * 1.3 + gk * G0.tz).setLength(0.56).add(hip);
       torso.position.copy(hip); torso.quaternion.setFromUnitVectors(Y, tv.copy(top).sub(hip).normalize());
@@ -278,7 +306,7 @@ export function createRider(scene, opts = {}) {
         sh.set(top.x - 0.05, top.y - 0.08, z);
         // Balance-Arme: locker aufgehängt (nachschwingen), im freien Fall heben sie ab, bei schnellen Drehungen werden sie angezogen
         const tuck = 1 - Math.min(0.55, Math.abs(D.yawRate) * 0.07);
-        const bal = new THREE.Vector3(0.2 + S.edge * 0.35 + D.arms.x * 0.9, -0.5 + Math.abs(S.edge) * 0.2 + (air ? 0.16 : 0) + wob + D.arms.y * 1.4, (z + f * (0.1 + Math.abs(S.edge) * 0.12)) * tuck + D.arms.z * 1.1);   // locker hängende Arme, beim Carven und in der Luft etwas höher
+        const bal = new THREE.Vector3(0.2 + S.edge * 0.35 + S.pre * 0.18 + D.arms.x * 0.9, -0.5 + Math.abs(S.edge) * 0.2 + (air ? 0.2 + Math.sin(S.airT * 3.1 + i * 1.3) * 0.06 : 0) + S.armUp * 0.3 - S.armDrop + S.wobT * (0.25 + Math.sin(t * 15 + i * 2.5) * 0.3) + wob + D.arms.y * 1.4, (z + f * (0.1 + Math.abs(S.edge) * 0.12)) * tuck + D.arms.z * 1.1);   // locker hängende Arme, beim Carven und in der Luft etwas höher
         hd.copy(sh).add(bal);
         if (gk > 0.01) {
           // greifende Hand ans Board, die andere Hand weit nach oben/außen (Stil)
@@ -303,6 +331,8 @@ export function createRider(scene, opts = {}) {
     barPoint(side,out) { return lean.localToWorld(out.copy(barPos).addScaledVector(barAxis,side*.25)); },
     /** Weltposition eines Punktes am Board (lokal: x = Kante, z = Länge) */
     boardPoint(x, z, out) { return lean.localToWorld(out.set(x, 0.01, z)); },
+    /** Gelenkpunkte (zum Prüfen) */
+    get pose() { return PT; },
     /** Körperdynamik (zum Prüfen) */
     get dyn() { return DYN.out; },
     get edge() { return S.edge; },
