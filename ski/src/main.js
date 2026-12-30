@@ -7,6 +7,8 @@ import { DETAIL } from './world.js';
 import { THEME } from './theme.js';
 import { zoneAt } from './terrain-sahara.js';
 import { createSky } from './sky.js';
+import { createSkyEnv, createPost, blurFor, createDust, createHeadlight } from './gfx.js';
+import { sunDir, terrainFx } from './world.js';
 import { createPlayer } from './player.js';
 import { createViewModel } from './viewmodel.js';
 import { createRider } from './rider.js';
@@ -29,7 +31,7 @@ const $ = (id) => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches;
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.6 : 2));
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;   // mit Weichzeichner-Radius (siehe Grafikstufen): weiche Schattenkanten
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = THEME.light.exposure; renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.autoClear = false;
 $('game').appendChild(renderer.domElement);
@@ -37,6 +39,8 @@ $('game').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(74, 1, 0.08, 9000);
 const sky = createSky(scene); sky.setShadowSize(touch ? 1024 : 2048);
+const env = createSkyEnv(renderer, scene, sky), post = createPost(renderer), dust = createDust(scene), lamp = createHeadlight(scene);
+const lampP = new THREE.Vector3(), lampD = new THREE.Vector3();
 const scenery = createScenery(scene), world = createWorld(scene, scenery.colliders); createFarTerrain(scene);
 const vm = createViewModel(), spray = createSpray(scene), drift = createDrift(scene, heightAt, THEME.driftN, { color: THEME.drift, wind: 2.2, alpha: 1.5, lift: 0.6 }), lines = createSpeedLines($('fx2d'));
 const input = createInput($('touch')), audio = createAudio();
@@ -57,7 +61,7 @@ FM = createFreestyleMode({ $, popup: (...a) => popup(...a), vib: (p) => vib(p), 
 RM.menu();
 let recent = [];
 
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); const k = renderer.getPixelRatio() * h / 900; spray.mat.uniforms.uScale.value = k; drift.mat.uniforms.uScale.value = k * 0.5; }
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); post.resize(); camera.aspect = w / h; camera.updateProjectionMatrix(); const k = renderer.getPixelRatio() * h / 900; spray.mat.uniforms.uScale.value = k; drift.mat.uniforms.uScale.value = k * 0.5; }
 addEventListener('resize', resize); resize();
 
 // ---------- Spielstand
@@ -77,7 +81,7 @@ let stuckT = 0;
 const cam = { pitch: 0, roll: 0, eye: 1.6, fov: 74, yawOff: 0 };
 
 function newRun() {
-  P = createPlayer(gear); vm.setGear(gear); for (const r of Object.values(riders)) r.visible = false; rider = riders[gear]; rider.reset(); RM.setGear?.(gear);
+  P = createPlayer(gear); vm.setGear(gear); for (const r of Object.values(riders)) r.visible = false; rider = riders[gear]; rider.reset(); trails.tread = gear === 'moto'; RM.setGear?.(gear);
   $('motoPad').hidden = gear !== 'moto' || !touch; audio.engine(false); tp.init = false; parkCam.reset(); trails.clear(); input.mode = gear; recent = [];
   score = 0; lives = 3; combo = 1; comboT = 0; bestTrick = ''; bestPts = 0; runT = 0; lastPath = null; finished = false; runs = 0;
   RM.stop(); FM.stop(); if (FM.on) FM.begin(P); else if (RM.enabled) RM.begin(P);
@@ -326,15 +330,30 @@ function frame(now) {
   fpsN++; if ((fpsT += dt) > 1) { $('fps').textContent = `${fpsN} fps`; fpsN = 0; fpsT = 0; }
 }
 const fmtT = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+// Grafik-Extras je Bild: Himmelslicht, Sonne für Gelände/Spuren/See, Sand in der Luft, Scheinwerfer
+const SUN = { dir: sunDir, color: new THREE.Color(), k: 1 };
+function fxFrame(dt, T) {
+  env.update(dt);
+  const sk = Math.min(1, sky.cur.sunK ?? 1), night = sky.cur.k;
+  terrainFx.uSunK.value = sk; SUN.color.copy(sky.sun.color); SUN.k = 0.15 + 0.85 * sk;
+  trails.sun(sunDir, 0.35 + 0.65 * sk);
+  dust.update(dt, camera.position, sunDir, (settings.gfx ? 1 : 0.5) * (0.35 + 0.65 * sk));
+  if (P && state !== 'menu' && gear === 'moto' && T) { riders.moto.lampPose(lampP, lampD); lamp.update(dt, lampP, lampD, night, true); }
+  else if (P && state !== 'menu') { camera.getWorldDirection(lampD); lampD.y -= 0.18; lampD.normalize(); lampP.set(P.x, P.y + 1.75, P.z); lamp.update(dt, lampP, lampD, Math.max(0, (night - 0.6) / 0.4) * 0.7, false); }   // Stirnlampe (nur nachts)
+  else lamp.update(dt, lampP.copy(camera.position), camera.getWorldDirection(lampD), 0, false);
+  riders.moto.lampGlow = night;
+}
 function render(dt) {
   sky.tick(dt);
   const hor = sky.update(camera.position, Math.max(0, -P.z), tmpV.set(P.x, P.y, P.z));
-  scenery.update(dt, time, camera.position); spray.update(dt); drift.update(dt, camera.position);
+  scenery.update(dt, time, camera.position, SUN); spray.update(dt); drift.update(dt, camera.position);
   const T = thirdP(); rider.visible = T;
   RM.render(dt, camera.position);
   if (T) rider.update(dt, P); else vm.update(dt, camera, P, sky.sun.position.clone().sub(sky.sun.target.position).normalize(), sky.sun.color);
-  renderer.clear(); renderer.render(scene, camera);
+  fxFrame(dt, T);
+  post.begin(); renderer.render(scene, camera);
   if (!T && P.crash <= 0) { renderer.clearDepth(); renderer.render(vm.scene, camera); }
+  post.end(settings.blur && state === 'run' && P.crash <= 0 && !DBG.freeze ? blurFor(P.speed, !P.ground) : 0);
   flash = Math.max(0, flash - dt * (T ? 2.4 : 1.6));
   lines.draw(dt, T ? P.speed * 0.75 : P.speed, T ? flash * 0.5 : flash);
   void hor;
@@ -350,21 +369,30 @@ function menuView(dt) {
   P.x = x; P.z = z; P.y = heightAt(x, z);
   world.update(x, z, 1);
   sky.tick(dt); sky.update(camera.position, 0, tmpV.set(x, P.y, z));
-  scenery.update(dt, time, camera.position);
-  rider.visible = false; audio.engine(false); renderer.clear(); renderer.render(scene, camera); lines.draw(dt, 0, 0);
+  scenery.update(dt, time, camera.position, SUN);
+  rider.visible = false; audio.engine(false); fxFrame(dt, false); post.begin(); renderer.render(scene, camera); post.end(0); lines.draw(dt, 0, 0);
 }
 // ---------- Einstellungen: Grafikstufe (gemerkt im Browser)
 const SET = 'whiteout-settings';
-const settings = { gfx: touch ? 1 : 2 }; try { const o = JSON.parse(localStorage.getItem(SET) || '{}'); if (o.gfx != null) settings.gfx = o.gfx; } catch { /* egal */ }
+const settings = { gfx: touch ? 1 : 2, blur: 1, tod: 'tag' }; try { const o = JSON.parse(localStorage.getItem(SET) || '{}'); if (o.gfx != null) settings.gfx = o.gfx; if (o.blur != null) settings.blur = o.blur; if (['tag', 'abend', 'nacht'].includes(o.tod)) settings.tod = o.tod; } catch { /* egal */ }
 const saveSet = () => { try { localStorage.setItem(SET, JSON.stringify(settings)); } catch { /* egal */ } };
 function applySettings() {
   const pr = [1, 1.4, 2][settings.gfx] ?? 1.4, sh = [512, 1024, 2048][settings.gfx] ?? 1024;
   renderer.setPixelRatio(Math.min(devicePixelRatio, pr)); if (sky.sun.shadow.mapSize.x !== sh) { sky.setShadowSize(sh); sky.sun.shadow.map?.dispose(); sky.sun.shadow.map = null; }
+  sky.sun.shadow.radius = [1, 2.5, 3.5][settings.gfx] ?? 2.5;   // weiche Schattenkanten
+  // Himmelslicht und Bewegungsunschärfe ab Grafik Normal
+  env.enabled = settings.gfx >= 1; post.enabled = settings.gfx >= 1; scenery.mirror = settings.gfx >= 2;   // Spiegelsee nur in „Schön“
+  document.querySelectorAll('[data-blur]').forEach((b) => b.classList.toggle('on', +b.dataset.blur === settings.blur));
   DETAIL.trees = [0.45, 0.8, 1][settings.gfx] ?? 0.8; resize();
   document.querySelectorAll('[data-gfx]').forEach((b) => b.classList.toggle('on', +b.dataset.gfx === settings.gfx));
   document.body.classList.toggle('lite', settings.gfx === 0);   // Grafik Leicht: Glas ohne Weichzeichner (spart Leistung)
 }
 document.querySelectorAll('[data-gfx]').forEach((b) => b.addEventListener('click', () => { settings.gfx = +b.dataset.gfx; saveSet(); applySettings(); }));
+document.querySelectorAll('[data-blur]').forEach((b) => b.addEventListener('click', () => { settings.blur = +b.dataset.blur; saveSet(); applySettings(); }));
+// Tageszeit: Tag, Abend (tiefe Sonne, lange Schatten) oder Nacht (Mondlicht, Scheinwerfer)
+function setTod(t, instant) { settings.tod = t; saveSet(); sky.setTime(t, instant); document.querySelectorAll('[data-tod]').forEach((b) => b.classList.toggle('on', b.dataset.tod === t)); }
+document.querySelectorAll('[data-tod]').forEach((b) => b.addEventListener('click', () => setTod(b.dataset.tod, false)));
+setTod(settings.tod, true);
 applySettings();
 
 // ---------- Menüs
@@ -403,7 +431,7 @@ $('btnPause').addEventListener('click', (e) => { e.stopPropagation(); if (state 
 $('btnResume').addEventListener('click', () => { state = 'run'; $('pause').hidden = true; last = performance.now(); input.reset(); });
 $('btnQuit').addEventListener('click', () => { tut.stop(); $('pause').hidden = true; if (FM.active) { FM.stop(); state = 'menu'; P = null; $('hud').hidden = true; $('menu').hidden = false; return; } if (RM.active) { RM.stop(); state = 'menu'; P = null; $('hud').hidden = true; $('menu').hidden = false; return; } lives = 0; gameOver(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'run') pauseOpen(); });
-window.__ski = { FM, parkCam, colliders: scenery.colliders, rider, vm, shop, RM, setCam, toSummit, get P() { return P; }, get state() { return state; }, input, camera, scene, renderer, start, world, DBG };
+window.__ski = { sky, setTod, settings, applySettings, post, env, FM, parkCam, colliders: scenery.colliders, rider, vm, shop, RM, setCam, toSummit, get P() { return P; }, get state() { return state; }, input, camera, scene, renderer, start, world, DBG };
 requestAnimationFrame(frame);
 // Ladebild ausblenden, sobald die ersten Bilder gezeichnet sind (mindestens 1,2 s sichtbar)
 { const L = document.getElementById('loading'), t0 = performance.now(); let n = 0;

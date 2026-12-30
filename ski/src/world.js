@@ -9,18 +9,37 @@ export { CH, SEG };
 
 // ---------- Materialien
 export const sunDir = new THREE.Vector3(...THEME.sun).normalize();
-const uni = { uSun: { value: sunDir }, uSand: { value: THEME.sand ? 1 : 0 }, uRip: { value: THEME.sand ? (() => { const t = sandRipples(512).normal; t.anisotropy = 1; t.minFilter = THREE.LinearMipmapNearestFilter; return t; })() : null } };   // ohne anisotrope Filterung (in Software-Messung sehr teuer)
+const uni = { uSun: { value: sunDir }, uSunK: { value: 1 }, uLake: { value: new THREE.Vector4(0, 0, 0, -1e4) }, uSand: { value: THEME.sand ? 1 : 0 }, uRip: { value: THEME.sand ? (() => { const t = sandRipples(512).normal; t.anisotropy = 1; t.minFilter = THREE.LinearMipmapNearestFilter; return t; })() : null } };   // ohne anisotrope Filterung (in Software-Messung sehr teuer)
+/** Sonnenstärke (0..1) und See (x, z, Radius, Wasserhöhe) für den Geländeshader */
+export const terrainFx = uni;
 export const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0 });
+terrainMat.envMapIntensity = 0.6;   // Himmelslicht auf dem Sand etwas schwächer, sonst wird er blass-bläulich
 terrainMat.onBeforeCompile = (sh) => {
-  sh.uniforms.uSun = uni.uSun; sh.uniforms.uSand = uni.uSand; sh.uniforms.uRip = uni.uRip;
+  sh.uniforms.uSun = uni.uSun; sh.uniforms.uSand = uni.uSand; sh.uniforms.uRip = uni.uRip; sh.uniforms.uSunK = uni.uSunK; sh.uniforms.uLake = uni.uLake;
   // Sand (v2): großräumige Rauschwerte pro Vertex (Verschiebung der Rippelkarte gegen Kachelung, fleckige Stärke)
   const VN = 'float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vn2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }';
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPiste;\nvarying float vPiste;\nvarying vec3 vWPos;\nvarying vec3 vWN;\nvarying vec3 vSandW;\nuniform float uSand;\n' + VN)
-    .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvPiste = aPiste;\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normalize(mat3(modelMatrix) * objectNormal);\nvSandW = uSand > 0.5 ? vec3(vn2(vWPos.xz * 0.013) * 1.7, vn2(vWPos.xz * 0.011 + 9.0) * 1.7, 0.35 + 0.65 * smoothstep(0.2, 0.8, vn2(vWPos.xz * 0.04 + 3.0))) : vec3(0.0);');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPiste;\nvarying vec3 vWPos;\nvarying vec3 vWN;\nvarying vec3 vSandW;\nuniform sampler2D uRip;\nuniform vec3 uSun;\nuniform float uSand;\nfloat h31(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }\nfloat h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vn2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }')
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPiste;\nvarying float vPiste;\nvarying vec3 vWPos;\nvarying vec3 vWN;\nvarying vec3 vSandW;\nvarying vec2 vNz;\nuniform float uSand;\n' + VN)
+    .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvPiste = aPiste;\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normalize(mat3(modelMatrix) * objectNormal);\nvNz = uSand > 0.5 ? vec2(vn2(vWPos.xz * 0.021 + 4.0), vn2(vWPos.xz * 0.11 + 7.3)) : vec2(0.5);\nvSandW = uSand > 0.5 ? vec3(vn2(vWPos.xz * 0.013) * 1.7, vn2(vWPos.xz * 0.011 + 9.0) * 1.7, 0.35 + 0.65 * smoothstep(0.2, 0.8, vn2(vWPos.xz * 0.04 + 3.0))) : vec3(0.0);');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPiste;\nvarying vec3 vWPos;\nvarying vec3 vWN;\nvarying vec3 vSandW;\nuniform sampler2D uRip;\nuniform vec3 uSun;\nuniform float uSand;\nuniform float uSunK;\nuniform vec4 uLake;\nvarying vec2 vNz;\nfloat gWet = 0.0;\nfloat hq(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }\nfloat vq(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hq(i), hq(i + vec2(1, 0)), f.x), mix(hq(i + vec2(0, 1)), hq(i + vec2(1, 1)), f.x), f.y); }\nfloat h31(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }\nfloat h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vn2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }')
     .replace('#include <color_fragment>', `#include <color_fragment>
       float dc = distance(cameraPosition, vWPos);
+      if (uSand > 0.5) {
+        // Prozedurales Rauschen: mehrere Lagen (große Flecken, mittlere Wolken, feines Korn) statt glatter Einheitsfarbe
+        float f1 = vNz.x, f2 = vNz.y, f3 = dc < 90.0 ? vq(vWPos.xz * 0.53 + 1.7) : 0.5;   // grobe Lagen pro Eckpunkt, feine nur nah
+        float fbm = f1 * 0.5 + f2 * 0.32 + f3 * 0.18;
+        diffuseColor.rgb *= 0.9 + 0.2 * fbm;
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.06, 0.95, 0.86), smoothstep(0.55, 0.8, f1) * 0.6);   // rötlichere Flecken
+        float gr = hq(floor(vWPos.xz * 17.0)); diffuseColor.rgb *= 1.0 + (gr - 0.5) * 0.1 * (1.0 - smoothstep(3.0, 26.0, dc));   // Körner nah
+        // nasser Sand am Seeufer: dunkler und glatter
+        if (uLake.w > -1e3) {
+          float dl = length(vec2(vWPos.x - uLake.x, (vWPos.z - uLake.y) * 0.8)) / uLake.z;
+          gWet = (1.0 - smoothstep(uLake.w + 0.15, uLake.w + 1.1, vWPos.y)) * (1.0 - smoothstep(1.02, 1.32, dl));
+          diffuseColor.rgb *= mix(1.0, 0.6, gWet);
+        }
+      }
 `)
+    .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      roughnessFactor = mix(roughnessFactor, 0.22, gWet);`)
     // Sand: feine Windrippel als Normalkarte in Weltkoordinaten (ein Texturzugriff), nah kräftiger, fern ausgeblendet
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       float dR = distance(cameraPosition, vWPos);
@@ -32,7 +51,11 @@ terrainMat.onBeforeCompile = (sh) => {
         normal = normalize((viewMatrix * vec4(normalize(Nw + (Tw * tn.x + Bw * tn.y) * kR), 0.0)).xyz);
       }`)
     // Sand: warmes Streulicht vom Sand selbst, damit Schattenseiten nicht oliv wirken
-    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n      totalEmissiveRadiance += uSand * vec3(0.049, 0.016, 0.003);')
+    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance += uSand * vec3(0.049, 0.016, 0.003);
+      // Gegenlicht-Leuchten (wie Lichtstreuung im Sand): dünne Kämme glühen warm, wenn man gegen die Sonne schaut
+      { vec3 Vs = normalize(cameraPosition - vWPos); float back = pow(max(dot(-Vs, uSun), 0.0), 4.0), rim = pow(1.0 - max(dot(normalize(vWN), Vs), 0.0), 2.5);
+        totalEmissiveRadiance += uSand * (1.0 - gWet) * vec3(1.0, 0.5, 0.2) * back * rim * 0.32 * uSunK * diffuseColor.rgb; }`)
     // dezentes Funkeln, nur nah
     .replace('#include <dithering_fragment>', `#include <dithering_fragment>
       vec3 cell = floor(vWPos * 24.0); float hsh = h31(cell);

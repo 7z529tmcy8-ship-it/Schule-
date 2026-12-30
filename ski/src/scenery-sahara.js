@@ -9,6 +9,8 @@ import { propMat, boxG, col } from './world.js';
 import { arch, signpost, textBoard } from './props.js';
 import { hash1, fbm2, sm, clamp } from './noise.js';
 import { waterNormals } from './sandtex.js';
+import { createMirrorLake } from './gfx.js';
+import { terrainFx } from './world.js';
 
 const at = (s, u) => { const x = center(s) + u, z = -s; return [x, groundH(x, z), z]; };
 const shade = (o) => { o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return o; };
@@ -178,6 +180,7 @@ function buildVillage(scene, colliders) {
   scene.add(shade(new THREE.Mesh(mergeGeometries(parts.map((g) => { g = g.index ? g.toNonIndexed() : g; if (g.attributes.uv) g.deleteAttribute('uv'); return g; })), propMat)));
 }
 const PI = { d: 0, du: 0, w: 0, p: null };
+let MIRROR = null;
 
 // ---------- Oase: See, Kanäle, Brücken
 // Wasser (v2): natürliches Türkis, nicht metallisch; Farbe nach Tiefe (Ufer hell und durchscheinend, Mitte dunkel), sanfte Wellen
@@ -192,6 +195,11 @@ function lakeGeo(R) {
 function buildOasis(scene, colliders) {
   const wl = lakeLevel(), cx = center(LAKE.s) + LAKE.u, cz = -LAKE.s;
   const lake = new THREE.Mesh(lakeGeo(LAKE.R * 1.02), lakeMat); lake.rotation.x = -Math.PI / 2; lake.scale.set(1, 1 / 0.8, 1); lake.position.set(cx, wl, cz); lake.receiveShadow = true; scene.add(lake);
+  // Spiegelsee (Grafik Normal/Schön): echte Spiegelung statt nur Glanz; der alte See bleibt für Grafik Leicht
+  const wn2 = waterNormals(256), mirror = createMirrorLake(LAKE.R * 1.02, wn2); mirror.material.uniforms.tN.value = wn2;
+  mirror.rotation.x = -Math.PI / 2; mirror.scale.set(1, 1 / 0.8, 1); mirror.position.set(cx, wl + 0.01, cz); mirror.visible = false; scene.add(mirror);
+  MIRROR = { mesh: mirror, lake, x: cx, z: cz, on: false };
+  terrainFx.uLake.value.set(cx, cz, LAKE.R, wl);
   for (let gz = -LAKE.R / 0.8; gz <= LAKE.R / 0.8; gz += 8) for (let gx = -LAKE.R; gx <= LAKE.R; gx += 8) if (Math.hypot(gx, gz * 0.8) < LAKE.R * 0.88) colliders.push({ x: cx + gx, z: cz + gz, r: 5.5, top: wl + 1, kind: 'wasser', msg: 'Ins Wasser!' });
   const p = pathById('oase'), wood = [], rail = [];
   for (const C of CANALS) {
@@ -457,5 +465,11 @@ export function createScenery(scene) {
   const flags = [];
   for (const id of ['freestyle', 'tal', 'plateau']) for (const T of pathById(id).tables) { const x = pathX(pathById(id), T.s); for (const sd of [-1, 1]) { const fx = x + sd * (T.W / 2 + 2.2), y = groundH(fx, -T.s); flags.push(boxG(0.08, 2.2, 0.08, 0x4a3420, fx, y, -T.s), boxG(0.9, 0.6, 0.04, 0xd9701a, fx + 0.45, y + 1.5, -T.s)); } }
   scene.add(new THREE.Mesh(mergeGeometries(flags), propMat));
-  return { colliders, update(dt, time, cam) { for (const u of updaters) u(time, cam); } };
+  // Spiegelsee nur in der Nähe zeichnen (die Spiegelung rendert die Szene ein zweites Mal)
+  updaters.push((time, cam, sun) => {
+    const M = MIRROR; if (!M || !cam) return; const near = M.on && Math.hypot(cam.x - M.x, cam.z - M.z) < 520 && M.mesh.parent.visible;
+    M.mesh.visible = near; M.lake.visible = !near;
+    if (near) { const u = M.mesh.material.uniforms; u.uT.value = time; if (sun) { u.uSun.value.copy(sun.dir); u.uSunC.value.copy(sun.color); u.uLight.value = sun.k; } }
+  });
+  return { colliders, update(dt, time, cam, sun) { for (const u of updaters) u(time, cam, sun); }, set mirror(v) { if (MIRROR) MIRROR.on = v; } };
 }

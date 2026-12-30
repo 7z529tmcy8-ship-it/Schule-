@@ -120,3 +120,34 @@ Drei Teile. Physik, Landeschwellen, Lebenspunkte und Sturzbedingungen sind unver
 - Bot-Zeiten in allen drei Stufen sekundengenau gleich wie vorher, alle ohne Sturz.
 - Geländescan (s 100–1150, ±250 m, Raster 0,5 m): Gegenüber vorher gibt es keine neue steile Stelle.
 - Die Grafik ist nicht verändert. Leistung: nur ein paar zusätzliche Rechenschritte pro Geländepunkt, keine neuen Meshes außer zwei Wegweisern. Das ist nicht auf echtem iPhone oder iPad gemessen.
+
+## Grafik-Update (11 Techniken, auf Sand übertragen)
+Die Wunschliste war für Schnee formuliert. Sie wurde auf die Sahara übertragen.
+
+| Technik | Umsetzung |
+|---|---|
+| Prozedurales Rauschen | Sandfarbe in drei Lagen: große Flecken, mittlere Wolken, feines Korn nah an der Kamera, dazu rötliche Flecken. Die groben Lagen werden pro Eckpunkt gerechnet. |
+| Normalkarte für Spuren | Die Boardspur hat ein Rinnenprofil (Mitte eingedrückt, Ränder aufgeworfen) und wird mit der echten Sonnenrichtung beleuchtet. Die Motorradspur hat zusätzlich Reifenstollen. |
+| Rauheit | Nasser Sand am Seeufer ist dunkler und glänzt, trockener Sand bleibt matt. Wasser glänzt. |
+| Umgebungsverdeckung (AO) | Weicher Kontaktschatten im Sand unter Palmenkronen und um Felsbrocken. Er ist in die Geländefarben eingebacken (kostet nichts beim Fahren) und reicht auch über Chunk-Grenzen. Unter Häusern gibt es ihn nicht. |
+| Himmelslicht (statt HDRI-Datei) | Der eigene Himmel wird in eine Umgebungskarte gerendert. Das Licht kommt damit von oben blau, vom Horizont hell, von der Sonne warm und vom Sand von unten. Die Karte wird bei Tageszeitwechseln neu erzeugt. Eine echte HDRI-Fotodatei ist es nicht. |
+| Weiche Schatten | PCF-Schatten mit Weichzeichner-Radius je Grafikstufe (1 / 2,5 / 3,5). |
+| Spiegelsee | Der Oasen-See spiegelt die Szene wirklich (Palmen, Dünen, Himmel), mit Wellen, Fresnel und Sonnenglitzern. Nur in „Schön“ und nur in der Nähe; das Spiegelbild wird jedes zweite Bild neu gezeichnet. |
+| Lichtstreuung im Sand (statt Subsurface Scattering) | Ein nachgemachter Effekt: dünne Dünenkämme glühen warm, wenn man gegen die Sonne schaut. |
+| Partikel | Feiner Sand in der Luft um die Kamera. Er bewegt sich mit dem Wind und leuchtet im Gegenlicht auf. Er wird komplett auf der Grafikkarte gerechnet. |
+| Lichtkegel | Das Motorrad hat einen Scheinwerfer (Spotlicht und sichtbarer Kegel), der abends und nachts an ist. Beim Board gibt es nachts eine Stirnlampe ohne sichtbaren Kegel. |
+| Bewegungsunschärfe | Radiale Unschärfe zum Bildrand hin, ab etwa 55 km/h, voll ab 145 km/h; die Mitte bleibt scharf. Unter etwa 55 km/h kostet sie nichts. Sie lässt sich in der Pause unter „Unschärfe“ abschalten. |
+
+**Neu im Menü:** Tageszeit (Tag, Abend, Nacht) für den Scheinwerfer und lange Abendschatten. In der Pause gibt es zusätzlich „Unschärfe an/aus“.
+
+**Grafikstufen:**
+- Leicht: wie vorher, ohne Extras.
+- Normal: Himmelslicht und Unschärfe.
+- Schön: zusätzlich der Spiegelsee.
+
+**Leistung (Testbrowser mit Software-Rendering, nur relativ, kein iPad-Wert):**
+- Schön bei 108 km/h: etwa halbe Bildrate (6,2 → 3,1 fps an der Düne, Oase 3,7 → 1,5).
+- Normal: 3,6 fps an der Düne, Oase 2,5.
+- Größter Einzelposten ist das Himmelslicht, das im Software-Renderer etwa 25 % kostet.
+
+Auf einer echten Grafikkarte dürfte der Unterschied deutlich kleiner sein. Das ist aber nicht gemessen.

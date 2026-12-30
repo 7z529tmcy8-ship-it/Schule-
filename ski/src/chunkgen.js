@@ -71,6 +71,22 @@ function parkColor(c, x, z, h, ny, onP, I) {
   mix(c, SC.red2, (1 - onP) * (1 - sm(clamp((I.d - 2) / 10))) * 0.25 * (1 - clamp((0.86 - ny) / 0.2)));
 }
 /** Ein Stück berechnen. Ergebnis enthält nur Zahlenfelder und einfache Listen (übertragbar an den Hauptthread). */
+/** Palmen eines Chunks (dieselbe Auswahl für den Chunk selbst und für die Kontaktschatten an den Nachbarrändern) */
+function palmScan(x0, z0, hAt, filt, cb) {
+  const G = 4.2, slopeAt = (x, z) => Math.hypot(hAt(x + 1.2, z) - hAt(x - 1.2, z), hAt(x, z + 1.2) - hAt(x, z - 1.2)) / 2.4;
+  for (let gz = 0; gz < CH; gz += G) for (let gx = 0; gx < CH; gx += G) {
+    const ix = Math.round((x0 + gx) / G), iz = Math.round((z0 + gz) / G), r = hash2(ix, iz);
+    const x = x0 + gx + (hash2(ix + 5, iz) - 0.5) * G * 0.85, z = z0 + gz + (hash2(ix, iz + 5) - 0.5) * G * 0.85, s = -z;
+    if (filt && !filt(x, z)) continue;
+    const f = forestAt(s); if (f <= 0.01) continue;
+    pisteInfo(x, s, INFO); const u = x - center(s);
+    const dens = f * sm(clamp((INFO.d - 2.5) / 10)) * (0.55 + 0.45 * hash2(Math.floor(ix / 6), Math.floor(iz / 6)));
+    if (r > dens * 0.8 * palmOk(x, s)) continue;
+    if (slopeAt(x, z) > 0.8 || Math.abs(u) > 260) continue;
+    const s2 = 0.7 + hash2(ix + 9, iz + 3) * 0.85, tall = hash2(ix + 1, iz + 1) > 0.6 ? 1 : 0;
+    cb(x, z, hAt(x, z), s2, tall, hash2(ix, iz + 9) * 6.28);
+  }
+}
 export function computeChunk(cx, cz) {
   const x0 = cx * CH, z0 = cz * CH, N = SEG + 1, NB = N + 2;
   const H = new Float32Array(NB * NB);
@@ -94,20 +110,11 @@ export function computeChunk(cx, cz) {
   const colliders = [], trees = {};
   const addTree = (type, x, y, z, s, a, tint) => { (trees[type] ??= []).push(x, y, z, s, a, tint); };
   // Palmen
-  const G = 4.2;
-  for (let gz = 0; gz < CH; gz += G) for (let gx = 0; gx < CH; gx += G) {
-    const ix = Math.round((x0 + gx) / G), iz = Math.round((z0 + gz) / G), r = hash2(ix, iz);
-    const x = x0 + gx + (hash2(ix + 5, iz) - 0.5) * G * 0.85, z = z0 + gz + (hash2(ix, iz + 5) - 0.5) * G * 0.85, s = -z;
-    const h = hAt(x, z);
-    const f = forestAt(s); if (f <= 0.01) continue;
-    pisteInfo(x, s, INFO); const u = x - center(s);
-    const dens = f * sm(clamp((INFO.d - 2.5) / 10)) * (0.55 + 0.45 * hash2(Math.floor(ix / 6), Math.floor(iz / 6)));
-    if (r > dens * 0.8 * palmOk(x, s)) continue;
-    if (slopeAt(x, z) > 0.8 || Math.abs(u) > 260) continue;
-    const s2 = 0.7 + hash2(ix + 9, iz + 3) * 0.85, tall = hash2(ix + 1, iz + 1) > 0.6 ? 1 : 0;
-    addTree('p' + tall, x, h - 0.2, z, s2, hash2(ix, iz + 9) * 6.28, 0.5);
+  const own = [];
+  palmScan(x0, z0, hAt, null, (x, z, h, s2, tall, ang) => {
+    addTree('p' + tall, x, h - 0.2, z, s2, ang, 0.5); own.push(x, z, s2);
     colliders.push({ x, z, r: 0.45 * s2, top: h + 8 * s2, kind: 'tree', msg: 'Palme!' });
-  }
+  });
   // Felsen
   const rocks = [];
   for (let gz = 2; gz < CH; gz += 6) for (let gx = 2; gx < CH; gx += 6) {
@@ -118,6 +125,18 @@ export function computeChunk(cx, cz) {
     const s2 = 0.8 + hash2(ix, iz) * (sl > 0.6 ? 1.4 : 1.6); rocks.push(x, hAt(x, z) - s2 * (sl > 0.6 ? 0.6 : 0.3), z, s2, hash2(ix + 3, iz) * 6);
     colliders.push({ x, z, r: s2 * 0.85, top: hAt(x, z) + s2, kind: 'rock' });
   }
+  // Umgebungsverdeckung (AO): weicher Kontaktschatten im Sand unter Palmenkronen und um Felsbrocken (in die Vertexfarben gebacken)
+  const occl = (x, z, R, k) => {
+    const i0 = Math.max(0, Math.floor((x - R - x0) / STEP)), i1 = Math.min(SEG, Math.ceil((x + R - x0) / STEP)), j0 = Math.max(0, Math.floor((z - R - z0) / STEP)), j1 = Math.min(SEG, Math.ceil((z + R - z0) / STEP));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const d = Math.hypot(x0 + i * STEP - x, z0 + j * STEP - z) / R; if (d >= 1) continue;
+      const f = 1 - k * (1 - d * d) ** 2, o = (j * N + i) * 3; col[o] *= f; col[o + 1] *= f; col[o + 2] *= f * 0.98;
+    }
+  };
+  const near = (x, z) => x > x0 - 6 && x < x0 + CH + 6 && z > z0 - 6 && z < z0 + CH + 6;
+  for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) if (di || dj) palmScan(x0 + di * CH, z0 + dj * CH, groundH, near, (x, z, h, s2) => own.push(x, z, s2));
+  for (let t = 0; t < own.length; t += 3) occl(own[t], own[t + 1], 3.4 * own[t + 2], 0.42);
+  for (let t = 0; t < rocks.length; t += 5) occl(rocks[t], rocks[t + 2], 1.9 * rocks[t + 3], 0.5);
   // Markierungen am Pistenrand
   const marks = {};
   {

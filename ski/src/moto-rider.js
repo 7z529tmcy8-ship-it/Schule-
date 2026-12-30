@@ -61,6 +61,7 @@ function joint(a, b, L1, L2, dir, out) {
 const RR = 0.34, RF = 0.36, AXR = [0, RR, 0.68], AXF = [0, RF, -0.8], HEAD = [0, 1.02, -0.5], RAKE = Math.atan2(0.28, 0.66), FORK = 0.72;
 
 export function createMotoRider(scene, opts = {}) {
+  let S_lamp = null;
   const root = new THREE.Group(), flipP = new THREE.Group(), lean = new THREE.Group(), wPiv = new THREE.Group(), bike = new THREE.Group();
   root.add(flipP); flipP.position.y = 0.8; flipP.add(lean); lean.position.y = -0.8; lean.add(wPiv); wPiv.position.z = AXR[2]; wPiv.add(bike); bike.position.z = -AXR[2];
   scene.add(root);
@@ -106,6 +107,7 @@ export function createMotoRider(scene, opts = {}) {
   steer.add(mesh(mergeGeometries(fpaint.map((g) => { g.deleteAttribute('color'); return g; })), paintM));
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.23), new THREE.MeshStandardMaterial({ map: plateTex(opts.num ?? 1), roughness: 0.5 }));
   plate.position.set(0, -0.06, -0.11); plate.rotation.set(0.25 - RAKE, Math.PI, 0); steer.add(plate);
+  { const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.05, 14), new THREE.MeshStandardMaterial({ color: 0xf4efe2, emissive: 0xfff0d0, emissiveIntensity: 0.2, roughness: 0.15 })); lamp.rotation.x = Math.PI / 2 - RAKE; lamp.position.set(0, 0.09, -0.125); steer.add(lamp); S_lamp = lamp; }
   const wheelF = mesh(wheelGeo(RF), vc(0.8)); wheelF.position.set(0, -FORK, 0); wheelF.rotation.x = -RAKE; steer.add(wheelF);
 
   // ---- Fahrer: Helm mit Kinnteil und Schirm, Brille, Trikot, Hose, Stiefel, Handschuhe
@@ -216,8 +218,12 @@ export function createMotoRider(scene, opts = {}) {
     },
     /** Punkt am Hinterrad (z > 0) oder Vorderrad (z < 0), x seitlich – für Sandfontänen */
     boardPoint(x, z, out) { return bike.localToWorld(out.set(x * 0.5, 0.02, z >= 0 ? AXR[2] : AXF[2])); },
+    /** Scheinwerfer über der Startnummer: Weltpunkt und Leuchtrichtung (leicht nach unten) */
+    lampPose(pos, dir) { steer.localToWorld(pos.set(0, 0.09, -0.14)); dir.set(0, -Math.sin(RAKE + 0.09), -Math.cos(RAKE + 0.09)).transformDirection(steer.matrixWorld); return pos; },
     /** Sandfontäne am Hinterrad beim Gasgeben (Weltpunkt hinter dem Reifen) */
     roostPoint(out) { return bike.localToWorld(out.set(0, 0.05, AXR[2] + RR * 0.8)); },
+    /** Scheinwerferglas leuchtet nachts */
+    set lampGlow(k) { if (S_lamp) S_lamp.material.emissiveIntensity = 0.2 + k * 3; },
     get edge() { return -S.roll; },
     get sw() { return false; },
   };
