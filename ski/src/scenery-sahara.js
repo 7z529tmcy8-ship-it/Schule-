@@ -44,6 +44,20 @@ function mesa(R, H, seed) {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); g.computeVertexNormals(); return g;
 }
+const SINK_U = 900, SINK_R = 34;
+function sinkUnderGround(g) {
+  const P = g.attributes.position; let moved = 0;
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i), s = -z, u = Math.abs(x - center(s));
+    if (u > SINK_U) continue;
+    let lo = groundH(x, z); if (y < lo - 40) continue;
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; lo = Math.min(lo, groundH(x + Math.cos(a) * SINK_R, z + Math.sin(a) * SINK_R)); }
+    if (y > lo - 2.5) { P.setY(i, lo - 2.5); moved++; }
+  }
+  if (moved) { P.needsUpdate = true; g.computeVertexNormals(); }
+  return moved;
+}
+export { sinkUnderGround };
 function buildRanges(scene) {
   const base = (s) => baseH(Math.max(-100, Math.min(END, s)));
   let seed = 101; const dunes = [], mesas = [];
@@ -59,6 +73,10 @@ function buildRanges(scene) {
   }
   // Riesendüne hinter dem Start und Dünen am Talende
   for (const [s, u, len, H] of [[-560, 0, 1100, 240], [-420, -420, 800, 170], [-460, 430, 900, 190], [END + 2450, 0, 1500, 160]]) { const g = megaDune(len, len * 0.5, H, seed++); g.rotateY(Math.PI / 2 * 0 + (hash1(seed) - 0.5) * 0.3); g.translate(center(s) + u, base(s) - 30, -s); dunes.push(g); }
+  // Kulissen-Dünen dürfen nirgends, wo man hinfahren kann, aus dem echten Gelände ragen: sonst fährt man durch eine Düne
+  // ohne Boden hindurch und die Kamera steckt im Sand. Punkte nahe der Strecke werden unter das Gelände gesenkt
+  // (tiefster Punkt der Umgebung, damit auch die groben Dreiecke dazwischen nicht herausschauen).
+  for (const g of dunes) sinkUnderGround(g);
   scene.add(new THREE.Mesh(mergeGeometries(dunes), bgMat));
   const m = new THREE.Mesh(mergeGeometries(mesas), mesaMat); scene.add(m);
 }
