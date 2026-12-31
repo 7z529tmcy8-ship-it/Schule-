@@ -23,6 +23,7 @@
     </div>
     <div class="h-lives" id="lives"></div>
     <div class="h-air" id="air"></div>
+    <div class="bone-chip" id="boneChip" aria-live="polite"></div>
     <div class="h-bottom"><div class="h-dist" id="dist">0 m</div><div class="h-speed" id="speed">0<small>km/h</small></div></div>
     <div class="h-fps" id="fps"></div>
     <div class="moto-pad" id="motoPad" hidden>
@@ -61,6 +62,8 @@
         <div class="mn-set"><span>Grafik</span><div class="seg"><button data-gfx="0">Leicht</button><button data-gfx="1">Normal</button><button data-gfx="2">Schön</button></div></div>
         <div class="mn-set"><span>Unschärfe</span><div class="seg"><button data-blur="0">Aus</button><button data-blur="1">An</button></div></div>
       </div>
+      <div id="bonesBox" class="bones-box"><div class="mn-sub">Knochen von El Silbón</div><div id="bonesList"></div>
+        <div class="mn-set" id="spurRow" hidden><span>Geister-Spur</span><div class="seg"><button data-spur="0">Aus</button><button data-spur="1">An</button></div></div></div>
       <button id="btnResume" class="go">Weiter</button>
       <button id="btnQuit" class="ghost">Abfahrt beenden</button>
     </div>

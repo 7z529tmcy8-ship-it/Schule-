@@ -76,6 +76,12 @@ function logo(x, kind, c, cy) {
   }
   x.restore();
 }
+/** Knochen (für die Muster): Schaft mit zwei Knubbeln an jedem Ende, gedreht um den Mittelpunkt */
+function boneDraw(x, cx, cy, len, ang) {
+  x.save(); x.translate(cx, cy); x.rotate(ang); x.fillRect(-len / 2, -6, len, 12);
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) { x.beginPath(); x.arc(sx * len / 2, sy * 8, 9, 0, Math.PI * 2); x.fill(); }
+  x.restore();
+}
 /** Oberseite: Grund, Muster, Nose- und Tail-Feld, Schriftzug, Logo */
 export function drawTop(x, d) {
   const t = d.top; x.fillStyle = t.c1; x.fillRect(0, 0, CW, CH); x.fillStyle = t.c2;
@@ -90,6 +96,14 @@ export function drawTop(x, d) {
   else if (t.pattern === 'facetten') { for (let j = 0; j < 9; j++) for (let i = 0; i < 2; i++) { const y0 = 140 + j * 84, x0 = i * 128; x.globalAlpha = 0.35 + ((i + j) % 3) * 0.3; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x0 + 128, y0 + 42); x.lineTo(x0 + 64, y0 + 84); x.closePath(); x.fill(); } x.globalAlpha = 1; }
   else if (t.pattern === 'flammen') { for (let k = 0; k < 7; k++) { const cx = 18 + k * 37, h = 260 + (k % 3) * 90; x.beginPath(); x.moveTo(cx - 20, CH - 140); x.quadraticCurveTo(cx - 26, CH - 140 - h * 0.5, cx + 6, CH - 140 - h); x.quadraticCurveTo(cx + 2, CH - 140 - h * 0.45, cx + 20, CH - 140); x.closePath(); x.fill(); } }
   else if (t.pattern === 'legende') { x.lineWidth = 10; x.strokeStyle = t.c2; x.strokeRect(22, 160, CW - 44, CH - 320); x.lineWidth = 4; x.strokeRect(38, 176, CW - 76, CH - 352); for (const cy of [330, 694]) { x.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 18 : 44; x.lineTo(128 + Math.cos(a) * r, cy + Math.sin(a) * r); } x.closePath(); x.fill(); } }
+  else if (t.pattern === 'knochen') { for (let j = 0; j < 7; j++) for (let i = 0; i < 2; i++) { const cx = 70 + i * 116 + (j % 2) * 0, cy = 210 + j * 100 + i * 50; boneDraw(x, cx, cy, 70, 0.6); boneDraw(x, cx, cy, 70, -0.6); } }
+  else if (t.pattern === 'silbon') {
+    // Silbón-Board: schwarz, Knochen in Elfenbein, goldener Schädel in der Mitte, feine Linien in der zweiten Farbe
+    x.fillStyle = '#0d0d10'; x.fillRect(0, 0, CW, CH); x.strokeStyle = t.c2; x.lineWidth = 3; x.strokeRect(18, 150, CW - 36, CH - 300);
+    x.fillStyle = '#efe6cf'; for (const cy of [250, 360, 664, 774]) { boneDraw(x, 128, cy, 120, 0.5); boneDraw(x, 128, cy, 120, -0.5); }
+    x.fillStyle = '#f2c230'; x.fillRect(78, 452, 100, 84); x.fillRect(92, 536, 72, 30); x.fillStyle = '#0d0d10'; x.fillRect(94, 478, 26, 22); x.fillRect(136, 478, 26, 22); x.fillRect(122, 508, 12, 14);
+    for (let k = 0; k < 4; k++) x.fillRect(98 + k * 17, 544, 6, 14);
+  }
   else if (t.pattern === 'blitz') { x.beginPath(); x.moveTo(170, 150); x.lineTo(60, 520); x.lineTo(140, 520); x.lineTo(80, 880); x.lineTo(210, 440); x.lineTo(125, 440); x.lineTo(190, 150); x.fill(); }
   x.fillStyle = t.nose; x.fillRect(0, 0, CW, 140);
   x.fillStyle = t.tail; x.fillRect(0, CH - 140, CW, 140);

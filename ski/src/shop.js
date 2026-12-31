@@ -36,7 +36,9 @@ const VIEWS = {
 };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-export function createShop({ renderer, root, onClose, rank = () => 0 }) {
+export function createShop({ renderer, root, onClose, rank = () => 0, boneRewards = () => ({}) }) {
+  // Muster aus „Knochen sammeln“: gesperrt, bis genug Knochen gefunden sind
+  const boneLock = (k) => (k === 'knochen' && !boneRewards().muster ? '10 Knochen' : k === 'silbon' && !boneRewards().silbon ? 'Alle Knochen' : '');
   let store = BD.loadStore(), design = BD.current(store), tab = 'top', view = 'top', open = false, popOpen = false;
   const target = {};   // gewählter Farbteil je Kategorie
   // ---------- 3D-Bühne
@@ -109,7 +111,7 @@ export function createShop({ renderer, root, onClose, rank = () => 0 }) {
         return `<div class="sh-f"><label>Farbe${parts.length > 1 ? '' : ` · ${cur[1]}`}</label>${segs}${swatches(cur[0], BD.getValue(design, cur[0]))}</div>`;
       }
       const v = BD.getValue(design, path);
-      if (kind === 'thumbs') return `<div class="sh-f"><label>${label}<b>${esc(list[v])}</b></label><div class="sh-thumbs">${Object.entries(list).map(([k, n]) => { const lk = side === 'top' ? unlockRank('pattern', k) : 0, locked = lk > rank() && k !== v; return locked ? `<button class="lock" disabled aria-label="${esc(n)}, ab ${RANKS[lk].name}"><img alt="" src="${thumb(side, k)}"><em>${LOCK}${RANKS[lk].name}</em></button>` : `<button data-p="${path}" data-v="${esc(k)}" class="${k === v ? 'on' : ''}" aria-label="${esc(n)}"><img alt="" src="${thumb(side, k)}"></button>`; }).join('')}</div>${side === 'top' && rank() < UNLOCKS.length - 1 ? '<p class="sh-lockhint">Weitere Muster und Farben gibt es mit höheren Rängen in Desert Freestyle.</p>' : ''}</div>`;
+      if (kind === 'thumbs') return `<div class="sh-f"><label>${label}<b>${esc(list[v])}</b></label><div class="sh-thumbs">${Object.entries(list).map(([k, n]) => { const lk = side === 'top' ? unlockRank('pattern', k) : 0, bl = side === 'top' ? boneLock(k) : '', locked = (lk > rank() || bl) && k !== v, why = bl || RANKS[lk].name; return locked ? `<button class="lock" disabled aria-label="${esc(n)}, ${bl ? '' : 'ab '}${why}"><img alt="" src="${thumb(side, k)}"><em>${LOCK}${why}</em></button>` : `<button data-p="${path}" data-v="${esc(k)}" class="${k === v ? 'on' : ''}" aria-label="${esc(n)}"><img alt="" src="${thumb(side, k)}"></button>`; }).join('')}</div>${side === 'top' && rank() < UNLOCKS.length - 1 ? '<p class="sh-lockhint">Weitere Muster und Farben gibt es mit höheren Rängen in Desert Freestyle.</p>' : ''}</div>`;
       if (kind === 'chips') return `<div class="sh-f"><label>${label}</label><div class="sh-chips">${Object.entries(list).map(([k, n]) => `<button data-p="${path}" data-v="${esc(k)}" class="${k === v ? 'on' : ''}">${esc(n)}</button>`).join('')}</div></div>`;
       return `<div class="sh-f"><label>${label}<b data-out="${path}">${fmt(path, v)}</b></label><input type="range" data-p="${path}" min="${list.min}" max="${list.max}" step="${list.step}" value="${v}"></div>`;
     }).join('');

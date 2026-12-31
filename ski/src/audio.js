@@ -4,6 +4,7 @@ export function createAudio() {
   function init() {
     if (ac) return; ac = new (window.AudioContext || window.webkitAudioContext)();
     master = ac.createGain(); master.gain.value = 0.8; master.connect(ac.destination);
+    noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); { const nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1; }
     const buf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = buf.getChannelData(0); let b = 0;
     for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b = 0.97 * b + 0.03 * w; d[i] = w * 0.5 + b * 2; }
     const src = (f) => { const s = ac.createBufferSource(); s.buffer = buf; s.loop = true; s.start(0, Math.random()); return s; };
@@ -17,6 +18,44 @@ export function createAudio() {
   const env = (node, a, d, peak) => { const t = ac.currentTime; node.gain.setValueAtTime(0, t); node.gain.linearRampToValueAtTime(peak, t + a); node.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
   function tone(f, d, type = 'sine', v = 0.25, slide = 0) { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; if (slide) o.frequency.exponentialRampToValueAtTime(f * slide, ac.currentTime + d); o.connect(g).connect(master); env(g, 0.005, d, v); o.start(); o.stop(ac.currentTime + d + 0.05); }
   function burst(d, f, v) { if (!ac) return; const b = ac.createBuffer(1, ac.sampleRate * d, ac.sampleRate), x = b.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = Math.random() * 2 - 1; const s = ac.createBufferSource(); s.buffer = b; const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = f; const g = ac.createGain(); s.connect(fl).connect(g).connect(master); env(g, 0.005, d, v); s.start(); }
+  // ---------- Pfeifen: Hall wie in einer Wüstenschlucht (selbst erzeugte Impulsantwort mit frühen Echos von den Felswänden)
+  const SCALE = [0, 2, 4, 5, 7, 9, 11, 12].map((k) => 2 ** (k / 12));   // do re mi fa sol la si do
+  let rev = null, noise = null;
+  function reverb() {
+    if (rev) return rev;
+    const len = (ac.sampleRate * 2.6) | 0, ir = ac.createBuffer(2, len, ac.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = ir.getChannelData(ch);
+      for (let i = 0; i < len; i++) { const q = i / ac.sampleRate; d[i] = (Math.random() * 2 - 1) * Math.exp(-q * 2.4) * 0.35 * Math.min(1, q / 0.02); }
+      for (const [q, a] of [[0.11, 0.6], [0.27, 0.42], [0.46, 0.28], [0.7, 0.16]]) { const k = ((q + ch * 0.013) * ac.sampleRate) | 0; for (let j = 0; j < 40; j++) d[k + j] += a * (1 - j / 40) * (j % 2 ? -1 : 1); }
+    }
+    rev = ac.createConvolver(); rev.buffer = ir; rev.connect(master); return rev;
+  }
+  /** Ausgang für einen Pfiff: Lautstärke, Stereo, Hall-Anteil, Direktanteil, Tiefpass (Luft dämpft Höhen über große Entfernung) */
+  function bus(vol, pan, wet, dry, lp) {
+    const g = ac.createGain(); g.gain.value = vol; const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; g.connect(f);
+    const pn = ac.createStereoPanner ? ac.createStereoPanner() : null; let end = f; if (pn) { pn.pan.value = Math.max(-1, Math.min(1, pan)); f.connect(pn); end = pn; }
+    const dg = ac.createGain(); dg.gain.value = dry; end.connect(dg).connect(master);
+    const wg = ac.createGain(); wg.gain.value = wet; end.connect(wg).connect(reverb());
+    setTimeout(() => { try { g.disconnect(); } catch { /* schon weg */ } }, 9000);
+    return g;
+  }
+  /** ein gepfiffener Ton: Sinus (Pfeifen ist fast obertonfrei), Ansatz von unten, spätes Vibrato, Zittern, Atem */
+  function wTone(out, f, t, d, o = {}) {
+    const os = ac.createOscillator(), g = ac.createGain(); os.type = 'sine';
+    os.frequency.setValueAtTime(f * (o.scoop ?? 0.97), t); os.frequency.exponentialRampToValueAtTime(f, t + 0.045 + Math.random() * 0.03);
+    if (o.fall) { os.frequency.setValueAtTime(f, t + d * 0.8); os.frequency.exponentialRampToValueAtTime(f * o.fall, t + d + 0.06); }
+    const vib = ac.createOscillator(), vg = ac.createGain(); vib.frequency.value = 4.6 + Math.random() * 1.3; vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(f * (o.vib ?? 0.008), t + Math.min(d, 0.45)); vib.connect(vg).connect(os.frequency);
+    const jit = ac.createOscillator(), jg = ac.createGain(); jit.type = 'triangle'; jit.frequency.value = 1.3 + Math.random() * 1.7; jg.gain.value = f * 0.004; jit.connect(jg).connect(os.frequency);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.03); g.gain.setTargetAtTime(0.8, t + 0.05, 0.07); g.gain.setTargetAtTime(0, t + d, 0.03);
+    os.connect(g).connect(out);
+    // Atem: schmales Rauschen um den Ton (das „Luftige“ am Pfeifen) und ein kurzer Luftstoß beim Anblasen
+    const b = o.breath ?? 1, n1 = ac.createBufferSource(), bp = ac.createBiquadFilter(), ng = ac.createGain(); n1.buffer = noise; bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 7;
+    ng.gain.setValueAtTime(0, t); ng.gain.linearRampToValueAtTime(0.3 * b, t + 0.03); ng.gain.setTargetAtTime(0.12 * b, t + 0.06, 0.06); ng.gain.setTargetAtTime(0, t + d, 0.03); const bp2 = ac.createBiquadFilter(); bp2.type = 'bandpass'; bp2.frequency.value = f; bp2.Q.value = 4; n1.connect(bp).connect(bp2).connect(ng).connect(out);
+    const n2 = ac.createBufferSource(), hp = ac.createBiquadFilter(), hg = ac.createGain(); n2.buffer = noise; hp.type = 'highpass'; hp.frequency.value = 3500;
+    hg.gain.setValueAtTime(0, t); hg.gain.linearRampToValueAtTime(0.05 * b, t + 0.012); hg.gain.exponentialRampToValueAtTime(0.0001, t + 0.09); n2.connect(hp).connect(hg).connect(out);
+    const end = t + d + 0.25; for (const x of [os, vib, jit]) { x.start(t); x.stop(end); } n1.start(t, Math.random()); n1.stop(end); n2.start(t, Math.random()); n2.stop(t + 0.12);
+  }
   return {
     init, get ready() { return !!ac; },
     resume() { ac?.resume?.(); },
@@ -34,30 +73,51 @@ export function createAudio() {
     gate(ok) { ok ? (tone(988, 0.15, 'sine', 0.22), setTimeout(() => tone(1318, 0.2, 'sine', 0.2), 70)) : tone(220, 0.25, 'sawtooth', 0.12); },
     trick(n) { [523, 659, 784, 1046].slice(0, 2 + Math.min(2, n)).forEach((f, i) => setTimeout(() => tone(f, 0.16, 'triangle', 0.22), i * 70)); },
     jump() { burst(0.12, 1500, 0.25); },
-    /** Pfiff von El Silbón: die Tonleiter do-re-mi-fa-sol-la-si aufwärts, gepfiffen (Sinus mit Vibrato, Gleiten zwischen den Tönen,
-     *  etwas Atemrauschen) und mit langem Hall. vol = Lautstärke, pan = links/rechts (-1..1). */
-    whistle(vol = 0.18, pan = 0) {
-      if (!ac) return; const t0 = ac.currentTime + 0.05, N = [0, 2, 4, 5, 7, 9, 11].map((k) => 1175 * 2 ** (k / 12)), D = 0.34;
-      const out = ac.createGain(); out.gain.value = vol; const pn = ac.createStereoPanner ? ac.createStereoPanner() : null;
-      if (pn) { pn.pan.value = Math.max(-1, Math.min(1, pan)); out.connect(pn).connect(master); } else out.connect(master);
-      const dl = ac.createDelay(1); dl.delayTime.value = 0.23; const fb = ac.createGain(); fb.gain.value = 0.38; const wet = ac.createGain(); wet.gain.value = 0.5;
-      out.connect(dl); dl.connect(fb).connect(dl); dl.connect(wet).connect(pn ?? master);
-      const o = ac.createOscillator(), g = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain(); o.type = 'sine';
-      lfo.frequency.value = 5.5; lg.gain.value = 14; lfo.connect(lg).connect(o.frequency);
-      o.frequency.setValueAtTime(N[0] * 0.94, t0); g.gain.setValueAtTime(0, t0);
-      N.forEach((f, i) => {
-        const t = t0 + i * D; o.frequency.setTargetAtTime(f, t, 0.025);   // kurzes Gleiten zum nächsten Ton
-        g.gain.setTargetAtTime(1, t, 0.03); g.gain.setTargetAtTime(0.35, t + D * 0.72, 0.03);   // jeder Ton leicht abgesetzt
+    /** Pfiff von El Silbón, wie ein Mensch pfeift: die Tonleiter do-re-mi-fa-sol-la-si aufwärts, jeder Ton kurz angeblasen
+     *  (setzt etwas zu tief an und gleitet hoch), Vibrato setzt erst nach einem Moment ein, leichtes Zittern in der Tonhöhe,
+     *  Atemrauschen, ungleichmäßiges Tempo mit Pausen, der letzte Ton lang und am Ende abfallend.
+     *  Sage: laut gehört ist er weit weg (viel Hall, dumpfer), leise gehört ist er ganz nah (trocken, man hört den Atem).
+     *  o = { near: true/false, vol, pan }. Gibt die Dauer in Sekunden zurück. */
+    whistle(o = {}) {
+      if (!ac) return 0; if (typeof o === 'number') o = { vol: o, pan: arguments[1] ?? 0 };
+      const near = !!o.near, t0 = ac.currentTime + 0.05, base = 1046 * 2 ** ((Math.random() - 0.5) * 0.12);
+      const out = bus(near ? (o.vol ?? 0.07) : (o.vol ?? 0.2), o.pan ?? 0, near ? 0.12 : 0.9, near ? 1 : 0.45, near ? 7000 : 2600);
+      let t = t0;
+      SCALE.slice(0, 7).forEach((k, i) => {
+        const last = i === 6, d = last ? 1.0 + Math.random() * 0.3 : 0.26 + Math.random() * 0.1 + (i === 3 ? 0.08 : 0);
+        wTone(out, base * k, t, d, { vib: last ? 0.016 : 0.009, breath: near ? 1.6 : 0.9, fall: last ? 0.88 : 0, scoop: i === 0 ? 0.94 : 0.97 });
+        t += d + (near ? 0.2 : 0.14) + Math.random() * 0.12;   // Pause zum Luftholen
       });
-      const end = t0 + N.length * D; o.frequency.setTargetAtTime(N[6] * 1.03, end - 0.1, 0.08); g.gain.setTargetAtTime(0, end, 0.09);
-      o.connect(g).connect(out);
-      // Atem: gefiltertes Rauschen, das dem Ton folgt
-      const nb = ac.createBuffer(1, ac.sampleRate * (end - t0 + 0.6), ac.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-      const ns = ac.createBufferSource(); ns.buffer = nb; const nf = ac.createBiquadFilter(); nf.type = 'bandpass'; nf.Q.value = 6; nf.frequency.value = N[3]; const ng = ac.createGain(); ng.gain.value = 0;
-      N.forEach((f, i) => { const t = t0 + i * D; nf.frequency.setTargetAtTime(f, t, 0.03); ng.gain.setTargetAtTime(0.05, t, 0.03); ng.gain.setTargetAtTime(0.015, t + D * 0.72, 0.03); }); ng.gain.setTargetAtTime(0, end, 0.09);
-      ns.connect(nf).connect(ng).connect(out);
-      o.start(t0); lfo.start(t0); ns.start(t0); o.stop(end + 0.6); lfo.stop(end + 0.6); ns.stop(end + 0.6);
-      return end - t0;
+      return t - t0;
+    },
+    /** einzelner gepfiffener Ton der Tonleiter (Knochen eingesammelt): i = Stufe 0..7 */
+    note(i = 0) {
+      if (!ac) return; const t = ac.currentTime + 0.01, out = bus(0.16, 0, 0.35, 0.9, 6000), f = 1046 * SCALE[((i % 8) + 8) % 8];
+      wTone(out, f, t, 0.24, { vib: 0.006, breath: 0.8, scoop: 0.96 });
+      tone(f * 3, 0.18, 'sine', 0.025);   // kleiner Glanz obendrauf
+    },
+    /** goldener Schädel: die ganze Tonleiter schnell hinauf, oben lang gehalten */
+    run() {
+      if (!ac) return; const t0 = ac.currentTime + 0.02, out = bus(0.18, 0, 0.6, 0.8, 6000);
+      SCALE.forEach((k, i) => wTone(out, 1046 * k, t0 + i * 0.085, i === 7 ? 0.9 : 0.08, { vib: i === 7 ? 0.016 : 0, breath: 0.7, scoop: 0.985, fall: i === 7 ? 0.9 : 0 }));
+    },
+    /** kurzer Pfiff bei einem großen Sprung (Belohnung): von sol hinauf zum hohen do */
+    jumpWhistle() {
+      if (!ac) return; const t = ac.currentTime + 0.01, out = bus(0.11, 0, 0.5, 0.8, 6000);
+      wTone(out, 1046 * SCALE[4], t, 0.12, { breath: 0.8, scoop: 0.95 }); wTone(out, 1046 * SCALE[7], t + 0.16, 0.42, { vib: 0.014, breath: 0.8, scoop: 0.9, fall: 0.9 });
+    },
+    /** Kamelglocke (Karawane): unharmonische Teiltöne, schnell abklingend; vol schon nach Entfernung */
+    bell(vol = 0.1, pan = 0) {
+      if (!ac || vol < 0.004) return; const t = ac.currentTime, out = bus(vol, pan, 0.3, 1, 5000);
+      for (const [r, a, d] of [[1, 1, 0.9], [2.76, 0.5, 0.5], [5.4, 0.25, 0.25]]) { const os = ac.createOscillator(), g = ac.createGain(); os.frequency.value = 560 * r * (0.98 + Math.random() * 0.04); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + d); os.connect(g).connect(out); os.start(t); os.stop(t + d + 0.05); }
+    },
+    /** Jubel der Leute am Zeltlager: Stimmengewirr aus gefiltertem Rauschen, das an- und abschwillt */
+    cheer(vol = 0.12) {
+      if (!ac) return; const t = ac.currentTime, d = 1.4, s = ac.createBufferSource(); s.buffer = noise;
+      const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1100; f.Q.value = 0.9; const g = ac.createGain();
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.12); for (let k = 1; k < 7; k++) g.gain.linearRampToValueAtTime(vol * (0.55 + Math.random() * 0.45), t + k * 0.18); g.gain.linearRampToValueAtTime(0, t + d);
+      f.frequency.setValueAtTime(900, t); f.frequency.linearRampToValueAtTime(1400, t + 0.3); f.frequency.linearRampToValueAtTime(1000, t + d);
+      s.connect(f).connect(g).connect(bus(1, 0, 0.3, 1, 8000)); s.start(t, Math.random()); s.stop(t + d + 0.05);
     },
     /** Motor (nur Motorrad): zwei Sägezähne, leicht verstimmt, durch einen Tiefpass; Drehzahl aus Tempo und Gas, in der Luft dreht er hoch */
     engine(on, speed = 0, gas = 0, air = false) {

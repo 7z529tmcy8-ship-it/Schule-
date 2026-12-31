@@ -28,6 +28,9 @@ import { PARK, groundH as parkGH } from './terrain-sahara.js';
 import { createParkCam } from './fs-camera.js';
 import { loadStore, current as currentDesign } from './board-design.js';
 import { heightAt, pisteInfo, pathById, END, pose } from './terrain.js';
+import { loadBones, saveBones, touch as boneTouch, collect as boneCollect, counts as boneCounts, rewards as boneRewards, TOTAL as BONE_TOTAL } from './bones.js';
+import { createBonesView } from './bones-view.js';
+import { createLife } from './life.js';
 
 const $ = (id) => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -52,6 +55,32 @@ for (const r of Object.values(riders)) r.visible = false;
 // Board-Werkstatt: gewähltes Design für Verfolgerkamera und Ego-Sicht (rein optisch); die Lackfarbe des Motorrads folgt der Jacke
 const applyDesign = (d) => { for (const r of Object.values(riders)) r.applyDesign(d); vm.applyDesign(d); };
 applyDesign(currentDesign(loadStore()));
+// Knochen sammeln (nur Board, nur normale Abfahrt) und Leben auf der Strecke
+const bones = loadBones(), bview = createBonesView(scene); bview.setState(bones);
+const life = createLife(scene, scenery.colliders);
+// Knochen und Tiere auf Ebene 1: die Hauptkamera sieht sie, die Spiegelung im Oasensee nicht (spart dort Zeichenaufrufe)
+life.root.traverse((o) => o.layers.set(1)); camera.layers.enable(1);
+let noteI = 0, noteT = 0, chipT = null, jumpW = false;
+const TRAIL_GHOST = 0x7fd8ff;
+function boardBones() { return gear === 'board' && !RM.active && !FM.active; }
+function boneChip(text) { const el = $('boneChip'); if (!el) return; el.innerHTML = text; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); clearTimeout(chipT); chipT = setTimeout(() => el.classList.remove('show'), 2600); }
+function trailColor() { trails.mesh?.material.uniforms.uC.value.set(gear === 'board' && boneRewards(bones).spur && bones.spur ? TRAIL_GHOST : THEME.trail); }
+function onBone(b) {
+  const nr = boneCollect(bones, b); saveBones(bones); bview.pop(b); const c = boneCounts(bones), sk = b.kind === 'skull';
+  if (sk) audio.run(); else { if (time - noteT > 8) noteI = 0; audio.note(noteI++); noteT = time; }
+  const pts = sk ? 1000 : 100; score += pts; vib(sk ? [10, 30, 10, 30, 20] : 12);
+  spray.emit(b.x, b.y - 0.3, b.z, P.vx * 0.2, 2.5, P.vz * 0.2, 3, sk ? 40 : 18, 1.1);
+  boneChip(sk ? `<b>Goldener Schädel</b> ${c.skull}/${BONE_TOTAL.skull}<i>+${pts.toLocaleString('de-DE')}</i>` : `<b>Knochen</b> ${c.bone}/${BONE_TOTAL.bone}<i>+${pts}</i>`);
+  nr.forEach((R, i) => setTimeout(() => { if (state !== 'run') return; popup(R.title, `Freigeschaltet · ${R.detail}`, 'zone', { text: 'Belohnung', cls: 'perfekt' }); audio.trick(3); vib([15, 40, 15]); trailColor(); }, 900 + i * 1800));
+}
+function bonesList() {
+  const el = $('bonesList'); if (!el) return; const c = boneCounts(bones), R = boneRewards(bones);
+  el.innerHTML = `<div class="bl-head"><span>Knochen</span><b>${c.bone}/${BONE_TOTAL.bone}</b><span>Schädel</span><b>${c.skull}/${BONE_TOTAL.skull}</b></div>`
+    + Object.values(c.zones).map((z) => `<div class="bl-row"><span>${z.name}</span><b>${z.bone}/${z.boneN}</b><em class="${z.skull ? 'on' : ''}">${z.skull ? 'Schädel' : 'Schädel fehlt'}</em></div>`).join('')
+    + `<div class="bl-rew">${[['muster', '10: Knochen-Muster'], ['spur', '20: Geister-Spur'], ['silbon', 'Alle: Silbón-Board']].map(([k, t]) => `<span class="${R[k] ? 'on' : ''}">${t}</span>`).join('')}</div>`;
+  const sr = $('spurRow'); if (sr) { sr.hidden = !R.spur; sr.querySelectorAll('[data-spur]').forEach((b) => b.classList.toggle('on', +b.dataset.spur === (bones.spur ? 1 : 0))); }
+}
+document.querySelectorAll('[data-spur]').forEach((b) => b.addEventListener('click', () => { bones.spur = b.dataset.spur === '1'; saveBones(bones); bonesList(); trailColor(); }));
 const trails = createTrails(scene); trails.mesh?.material.uniforms.uC.value.set(THEME.trail); spray.mat.uniforms.uColor.value.set(THEME.spray);
 const vib = (p) => { try { navigator.vibrate?.(p); } catch { /* nicht unterstützt */ } };
 const tut = createTutorial($('tut'), () => { audio.trick(1); vib(20); });
@@ -92,6 +121,7 @@ function newRun() {
   state = 'run'; $('menu').hidden = true; $('over').hidden = true; $('hud').hidden = false; input.reset(); updLives();
   if (RM.active || FM.active) $('lives').hidden = true;   // im Rennen und im Freestyle keine Leben (Stürze kosten nur Zeit)
   if (!FM.active) popup('Los!', '', 'big');
+  bview.visible = boardBones(); bview.setState(bones); trailColor(); jumpW = false; life.reset();
 }
 /** Zurück zur großen Düne: sofort, ohne Ladebild. Punkte und Rekorde bleiben, die Abfahrt beginnt neu. */
 function toSummit(msg = 'Neue Abfahrt') {
@@ -169,11 +199,13 @@ function handleEvents(dt) {
         addScore(base * GM[e.grade] * vary, name || (e.air > 1.2 ? 'Big Air' : 'Air'), `${e.air.toFixed(1).replace('.', ',')} s${e.sw ? ' · Switch' : ''}${rep ? ' · schon gezeigt' : ''}`, step, { text: LG.title, cls: LG.cls });
         if (name && (base > bestPts)) { bestTrick = name; bestPts = base; }
         if (name) audio.trick((e.spins / 180) + e.flips * 2);
+        if (life.onTrick(P, e.grade)) audio.cheer(0.14);
         vib(e.grade === 'perfekt' ? [12, 40, 12] : e.grade === 'unsicher' ? 40 : 15);
       }
     } else if (e.t === 'crash') {
       savePrompt(false);
       if (FM.active) FM.event(e, P);
+      life.onCrash(P);
       const sev = e.sev ?? 0.6; audio.crash(); vib(sev > 0.6 ? [60, 40, 90] : 50 + sev * 40); flash = 0.5 + sev * 0.5; shake = 0.55 + sev * 0.45; combo = 1;
       // Board: leichter Sturz (langsam, kaum Aufprall) kostet kein Leben
       const light = e.sev != null && e.sev < 0.22;
@@ -284,6 +316,10 @@ function frame(now) {
     // wer abseits der Linien in einer Düne stehen bleibt, wird nach kurzer Zeit auf die nächste Linie gesetzt
     if (!FM.active && P.crash <= 0 && P.ground && P.speed < 1.2 && pisteInfo(P.x, -P.z, PI).d > 6) { stuckT += dt; if (stuckT > 2.5) { stuckT = 0; P.respawn(); popup('Zurück auf die Linie', 'In der Düne stecken geblieben', 'zone'); } } else stuckT = 0;
     handleEvents(dt);
+    // Knochen einsammeln; mit allen Knochen pfeift El Silbón bei großen Sprüngen
+    if (bview.visible && P.crash <= 0) { const b = boneTouch(bones, P.x, P.y, P.z); if (b) onBone(b); }
+    if (gear === 'board') { if (P.ground) jumpW = false; else if (!jumpW && P.air > 0.9 && P.crash <= 0 && boneRewards(bones).silbon) { jumpW = true; audio.jumpWhistle(); } }
+    life.step(dt, time, P, { camera, audio, spray, onBoost: (k) => { popup('Staubwirbel!', 'Schub nach vorn', 'zone'); audio.miss(); vib(15); }, onCheer: () => {} });
     if (RM.active && RM.update(dt, P) === 'finish') { raceFinish(); return; }
     if (FM.active && FM.update(dt, P) === 'over') { fsFinish(); return; }
     // Punkte fürs Fahren, Kombo läuft ab
@@ -325,7 +361,7 @@ function frame(now) {
     audio.update(P.speed, P.side + P.brake * 4, !P.ground, P.crash > 0, P.ice ?? 0, P.powder ?? 0, 0);
     // El Silbón pfeift ab und zu seine Tonleiter, mal laut, mal leise, mal links, mal rechts
     // (der Sage nach: laut gehört ist er weit weg, leise gehört ist er ganz nah)
-    if (riderSkin() === 'silbon' && (silbT -= dt) <= 0) { silbT = 35 + Math.random() * 40; audio.whistle(0.07 + Math.random() * 0.15, Math.random() * 1.6 - 0.8); }
+    if (riderSkin() === 'silbon' && (silbT -= dt) <= 0) { silbT = 35 + Math.random() * 40; const near = Math.random() < 0.45; audio.whistle(near ? { near, vol: 0.05 + Math.random() * 0.03, pan: Math.random() * 0.6 - 0.3 } : { vol: 0.16 + Math.random() * 0.08, pan: Math.random() * 1.6 - 0.8 }); }
     if (P.gear.motor) {
       audio.engine(state === 'run' && P.crash <= 0, P.speed, P.gas, !P.ground);
       // Sandfontäne hinter dem Hinterrad beim Gasgeben
@@ -362,7 +398,7 @@ function fxFrame(dt, T) {
 function render(dt) {
   sky.tick(dt);
   const hor = sky.update(camera.position, Math.max(0, -P.z), tmpV.set(P.x, P.y, P.z));
-  scenery.update(dt, time, camera.position, SUN); spray.update(dt); drift.update(dt, camera.position);
+  scenery.update(dt, time, camera.position, SUN); bview.update(dt, time, camera); life.update(dt, time, camera.position, P); spray.update(dt); drift.update(dt, camera.position);
   const T = thirdP(); rider.visible = T;
   RM.render(dt, camera.position);
   if (T) rider.update(dt, P); else vm.update(dt, camera, P, sky.sun.position.clone().sub(sky.sun.target.position).normalize(), sky.sun.color);
@@ -435,19 +471,19 @@ setSkin(riderSkin());
 $('best').textContent = best ? `Rekord ${best.toLocaleString('de-DE')}` : '';
 const start = () => { audio.init(); audio.resume(); newRun(); };
 $('btnStart').addEventListener('click', start);
-const shop = createShop({ renderer, root: $('shop'), rank: () => FM.rank(), onClose: (d) => { applyDesign(d); state = 'menu'; $('menu').hidden = false; resize(); } });
+const shop = createShop({ renderer, root: $('shop'), rank: () => FM.rank(), boneRewards: () => boneRewards(bones), onClose: (d) => { applyDesign(d); state = 'menu'; $('menu').hidden = false; resize(); } });
 $('btnShop').addEventListener('click', () => { state = 'shop'; $('menu').hidden = true; shop.show(); });
 $('btnTut').addEventListener('click', () => { setCam('tp'); start(); tut.start(); });
 $('btnAgain').addEventListener('click', start);
 $('btnMenu').addEventListener('click', () => { tut.stop(); RM.stop(); FM.stop(); FM.renderRow(); $('over').hidden = true; $('menu').hidden = false; state = 'menu'; P = null; $('best').textContent = best ? `Rekord ${best.toLocaleString('de-DE')}` : ''; });
 function pauseOpen() {
-  state = 'pause'; $('pause').hidden = false;
+  state = 'pause'; $('pause').hidden = false; bonesList(); $('bonesBox').hidden = !boardBones();
 }
 $('btnPause').addEventListener('click', (e) => { e.stopPropagation(); if (state === 'run') pauseOpen(); });
 $('btnResume').addEventListener('click', () => { state = 'run'; $('pause').hidden = true; last = performance.now(); input.reset(); });
 $('btnQuit').addEventListener('click', () => { tut.stop(); $('pause').hidden = true; if (FM.active) { FM.stop(); state = 'menu'; P = null; $('hud').hidden = true; $('menu').hidden = false; return; } if (RM.active) { RM.stop(); state = 'menu'; P = null; $('hud').hidden = true; $('menu').hidden = false; return; } lives = 0; gameOver(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'run') pauseOpen(); });
-window.__ski = { riders, sky, setTod, settings, applySettings, post, env, FM, parkCam, colliders: scenery.colliders, rider, vm, shop, RM, setCam, toSummit, get P() { return P; }, get state() { return state; }, input, camera, scene, renderer, start, world, DBG };
+window.__ski = { riders, bones, bview, life, onBone, audio, get time() { return time; }, sky, setTod, settings, applySettings, post, env, FM, parkCam, colliders: scenery.colliders, rider, vm, shop, RM, setCam, toSummit, get P() { return P; }, get state() { return state; }, input, camera, scene, renderer, start, world, DBG };
 requestAnimationFrame(frame);
 // Ladebild ausblenden, sobald die ersten Bilder gezeichnet sind (mindestens 1,2 s sichtbar)
 { const L = document.getElementById('loading'), t0 = performance.now(); let n = 0;

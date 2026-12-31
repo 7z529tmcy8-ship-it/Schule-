@@ -470,3 +470,23 @@ body.lite .fs-rv-glow { display: none; }
 .save-prompt span { font-size: 13px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: #ffe2b0; }
 @keyframes savePulse { from { transform: scale(0.94); } to { transform: scale(1.06); } }
 @media (prefers-reduced-motion: reduce) { .save-prompt.show { animation: none; } }
+
+/* Knochen sammeln: kleine Anzeige oben (kein Fenster), Übersicht im Pause-Menü */
+.bone-chip { position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 58px); transform: translate(-50%, -8px); display: flex; gap: 8px; align-items: baseline; padding: 6px 14px; border-radius: 999px; background: rgba(20, 14, 6, 0.55); color: #f6ecd2; font-size: 14px; font-weight: 600; opacity: 0; pointer-events: none; white-space: nowrap; }
+.bone-chip b { font-weight: 800; color: #ffe2a8; }
+.bone-chip i { font-style: normal; font-weight: 800; color: #f2c230; }
+.bone-chip.show { animation: boneChip 2.6s ease forwards; }
+@keyframes boneChip { 0% { opacity: 0; transform: translate(-50%, -8px) scale(0.9); } 8% { opacity: 1; transform: translate(-50%, 0) scale(1.06); } 14% { transform: translate(-50%, 0) scale(1); } 85% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -4px); } }
+@media (prefers-reduced-motion: reduce) { .bone-chip.show { animation: none; opacity: 1; transform: translate(-50%, 0); } }
+.bones-box { margin: 4px 0 10px; text-align: left; }
+.bones-box[hidden] { display: none; }
+.bones-box .mn-sub { font-size: 13px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; opacity: 0.7; margin-bottom: 6px; }
+.bl-head { display: grid; grid-template-columns: auto auto auto auto; justify-content: start; gap: 4px 10px; align-items: baseline; margin-bottom: 6px; font-size: 14px; }
+.bl-head b { font-size: 18px; font-weight: 900; margin-right: 10px; }
+.bl-row { display: grid; grid-template-columns: 1fr 44px 104px; gap: 8px; font-size: 13px; padding: 3px 0; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.bl-row b { text-align: right; }
+.bl-row em { font-style: normal; text-align: right; opacity: 0.5; }
+.bl-row em.on { opacity: 1; color: #f2c230; font-weight: 700; }
+.bl-rew { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.bl-rew span { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); opacity: 0.6; }
+.bl-rew span.on { opacity: 1; background: rgba(242, 194, 48, 0.22); color: #ffe2a8; font-weight: 700; }

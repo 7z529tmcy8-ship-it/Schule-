@@ -10,7 +10,9 @@ export const WID = { min: 0.27, max: 0.36, step: 0.005 };
 export const SHAPES = { klassik: 'Klassik', twin: 'Twin', pfeil: 'Pfeil', retro: 'Retro', fisch: 'Fischschwanz' };
 export const TOP_PATTERNS = { streifen: 'Streifen', uni: 'Einfarbig', verlauf: 'Verlauf', wellen: 'Dünenwellen', zickzack: 'Zickzack', punkte: 'Punkte', blitz: 'Blitz',
   // Desert Freestyle: ab Silber, Gold, Platin, Diamant, Meister, Legende freigeschaltet (siehe freestyle.js UNLOCKS)
-  raute: 'Rauten', strahlen: 'Sonnenstrahlen', kristall: 'Kristall', facetten: 'Facetten', flammen: 'Flammen', legende: 'Legende' };
+  raute: 'Rauten', strahlen: 'Sonnenstrahlen', kristall: 'Kristall', facetten: 'Facetten', flammen: 'Flammen', legende: 'Legende',
+  // Knochen sammeln: ab 10 Knochen und mit allen Knochen und Schädeln (siehe bones.js)
+  knochen: 'Knochen', silbon: 'Silbón' };
 export const BASE_PATTERNS = { pfeile: 'Pfeile', uni: 'Einfarbig', streifen: 'Längsstreifen', verlauf: 'Verlauf', raster: 'Raster' };
 export const WORDS = { WHITEOUT: 'WHITEOUT', 'UP!STUDIOS': 'UP!STUDIOS', 'SAHARA SURF': 'SAHARA SURF', 'DUNE LINE': 'DUNE LINE', keins: 'Keiner' };
 export const FONTS = { kraeftig: 'Kräftig', klar: 'Klar', klassisch: 'Klassisch', technik: 'Technik' };

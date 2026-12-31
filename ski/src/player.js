@@ -53,7 +53,7 @@ export function createPlayer(gearKey = 'board') {
       if (d < o.r + 0.35) {
         if (P.invul <= 0 && P.speed > 7) { if (o.kind === 'wasser') crash(LANDING.wasser.title, 'wasser'); else crash(LANDING.kollision.title, 'kollision', (o.msg ?? (o.kind === 'rock' ? 'Fels' : 'Hindernis')).replace(/!$/, '')); return; }
         const k = (o.r + 0.35 - d) / (d || 1); P.x += (P.x - o.x) * k; P.z += (P.z - o.z) * k; P.vx *= 0.5; P.vz *= 0.5;
-      } else if (d < o.r + 1.9 && P.speed > 15 && !o.missed && P.ground && o.kind === 'tree') { o.missed = true; P.events.push({ t: 'miss' }); }
+      } else if (d < o.r + 1.9 && P.speed > 15 && !o.missed && P.ground && (o.kind === 'tree' || o.kind === 'camel')) { o.missed = true; P.events.push({ t: 'miss' }); }
     }
   };
 
