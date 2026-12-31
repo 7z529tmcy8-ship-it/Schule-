@@ -490,3 +490,38 @@ body.lite .fs-rv-glow { display: none; }
 .bl-rew { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .bl-rew span { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); opacity: 0.6; }
 .bl-rew span.on { opacity: 1; background: rgba(242, 194, 48, 0.22); color: #ffe2a8; font-weight: 700; }
+
+/* ---------- Geisterjagd */
+.hunt-row { display: flex; flex-direction: column; gap: 8px; }
+.hunt-row[hidden] { display: none !important; }
+.hunt-spot { font-size: 12px; line-height: 1.35; color: var(--text2); text-align: left; }
+.hunt-guns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.hunt-gun { text-align: left; padding: 9px 10px; border-radius: 14px; background: var(--fill); border: 1.5px solid transparent; }
+.hunt-gun.on { background: var(--fill-on); border-color: rgba(255, 255, 255, 0.55); }
+.hunt-gun b { display: block; font-size: 14px; font-weight: 600; }
+.hunt-gun small { display: block; font-size: 11px; line-height: 1.25; color: var(--text2); min-height: 28px; margin-top: 2px; }
+.hg-bars { display: grid; gap: 3px; margin-top: 6px; }
+.hg-bars div { display: grid; grid-template-columns: 58px 1fr; align-items: center; gap: 5px; font-size: 10px; color: var(--text2); }
+.hg-bars i { height: 4px; border-radius: 2px; background: linear-gradient(90deg, #ffd38a calc(var(--v) * 100%), rgba(255, 255, 255, 0.14) 0); }
+.hunt-hud { position: fixed; inset: 0; z-index: 5; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; }
+.hunt-hud[hidden] { display: none; }
+#huntCv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.hh-top { position: absolute; top: calc(env(safe-area-inset-top) + 12px); left: calc(env(safe-area-inset-left) + 16px); right: calc(env(safe-area-inset-right) + 16px); display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
+.hh-top button { pointer-events: auto; }
+.hh-score b { display: block; font-size: 30px; font-weight: 800; color: #fff; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); font-variant-numeric: tabular-nums; }
+.hh-score span { font-size: 13px; color: rgba(255, 255, 255, 0.85); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6); }
+.hh-ammo { position: absolute; right: calc(env(safe-area-inset-right) + 18px); bottom: calc(env(safe-area-inset-bottom) + 18px); text-align: right; color: #fff; font-size: 12px; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); pointer-events: none; }
+body.touch .hh-ammo { bottom: auto; top: calc(env(safe-area-inset-top) + 70px); }
+.hh-mag { display: flex; gap: 3px; justify-content: flex-end; margin-bottom: 4px; }
+.hh-mag i { width: 6px; height: 20px; border-radius: 3px 3px 1px 1px; background: rgba(255, 255, 255, 0.2); }
+.hh-mag i.on { background: linear-gradient(#f4d28a, #b8862e 60%, #8a6a2a); }
+.hh-status { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); font-size: 14px; font-weight: 600; color: #ffe8c2; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8); pointer-events: none; white-space: nowrap; }
+.hh-hint { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 14px); transform: translateX(-50%); font-size: 12px; color: rgba(255, 255, 255, 0.7); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); pointer-events: none; white-space: nowrap; }
+.hh-pad { position: absolute; right: calc(env(safe-area-inset-right) + 14px); bottom: calc(env(safe-area-inset-bottom) + 14px); display: grid; grid-template-columns: 66px 92px; grid-template-rows: 46px 46px 46px; gap: 9px; }
+.hh-pad[hidden] { display: none; }
+.hh-btn { border-radius: 18px; background: rgba(20, 22, 28, 0.5); border: 1px solid rgba(255, 255, 255, 0.22); color: #fff; font-size: 13px; font-weight: 600; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.hh-btn:active { background: rgba(255, 255, 255, 0.25); }
+.hh-fire { grid-row: 1 / 4; grid-column: 2; border-radius: 50%; width: 92px; height: 92px; align-self: end; background: rgba(170, 40, 30, 0.55); font-size: 15px; }
+#hhBreath { grid-row: 1; grid-column: 1; } #hhZoom { grid-row: 2; grid-column: 1; } #hhScope { grid-row: 3; grid-column: 1; }
+.hg-pic { display: block; width: 100%; aspect-ratio: 520 / 190; object-fit: contain; margin: -2px 0 4px; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.45)); }
+.hg-pic:not([src]) { visibility: hidden; }

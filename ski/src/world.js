@@ -183,8 +183,10 @@ export function createWorld(scene, staticColliders = []) {
     return out.sort((a, b) => a[2] - b[2]);
   }
   return {
-    update(x, z, budget = 1, dx = 0, dz = -1) {
+    update(x, z, budget = 1, dx = 0, dz = -1, extra = null) {
       const W = want(x, z, dx, dz); wanted = new Set(W.map(([i, j]) => key(i, j))); let n = 0;
+      // weitere Punkte (z. B. der Liegeplatz in der Geisterjagd): deren nahe Stücke auch laden
+      if (extra) for (const [ex, ez] of extra) for (const q of want(ex, ez, dx, dz).filter((q) => q[2] < 2.5)) { const k = key(q[0], q[1]); if (!wanted.has(k)) { wanted.add(k); W.push(q); } }
       for (const [i, j] of W) {
         const k = key(i, j), c0 = live.get(k); if (c0) { c0.group.visible = true; continue; }
         if (worker && budget < 9) { if (!pending.has(k) && pending.size < 3) { pending.add(k); worker.postMessage({ cx: i, cz: j }); } continue; }

@@ -134,5 +134,42 @@ export function createAudio() {
       eng.g.gain.setTargetAtTime(on ? 0.05 + gas * 0.07 : 0, t, 0.12);
     },
     miss() { tone(1400, 0.08, 'sine', 0.12, 0.7); },
+    // ---------- Geisterjagd: Schuss, Echo, Verschluss, Nachladen, Einschlag, Atem
+    /** Schuss: Knall (Rauschen), tiefer Druck (Sinus), Hall von den Dünen; leise Waffe nur ein dumpfes „Plopp“ und Klacken */
+    shot(loud = 1) {
+      if (!ac || !noise) return; const t = ac.currentTime, quiet = loud < 0.5;
+      const out = bus(quiet ? 0.35 : Math.min(1, 0.5 + loud * 0.3), 0, quiet ? 0.12 : 0.9, 1, quiet ? 2400 : 9000);
+      const n = ac.createBufferSource(); n.buffer = noise; const f = ac.createBiquadFilter(); f.type = quiet ? 'bandpass' : 'lowpass'; f.frequency.setValueAtTime(quiet ? 900 : 7000, t); f.frequency.exponentialRampToValueAtTime(quiet ? 500 : 600, t + 0.25);
+      const g = ac.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.002); g.gain.exponentialRampToValueAtTime(0.001, t + (quiet ? 0.09 : 0.5));
+      n.connect(f).connect(g).connect(out); n.start(t, Math.random()); n.stop(t + 0.6);
+      const o = ac.createOscillator(), og = ac.createGain(); o.frequency.setValueAtTime(quiet ? 160 : 90 / Math.sqrt(loud), t); o.frequency.exponentialRampToValueAtTime(35, t + 0.3);
+      og.gain.setValueAtTime(quiet ? 0.25 : 0.9, t); og.gain.exponentialRampToValueAtTime(0.001, t + (quiet ? 0.08 : 0.35)); o.connect(og).connect(out); o.start(t); o.stop(t + 0.4);
+      if (quiet) tone(2600, 0.03, 'square', 0.04, 0.5);
+      else for (const [d, v] of [[0.38, 0.22], [0.95, 0.12], [1.7, 0.06]]) { const e = ac.createBufferSource(); e.buffer = noise; const ef = ac.createBiquadFilter(); ef.type = 'lowpass'; ef.frequency.value = 900 - d * 300; const eg = ac.createGain(); eg.gain.setValueAtTime(0, t + d); eg.gain.linearRampToValueAtTime(v * loud, t + d + 0.02); eg.gain.exponentialRampToValueAtTime(0.001, t + d + 0.5); e.connect(ef).connect(eg).connect(out); e.start(t + d, Math.random()); e.stop(t + d + 0.6); }
+    },
+    /** Verschluss: hoch, zurück (Hülse fliegt), vor, runter: vier metallische Klicks */
+    bolt(big = false) {
+      if (!ac) return;
+      [[0, 2400, 0.08], [0.16, 1500, 0.1], [0.36, 1800, 0.1], [0.52, 2800, 0.07]].forEach(([d, f, v]) => setTimeout(() => { burst(0.035, f * (big ? 0.7 : 1), v); tone(f * 1.6, 0.02, 'square', 0.02, 0.6); }, d * 1000));
+      setTimeout(() => tone(4200, 0.05, 'sine', 0.03, 0.8), 420);   // Hülse klingelt im Sand
+    },
+    reload() { if (!ac) return; [[0, 700, 0.12], [0.5, 1100, 0.1], [1.2, 900, 0.14], [1.4, 2200, 0.08]].forEach(([d, f, v]) => setTimeout(() => burst(0.05, f, v), d * 1000)); },
+    /** Einschlag in der Ferne, kommt erst nach Flugzeit plus Schallweg an */
+    impact(delay = 0, kind = 'sand', vol = 0.2) {
+      if (!ac) return; setTimeout(() => {
+        if (kind === 'hit') { burst(0.12, 1800, vol * 1.2); tone(220, 0.25, 'triangle', vol * 0.6, 0.5); }
+        else if (kind === 'rock') { burst(0.05, 5000, vol); tone(1900, 0.18, 'sine', vol * 0.25, 0.4); }
+        else burst(0.09, 700, vol);
+      }, delay * 1000);
+    },
+    /** Er lacht dich aus: drei schnelle Pfeiftöne abwärts */
+    laugh(o = {}) {
+      if (!ac || !noise) return; const t = ac.currentTime + 0.05, far = !o.near, out = bus(o.vol ?? (far ? 0.12 : 0.05), o.pan ?? 0, far ? 0.8 : 0.1, far ? 0.6 : 1, far ? 3000 : 7000), f0 = 1050 * 2;
+      [[4, 0, 0.13], [2, 0.16, 0.13], [0, 0.32, 0.32]].forEach(([k, d, len]) => wTone(out, f0 * SCALE[k], t + d, len, { scoop: 1.03, fall: k === 0 ? 0.8 : 0, breath: 1.3 }));
+    },
+    /** Atem anhalten und wieder ausatmen; Herzschlag, wenn die Luft knapp wird */
+    breath(inhale = true) { if (!ac || !noise) return; const t = ac.currentTime, n = ac.createBufferSource(); n.buffer = noise; const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = inhale ? 1200 : 700; f.Q.value = 0.7; const g = ac.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05, t + (inhale ? 0.25 : 0.1)); g.gain.linearRampToValueAtTime(0, t + (inhale ? 0.45 : 0.6)); n.connect(f).connect(g).connect(master); n.start(t, Math.random()); n.stop(t + 0.7); },
+    heart(v = 0.15) { tone(55, 0.12, 'sine', v, 0.7); setTimeout(() => tone(50, 0.1, 'sine', v * 0.7, 0.7), 170); },
+    scope(on) { tone(on ? 900 : 700, 0.04, 'triangle', 0.03, on ? 1.4 : 0.7); },
   };
 }

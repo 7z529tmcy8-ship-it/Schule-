@@ -41,6 +41,7 @@
     <div class="mn-panel">
       <div class="mn-modes" id="modes"></div>
       <div class="race-row" id="raceRow" hidden></div>
+      <div class="hunt-row" id="huntRow" hidden></div>
       <div class="mn-set" id="gearRow"><span>Fahrzeug</span><div class="seg"><button data-gear="board">Sandboard</button><button data-gear="moto">Motorrad</button></div></div>
       <div class="mn-set" id="camRow"><span>Kamera</span><div class="seg"><button data-cam="tp">Verfolger</button><button data-cam="fp">Ego-Sicht</button></div></div>
       <div class="mn-set" id="todRow"><span>Tageszeit</span><div class="seg"><button data-tod="tag">Tag</button><button data-tod="abend">Abend</button><button data-tod="nacht">Nacht</button></div></div>
@@ -54,6 +55,20 @@
   </div>
 
   <div id="shop" class="shop" hidden></div>
+
+  <div id="huntHud" class="hunt-hud" hidden>
+    <canvas id="huntCv"></canvas>
+    <div class="hh-top"><div class="hh-score"><b id="hhScore">0</b><span id="hhPass"></span></div><button id="hhPause" class="h-pause" aria-label="Pause"><i></i><i></i></button></div>
+    <div class="hh-ammo" id="hhAmmo"></div>
+    <div class="hh-status" id="hhStatus" aria-live="polite"></div>
+    <div class="hh-hint" id="hhHint"></div>
+    <div class="hh-pad" id="hhPad" hidden>
+      <button id="hhBreath" class="hh-btn">Atem</button>
+      <button id="hhZoom" class="hh-btn">Zoom</button>
+      <button id="hhScope" class="hh-btn">Visier</button>
+      <button id="hhFire" class="hh-btn hh-fire">Schuss</button>
+    </div>
+  </div>
 
   <div id="pause" class="screen dim" hidden>
     <div class="mn-panel mn-center">
