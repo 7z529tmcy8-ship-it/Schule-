@@ -85,3 +85,13 @@ test('Speicher: Liegeplatz, Waffe und Bestwerte', () => {
   const g = Hn.loadHunt(st); assert.equal(g.spot, 'oase'); assert.equal(g.best['oase-halcon'], 4200);
   m.set(Hn.HUNT_KEY, '{"spot":"mond","weapon":"laser"}'); assert.equal(Hn.loadHunt(st).spot, 'kamm');
 });
+
+test('Zielhilfe: etwas größere Trefferzone und Vorhaltepunkt vor ihm in Fahrtrichtung', () => {
+  const P = { x: 0, y: 10, z: -200, vx: 15, vy: 0, vz: 0, ground: true };
+  const b = { px: 0.42, py: 10.9, pz: -199, x: 0.42, y: 10.9, z: -201 };
+  assert.equal(Hn.hitTest(b, P), null); assert.equal(Hn.hitTest(b, P, Hn.ASSIST.hit)?.part, 'body');
+  const W = WEAPONS.duna7, z = Hn.zeroAngle(W), drop = (d) => Hn.dropAt(W, d, z);
+  const L = Hn.leadPoint({ x: 0, y: 10, z: 0 }, P, W, noWind, drop);
+  assert.ok(L.x > 3 && L.x < 5, `Vorhalt ${L.x.toFixed(2)} m`); assert.ok(L.y > 10.95, 'etwas höher wegen Fall');
+  assert.ok(Hn.ASSIST.hit < 1.6 && Hn.ASSIST.bend < 1, 'Hilfe bleibt leicht');
+});

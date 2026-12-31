@@ -7,9 +7,9 @@ export const G = 9.81;
 
 /** Liegeplätze: Position (s, u = seitlich zur Mitte), befahrene Linie mit Abschnitt, Startblick */
 export const SPOTS = {
-  kamm: { name: 'Dünenkamm', short: 'Düne', sub: 'Über der Sichelkamm-Linie, freie Sicht auf 500 m Düne', s: 475, u: 160, path: 'kamm', s0: 250, s1: 760 },
-  canyon: { name: 'Canyonrand', short: 'Canyon', sub: 'Hoch über dem Plateau, er fährt unter dir durch', s: 1475, u: 60, path: 'plateau', s0: 1255, s1: 1790 },
-  oase: { name: 'Palmenhügel', short: 'Oase', sub: 'Am Rand der Oase, kurze Entfernung, viel Bewegung', s: 2750, u: -80, path: 'oase', s0: 2655, s1: 3120 },
+  kamm: { name: 'Dünenkamm', short: 'Düne', sub: 'Neben der Sichelkamm-Linie, er kommt von oben auf dich zu', s: 685, u: -136, path: 'kamm', s0: 530, s1: 870 },
+  canyon: { name: 'Canyonrand', short: 'Canyon', sub: 'Über dem Plateau, er fährt dicht unter dir durch', s: 1540, u: 56, path: 'plateau', s0: 1370, s1: 1730 },
+  oase: { name: 'Palmenhügel', short: 'Oase', sub: 'Am Rand der Oase, kurze Entfernung, Palmen im Weg', s: 2775, u: -52, path: 'oase', s0: 2655, s1: 3120 },
 };
 /** Liegeplatz in Weltkoordinaten (Augenhöhe liegend) */
 export function spotPos(id) {
@@ -29,6 +29,14 @@ export const WEAPONS = {
   halcon: { name: 'Halcón SD', type: 'Leises Gewehr mit Schalldämpfer', sub: 'Er hört dich nicht, aber die Kugel fällt stark', mv: 330, drag: 0.0011, windK: 1.35, sway: 1.15, kick: 0.02, cycle: 0.55, mag: 10, reload: 2.2, zoom: [4, 8], loud: 0.15, bolt: false, dmg: 1 },
 };
 export const ROUND = { shots: 10, passes: 3, zero: 100, gap: 2.2 };
+/** Zielhilfe (unauffällig): größere Trefferzone, im Zielfernrohr nahe am Ziel langsamer und leicht zum Vorhaltepunkt gezogen */
+export const ASSIST = { hit: 1.4, cone: 4, pull: 2, follow: 0.8, bend: 0.9, slow: 0.55, calm: 0.6 };
+/** Wohin zielen, damit die Kugel ihn trifft: Vorhalt (Flugzeit mal Tempo), Fall und Windversatz ausgeglichen */
+export function leadPoint(o, P, W, wind, drop) {
+  const d = Math.hypot(P.x - o.x, P.z - o.z), t = drop(d).t, gy = P.y + 0.95;
+  const x = P.x + P.vx * t - wind.x * W.windK * t * t, z = P.z + P.vz * t - wind.z * W.windK * t * t;
+  return { x, y: gy + (P.ground ? 0 : P.vy * t - 4.9 * t * t) + drop(d).drop, z, d, t };
+}
 
 /** Wind für eine Runde: Stärke 0–6 m/s, Richtung beliebig (Winkel in der x/z-Ebene) */
 export function makeWind(r = Math.random(), r2 = Math.random()) {
@@ -81,9 +89,10 @@ function segSeg(a0, a1, b0, b1) {
 /** Trefferzonen von El Silbón (Fahrer steht auf dem Board bei P.x/P.y/P.z): Körper und Hut */
 export const HITBOX = { body: [0.25, 1.45, 0.32], hat: [1.62, 0.24] };
 /** Trifft die Kugel in diesem Schritt? Gibt { part, at, d } zurück oder null */
-export function hitTest(b, P) {
+/** k > 1 vergrößert die Trefferzonen etwas (leise Zielhilfe: knapp daneben zählt noch) */
+export function hitTest(b, P, k = 1) {
   const a0 = { x: b.px, y: b.py, z: b.pz }, a1 = { x: b.x, y: b.y, z: b.z };
-  const [y0, y1, r] = HITBOX.body, [hy, hr] = HITBOX.hat;
+  const [y0, y1, r0] = HITBOX.body, [hy, hr0] = HITBOX.hat, r = r0 * k, hr = hr0 * Math.sqrt(k);
   // Hut zuerst (kleiner, mehr Punkte)
   const H = segSeg(a0, a1, { x: P.x, y: P.y + hy, z: P.z }, { x: P.x, y: P.y + hy + 0.001, z: P.z });
   if (H.d < hr) return { part: 'hat', at: H.at, d: H.d };

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import * as T from './terrain.js';
 import { sunDir } from './world.js';
 import { botInput, LEVELS } from './race.js';
-import { SPOTS, WEAPONS, ROUND, spotPos, makeWind, stepBullet, makeBullet, zeroAngle, hitTest, passDist, hitScore, huntRank, loadHunt, saveHunt } from './hunt.js';
+import { ASSIST, leadPoint, dropAt, SPOTS, WEAPONS, ROUND, spotPos, makeWind, stepBullet, makeBullet, zeroAngle, hitTest, passDist, hitScore, huntRank, loadHunt, saveHunt } from './hunt.js';
 import { createGun, gunPicture } from './hunt-guns.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -60,12 +60,12 @@ export function createHuntMode({ scene, camera, world, audio, spray, $, popup, v
   // ---------- Bedienung: Maus (Ziehen oder Zeiger fangen), Tasten, Touch-Knöpfe
   const keys = {};
   const hud = () => $('huntHud');
-  let drag = null;
-  function aimBy(dx, dy) { if (!S) return; const k = (S.fov / 62) * 0.0024; S.yaw -= dx * k; S.pitch = clamp(S.pitch - dy * k, -0.75, 0.45); }
+  let drag = null, pinch = null; const touches = new Map();
+  function aimBy(dx, dy) { if (!S) return; const k = (S.fov / 62) * 0.0024 * (S.near ? ASSIST.slow : 1); S.yaw -= dx * k; S.pitch = clamp(S.pitch - dy * k, -0.75, 0.45); }
   function bind() {
     const el = hud(); if (!el || el.dataset.bound) return; el.dataset.bound = '1';
     const btn = (id, down, up) => { const b = $(id); if (!b) return; b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); down(); }); if (up) for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, (e) => { e.stopPropagation(); up(); }); };
-    btn('hhFire', () => fire()); btn('hhScope', () => setScope(!S?.scoped)); btn('hhZoom', () => zoomStep(1)); btn('hhBreath', () => breath(true), () => breath(false));
+    btn('hhFire', () => fire()); btn('hhScope', () => setScope(!S?.scoped)); btn('hhZoom', () => zoomCycle()); btn('hhBreath', () => breath(true), () => breath(false));
     btn('hhPause', () => onPause?.());
     el.addEventListener('pointerdown', (e) => {
       if (!S || e.target.closest('button')) return;
@@ -74,32 +74,39 @@ export function createHuntMode({ scene, camera, world, audio, spray, $, popup, v
         if (e.button === 0) { if (document.pointerLockElement !== el && el.requestPointerLock && !S.noLock) { try { el.requestPointerLock()?.catch?.(() => { S.noLock = true; }); } catch { S.noLock = true; } if (!S.locked) { S.locked = true; return; } } fire(); }
         return;
       }
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size === 2) { const [a, b] = [...touches.values()]; pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: S.zoom }; drag = null; if (!S.scoped) setScope(true); }
+      else if (touches.size === 1) drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
     });
     el.addEventListener('pointermove', (e) => {
       if (!S) return;
       if (e.pointerType === 'mouse') { if (document.pointerLockElement === el || e.buttons) aimBy(e.movementX, e.movementY); return; }
+      if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && touches.size >= 2) { const [a, b] = [...touches.values()]; setZoom(pinch.z0 * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d0); return; }
       if (drag && e.pointerId === drag.id) { aimBy((e.clientX - drag.x) * 1.4, (e.clientY - drag.y) * 1.4); drag.x = e.clientX; drag.y = e.clientY; }
     });
-    for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, (e) => { if (drag && e.pointerId === drag.id) drag = null; });
+    for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, (e) => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; if (drag && e.pointerId === drag.id) drag = null; });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('pointerlockchange', () => { if (S && document.pointerLockElement === el) S.hadLock = true; });
-    el.addEventListener('wheel', (e) => { e.preventDefault(); zoomStep(e.deltaY < 0 ? 1 : -1); }, { passive: false });
+    el.addEventListener('wheel', (e) => { e.preventDefault(); if (!S) return; if (!S.scoped) setScope(true); setZoom(S.zoom * 1.13 ** (e.deltaY < 0 ? 1 : -1)); }, { passive: false });
     addEventListener('keydown', (e) => {
       if (!S || !api.active) return; keys[e.code] = true;
       if (e.code === 'KeyE' || e.code === 'KeyQ') setScope(!S.scoped);
       else if (e.code === 'KeyR') reload();
       else if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) breath(true);
       else if (e.code === 'Enter' || e.code === 'KeyF') fire();
-      else if (e.code === 'Equal' || e.code === 'NumpadAdd') zoomStep(1);
-      else if (e.code === 'Minus' || e.code === 'NumpadSubtract') zoomStep(-1);
+      else if (e.code === 'Equal' || e.code === 'NumpadAdd' || e.code === 'BracketRight') setZoom(S.zoom * 1.25);
+      else if (e.code === 'Minus' || e.code === 'NumpadSubtract' || e.code === 'Slash') setZoom(S.zoom / 1.25);
+      else if (e.code === 'KeyZ') zoomCycle();
     });
     addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') breath(false); });
   }
 
   // ---------- Handlungen
   function setScope(v) { if (!S || S.over) return; if (S.scoped === v) return; S.scoped = v; audio.scope?.(v); if (!v) breath(false); }
-  function zoomStep(d) { if (!S) return; const n = S.W.zoom.length; S.zi = clamp(S.zi + d, 0, n - 1); if (!S.scoped) setScope(true); }
+  // Zoom stufenlos zwischen kleinster und größter Vergrößerung; der Knopf springt zur nächsten Stufe und danach wieder zur ersten
+  function setZoom(z) { if (!S) return; const Z = S.W.zoom; S.zoom = clamp(z, Z[0], Z[Z.length - 1]); S.zoomShow = 1.2; }
+  function zoomCycle() { if (!S) return; if (!S.scoped) { setScope(true); return; } const Z = S.W.zoom, nx = Z.find((v) => v > S.zoom + 0.3); setZoom(nx ?? Z[0]); }
   function breath(v) {
     if (!S) return; const B = S.breath;
     if (v && !B.hold && B.out <= 0 && B.air > 0.15) { B.hold = true; audio.breath?.(true); }
@@ -115,6 +122,12 @@ export function createHuntMode({ scene, camera, world, audio, spray, $, popup, v
     S.shots--; S.mag--; S.fired++; S.passShots++;
     camera.getWorldDirection(tv);
     const o = { x: camera.position.x + tv.x * 0.6, y: camera.position.y + tv.y * 0.6, z: camera.position.z + tv.z * 0.6 };
+    // leise Zielhilfe beim Abdrücken: liegt das Absehen nah am richtigen Vorhaltepunkt, wird der Schuss ein Stück dorthin gelenkt
+    if (S.state === 'ride' && !S.hidden && S.scopeK > 0.5) {
+      const L = leadPoint(o, S.P, S.W, S.wind, S.drop), dx = L.x - o.x, dy = L.y - o.y, dz = L.z - o.z, n = Math.hypot(dx, dy, dz);
+      const err = Math.acos(clamp((tv.x * dx + tv.y * dy + tv.z * dz) / n, -1, 1)), cone = ASSIST.cone * 1.4 / Math.max(30, L.d);
+      if (err < cone) { const k = ASSIST.bend * (err < cone * 0.55 ? 1 : 1 - (err / cone - 0.55) / 0.45); tv.set(tv.x + (dx / n - tv.x) * k, tv.y + (dy / n - tv.y) * k, tv.z + (dz / n - tv.z) * k).normalize(); }
+    }
     const b = makeBullet(o, tv, S.W, S.zero); b.min = 1e9; S.bullets.push(b); S.lastB = b;
     audio.shot?.(S.W.loud); vib(S.W.loud > 1 ? [30, 20, 40] : 20);
     S.gun.fire(S.W.loud > 1 ? 1.6 : S.W.loud < 0.5 ? 0.5 : 1);
@@ -180,7 +193,7 @@ export function createHuntMode({ scene, camera, world, audio, spray, $, popup, v
       if (!b.alive) continue;
       for (let k = 0; k < 2 && b.alive; k++) {
         stepBullet(b, S.W, S.wind, h / 2);
-        if (S.state === 'ride' && !S.hidden) { const hit = hitTest(b, P); if (hit) { b.alive = false; onHit(b, hit); break; } b.min = Math.min(b.min, passDist(b, P)); }
+        if (S.state === 'ride' && !S.hidden) { const hit = hitTest(b, P, ASSIST.hit); if (hit) { b.alive = false; onHit(b, hit); break; } b.min = Math.min(b.min, passDist(b, P)); }
         if (b.y < T.heightAt(b.x, b.z)) { impact(b, 'sand'); break; }
         if (world.colliders(b.x, b.z).some((c) => c.kind !== 'wasser' && Math.hypot(c.x - b.x, c.z - b.z) < c.r && b.y < c.top)) { impact(b, 'rock'); break; }
         if (b.t > 4) b.alive = false;
@@ -228,7 +241,7 @@ export function createHuntMode({ scene, camera, world, audio, spray, $, popup, v
       // Werte am Rand des Glases
       g.save(); g.globalAlpha = clamp(k * 1.4, 0, 1); g.fillStyle = 'rgba(255,240,215,0.92)'; g.font = `600 ${13 * u}px -apple-system, Helvetica, Arial, sans-serif`; g.textAlign = 'center';
       const rg = S.range; g.fillText(rg ? `${de(Math.round(rg.d))} m${rg.him ? '  ·  ER' : ''}` : '– – – m', cx, oy + R + 22 * u > Hh - 8 * u ? oy + R - 26 * u : oy + R + 22 * u);
-      g.textAlign = 'right'; g.fillText(`${S.W.zoom[S.zi]}×`, ox + R * 0.93, oy + R * 0.78);
+      g.textAlign = 'center'; g.font = `600 ${(S.zoomShow > 0 ? 17 : 13) * u}px -apple-system, Helvetica, Arial, sans-serif`; g.fillText(`${de(S.zoom, S.zoom % 1 ? 1 : 0)}×`, ox, oy - R + 26 * u);
       g.restore();
       // Atem: Bogen links im Glas
       const B = S.breath, a0 = Math.PI * 0.78, a1 = Math.PI * 1.22;
@@ -291,14 +304,17 @@ export function createHuntMode({ scene, camera, world, audio, spray, $, popup, v
     /** neue Jagd: P ist die Fahrphysik von El Silbón (wird vom Computer gesteuert) */
     begin(P) {
       bind();
-      const spot = SPOTS[opt.spot], W = WEAPONS[opt.weapon], sp = spotPos(opt.spot), gun = gunOf(opt.weapon);
+      const spot = SPOTS[opt.spot], W = WEAPONS[opt.weapon], sp = spotPos(opt.spot), gun = gunOf(opt.weapon), z0 = zeroAngle(W), dropT = [];
+      for (let d = 0; d <= 600; d += 20) dropT.push(dropAt(W, Math.max(1, d), z0));
+      const drop = (d) => { const i = clamp(d / 20, 0, dropT.length - 1.001), j = Math.floor(i), f = i - j, a = dropT[j], b = dropT[j + 1]; return { drop: a.drop + (b.drop - a.drop) * f, t: a.t + (b.t - a.t) * f }; };
       for (const g of Object.values(guns)) g.root.visible = g === gun;
-      S = { spot, W, sp, gun, P, zero: zeroAngle(W), wind: makeWind(), shots: ROUND.shots, mag: W.mag, fired: 0, passShots: 0, cycleT: 0, reloadT: 0, pass: 0, state: 'wait', waitT: 1.6, hits: 0, score: 0, far: 0,
-        bullets: [], yaw: sp.yaw, pitch: Math.atan2(sp.lookY - sp.eye, 300) * 0.8, scoped: false, scopeK: 0, zi: 0, fov: 62, breath: { hold: false, air: 1, out: 0, hb: 0 }, swayT: Math.random() * 50, kick: 0, shake: 0, par: { x: 0, y: 0 },
+      S = { spot, W, sp, gun, P, drop, zero: z0, wind: makeWind(), shots: ROUND.shots, mag: W.mag, fired: 0, passShots: 0, cycleT: 0, reloadT: 0, pass: 0, state: 'wait', waitT: 1.6, hits: 0, score: 0, far: 0,
+        bullets: [], yaw: sp.yaw, pitch: Math.atan2(sp.lookY - sp.eye, 300) * 0.8, scoped: false, scopeK: 0, zoom: W.zoom[0], zoomShow: 0, near: false, fov: 62, breath: { hold: false, air: 1, out: 0, hb: 0 }, swayT: Math.random() * 50, kick: 0, shake: 0, par: { x: 0, y: 0 },
         B: { route: [[spot.path, -1e9, 1e9]], lane: 0, look: 1, wobble: 0.7, err: 0.5, padSeek: 0, laneT: null }, out: {}, t: 0, whT: 3, hidden: true, slowT: 0, hitMark: 0, msg: '', range: null, rangeT: 0, acc: 0, fxT: 9, heardT: 0, endT: 0 };
       P.placeAt(T.pose(pathOf(), spot.s0), 0.1);
-      hud().hidden = false; $('hhPad').hidden = !touch; $('hhHint').hidden = touch;
-      $('hhHint').textContent = 'Maus: zielen · Rechtsklick oder E: Zielfernrohr · Klick: Schuss · Shift halten: Atem anhalten · Mausrad: Zoom';
+      hud().hidden = false; $('hhPad').hidden = !touch; $('hhHint').hidden = false;
+      $('hhHint').textContent = touch ? 'Finger ziehen: zielen · Zwei Finger auseinander: Zoom' : 'Maus: zielen · Rechtsklick oder E: Zielfernrohr · Klick: Schuss · Shift halten: Atem anhalten · Mausrad: Zoom stufenlos';
+      if (touch) setTimeout(() => { if (S) $('hhHint').hidden = true; }, 9000);
       popup('Geisterjagd', `${spot.name} · ${W.name} · Wind ${de(S.wind.v, 1)} m/s`, 'big');
       world.prime(sp.x, sp.z);
     },
@@ -314,7 +330,17 @@ export function createHuntMode({ scene, camera, world, audio, spray, $, popup, v
       const B = S.breath;
       if (B.hold) { B.air -= dt / 4.5; if (B.air <= 0) { B.air = 0; B.hold = false; B.out = 2.2; audio.breath?.(false); S.msg = 'Luft weg'; } if (B.air < 0.35 && (B.hb -= dt) <= 0) { B.hb = 0.75; audio.heart?.(0.12); } }
       else { if (B.out > 0) B.out -= dt; B.air = Math.min(1, B.air + dt / (B.out > 0 ? 6 : 2.6)); }
-      const hold = B.hold ? 0.14 : B.out > 0 ? 2.3 : 1;
+      // leise Zielhilfe: im Zielfernrohr nahe am Vorhaltepunkt wird das Zielen langsamer, das Glas ruhiger und es zieht sanft dorthin
+      S.near = false;
+      if (S.scopeK > 0.6 && S.state === 'ride' && !S.hidden) {
+        const L = leadPoint(camera.position, P, S.W, S.wind, S.drop), dx = L.x - camera.position.x, dz = L.z - camera.position.z, hd = Math.hypot(dx, dz);
+        const wy = Math.atan2(-dx, -dz), wp = Math.atan2(L.y - camera.position.y, hd);
+        let ey = wy - S.yaw; ey = Math.atan2(Math.sin(ey), Math.cos(ey)); const ep = wp - S.pitch, cone = ASSIST.cone / Math.max(30, L.d);
+        // mitführen: dreht er sich aus dem Bild, dreht das Glas einen Teil davon mit (wie eine ruhige Hand), dazu ein sanfter Zug zum Vorhaltepunkt
+        const fy = S.lastWy == null ? 0 : Math.atan2(Math.sin(wy - S.lastWy), Math.cos(wy - S.lastWy)), fp = S.lastWp == null ? 0 : wp - S.lastWp; S.lastWy = wy; S.lastWp = wp;
+        if (Math.hypot(ey, ep) < cone) { S.near = true; const k = Math.min(1, dt * ASSIST.pull) * (1 - Math.hypot(ey, ep) / cone * 0.5); S.yaw += ey * k + fy * ASSIST.follow; S.pitch += ep * k + fp * ASSIST.follow; }
+      } else { S.lastWy = null; S.lastWp = null; }
+      const hold = (B.hold ? 0.14 : B.out > 0 ? 2.3 : 1) * (S.near ? ASSIST.calm : 1);
       S.swayT += dt; const st = S.swayT, amp = 0.0019 * S.W.sway * hold * (S.scopeK > 0.5 ? 1 : 1.8);
       const sx = amp * (Math.sin(st * 0.83) * 0.6 + Math.sin(st * 1.97 + 1) * 0.3 + Math.sin(st * 3.7 + 2) * 0.12), sy = amp * (Math.sin(st * 1.13 + 2) * 0.5 + Math.sin(st * 2.61) * 0.25) + (B.hold ? 0 : 0.0011 * S.W.sway * Math.sin(st * Math.PI * 2 / 3.8));
       S.par.x += (sx * 420 - S.par.x) * Math.min(1, dt * 4); S.par.y += (sy * 420 - S.par.y) * Math.min(1, dt * 4);
@@ -336,7 +362,7 @@ export function createHuntMode({ scene, camera, world, audio, spray, $, popup, v
       if (S.endT > 0 && (S.endT += dt) > 0.6) return 'over';
       // Kamera: liegend, Blick über das Gewehr; im Glas enges Sichtfeld
       S.scopeK += ((S.scoped ? 1 : 0) - S.scopeK) * Math.min(1, dt * 11);
-      const fovW = S.scoped ? 40 / S.W.zoom[S.zi] : 62; S.fov += (fovW - S.fov) * Math.min(1, dt * (S.scoped ? 9 : 7));
+      if (S.zoomShow > 0) S.zoomShow -= dt; const fovW = S.scoped ? 40 / S.zoom : 62; S.fov += (fovW - S.fov) * Math.min(1, dt * (S.scoped ? 9 : 7));
       const jitter = S.shake * 0.01 * (Math.random() - 0.5);
       camera.position.set(S.sp.x, S.sp.eye + (B.hold ? 0 : Math.sin(st * Math.PI * 2 / 3.8) * 0.004), S.sp.z);
       camera.rotation.set(S.pitch + sy + S.kick + jitter, S.yaw + sx + jitter * 0.5, 0, 'YXZ');
