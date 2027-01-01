@@ -24,9 +24,12 @@ export function spotPos(id) {
  * cycle = Zeit bis zum nächsten Schuss, mag = Schuss pro Magazin, reload = Nachladezeit, loud = er hört den Schuss.
  */
 export const WEAPONS = {
-  duna7: { name: 'Duna 7', type: 'Repetiergewehr', sub: 'Holzschaft, sehr genau, ruhig in der Hand', mv: 820, drag: 0.0007, windK: 1, sway: 1, kick: 0.035, cycle: 1.25, mag: 5, reload: 2.6, zoom: [4, 8, 12], loud: 1, bolt: true, dmg: 1 },
-  sirocco: { name: 'Sirocco .50', type: 'Schweres Gewehr mit Zweibein', sub: 'Weiteste Reichweite, kaum Wind, harter Rückstoß', mv: 900, drag: 0.00045, windK: 0.45, sway: 0.7, kick: 0.09, cycle: 1.9, mag: 5, reload: 3.4, zoom: [6, 12, 16], loud: 1.6, bolt: true, dmg: 1 },
-  halcon: { name: 'Halcón SD', type: 'Leises Gewehr mit Schalldämpfer', sub: 'Er hört dich nicht, aber die Kugel fällt stark', mv: 330, drag: 0.0011, windK: 1.35, sway: 1.15, kick: 0.02, cycle: 0.55, mag: 10, reload: 2.2, zoom: [4, 8], loud: 0.15, bolt: false, dmg: 1 },
+  duna7: { name: 'Duna 7', type: 'Repetiergewehr', sub: 'Holzschaft, sehr genau, ruhig in der Hand', mv: 820, drag: 0.0007, windK: 1, sway: 1, kick: 0.035, cycle: 1.25, mag: 5, reload: 2.6, zoom: [4, 8, 12], loud: 1, bolt: true, dmg: 1, bonus: 1 },
+  sirocco: { name: 'Sirocco .50', type: 'Schweres Gewehr mit Zweibein', sub: 'Weiteste Reichweite, kaum Wind, harter Rückstoß', mv: 900, drag: 0.00045, windK: 0.45, sway: 0.7, kick: 0.09, cycle: 1.9, mag: 5, reload: 3.4, zoom: [6, 12, 16], loud: 1.6, bolt: true, dmg: 1, bonus: 0.85 },
+  halcon: { name: 'Halcón SD', type: 'Leises Gewehr mit Schalldämpfer', sub: 'Er hört dich nicht, aber die Kugel fällt stark', mv: 330, drag: 0.0011, windK: 1.35, sway: 1.15, kick: 0.02, cycle: 0.55, mag: 10, reload: 2.2, zoom: [4, 8], loud: 0.15, bolt: false, dmg: 1, bonus: 1.25 },
+  tormenta: { name: 'Tormenta', type: 'Selbstlader, 10 Schuss', sub: 'Schnell nachschießen, aber unruhiger in der Hand', mv: 790, drag: 0.0008, windK: 1.1, sway: 1.3, kick: 0.045, cycle: 0.32, mag: 10, reload: 2.4, zoom: [3, 6, 9], loud: 1.1, bolt: false, dmg: 1, bonus: 0.9 },
+  centella: { name: 'Centella', type: 'Unterhebel mit Scout-Optik', sub: 'Holz und Messing, schneller Hebel, wenig Vergrößerung', mv: 680, drag: 0.0009, windK: 1.15, sway: 0.9, kick: 0.04, cycle: 0.8, mag: 7, reload: 3, zoom: [2, 4, 6], loud: 0.9, bolt: true, lever: true, dmg: 1, bonus: 1.2 },
+  ballesta: { name: 'Ballesta', type: 'Armbrust', sub: 'Völlig lautlos, der Bolzen fliegt langsam und fällt stark', mv: 170, drag: 0.0004, windK: 1.5, sway: 0.95, kick: 0.015, cycle: 0.2, mag: 1, reload: 1.7, zoom: [3, 6], loud: 0.03, bolt: false, dmg: 1, bonus: 1.6, ammo: 'Bolzen', one: 'Bolzen' },
 };
 export const ROUND = { shots: 10, passes: 3, zero: 100, gap: 2.2 };
 /** Zielhilfe (unauffällig): größere Trefferzone, im Zielfernrohr nahe am Ziel langsamer und leicht zum Vorhaltepunkt gezogen */
@@ -61,8 +64,8 @@ export function makeBullet(o, dir, W, extraPitch = 0) {
   return { x: o.x, y: o.y, z: o.z, px: o.x, py: o.y, pz: o.z, vx: yawX * c * W.mv, vy: s * W.mv, vz: yawZ * c * W.mv, t: 0, dist: 0, alive: true };
 }
 /** Laufanhebung, damit die Kugel auf `dist` Meter genau dort einschlägt, wo das Absehen hinzeigt (ohne Wind) */
-export function zeroAngle(W, dist = ROUND.zero) {
-  let lo = 0, hi = 0.08;
+export function zeroAngle(W, dist = W.zero ?? ROUND.zero) {
+  let lo = 0, hi = 0.15;
   for (let i = 0; i < 30; i++) {
     const a = (lo + hi) / 2, b = makeBullet({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -1 }, W, a);
     while (-b.z < dist && b.t < 5) stepBullet(b, W, { x: 0, z: 0 }, 1 / 240);
@@ -106,9 +109,9 @@ export function passDist(b, P) {
 }
 
 /** Punkte für einen Treffer: Grundwert wächst mit der Entfernung, Luftschuss und Hut geben Aufschlag */
-export function hitScore({ dist, part, air, speed = 0, first = false }) {
+export function hitScore({ dist, part, air, speed = 0, first = false, bonus = 1 }) {
   const base = 300 + Math.max(0, dist - 50) * 6;
-  const mult = (part === 'hat' ? 2 : 1) * (air ? 1.5 : 1) * (speed > 15 ? 1.2 : 1) * (first ? 1.25 : 1);
+  const mult = bonus * (part === 'hat' ? 2 : 1) * (air ? 1.5 : 1) * (speed > 15 ? 1.2 : 1) * (first ? 1.25 : 1);
   const tags = [part === 'hat' ? 'Hutschuss' : null, air ? 'Luftschuss' : null, speed > 15 ? 'Volle Fahrt' : null, first ? 'Erster Schuss' : null].filter(Boolean);
   return { pts: Math.round(base * mult / 10) * 10, tags };
 }

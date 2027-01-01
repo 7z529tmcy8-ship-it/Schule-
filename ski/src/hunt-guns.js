@@ -52,6 +52,8 @@ function mats() {
     glass: S({ color: 0x0a1422, metalness: 1, roughness: 0.03, emissive: 0x13234a, emissiveIntensity: 0.55 }), brass: S({ color: 0xd8ac4e, metalness: 1, roughness: 0.26 }),
     gold: S({ color: 0xe6bd62, metalness: 1, roughness: 0.2 }), leather: S({ color: 0x5c3820, roughness: 0.78 }), glove: S({ color: 0x4f3d2c, roughness: 0.85 }), sleeve: S({ color: 0x8c7b58, roughness: 0.95 }),
     red: S({ color: 0x9a1c14, roughness: 0.5, emissive: 0x300000 }), white: S({ color: 0xe8e2d4, roughness: 0.6 }),
+    olive: S({ color: 0x5a5f45, roughness: 0.75, metalness: 0.1 }), carbon: S({ color: 0x17191b, roughness: 0.35, metalness: 0.4 }), cord: S({ color: 0xd9d2c0, roughness: 0.9 }),
+    cbrass: S({ color: 0xb98a3c, metalness: 1, roughness: 0.32 }), orange: S({ color: 0xd8641e, roughness: 0.6 }),
   };
   MAT.flash = new THREE.MeshBasicMaterial({ map: flashTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   MAT.smoke = new THREE.MeshBasicMaterial({ map: smokeTex(), transparent: true, depthWrite: false, opacity: 0.5 });
@@ -220,7 +222,123 @@ function halcon(m, o = {}) {
   const trig = new THREE.Group(); trig.position.set(0, -0.04, 0.06); g.add(trig); { const B = parts(); B.add(m.polish, box(0.005, 0.022, 0.005, 0, -0.01, 0, 0.25)); B.build(trig); }
   return { g, bolt, mag, trig, sc, muzzle: -0.69, eject: [0.03, 0.012, 0.02], shell: [0.0052, 0.045], grip: [0, -0.085, 0.075], boltKind: 'slide', quiet: true };
 }
-const BUILD = { duna7, sirocco, halcon };
+/** Tormenta: Selbstlader mit langem Handschutz, Mündungsfeuerdämpfer, Schiebeschaft und gebogenem Magazin */
+function tormenta(m, o = {}) {
+  const g = new THREE.Group(), Pa = parts();
+  Pa.add(m.steel, cyl(0.0115, 0.0095, 0.36, -0.38, 0, 0, 20));
+  Pa.add(m.matte, cyl(0.0135, 0.0135, 0.06, -0.735, 0, 0, 20)); for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2 + 0.4; Pa.add(m.poly, box(0.004, 0.004, 0.035, Math.cos(a) * 0.013, Math.sin(a) * 0.013, -0.775, 0, 0, a)); }
+  Pa.add(m.poly, cyl(0.0045, 0.0045, 0.004, -0.794, 0, 0, 12));
+  // Handschutz achteckig mit Langlöchern
+  Pa.add(m.olive, cyl(0.027, 0.027, 0.4, -0.0, 0.004, 0, 8));
+  for (const sx of [-1, 1]) for (let i = 0; i < 6; i++) Pa.add(m.poly, box(0.004, 0.008, 0.035, sx * 0.025, 0.004, -0.06 - i * 0.055));
+  for (let i = 0; i < 5; i++) Pa.add(m.poly, box(0.008, 0.004, 0.035, 0, -0.022, -0.08 - i * 0.06));
+  // Schiene über die ganze Länge
+  Pa.add(m.steel, box(0.022, 0.009, 0.62, 0, 0.034, -0.1)); for (let i = 0; i < 38; i++) Pa.add(m.steel, box(0.026, 0.004, 0.007, 0, 0.0405, -0.4 + i * 0.016));
+  // Oberteil, Auswurffenster, Schließhilfe, Ladehebel
+  Pa.add(m.poly, box(0.034, 0.042, 0.2, 0, 0.01, 0.1), box(0.03, 0.03, 0.03, 0, 0.004, -0.005));
+  Pa.add(m.matte, box(0.003, 0.014, 0.055, 0.0175, 0.008, 0.09), cylX(0.007, 0.014, 0.022, 0.016, 0.165));
+  Pa.add(m.poly, box(0.03, 0.008, 0.02, 0, 0.033, 0.205), box(0.044, 0.008, 0.008, 0, 0.033, 0.212));
+  // Unterteil, Magazinschacht, Griff, Abzugsbügel
+  Pa.add(m.olive, box(0.031, 0.036, 0.17, 0, -0.03, 0.1), box(0.033, 0.045, 0.055, 0, -0.045, 0.055));
+  Pa.add(m.poly, profile([[0.12, -0.045], [0.15, -0.045], [0.19, -0.135], [0.165, -0.142], [0.135, -0.08]], 0.03, 0.005));
+  for (let i = 0; i < 3; i++) Pa.add(m.poly, cylX(0.0055, 0.031, 0, -0.075 - i * 0.02, 0.134 + i * 0.01));
+  Pa.add(m.matte, box(0.012, 0.004, 0.07, 0, -0.058, 0.1), box(0.012, 0.025, 0.004, 0, -0.046, 0.066));
+  Pa.add(m.matte, box(0.006, 0.01, 0.02, 0.018, -0.02, 0.14));   // Sicherungshebel
+  // Puffer und Schiebeschaft mit Backenstück
+  Pa.add(m.matte, cyl(0.014, 0.014, 0.18, 0.37, 0.004, 0, 16));
+  Pa.add(m.olive, profile([[0.27, 0.03], [0.44, 0.034], [0.455, 0.02], [0.46, -0.105], [0.43, -0.108], [0.34, -0.04], [0.27, -0.022]], 0.038, 0.006));
+  Pa.add(m.rubber, box(0.04, 0.14, 0.016, 0, -0.036, 0.466));
+  for (let i = 0; i < 5; i++) Pa.add(m.poly, box(0.04, 0.003, 0.006, 0, -0.018 - i * 0.004, 0.3 + i * 0.012));
+  Pa.add(m.matte, ringX(0.009, 0.0016, 0, -0.03, 0.43, Math.PI * 1.2, Math.PI * 0.9));
+  // Klappvisier vorn und hinten
+  Pa.add(m.poly, box(0.018, 0.01, 0.016, 0, 0.046, -0.385), box(0.014, 0.01, 0.018, 0, 0.046, 0.18));
+  const sc = scope(Pa, m, { y: 0.078, r: 0.015, zf: -0.2, zr: 0.17, obj: 0.024, rings: [-0.06, 0.08] });
+  if (o.hands !== false) hands(Pa, m, [0.0, -0.085, 0.15, 0.38], [0.0, -0.042, -0.2]);
+  Pa.build(g);
+  const bolt = new THREE.Group(); g.add(bolt); { const B = parts(); B.add(m.polish, box(0.004, 0.012, 0.05, 0.0165, 0.008, 0.09)); B.build(bolt); }
+  const mag = new THREE.Group(); g.add(mag);
+  { const B = parts(); B.add(m.poly, profile([[0.08, -0.05], [0.03, -0.05], [0.028, -0.1], [0.02, -0.145], [0.004, -0.185], [0.046, -0.2], [0.06, -0.155], [0.071, -0.105]], 0.024, 0.003)); for (let i = 0; i < 4; i++) B.add(m.matte, box(0.0255, 0.004, 0.036, 0, -0.08 - i * 0.027, 0.054 - i * 0.008, -0.12 - i * 0.08)); B.add(m.matte, profile([[0.004, -0.185], [0.046, -0.2], [0.044, -0.21], [0.0, -0.195]], 0.027, 0.002)); B.build(mag); }
+  const trig = new THREE.Group(); trig.position.set(0, -0.045, 0.1); g.add(trig); { const B = parts(); B.add(m.polish, box(0.005, 0.02, 0.005, 0, -0.008, 0, 0.25)); B.build(trig); }
+  return { g, bolt, mag, trig, sc, muzzle: -0.795, eject: [0.03, 0.012, 0.09], shell: [0.0055, 0.05], grip: [0, -0.085, 0.15], boltKind: 'slide' };
+}
+/** Centella: Unterhebel-Repetierer, Messinggehäuse mit Gravur, Achtkantlauf, Röhrenmagazin, Scout-Zielfernrohr weit vorn */
+function centella(m, o = {}) {
+  const g = new THREE.Group(), Pa = parts();
+  Pa.add(m.steel, cyl(0.0125, 0.011, 0.56, -0.07, 0, 0, 8), ringZ(0.0105, 0.0015, -0.632));
+  Pa.add(m.poly, cyl(0.0045, 0.0045, 0.004, -0.632, 0, 0, 12));
+  Pa.add(m.steel, cyl(0.0085, 0.0085, 0.46, -0.12, -0.022, 0, 18), cyl(0.0095, 0.0095, 0.012, -0.58, -0.022, 0, 18));   // Röhrenmagazin
+  Pa.add(m.steel, box(0.022, 0.04, 0.014, 0, -0.012, -0.55), box(0.022, 0.04, 0.012, 0, -0.012, -0.36));   // Laufbänder
+  Pa.add(m.cbrass, box(0.004, 0.014, 0.012, 0, 0.018, -0.6), box(0.012, 0.006, 0.02, 0, 0.011, -0.6));   // Korn
+  Pa.add(m.steel, box(0.018, 0.012, 0.01, 0, 0.016, -0.2));   // Kimme
+  // Vorderschaft aus Nussbaum
+  Pa.add(m.wood, profile([[-0.08, -0.006], [-0.35, -0.01], [-0.36, -0.03], [-0.345, -0.043], [-0.08, -0.046]], 0.04, 0.005));
+  // Messinggehäuse mit Ladeklappe und Goldgravur
+  Pa.add(m.cbrass, profile([[-0.08, 0.019], [0.095, 0.019], [0.11, 0.008], [0.118, -0.03], [0.1, -0.045], [0.04, -0.048], [-0.08, -0.044]], 0.036, 0.004));
+  Pa.add(m.steel, box(0.003, 0.016, 0.04, 0.0185, -0.024, -0.03));   // Ladeklappe
+  for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; Pa.add(m.gold, box(0.0012, 0.0012, 0.012, 0.0185, -0.006 + Math.sin(a) * 0.01, 0.045 + Math.cos(a) * 0.018, a)); }
+  for (let i = 0; i < 5; i++) Pa.add(m.gold, box(0.0012, 0.0012, 0.018, 0.0185, 0.01 - i * 0.002, -0.06 + i * 0.022, 0.5));
+  Pa.add(m.steel, box(0.012, 0.004, 0.09, 0, 0.021, 0.02));   // Verschlussdeckel oben
+  Pa.add(m.steel, box(0.008, 0.028, 0.012, 0, 0.03, 0.105, -0.5), box(0.014, 0.006, 0.016, 0, 0.044, 0.115, -0.2));   // Hahn
+  // Kolben (gerader Griff) mit Messingkappe und Fischhaut
+  Pa.add(m.wood, profile([[0.11, 0.012], [0.16, 0.004], [0.42, -0.004], [0.44, -0.125], [0.4, -0.12], [0.17, -0.062], [0.12, -0.046]], 0.042));
+  Pa.add(m.check, box(0.0445, 0.03, 0.05, 0, -0.03, 0.15, 0.2));
+  Pa.add(m.cbrass, box(0.044, 0.125, 0.008, 0, -0.063, 0.443, 0.05));
+  Pa.add(m.steel, ringX(0.008, 0.0015, 0, -0.03, -0.45, Math.PI * 1.2, Math.PI * 0.9), ringX(0.008, 0.0015, 0, -0.118, 0.36, Math.PI * 1.2, Math.PI * 0.9));
+  { const c = new THREE.CatmullRomCurve3([new THREE.Vector3(0, -0.04, -0.45), new THREE.Vector3(0.01, -0.14, -0.25), new THREE.Vector3(0.012, -0.19, 0.0), new THREE.Vector3(0.006, -0.17, 0.25), new THREE.Vector3(0, -0.126, 0.36)]); Pa.add(m.leather, new THREE.TubeGeometry(c, 30, 0.006, 6, false)); }
+  // Scout-Zielfernrohr: lang und schlank, weit vorn auf dem Lauf
+  Pa.add(m.steel, box(0.016, 0.01, 0.2, 0, 0.018, -0.2));
+  const sc0 = scope(Pa, m, { y: 0.046, r: 0.011, zf: -0.33, zr: -0.04, obj: 0.016, rings: [-0.27, -0.12] });
+  const sc = { y: sc0.y, eyeZ: 0.17 };
+  if (o.hands !== false) hands(Pa, m, [0.004, -0.07, 0.14, 0.2], [0.004, -0.055, -0.24]);
+  Pa.build(g);
+  // Unterhebel: dreht am Gelenk vorn unter dem Gehäuse nach unten
+  const bolt = new THREE.Group(); bolt.position.set(0, -0.045, -0.04); g.add(bolt);
+  { const B = parts(); B.add(m.steel, box(0.008, 0.008, 0.11, 0, -0.004, 0.06), box(0.008, 0.06, 0.008, 0, -0.03, 0.115, 0.3)); B.add(m.steel, ringX(0.024, 0.0035, 0, -0.045, 0.12, Math.PI * 1.35, Math.PI * 0.75)); B.build(bolt); }
+  const mag = new THREE.Group(); g.add(mag);   // Röhrenmagazin: beim Laden wird die Ladeklappe bedient
+  const trig = new THREE.Group(); trig.position.set(0, -0.046, 0.06); g.add(trig); { const B = parts(); B.add(m.cbrass, box(0.005, 0.02, 0.005, 0, -0.008, 0, 0.2)); B.build(trig); }
+  return { g, bolt, mag, trig, sc, muzzle: -0.635, eject: [0.0, 0.03, 0.03], shell: [0.0058, 0.06], grip: [0.004, -0.07, 0.14], boltKind: 'lever', noMag: true };
+}
+/** Ballesta: Armbrust mit Carbon-Wurfarmen, Rollen, Sehne, Bolzen auf der Schiene, Lochschaft und Steigbügel */
+function ballesta(m, o = {}) {
+  const g = new THREE.Group(), Pa = parts();
+  // Schiene, Bolzenrille, Vorderteil, Steigbügel
+  Pa.add(m.matte, box(0.03, 0.022, 0.5, 0, -0.012, -0.24)); Pa.add(m.poly, box(0.006, 0.003, 0.48, 0, 0.0, -0.24));
+  Pa.add(m.carbon, box(0.056, 0.05, 0.06, 0, -0.015, -0.5));
+  { const st = new THREE.TorusGeometry(0.05, 0.005, 8, 24, Math.PI); st.rotateX(Math.PI / 2); st.rotateY(Math.PI); st.translate(0, -0.03, -0.53); Pa.add(m.matte, st); }
+  // Wurfarme (je Seite zwei), Rollen an den Enden
+  for (const sx of [-1, 1]) for (const dy of [-0.012, 0.012]) {
+    const c = new THREE.CatmullRomCurve3([new THREE.Vector3(sx * 0.026, dy, -0.5), new THREE.Vector3(sx * 0.12, dy * 1.4, -0.53), new THREE.Vector3(sx * 0.22, dy * 1.6, -0.5), new THREE.Vector3(sx * 0.28, dy * 1.7, -0.44)]);
+    Pa.add(m.carbon, new THREE.TubeGeometry(c, 20, 0.0075, 8, false).scale(1, 0.75, 1));
+  }
+  for (const sx of [-1, 1]) { Pa.add(m.matte, new THREE.CylinderGeometry(0.024, 0.024, 0.012, 24).translate(sx * 0.285, 0.0, -0.435)); Pa.add(m.orange, new THREE.CylinderGeometry(0.008, 0.008, 0.016, 12).translate(sx * 0.285, 0.0, -0.435)); Pa.add(m.matte, box(0.012, 0.045, 0.03, sx * 0.275, 0, -0.445)); }
+  // Schaft mit Daumenloch, Backenstück, Griff, Abzugsbügel, Sicherung
+  Pa.add(m.camo, profileH([[-0.02, 0.0], [0.2, 0.0], [0.23, 0.045], [0.42, 0.05], [0.44, 0.03], [0.45, -0.13], [0.41, -0.13], [0.24, -0.1], [0.16, -0.13], [0.12, -0.13], [0.11, -0.05], [-0.02, -0.03]], [[[0.19, -0.03], [0.24, -0.035], [0.38, -0.02], [0.38, -0.085], [0.26, -0.08], [0.2, -0.09]]], 0.04));
+  Pa.add(m.rubber, box(0.042, 0.17, 0.014, 0, -0.04, 0.452));
+  Pa.add(m.steel, ringX(0.022, 0.003, 0, -0.045, 0.085, Math.PI, Math.PI));
+  Pa.add(m.carbon, box(0.034, 0.05, 0.16, 0, -0.045, -0.24));   // Vordergriff
+  for (let i = 0; i < 6; i++) Pa.add(m.poly, box(0.036, 0.004, 0.012, 0, -0.068, -0.31 + i * 0.025));
+  Pa.add(m.orange, box(0.006, 0.01, 0.016, 0.02, 0.0, 0.05));   // Sicherungsschieber
+  Pa.add(m.steel, box(0.026, 0.01, 0.2, 0, 0.004, 0.02));   // Schiene für das Zielfernrohr
+  const sc = scope(Pa, m, { y: 0.058, r: 0.014, zf: -0.16, zr: 0.17, obj: 0.022, rings: [-0.05, 0.08] });
+  if (o.hands !== false) hands(Pa, m, [0.0, -0.08, 0.135, 0.4], [0.0, -0.065, -0.24]);
+  Pa.build(g);
+  // Sehne (zwei Stücke von den Rollen zur Nocke) und Bolzen: werden beim Schuss und Spannen bewegt
+  const cord = new THREE.Group(); g.add(cord);
+  const segs = [-1, 1].map((sx) => { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0022, 1, 6), m.cord); s.userData.a = new THREE.Vector3(sx * 0.29, 0.0, -0.42); cord.add(s); return s; });
+  const arrow = new THREE.Group(); g.add(arrow);
+  { const B = parts(); B.add(m.carbon, cyl(0.0035, 0.0035, 0.42, -0.1, 0.006, 0, 10)); B.add(m.polish, cyl(0.0042, 0.0005, 0.035, -0.52, 0.006, 0, 10)); for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI * 2 + Math.PI / 2; B.add(k ? m.white : m.orange, box(0.0008, 0.011, 0.05, Math.cos(a) * 0.007, 0.006 + Math.sin(a) * 0.007, -0.14, 0, 0, a - Math.PI / 2)); } B.add(m.orange, cyl(0.004, 0.004, 0.012, -0.095, 0.006, 0, 10)); B.build(arrow); }
+  const setCord = (zn) => { const n = new THREE.Vector3(0, 0.006, zn); for (const s of segs) { const a = s.userData.a, d = n.clone().sub(a), L = d.length(); s.position.copy(a).addScaledVector(d, 0.5); s.scale.set(1, L, 1); s.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); } };
+  setCord(-0.1);
+  const bolt = new THREE.Group(); g.add(bolt);
+  const mag = new THREE.Group(); g.add(mag);
+  const trig = new THREE.Group(); trig.position.set(0, -0.04, 0.09); g.add(trig); { const B = parts(); B.add(m.polish, box(0.005, 0.022, 0.005, 0, -0.01, 0, 0.25)); B.build(trig); }
+  return {
+    g, bolt, mag, trig, sc, muzzle: -0.56, eject: [0, 0, 0], shell: [0.001, 0.001], grip: [0, -0.08, 0.135], boltKind: 'none', quiet: true, noSmoke: true, noMag: true,
+    onFire() { arrow.visible = false; setCord(-0.42); },
+    onReload(c) { const k = Math.min(1, c / 0.75); setCord(-0.42 + 0.32 * (k * k * (3 - 2 * k))); arrow.visible = c > 0.8; if (c >= 1) setCord(-0.1); },
+  };
+}
+const BUILD = { duna7, sirocco, halcon, tormenta, centella, ballesta };
 
 /**
  * Eine Waffe zum Zeichnen vor der Kamera: Modell, Rückstoß, Verschluss, Hülsen, Mündungsfeuer, Rauch.
@@ -246,8 +364,9 @@ export function createGun(id, o = {}) {
     fire(power = 1) {
       kickV += power; ft = 0; trigT = 0.12; flash.visible = !W.quiet; flash.rotation.z = Math.random() * 6.28; const sc = 0.8 + Math.random() * 0.5; f0.scale.setScalar(sc); fs.forEach((p) => p.scale.setScalar(sc));
       const p = new THREE.Vector3(0, 0, W.muzzle); W.g.localToWorld(p); root.worldToLocal(p);
-      for (let i = 0; i < (W.quiet ? 2 : 5); i++) { const q = smoke[mi++ % smoke.length]; q.s.position.copy(p); q.t = 0; q.vx = (Math.random() - 0.5) * 0.2 + (W.brake ? (i % 2 ? 0.5 : -0.5) : 0); q.vy = 0.05 + Math.random() * 0.12; q.vz = -0.3 - Math.random() * 0.3; q.s.visible = true; }
-      if (!W.boltKind || W.boltKind === 'slide') { cyc = 0; cycD = 0.12; }
+      W.onFire?.();
+      for (let i = 0; i < (W.noSmoke ? 0 : W.quiet ? 2 : 5); i++) { const q = smoke[mi++ % smoke.length]; q.s.position.copy(p); q.t = 0; q.vx = (Math.random() - 0.5) * 0.2 + (W.brake ? (i % 2 ? 0.5 : -0.5) : 0); q.vy = 0.05 + Math.random() * 0.12; q.vz = -0.3 - Math.random() * 0.3; q.s.visible = true; }
+      if (W.boltKind === 'slide') { cyc = 0; cycD = 0.12; }
     },
     /** Verschluss repetieren (Kammer auf, zurück, Hülse raus, vor, zu) */
     cycle(d = 0.6) { cyc = 0; cycD = d; },
@@ -268,13 +387,16 @@ export function createGun(id, o = {}) {
           const up = c < 0.2 ? c / 0.2 : c < 0.75 ? 1 : 1 - (c - 0.75) / 0.25, back = c < 0.2 ? 0 : c < 0.45 ? (c - 0.2) / 0.25 : c < 0.75 ? 1 - (c - 0.45) / 0.3 : 0;
           b.rotation.z = up * 1.1; b.position.z = (W.info?.boltZ ?? b.userData.z0 ?? (b.userData.z0 = b.position.z)) + back * 0.085;
           if (c >= 0.45 && !b.userData.ej) { b.userData.ej = 1; eject(); }
-        } else {
+        } else if (W.boltKind === 'lever') {
+          const sw = c < 0.45 ? c / 0.45 : c < 0.55 ? 1 : 1 - (c - 0.55) / 0.45; b.rotation.x = sw * 0.85;
+          if (c >= 0.4 && !b.userData.ej) { b.userData.ej = 1; eject(); }
+        } else if (W.boltKind === 'slide') {
           const back = c < 0.5 ? c * 2 : 2 - c * 2; b.position.z = back * 0.04; if (c >= 0.4 && !b.userData.ej) { b.userData.ej = 1; eject(); }
         }
         if (cyc >= 1) { cyc = -1; b.userData.ej = 0; }
       }
       // Magazin raus und wieder rein
-      if (rel >= 0) { rel += dt / relD; const c = Math.min(1, rel), out = c < 0.3 ? c / 0.3 : c < 0.6 ? 1 : 1 - (c - 0.6) / 0.25; W.mag.position.y = -Math.max(0, out) * 0.16; W.mag.visible = !(c > 0.3 && c < 0.6); if (rel >= 1) { rel = -1; W.mag.position.y = 0; W.mag.visible = true; } }
+      if (rel >= 0) { rel += dt / relD; const c = Math.min(1, rel), out = c < 0.3 ? c / 0.3 : c < 0.6 ? 1 : 1 - (c - 0.6) / 0.25; W.onReload?.(c); if (!W.noMag) { W.mag.position.y = -Math.max(0, out) * 0.16; W.mag.visible = !(c > 0.3 && c < 0.6); } else { W.g.rotation.z = Math.sin(Math.min(1, c) * Math.PI) * 0.35; } if (rel >= 1) { rel = -1; W.mag.position.y = 0; W.mag.visible = true; W.g.rotation.z = 0; } }
     },
   };
   return api;

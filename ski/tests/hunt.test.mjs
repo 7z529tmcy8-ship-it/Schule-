@@ -95,3 +95,13 @@ test('Zielhilfe: etwas größere Trefferzone und Vorhaltepunkt vor ihm in Fahrtr
   assert.ok(L.x > 3 && L.x < 5, `Vorhalt ${L.x.toFixed(2)} m`); assert.ok(L.y > 10.95, 'etwas höher wegen Fall');
   assert.ok(Hn.ASSIST.hit < 1.6 && Hn.ASSIST.bend < 1, 'Hilfe bleibt leicht');
 });
+
+test('Neue Waffen: Selbstlader, Unterhebel und Armbrust sind eingeschossen, die Armbrust ist am langsamsten und gibt die meisten Punkte', () => {
+  for (const k of ['tormenta', 'centella', 'ballesta']) { const W = WEAPONS[k]; assert.ok(Math.abs(Hn.dropAt(W, 100).drop) < 0.03, k); assert.ok(W.bonus > 0); }
+  const t = (k) => Hn.dropAt(WEAPONS[k], 150).t;
+  assert.ok(t('ballesta') > t('halcon') && t('ballesta') > 0.8);
+  assert.ok(WEAPONS.ballesta.loud < WEAPONS.halcon.loud && WEAPONS.ballesta.mag === 1);
+  assert.ok(WEAPONS.tormenta.cycle < WEAPONS.duna7.cycle / 3);
+  const b = Math.max(...Object.values(WEAPONS).map((w) => w.bonus)); assert.equal(WEAPONS.ballesta.bonus, b);
+  assert.equal(Hn.hitScore({ dist: 200, part: 'body', bonus: 1.6 }).pts, Math.round(Hn.hitScore({ dist: 200, part: 'body' }).pts * 1.6 / 10) * 10);
+});

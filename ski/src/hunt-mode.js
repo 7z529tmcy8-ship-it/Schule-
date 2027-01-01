@@ -112,12 +112,12 @@ export function createHuntMode({ scene, camera, world, audio, spray, $, popup, v
     if (v && !B.hold && B.out <= 0 && B.air > 0.15) { B.hold = true; audio.breath?.(true); }
     else if (!v && B.hold) { B.hold = false; audio.breath?.(false); }
   }
-  function reload() { if (!S || S.reloadT > 0 || S.mag >= Math.min(S.W.mag, S.shots) || S.shots <= S.mag) return; S.reloadT = S.W.reload; S.gun.reload(S.W.reload); audio.reload?.(); S.msg = 'Nachladen'; }
+  function reload() { if (!S || S.reloadT > 0 || S.mag >= Math.min(S.W.mag, S.shots) || S.shots <= S.mag) return; S.reloadT = S.W.reload; S.gun.reload(S.W.reload); audio.reload?.(); S.msg = S.W.ammo ? 'Spannen' : 'Nachladen'; }
   const tv = new THREE.Vector3();
   function fire() {
     if (!S || S.over) return;
     if (S.cycleT > 0 || S.reloadT > 0) return;
-    if (S.shots <= 0) { S.msg = 'Keine Kugeln mehr'; audio.miss(); return; }
+    if (S.shots <= 0) { S.msg = `Keine ${S.W.ammo ?? 'Kugeln'} mehr`; audio.miss(); return; }
     if (S.mag <= 0) { reload(); return; }
     S.shots--; S.mag--; S.fired++; S.passShots++;
     camera.getWorldDirection(tv);
@@ -125,7 +125,7 @@ export function createHuntMode({ scene, camera, world, audio, spray, $, popup, v
     // leise Zielhilfe beim Abdrücken: liegt das Absehen nah am richtigen Vorhaltepunkt, wird der Schuss ein Stück dorthin gelenkt
     if (S.state === 'ride' && !S.hidden && S.scopeK > 0.5) {
       const L = leadPoint(o, S.P, S.W, S.wind, S.drop), dx = L.x - o.x, dy = L.y - o.y, dz = L.z - o.z, n = Math.hypot(dx, dy, dz);
-      const err = Math.acos(clamp((tv.x * dx + tv.y * dy + tv.z * dz) / n, -1, 1)), cone = ASSIST.cone * 1.4 / Math.max(30, L.d);
+      const err = Math.acos(clamp((tv.x * dx + tv.y * dy + tv.z * dz) / n, -1, 1)), cone = ASSIST.cone * 1.4 * (1 + L.t) / Math.max(30, L.d);
       if (err < cone) { const k = ASSIST.bend * (err < cone * 0.55 ? 1 : 1 - (err / cone - 0.55) / 0.45); tv.set(tv.x + (dx / n - tv.x) * k, tv.y + (dy / n - tv.y) * k, tv.z + (dz / n - tv.z) * k).normalize(); }
     }
     const b = makeBullet(o, tv, S.W, S.zero); b.min = 1e9; S.bullets.push(b); S.lastB = b;
@@ -154,7 +154,7 @@ export function createHuntMode({ scene, camera, world, audio, spray, $, popup, v
   function panTo(P) { const dx = P.x - camera.position.x, dz = P.z - camera.position.z, d = Math.hypot(dx, dz) || 1, y = camera.rotation.y; return clamp((dx * Math.cos(y) - dz * Math.sin(y)) / d, -1, 1); }
   function onHit(b, h) {
     const P = S.P, dist = Math.hypot(h.at.x - S.sp.x, h.at.y - S.sp.eye, h.at.z - S.sp.z);
-    const r = hitScore({ dist, part: h.part, air: !P.ground, speed: P.speed, first: S.passShots === 1 });
+    const r = hitScore({ dist, part: h.part, air: !P.ground, speed: P.speed, first: S.passShots === 1, bonus: S.W.bonus ?? 1 });
     S.score += r.pts; S.hits++; S.far = Math.max(S.far, dist); S.hitMark = 0.5; S.slowT = 0.9;
     burst(P.x, P.y + 1, P.z, P.vx, P.vz);
     throwProp('hat', P.x, P.y + 1.7, P.z, P.vx * 0.4 + b.vx * 0.004, h.part === 'hat' ? 5.5 : 2.5, P.vz * 0.4 + b.vz * 0.004);
@@ -266,7 +266,7 @@ export function createHuntMode({ scene, camera, world, audio, spray, $, popup, v
   function hudText() {
     const set = (id, t) => { const e = $(id); if (e && e.textContent !== t) e.textContent = t; };
     set('hhScore', de(S.score)); set('hhPass', `Durchgang ${Math.max(1, S.pass)}/${ROUND.passes} · Treffer ${S.hits}`);
-    const am = $('hhAmmo'); if (am) { const key = `${S.mag}/${S.shots}/${S.reloadT > 0}`; if (am.dataset.k !== key) { am.dataset.k = key; am.innerHTML = `<div class="hh-mag">${Array.from({ length: Math.min(S.W.mag, 10) }, (_, i) => `<i class="${i < S.mag ? 'on' : ''}"></i>`).join('')}</div><span>${S.reloadT > 0 ? 'Nachladen …' : `${S.shots} Kugeln`} · ${S.W.name}</span>`; } }
+    const am = $('hhAmmo'); if (am) { const key = `${S.mag}/${S.shots}/${S.reloadT > 0}`; if (am.dataset.k !== key) { am.dataset.k = key; am.innerHTML = `<div class="hh-mag">${Array.from({ length: Math.min(S.W.mag, 10) }, (_, i) => `<i class="${i < S.mag ? 'on' : ''}"></i>`).join('')}</div><span>${S.reloadT > 0 ? (S.W.ammo ? 'Spannen …' : 'Nachladen …') : `${S.shots} ${S.W.ammo ?? 'Kugeln'}`} · ${S.W.name}</span>`; } }
     if (S.msgT == null || S.msg !== S.msgL) { S.msgL = S.msg; S.msgT = 2.2; set('hhStatus', S.msg || ''); }
   }
 
@@ -280,10 +280,10 @@ export function createHuntMode({ scene, camera, world, audio, spray, $, popup, v
     /** Menü: Liegeplatz und Waffe wählen */
     menu() {
       const row = $('huntRow'); if (!row) return;
-      const bars = { duna7: [4, 3, 4, 1], sirocco: [5, 5, 5, 0], halcon: [2, 1, 2, 5] }, names = ['Reichweite', 'Windfest', 'Ruhe', 'Leise'];
+      const bars = { duna7: [4, 3, 4, 1], sirocco: [5, 5, 5, 0], halcon: [2, 1, 2, 5], tormenta: [3, 3, 2, 1], centella: [2, 2, 3, 2], ballesta: [1, 1, 3, 5] }, names = ['Reichweite', 'Windfest', 'Ruhe', 'Leise'];
       row.innerHTML = `<div class="mn-set"><span>Liegeplatz</span><div class="seg">${Object.entries(SPOTS).map(([k, s]) => `<button data-hs="${k}">${s.short}</button>`).join('')}</div></div>
         <div class="hunt-spot" id="huntSpot"></div>
-        <div class="hunt-guns">${Object.entries(WEAPONS).map(([k, w]) => `<button class="hunt-gun" data-hw="${k}"><img class="hg-pic" data-pic="${k}" alt=""><b>${w.name}</b><small>${w.type}</small><div class="hg-bars">${names.map((n, i) => `<div><span>${n}</span><i style="--v:${bars[k][i] / 5}"></i></div>`).join('')}</div></button>`).join('')}</div>
+        <div class="hunt-guns">${Object.entries(WEAPONS).map(([k, w]) => `<button class="hunt-gun" data-hw="${k}"><img class="hg-pic" data-pic="${k}" alt=""><b>${w.name}</b><small>${w.type}</small><div class="hg-bars">${names.map((n, i) => `<div><span>${n}</span><i style="--v:${bars[k][i] / 5}"></i></div>`).join('')}</div><span class="hg-bonus">Punkte ×${de(w.bonus ?? 1, 2).replace(/,?0+$/, '')}</span></button>`).join('')}</div>
         <div class="race-best" id="huntBest"></div>`;
       const sync = () => {
         row.querySelectorAll('[data-hs]').forEach((b) => b.classList.toggle('on', b.dataset.hs === opt.spot));
@@ -335,7 +335,7 @@ export function createHuntMode({ scene, camera, world, audio, spray, $, popup, v
       if (S.scopeK > 0.6 && S.state === 'ride' && !S.hidden) {
         const L = leadPoint(camera.position, P, S.W, S.wind, S.drop), dx = L.x - camera.position.x, dz = L.z - camera.position.z, hd = Math.hypot(dx, dz);
         const wy = Math.atan2(-dx, -dz), wp = Math.atan2(L.y - camera.position.y, hd);
-        let ey = wy - S.yaw; ey = Math.atan2(Math.sin(ey), Math.cos(ey)); const ep = wp - S.pitch, cone = ASSIST.cone / Math.max(30, L.d);
+        let ey = wy - S.yaw; ey = Math.atan2(Math.sin(ey), Math.cos(ey)); const ep = wp - S.pitch, cone = ASSIST.cone * (1 + L.t) / Math.max(30, L.d);
         // mitführen: dreht er sich aus dem Bild, dreht das Glas einen Teil davon mit (wie eine ruhige Hand), dazu ein sanfter Zug zum Vorhaltepunkt
         const fy = S.lastWy == null ? 0 : Math.atan2(Math.sin(wy - S.lastWy), Math.cos(wy - S.lastWy)), fp = S.lastWp == null ? 0 : wp - S.lastWp; S.lastWy = wy; S.lastWp = wp;
         if (Math.hypot(ey, ep) < cone) { S.near = true; const k = Math.min(1, dt * ASSIST.pull) * (1 - Math.hypot(ey, ep) / cone * 0.5); S.yaw += ey * k + fy * ASSIST.follow; S.pitch += ep * k + fp * ASSIST.follow; }
