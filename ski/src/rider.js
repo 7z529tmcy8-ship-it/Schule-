@@ -6,6 +6,7 @@ import { THEME } from './theme.js';
 import { createBoardModel } from './board-look.js';
 import { sanitize } from './board-design.js';
 import { attachSilbon } from './silbon.js';
+import { createArmSim } from './arm-sim.js';
 import { createBodyDyn } from './bodydyn.js';
 
 const Y = new THREE.Vector3(0, 1, 0);
@@ -180,6 +181,10 @@ export function createRider(scene, opts = {}) {
   const toe = new THREE.Vector3(1, 0, 0), down = new THREE.Vector3(0.3, -1, 0);
   let t = 0;
   const DYN = createBodyDyn(), tq0 = new THREE.Quaternion();
+  // Arm-Physik: beide Hände hängen als gedämpfte Federn an den Schultern (Weltkoordinaten, siehe arm-sim.js)
+  const armSim = [createArmSim(), createArmSim()], shW = [0, 0, 0], tgW = [0, 0, 0], aw = new THREE.Vector3(), exact = new THREE.Vector3();
+  // Ellbogen zeigen nach außen, unten und etwas nach hinten (statt alle gerade nach unten)
+  const elbowDir = [new THREE.Vector3(-0.35, -1, -0.5).normalize(), new THREE.Vector3(-0.35, -1, 0.5).normalize()];
 
   /** Werkstatt-Design: Board, Bindungen und Farben von Jacke, Akzent, Kappe/Helm und Brille (Formen bleiben gleich) */
   function applyDesign(dIn) {
@@ -197,12 +202,12 @@ export function createRider(scene, opts = {}) {
     makeGhost(opacity = 0.38) { root.traverse((o) => { if (!o.isMesh) return; o.castShadow = false; const ms = Array.isArray(o.material) ? o.material : [o.material]; o.material = ms.map((m) => { const c = m.clone(); c.transparent = true; c.opacity = opacity; c.depthWrite = false; return c; }); if (o.material.length === 1) o.material = o.material[0]; }); },
     set visible(v) { root.visible = v; },
     get visible() { return root.visible; },
-    reset() { S.sw = false; S.visFlip = 0; S.crashR = [0, 0, 0]; DYN.reset(); },
+    reset() { S.sw = false; S.visFlip = 0; S.crashR = [0, 0, 0]; DYN.reset(); armSim[0].reset(); armSim[1].reset(); },
     onLand(e) {
       if (e.sw) S.sw = !S.sw; S.visFlip = wrap(S.visFlip);
       // Landung: in die Knie federn (je härter, desto tiefer), Oberkörper nickt nach vorn, Arme schwingen runter
       const h = e.hard ?? 0, air = e.air ?? 0;
-      if (air > 0.2) { S.cv = (S.cv ?? 0) + Math.min(9, 2.5 + h * 0.4); S.landLean = Math.min(0.55, 0.08 + h * 0.025); S.armDrop = Math.min(0.4, 0.1 + h * 0.015); }
+      if (air > 0.2) { S.cv = (S.cv ?? 0) + Math.min(9, 2.5 + h * 0.4); S.landLean = Math.min(0.55, 0.08 + h * 0.025); const kd = -Math.min(1.6, 0.4 + h * 0.06); armSim[0].kick(0, kd, 0); armSim[1].kick(0, kd * 0.85, 0); }
       if (e.wobbly || e.grade === 'unsicher') S.wobT = 1;
     },
     update(dt, P) {
@@ -220,7 +225,7 @@ export function createRider(scene, opts = {}) {
       const side = S.sw ? -1 : 1;
       const tc = crash ? (P.crash < 0.75 ? 0.95 - (0.75 - P.crash) * 0.9 : 0.5 + 0.4 * Math.abs(Math.sin(t * 6.5)) * Math.min(1, (Math.abs(P.crashSpin[0]) + Math.abs(P.crashSpin[2])) / 8)) : air ? 0.55 + Math.min(0.35, P.air * 0.5) : 0.18 + P.tuck * 0.45 + P.landDip * 1.4 + P.brake * 0.25;
       // Sprungablauf: Absprung (Beine strecken), in der Luft Knie anziehen, kurz vor dem Boden Beine zum Boden strecken
-      if (air && !S.wasAir) { S.airT = 0; S.cv = (S.cv ?? 0) - 3.2; S.armUp = 1; }
+      if (air && !S.wasAir) { S.airT = 0; S.cv = (S.cv ?? 0) - 3.2; }
       S.wasAir = air; if (air) S.airT += dt;
       let tgt = Math.min(1, tc), pre = 0;
       if (air && !P.rail) {
@@ -305,9 +310,15 @@ export function createRider(scene, opts = {}) {
       for (let i = 0; i < 2; i++) {
         const z = i ? 0.25 : -0.25, f = i ? 1 : -1;
         sh.set(top.x - 0.05, top.y - 0.08, z);
-        // Balance-Arme: locker aufgehängt (nachschwingen), im freien Fall heben sie ab, bei schnellen Drehungen werden sie angezogen
-        const tuck = 1 - Math.min(0.55, Math.abs(D.yawRate) * 0.07);
-        const bal = new THREE.Vector3(0.2 + S.edge * 0.35 + S.pre * 0.18 + D.arms.x * 0.9, -0.5 + Math.abs(S.edge) * 0.2 + (air ? 0.2 + Math.sin(S.airT * 3.1 + i * 1.3) * 0.06 : 0) + S.armUp * 0.3 - S.armDrop + S.wobT * (0.25 + Math.sin(t * 15 + i * 2.5) * 0.3) + wob + D.arms.y * 1.4, (z + f * (0.1 + Math.abs(S.edge) * 0.12)) * tuck + D.arms.z * 1.1);   // locker hängende Arme, beim Carven und in der Luft etwas höher
+        // Balance-Arme (Sandboard-Haltung): vordere Hand zeigt leicht Richtung Nose, hintere hängt locker an der Hüfte.
+        // Tiefer in der Hocke gehen sie nach vorn, beim Kanten auf die Gegenseite, in der Luft weit nach außen und oben
+        // (Gleichgewicht), kurz vor der Landung nach vorn. Bei schnellen Drehungen werden sie angezogen.
+        // Nachschwingen, Durchsacken und Hochreißen macht danach die Feder-Physik (armSim).
+        const tuck = 1 - Math.min(0.55, Math.abs(D.yawRate) * 0.07), airK = air ? 1 : 0, osc = air ? Math.sin(S.airT * 3.1 + i * 1.3) * 0.07 : 0;
+        const bal = new THREE.Vector3(
+          0.16 + c * 0.12 + S.edge * 0.35 + S.pre * 0.2 + (i ? -0.06 : 0.06) + airK * 0.04,
+          -0.46 + c * 0.08 + Math.abs(S.edge) * 0.18 + airK * (0.3 + osc) + S.pre * 0.08 + S.wobT * (0.25 + Math.sin(t * 15 + i * 2.5) * 0.3) + wob,
+          (i ? 0.16 : -0.18) * tuck + f * (Math.abs(S.edge) * 0.12 + airK * (0.2 - S.pre * 0.1)) * tuck);
         hd.copy(sh).add(bal);
         if (gk > 0.01) {
           // greifende Hand ans Board, die andere Hand weit nach oben/außen (Stil)
@@ -323,7 +334,15 @@ export function createRider(scene, opts = {}) {
           if (getUp > 0) { const g2 = sm(getUp); const push = Math.sin(Math.min(1, getUp * 1.6) * Math.PI); tv.lerp(hd, g2); tv.y -= push * 0.35; tv.x += push * 0.15; }
           hd.copy(tv);
         }
-        joint(sh, hd, 0.31, 0.3, down, el); span(upper[i], sh, el); span(fore[i], el, hd); hands[i].position.copy(hd);
+        // Feder-Physik in Weltkoordinaten; die greifende Hand (Grab) und die Kite-Stange bleiben exakt am Ziel
+        exact.copy(hd);
+        if (i === 0) lean.updateWorldMatrix(true, false);
+        aw.copy(sh).applyMatrix4(lean.matrixWorld); shW[0] = aw.x; shW[1] = aw.y; shW[2] = aw.z;
+        aw.copy(hd).applyMatrix4(lean.matrixWorld); tgW[0] = aw.x; tgW[1] = aw.y; tgW[2] = aw.z;
+        const pw = armSim[i].step(dt, shW, tgW, crash ? 1 : 0);
+        hd.copy(lean.worldToLocal(aw.set(pw[0], pw[1], pw[2])));
+        if (bar && !crash) hd.copy(exact); else if (i === G0.hand && gk > 0.01) hd.lerp(exact, gk);
+        joint(sh, hd, 0.31, 0.3, elbowDir[i], el); span(upper[i], sh, el); span(fore[i], el, hd); hands[i].position.copy(hd);
         PT.shoulders[i].copy(sh); PT.elbows[i].copy(el); PT.hands[i].copy(hd);
         PT.handW[i] = i === G0.hand ? gk : 0;   // nur die greifende Hand muss genau ans Board
       }
