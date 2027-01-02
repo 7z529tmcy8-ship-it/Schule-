@@ -32,6 +32,8 @@ import { loadBones, saveBones, touch as boneTouch, collect as boneCollect, count
 import { createBonesView } from './bones-view.js';
 import { createLife } from './life.js';
 import { createHuntMode } from './hunt-mode.js';
+import { createStormMode } from './storm-mode.js';
+import { STORM } from './storm.js';
 
 const $ = (id) => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -63,7 +65,7 @@ const life = createLife(scene, scenery.colliders);
 life.root.traverse((o) => o.layers.set(1)); camera.layers.enable(1);
 let noteI = 0, noteT = 0, chipT = null, jumpW = false;
 const TRAIL_GHOST = 0x7fd8ff;
-function boardBones() { return gear === 'board' && !RM.active && !FM.active && !HM?.active; }
+function boardBones() { return gear === 'board' && !RM.active && !FM.active && !HM?.active && !SM?.active; }
 function boneChip(text) { const el = $('boneChip'); if (!el) return; el.innerHTML = text; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); clearTimeout(chipT); chipT = setTimeout(() => el.classList.remove('show'), 2600); }
 function trailColor() { trails.mesh?.material.uniforms.uC.value.set(gear === 'board' && boneRewards(bones).spur && bones.spur ? TRAIL_GHOST : THEME.trail); }
 function onBone(b) {
@@ -86,13 +88,14 @@ const trails = createTrails(scene); trails.mesh?.material.uniforms.uC.value.set(
 const vib = (p) => { try { navigator.vibrate?.(p); } catch { /* nicht unterstützt */ } };
 const tut = createTutorial($('tut'), () => { audio.trick(1); vib(20); });
 // Rennen gegen Bots (Modus im Menü wählbar)
-let FM = null, HM = null;
-const RM = createRaceMode({ scene, world, $, popup: (...a) => popup(...a), onMode: (m) => { if (!FM) return; FM.on = m === 2; $('fsRow').hidden = m !== 2; $('best').hidden = m >= 2; if (HM) { HM.on = m === 3; $('huntRow').hidden = m !== 3; if (m === 3) requestAnimationFrame(() => HM.pictures(renderer)); $('gearRow').hidden = m === 3; $('camRow').hidden = m === 3; } } });
+let FM = null, HM = null, SM = null;
+const RM = createRaceMode({ scene, world, $, popup: (...a) => popup(...a), onMode: (m) => { if (!FM) return; FM.on = m === 2; $('fsRow').hidden = m !== 2; $('best').hidden = m >= 2; if (HM) { HM.on = m === 3; $('huntRow').hidden = m !== 3; if (m === 3) requestAnimationFrame(() => HM.pictures(renderer)); $('gearRow').hidden = m >= 3; $('camRow').hidden = m >= 3; } if (SM) { SM.on = m === 4; $('stormRow').hidden = m !== 4; } } });
 // Desert Freestyle: ein Lauf über die Parkstrecke, nur Punkte zählen (Modus im Menü wählbar)
 FM = createFreestyleMode({ $, popup: (...a) => popup(...a), vib: (p) => vib(p), sound: { trick: (k) => audio.trick(k) }, onAgain: () => start(), onMenu: () => $('btnMenu').click() });
 // Geisterjagd: liegend mit dem Gewehr, El Silbón fährt (Modus im Menü wählbar)
 HM = createHuntMode({ scene, camera, world, audio, spray, $, popup: (...a) => popup(...a), vib: (p) => vib(p), touch, onPause: () => { if (state === 'run') pauseOpen(); } });
-HM.menu(); document.body.classList.toggle('touch', touch);
+SM = createStormMode({ scene, camera, world, audio, spray, $, popup: (...a) => popup(...a), vib: (p) => vib(p), touch, onPause: () => { if (state === 'run') pauseOpen(); } });
+HM.menu(); SM.menu(); document.body.classList.toggle('touch', touch);
 RM.menu();
 let recent = [];
 
@@ -116,8 +119,9 @@ let stuckT = 0, silbT = 2.5;
 const cam = { pitch: 0, roll: 0, eye: 1.6, fov: 74, yawOff: 0 };
 
 function newRun() {
-  HM.stop();
+  HM.stop(); SM.stop();
   if (HM.on) { startHunt(); return; }
+  if (SM.on) { startStorm(); return; }
   silbT = 2.5;
   P = createPlayer(gear); vm.setGear(gear); for (const r of Object.values(riders)) r.visible = false; rider = riders[gear]; rider.reset(); trails.tread = gear === 'moto'; RM.setGear?.(gear);
   $('motoPad').hidden = gear !== 'moto' || !touch; audio.engine(false); tp.init = false; parkCam.reset(); trails.clear(); input.mode = gear; recent = [];
@@ -136,6 +140,22 @@ function startHunt() {
   bview.visible = false; life.reset(); $('motoPad').hidden = true;
   HM.begin(P); world.prime(P.x, P.z);
   state = 'run'; $('menu').hidden = true; $('over').hidden = true; $('hud').hidden = true;
+}
+/** Geistersturm starten: P bleibt still am Standplatz (für Himmel und Leben ringsum), die Silbóns fährt der Modus selbst */
+function startStorm() {
+  tut.stop(); RM.stop(); FM.stop(); audio.engine(false);
+  P = createPlayer('board'); for (const r of Object.values(riders)) r.visible = false; rider = riders.board; rider.reset(); trails.clear(); trails.tread = false; input.reset();
+  bview.visible = false; life.reset(); $('motoPad').hidden = true;
+  SM.begin(); const sp = SM.dbg.sp; P.x = sp.x; P.z = sp.z; P.y = sp.y; P.vx = 0; P.vz = 0; P.speed = 0; world.prime(sp.x, sp.z);
+  state = 'run'; $('menu').hidden = true; $('over').hidden = true; $('hud').hidden = true;
+}
+function stormFinish() {
+  const R = SM.finish(); state = 'over'; $('over').hidden = false; audio.trick(3); vib([15, 50, 15]);
+  $('over').querySelector('.tag').textContent = `Geistersturm · Zielhilfe ${R.aim}`;
+  $('ovScore').textContent = R.score.toLocaleString('de-DE');
+  $('ovInfo').innerHTML = `<div><span>Rang</span><b>${R.rank}</b></div><div><span>Erledigt</span><b>${R.kills}</b></div><div><span>Entkommen</span><b>${R.escaped}</b></div>`
+    + `<div><span>Trefferquote</span><b>${Math.round(R.acc * 100)} %</b></div><div><span>Beste Combo</span><b>${R.combo}</b></div><div><span>Bestwert</span><b>${R.nb ? 'NEU!' : R.old.toLocaleString('de-DE')}</b></div>`;
+  $('btnAgain').textContent = 'Nochmal';
 }
 function huntFinish() {
   const R = HM.finish(); state = 'over'; $('over').hidden = false; audio.trick(3); vib([15, 50, 15]);
@@ -329,6 +349,14 @@ function frame(now) {
   if (state === 'shop') { shop.render(dt); return; }
   if (state === 'menu' || !P) { menuView(dt); return; }
   if (state === 'run' && DBG.freeze) { world.update(P.x, P.z, 99, P.vx, P.vz); if (DBG.cam) { camera.position.set(...DBG.cam.pos); camera.lookAt(...DBG.cam.look); camera.fov = DBG.cam.fov ?? 60; camera.updateProjectionMatrix(); if (DBG.cam.world) world.update(DBG.cam.pos[0], DBG.cam.pos[2], 99, DBG.cam.look[0] - DBG.cam.pos[0], DBG.cam.look[2] - DBG.cam.pos[2]); } else if (thirdP()) { for (let i = 0; i < 8; i++) { rider.update(dt, P); camTP(dt); } } else updateCamera(dt); render(dt); return; }
+  if (state === 'run' && SM.active) {
+    if (SM.frame(dt) === 'over') { stormFinish(); return; }
+    life.step(dt, time, P, { camera, audio, spray, onBoost: () => {}, onCheer: () => {} });
+    audio.update(1.5, 0, false, false, 0, 0, 0);
+    render(dt);
+    fpsN++; if ((fpsT += dt) > 1) { $('fps').textContent = `${fpsN} fps`; fpsN = 0; fpsT = 0; }
+    return;
+  }
   if (state === 'run' && HM.active) {
     if (HM.frame(dt) === 'over') { huntFinish(); return; }
     life.step(dt, time, P, { camera, audio, spray, onBoost: () => {}, onCheer: () => {} });
@@ -421,7 +449,7 @@ function fxFrame(dt, T) {
   terrainFx.uSunK.value = sk; SUN.color.copy(sky.sun.color); SUN.k = 0.15 + 0.85 * sk;
   trails.sun(sunDir, 0.35 + 0.65 * sk);
   dust.update(dt, camera.position, sunDir, (settings.gfx ? 1 : 0.5) * (0.35 + 0.65 * sk));
-  if (HM.active) lamp.update(dt, lampP.copy(camera.position), camera.getWorldDirection(lampD), 0, false);
+  if (HM.active || SM.active) lamp.update(dt, lampP.copy(camera.position), camera.getWorldDirection(lampD), 0, false);
   else if (P && state !== 'menu' && gear === 'moto' && T) { riders.moto.lampPose(lampP, lampD); lamp.update(dt, lampP, lampD, night, true); }
   else if (P && state !== 'menu') { camera.getWorldDirection(lampD); lampD.y -= 0.18; lampD.normalize(); lampP.set(P.x, P.y + 1.75, P.z); lamp.update(dt, lampP, lampD, Math.max(0, (night - 0.6) / 0.4) * 0.7, false); }   // Stirnlampe (nur nachts)
   else lamp.update(dt, lampP.copy(camera.position), camera.getWorldDirection(lampD), 0, false);
@@ -431,16 +459,17 @@ function render(dt) {
   sky.tick(dt);
   const hor = sky.update(camera.position, Math.max(0, -P.z), tmpV.set(P.x, P.y, P.z));
   scenery.update(dt, time, camera.position, SUN); bview.update(dt, time, camera); life.update(dt, time, camera.position, P); spray.update(dt); drift.update(dt, camera.position);
-  const T = thirdP() || HM.active; rider.visible = T && !(HM.active && HM.hidden);
+  const T = thirdP() || HM.active || SM.active; rider.visible = T && !(HM.active && HM.hidden) && !SM.active;
   RM.render(dt, camera.position);
   if (T) rider.update(dt, P); else vm.update(dt, camera, P, sky.sun.position.clone().sub(sky.sun.target.position).normalize(), sky.sun.color);
   fxFrame(dt, T);
   post.begin(); renderer.render(scene, camera);
   if (!T && P.crash <= 0) { renderer.clearDepth(); renderer.render(vm.scene, camera); }
   if (HM.active) HM.draw(renderer, Math.min(1, sky.cur.sunK ?? 1));
-  post.end(settings.blur && state === 'run' && P.crash <= 0 && !DBG.freeze && !HM.active ? blurFor(P.speed, !P.ground) : 0);
+  if (SM.active) SM.draw(renderer, Math.min(1, sky.cur.sunK ?? 1));
+  post.end(settings.blur && state === 'run' && P.crash <= 0 && !DBG.freeze && !HM.active && !SM.active ? blurFor(P.speed, !P.ground) : 0);
   flash = Math.max(0, flash - dt * (T ? 2.4 : 1.6));
-  if (HM.active) lines.draw(dt, 0, 0); else lines.draw(dt, T ? P.speed * 0.75 : P.speed, T ? flash * 0.5 : flash);
+  if (HM.active || SM.active) lines.draw(dt, 0, 0); else lines.draw(dt, T ? P.speed * 0.75 : P.speed, T ? flash * 0.5 : flash);
   void hor;
 }
 const MQ = {}, MQ2 = {};
@@ -508,16 +537,16 @@ const shop = createShop({ renderer, root: $('shop'), rank: () => FM.rank(), bone
 $('btnShop').addEventListener('click', () => { state = 'shop'; $('menu').hidden = true; shop.show(); });
 $('btnTut').addEventListener('click', () => { setCam('tp'); start(); tut.start(); });
 $('btnAgain').addEventListener('click', start);
-$('btnMenu').addEventListener('click', () => { tut.stop(); RM.stop(); FM.stop(); HM.stop(); FM.renderRow(); $('over').hidden = true; $('menu').hidden = false; state = 'menu'; P = null; $('best').textContent = best ? `Rekord ${best.toLocaleString('de-DE')}` : ''; });
+$('btnMenu').addEventListener('click', () => { tut.stop(); RM.stop(); FM.stop(); HM.stop(); SM.stop(); FM.renderRow(); $('over').hidden = true; $('menu').hidden = false; state = 'menu'; P = null; $('best').textContent = best ? `Rekord ${best.toLocaleString('de-DE')}` : ''; });
 function pauseOpen() {
-  state = 'pause'; $('pause').hidden = false; bonesList(); $('bonesBox').hidden = !boardBones(); HM.pauseLock(); $('btnQuit').textContent = HM.active ? 'Jagd beenden' : 'Abfahrt beenden';
+  state = 'pause'; $('pause').hidden = false; bonesList(); $('bonesBox').hidden = !boardBones(); HM.pauseLock(); SM.pauseLock(); $('btnQuit').textContent = HM.active ? 'Jagd beenden' : SM.active ? 'Sturm beenden' : 'Abfahrt beenden';
 }
 $('btnPause').addEventListener('click', (e) => { e.stopPropagation(); if (state === 'run') pauseOpen(); });
 $('btnResume').addEventListener('click', () => { state = 'run'; $('pause').hidden = true; last = performance.now(); input.reset(); });
-$('btnQuit').addEventListener('click', () => { tut.stop(); $('pause').hidden = true; if (HM.active) { HM.stop(); state = 'menu'; P = null; $('menu').hidden = false; return; } if (FM.active) { FM.stop(); state = 'menu'; P = null; $('hud').hidden = true; $('menu').hidden = false; return; } if (RM.active) { RM.stop(); state = 'menu'; P = null; $('hud').hidden = true; $('menu').hidden = false; return; } lives = 0; gameOver(); });
-document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && state === 'run' && HM.active && HM.lockWanted) pauseOpen(); });
+$('btnQuit').addEventListener('click', () => { tut.stop(); $('pause').hidden = true; if (HM.active || SM.active) { HM.stop(); SM.stop(); state = 'menu'; P = null; $('menu').hidden = false; return; } if (FM.active) { FM.stop(); state = 'menu'; P = null; $('hud').hidden = true; $('menu').hidden = false; return; } if (RM.active) { RM.stop(); state = 'menu'; P = null; $('hud').hidden = true; $('menu').hidden = false; return; } lives = 0; gameOver(); });
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && state === 'run' && ((HM.active && HM.lockWanted) || (SM.active && SM.lockWanted))) pauseOpen(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'run') pauseOpen(); });
-window.__ski = { HM, riders, bones, bview, life, onBone, audio, get time() { return time; }, sky, setTod, settings, applySettings, post, env, FM, parkCam, colliders: scenery.colliders, rider, vm, shop, RM, setCam, toSummit, get P() { return P; }, get state() { return state; }, input, camera, scene, renderer, start, world, DBG };
+window.__ski = { HM, SM, riders, bones, bview, life, onBone, audio, get time() { return time; }, sky, setTod, settings, applySettings, post, env, FM, parkCam, colliders: scenery.colliders, rider, vm, shop, RM, setCam, toSummit, get P() { return P; }, get state() { return state; }, input, camera, scene, renderer, start, world, DBG };
 requestAnimationFrame(frame);
 // Ladebild ausblenden, sobald die ersten Bilder gezeichnet sind (mindestens 1,2 s sichtbar)
 { const L = document.getElementById('loading'), t0 = performance.now(); let n = 0;

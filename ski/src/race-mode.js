@@ -69,23 +69,24 @@ export function createRaceMode({ scene, world, $, popup, onMode }) {
     modes.innerHTML = `<button class="mn-mode" data-rm="0"><b>Freie Abfahrt</b><small>Tricks, Punkte, eigene Linien</small></button>`
       + `<button class="mn-mode" data-rm="1"><b>Rennen</b><small>Gegen 3 Fahrer bis zur Oase</small></button>`
       + `<button class="mn-mode" data-rm="2"><b>Desert Freestyle</b><small>Red Dunes: Canyon, Grat, Brücken und Arena, nur Punkte zählen</small></button>`
-      + `<button class="mn-mode" data-rm="3"><b>Geisterjagd</b><small>Im Liegen mit dem Gewehr: triff El Silbón, bevor er durch ist</small></button>`;
+      + `<button class="mn-mode" data-rm="3"><b>Geisterjagd</b><small>Im Liegen mit dem Gewehr: triff El Silbón, bevor er durch ist</small></button>`
+      + `<button class="mn-mode mn-wide" data-rm="4"><b>Geistersturm</b><small>Maschinenpistole mit Leuchtspur, drei Silbóns gleichzeitig, 90 Sekunden</small></button>`;
     row.innerHTML = `<div class="mn-set"><span>Gegner</span>${seg('rl', Object.entries(LEVELS).map(([k, L]) => [k, L.name]))}</div>`
       + `<div class="mn-set"><span>Feld</span>${seg('rt', [[1, 'Eng'], [0, 'Normal']])}</div>`
       + `<div class="mn-set"><span>Geist</span>${seg('rg', [[1, 'An'], [0, 'Aus']])}</div><div class="race-best" id="raceBest"></div>`;
     const all = (sel) => [...modes.querySelectorAll(sel), ...row.querySelectorAll(sel)];
     const sync = () => {
-      const mode = opt.hunt ? 3 : opt.fs ? 2 : opt.on ? 1 : 0;
+      const mode = opt.storm ? 4 : opt.hunt ? 3 : opt.fs ? 2 : opt.on ? 1 : 0;
       all('[data-rm]').forEach((b) => b.classList.toggle('on', +b.dataset.rm === mode));
       all('[data-rl]').forEach((b) => b.classList.toggle('on', b.dataset.rl === opt.level));
       all('[data-rg]').forEach((b) => b.classList.toggle('on', +b.dataset.rg === (opt.ghost ? 1 : 0)));
       all('[data-rt]').forEach((b) => b.classList.toggle('on', +b.dataset.rt === (opt.tight ? 1 : 0)));
       row.hidden = mode !== 1; onMode?.(mode);
       const b = load(`${KEY}-best-${opt.level}${gs()}`, null); $('raceBest').textContent = mode === 1 && b ? `Bestzeit ${LEVELS[opt.level].name}: ${fmt(b)}` : '';
-      $('btnStart').textContent = mode === 3 ? 'Jagd starten' : mode === 2 ? 'Freestyle starten' : mode === 1 ? 'Rennen starten' : 'Abfahrt starten';
+      $('btnStart').textContent = mode === 4 ? 'Sturm starten' : mode === 3 ? 'Jagd starten' : mode === 2 ? 'Freestyle starten' : mode === 1 ? 'Rennen starten' : 'Abfahrt starten';
       save(KEY, opt);
     };
-    all('[data-rm]').forEach((b) => b.addEventListener('click', () => { opt.on = b.dataset.rm === '1'; opt.fs = b.dataset.rm === '2'; opt.hunt = b.dataset.rm === '3'; sync(); }));
+    all('[data-rm]').forEach((b) => b.addEventListener('click', () => { opt.on = b.dataset.rm === '1'; opt.fs = b.dataset.rm === '2'; opt.hunt = b.dataset.rm === '3'; opt.storm = b.dataset.rm === '4'; sync(); }));
     all('[data-rl]').forEach((b) => b.addEventListener('click', () => { opt.level = b.dataset.rl; sync(); }));
     all('[data-rg]').forEach((b) => b.addEventListener('click', () => { opt.ghost = b.dataset.rg === '1'; sync(); }));
     all('[data-rt]').forEach((b) => b.addEventListener('click', () => { opt.tight = b.dataset.rt === '1'; sync(); }));
@@ -98,9 +99,10 @@ export function createRaceMode({ scene, world, $, popup, onMode }) {
     /** Fahrzeug für das nächste Rennen (Bots fahren dasselbe) */
     setGear(g) { gear = g; syncFn?.(); },
     menu,
-    get freestyle() { return opt.fs && !opt.hunt; },
-    get hunt() { return !!opt.hunt; },
-    get enabled() { return opt.on && !opt.fs && !opt.hunt; },
+    get freestyle() { return opt.fs && !opt.hunt && !opt.storm; },
+    get hunt() { return !!opt.hunt && !opt.storm; },
+    get storm() { return !!opt.storm; },
+    get enabled() { return opt.on && !opt.fs && !opt.hunt && !opt.storm; },
     get active() { return !!race; },
     get race() { return race; },
     /** neues Rennen: Aufstellung, Countdown, Bots, Geist */

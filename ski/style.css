@@ -535,3 +535,8 @@ body.touch .hh-ammo { bottom: auto; top: calc(env(safe-area-inset-top) + 70px); 
 @media (max-height: 560px) and (orientation: landscape) { .menu .mn-panel { max-height: none; overflow: visible; margin: 0; } .menu { flex-direction: column; align-items: flex-start; } }
 .hunt-guns { grid-template-columns: repeat(3, 1fr); }
 .hunt-gun .hg-bonus { display: block; margin-top: 5px; font-size: 11px; font-weight: 600; color: #f2c27a; }
+
+/* Geistersturm: nur Schuss und Visier, Magazin als Balken */
+.hunt-hud.storm #hhZoom, .hunt-hud.storm #hhBreath { display: none; }
+.hh-mag-smg { width: 100px; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.18); overflow: hidden; display: block; }
+.hh-mag-smg i { display: block; height: 100%; background: #e9c46a; border-radius: 3px; }

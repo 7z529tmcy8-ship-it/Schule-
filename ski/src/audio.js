@@ -147,6 +147,17 @@ export function createAudio() {
       if (quiet) tone(2600, 0.03, 'square', 0.04, 0.5);
       else for (const [d, v] of [[0.38, 0.22], [0.95, 0.12], [1.7, 0.06]]) { const e = ac.createBufferSource(); e.buffer = noise; const ef = ac.createBiquadFilter(); ef.type = 'lowpass'; ef.frequency.value = 900 - d * 300; const eg = ac.createGain(); eg.gain.setValueAtTime(0, t + d); eg.gain.linearRampToValueAtTime(v * loud, t + d + 0.02); eg.gain.exponentialRampToValueAtTime(0.001, t + d + 0.5); e.connect(ef).connect(eg).connect(out); e.start(t + d, Math.random()); e.stop(t + d + 0.6); }
     },
+    /** Maschinenpistole: kurzer trockener Knall je Schuss, nur ab und zu ein Nachhall (spart Rechenzeit bei 15 Schuss pro Sekunde) */
+    smg(echo = false) {
+      if (!ac || !noise) return; const t = ac.currentTime, out = bus(0.5, 0, echo ? 0.6 : 0.2, 1, 8000);
+      const n = ac.createBufferSource(); n.buffer = noise; const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2200 + Math.random() * 600; f.Q.value = 0.6;
+      const g = ac.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.9, t + 0.002); g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+      n.connect(f).connect(g).connect(out); n.start(t, Math.random()); n.stop(t + 0.1);
+      const o = ac.createOscillator(), og = ac.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(50, t + 0.08); og.gain.setValueAtTime(0.5, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.09); o.connect(og).connect(out); o.start(t); o.stop(t + 0.1);
+      if (echo) { const e = ac.createBufferSource(); e.buffer = noise; const ef = ac.createBiquadFilter(); ef.type = 'lowpass'; ef.frequency.value = 700; const eg = ac.createGain(); eg.gain.setValueAtTime(0, t + 0.3); eg.gain.linearRampToValueAtTime(0.18, t + 0.33); eg.gain.exponentialRampToValueAtTime(0.001, t + 0.9); e.connect(ef).connect(eg).connect(out); e.start(t + 0.3, Math.random()); e.stop(t + 1); }
+    },
+    /** Treffer an einem Geist: heller Funke */
+    ping(v = 0.08) { tone(1500 + Math.random() * 300, 0.05, 'triangle', v, 0.6); },
     /** Verschluss: hoch, zurück (Hülse fliegt), vor, runter: vier metallische Klicks */
     bolt(big = false) {
       if (!ac) return;

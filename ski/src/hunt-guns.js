@@ -338,7 +338,42 @@ function ballesta(m, o = {}) {
     onReload(c) { const k = Math.min(1, c / 0.75); setCord(-0.42 + 0.32 * (k * k * (3 - 2 * k))); arrow.visible = c > 0.8; if (c >= 1) setCord(-0.1); },
   };
 }
-const BUILD = { duna7, sirocco, halcon, tormenta, centella, ballesta };
+/** Avispa: kompakte Maschinenpistole, Magazin im Griff, gelochter Laufmantel, Drahtschulterstütze, Leuchtpunktvisier */
+function avispa(m, o = {}) {
+  const g = new THREE.Group(), Pa = parts();
+  // Gehäuse: kantig, oben mit Rippen, Spannknauf oben
+  Pa.add(m.matte, profile([[-0.15, 0.03], [0.12, 0.03], [0.135, 0.02], [0.135, -0.03], [0.1, -0.034], [-0.15, -0.034], [-0.165, -0.02], [-0.165, 0.02]], 0.044, 0.005));
+  for (let i = 0; i < 14; i++) Pa.add(m.steel, box(0.03, 0.004, 0.008, 0, 0.034, -0.12 + i * 0.016));
+  Pa.add(m.poly, box(0.003, 0.016, 0.05, 0.0225, 0.004, 0.02));   // Auswurf
+  Pa.add(m.steel, box(0.004, 0.006, 0.08, 0.0225, -0.02, -0.05));   // Seitennaht
+  // Lauf mit gelochtem Mantel und Mündung
+  Pa.add(m.steel, cyl(0.0085, 0.0085, 0.16, -0.15, 0, 0, 18));
+  Pa.add(m.poly, cyl(0.017, 0.017, 0.1, -0.155, 0, 0, 16));
+  for (let i = 0; i < 4; i++) for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; Pa.add(m.steel, cyl(0.0035, 0.0035, 0.004, -0.17 - i * 0.022, Math.sin(a) * 0.0172, Math.cos(a) * 0.0172, 8)); }
+  Pa.add(m.matte, cyl(0.011, 0.011, 0.02, -0.29, 0, 0, 16)); Pa.add(m.poly, cyl(0.0045, 0.0045, 0.004, -0.311, 0, 0, 10));
+  // Griff mit Griffschalen (Magazinschacht), Abzugsbügel, Vordergriff-Stummel
+  Pa.add(m.poly, profile([[0.0, -0.03], [0.055, -0.03], [0.075, -0.15], [0.03, -0.152], [0.01, -0.06]], 0.036, 0.005));
+  for (let i = 0; i < 5; i++) Pa.add(m.matte, box(0.038, 0.003, 0.03, 0, -0.06 - i * 0.018, 0.038 + i * 0.0035, -0.18));
+  Pa.add(m.steel, ringX(0.024, 0.003, 0, -0.045, -0.035, Math.PI, Math.PI), box(0.01, 0.004, 0.05, 0, -0.07, -0.035));
+  Pa.add(m.poly, box(0.03, 0.05, 0.03, 0, -0.055, -0.12, 0.15));
+  // Drahtschulterstütze (eingeklappt nach hinten)
+  for (const sx of [-1, 1]) Pa.add(m.steel, cyl(0.004, 0.004, 0.125, 0.255, -0.005, sx * 0.019, 8));
+  Pa.add(m.steel, box(0.046, 0.07, 0.008, 0, -0.025, 0.255), box(0.044, 0.01, 0.016, 0, -0.005, 0.14));
+  Pa.add(m.rubber, box(0.05, 0.075, 0.012, 0, -0.025, 0.262));
+  // Leuchtpunktvisier auf einer kurzen Schiene
+  Pa.add(m.steel, box(0.022, 0.01, 0.09, 0, 0.039, -0.02));
+  Pa.add(m.matte, box(0.026, 0.02, 0.05, 0, 0.052, -0.02), ringZ(0.014, 0.003, -0.044, 0.068), ringZ(0.014, 0.003, 0.004, 0.068), box(0.006, 0.03, 0.05, 0.015, 0.068, -0.02), box(0.006, 0.03, 0.05, -0.015, 0.068, -0.02));
+  Pa.add(m.glass, cyl(0.012, 0.012, 0.002, -0.042, 0.068, 0, 24));
+  Pa.add(m.matte, box(0.008, 0.01, 0.012, 0.02, 0.072, -0.02));   // Helligkeitsknopf
+  const sc = { y: 0.068, eyeZ: 0.12 };
+  if (o.hands !== false) hands(Pa, m, [0.0, -0.085, 0.04, 0.2], [0.0, -0.075, -0.125]);
+  Pa.build(g);
+  const bolt = new THREE.Group(); g.add(bolt); { const B = parts(); B.add(m.polish, box(0.012, 0.012, 0.014, 0, 0.038, 0.08)); B.build(bolt); }
+  const mag = new THREE.Group(); g.add(mag); { const B = parts(); B.add(m.steel, box(0.024, 0.06, 0.03, 0, -0.17, 0.056, -0.18)); B.add(m.matte, box(0.028, 0.008, 0.034, 0, -0.2, 0.062, -0.18)); B.build(mag); }
+  const trig = new THREE.Group(); trig.position.set(0, -0.042, -0.03); g.add(trig); { const B = parts(); B.add(m.polish, box(0.005, 0.02, 0.005, 0, -0.008, 0, 0.25)); B.build(trig); }
+  return { g, bolt, mag, trig, sc, muzzle: -0.312, eject: [0.03, 0.02, 0.02], shell: [0.0048, 0.02], grip: [0, -0.085, 0.04], boltKind: 'slide', shells: 14 };
+}
+const BUILD = { duna7, sirocco, halcon, tormenta, centella, ballesta, avispa };
 
 /**
  * Eine Waffe zum Zeichnen vor der Kamera: Modell, Rückstoß, Verschluss, Hülsen, Mündungsfeuer, Rauch.
@@ -355,7 +390,7 @@ export function createGun(id, o = {}) {
   flash.visible = false;
   const smoke = []; for (let i = 0; i < 8; i++) { const s = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m.smoke.clone()); s.visible = false; root.add(s); smoke.push({ s, t: 9, vx: 0, vy: 0, vz: 0 }); }
   const shellGeo = mergeGeometries([cyl(W.shell[0], W.shell[0] * 0.8, W.shell[1], W.shell[1] / 2).toNonIndexed(), cyl(W.shell[0] * 0.45, W.shell[0] * 0.3, W.shell[1] * 0.35, -W.shell[1] / 2).toNonIndexed()]);
-  const shells = []; for (let i = 0; i < 4; i++) { const s = new THREE.Mesh(shellGeo, m.brass); s.visible = false; root.add(s); shells.push({ s, t: 9, v: new THREE.Vector3(), w: new THREE.Vector3() }); }
+  const shells = []; for (let i = 0; i < (W.shells ?? 4); i++) { const s = new THREE.Mesh(shellGeo, m.brass); s.visible = false; root.add(s); shells.push({ s, t: 9, v: new THREE.Vector3(), w: new THREE.Vector3() }); }
   let si = 0, mi = 0, kick = 0, kickV = 0, ft = 9, cyc = -1, cycD = 0.6, rel = -1, relD = 2.4, trigT = 0;
   const eject = () => { const q = shells[si++ % shells.length], p = new THREE.Vector3(...W.eject); W.g.localToWorld(p); root.worldToLocal(p); q.s.position.copy(p); q.v.set(0.9 + Math.random() * 0.5, 0.9 + Math.random() * 0.5, 0.25 + Math.random() * 0.3); q.w.set(Math.random() * 20, Math.random() * 20, Math.random() * 10); q.t = 0; q.s.visible = true; };
   const api = {
