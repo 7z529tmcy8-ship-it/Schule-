@@ -8,6 +8,7 @@ const KEY = 'whiteout-rider';
 export const SKIN_INFO = {
   silbon: { name: 'El Silbón', file: 'el-silbon.glb' },
   rene: { name: 'René Redo', file: 'skin-rene-redo.glb' },
+  sindy: { name: 'Sindy', file: 'skin-sindy.glb' },
 };
 export const SKINS = Object.keys(SKIN_INFO);
 export function riderSkin() { try { const v = localStorage.getItem(KEY); return v in SKIN_INFO ? v : 'silbon'; } catch { return 'silbon'; } }
