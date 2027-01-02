@@ -89,7 +89,7 @@ const vib = (p) => { try { navigator.vibrate?.(p); } catch { /* nicht unterstüt
 const tut = createTutorial($('tut'), () => { audio.trick(1); vib(20); });
 // Rennen gegen Bots (Modus im Menü wählbar)
 let FM = null, HM = null, SM = null;
-const RM = createRaceMode({ scene, world, $, popup: (...a) => popup(...a), onMode: (m) => { if (!FM) return; FM.on = m === 2; $('fsRow').hidden = m !== 2; $('best').hidden = m >= 2; if (HM) { HM.on = m === 3; $('huntRow').hidden = m !== 3; if (m === 3) requestAnimationFrame(() => HM.pictures(renderer)); $('gearRow').hidden = m >= 3; $('camRow').hidden = m >= 3; } if (SM) { SM.on = m === 4; $('stormRow').hidden = m !== 4; } } });
+const RM = createRaceMode({ scene, world, $, popup: (...a) => popup(...a), onMode: (m) => { if (!FM) return; FM.on = m === 2; $('fsRow').hidden = m !== 2; $('best').hidden = m >= 2; if (HM) { HM.on = m === 3; $('huntRow').hidden = m !== 3; if (m === 3) requestAnimationFrame(() => HM.pictures(renderer)); $('gearRow').hidden = m >= 3; $('camRow').hidden = m >= 3; $('skinRow').hidden = m >= 3; } if (SM) { SM.on = m === 4; $('stormRow').hidden = m !== 4; } } });
 // Desert Freestyle: ein Lauf über die Parkstrecke, nur Punkte zählen (Modus im Menü wählbar)
 FM = createFreestyleMode({ $, popup: (...a) => popup(...a), vib: (p) => vib(p), sound: { trick: (k) => audio.trick(k) }, onAgain: () => start(), onMenu: () => $('btnMenu').click() });
 // Geisterjagd: liegend mit dem Gewehr, El Silbón fährt (Modus im Menü wählbar)
@@ -122,7 +122,7 @@ function newRun() {
   HM.stop(); SM.stop();
   if (HM.on) { startHunt(); return; }
   if (SM.on) { startStorm(); return; }
-  silbT = 2.5;
+  silbT = 2.5; for (const r of Object.values(riders)) r.setSkin?.(riderSkin());
   P = createPlayer(gear); vm.setGear(gear); for (const r of Object.values(riders)) r.visible = false; rider = riders[gear]; rider.reset(); trails.tread = gear === 'moto'; RM.setGear?.(gear);
   $('motoPad').hidden = gear !== 'moto' || !touch; audio.engine(false); tp.init = false; parkCam.reset(); trails.clear(); input.mode = gear; recent = [];
   score = 0; lives = 3; combo = 1; comboT = 0; bestTrick = ''; bestPts = 0; runT = 0; lastPath = null; finished = false; runs = 0;
@@ -137,6 +137,7 @@ function newRun() {
 function startHunt() {
   tut.stop(); RM.stop(); FM.stop(); audio.engine(false);
   P = createPlayer('board'); for (const r of Object.values(riders)) r.visible = false; rider = riders.board; rider.reset(); trails.clear(); trails.tread = false; input.reset();
+  rider.setSkin('silbon');   // gejagt wird immer El Silbón, egal welcher Fahrer gewählt ist
   bview.visible = false; life.reset(); $('motoPad').hidden = true;
   HM.begin(P); world.prime(P.x, P.z);
   state = 'run'; $('menu').hidden = true; $('over').hidden = true; $('hud').hidden = true;

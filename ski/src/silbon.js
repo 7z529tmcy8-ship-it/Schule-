@@ -4,16 +4,21 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/GLTFLoader.js';
 
 const KEY = 'whiteout-rider';
-// Es gibt nur noch einen Fahrer: El Silbón (der Standard-Skin ist raus)
-export const SKINS = ['silbon'];
-export function riderSkin() { return 'silbon'; }
-export function setRiderSkin(v) { try { localStorage.setItem(KEY, 'silbon'); } catch { /* egal */ } }
+// Wählbare Fahrer (alle mit Mixamo-Skelett). El Silbón bleibt Standard und ist in Geisterjagd/Geistersturm immer das Ziel.
+export const SKIN_INFO = {
+  silbon: { name: 'El Silbón', file: 'el-silbon.glb' },
+  rene: { name: 'René Redo', file: 'skin-rene-redo.glb' },
+};
+export const SKINS = Object.keys(SKIN_INFO);
+export function riderSkin() { try { const v = localStorage.getItem(KEY); return v in SKIN_INFO ? v : 'silbon'; } catch { return 'silbon'; } }
+export function setRiderSkin(v) { try { localStorage.setItem(KEY, v in SKIN_INFO ? v : 'silbon'); } catch { /* egal */ } }
 
-let bytes = null;
+const bytes = {};
 /** Datei nur einmal laden, jede Figur bekommt eine eigene Kopie (eigenes Skelett) */
-function loadOne() {
-  bytes ??= fetch(new URL('../assets/el-silbon.glb', import.meta.url)).then((r) => { if (!r.ok) throw new Error('El Silbón fehlt'); return r.arrayBuffer(); });
-  return bytes.then((buf) => new Promise((res, rej) => new GLTFLoader().parse(buf, '', (g) => res(g.scene), rej)));
+function loadOne(skin) {
+  const f = SKIN_INFO[skin]?.file ?? SKIN_INFO.silbon.file;
+  bytes[f] ??= fetch(new URL(`../assets/${f}`, import.meta.url)).then((r) => { if (!r.ok) throw new Error(`${f} fehlt`); return r.arrayBuffer(); });
+  return bytes[f].then((buf) => new Promise((res, rej) => new GLTFLoader().parse(buf, '', (g) => res(g.scene), rej)));
 }
 
 const BONES = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot',
@@ -25,10 +30,10 @@ const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3
  * face: Drehung um y, damit das Gesicht (Modell +z) in Fahrtrichtung zeigt. leg: Beinlänge des Voxel-Fahrers.
  * Gibt { ready, holder, pose(pts) } zurück; pose ist bis zum Laden wirkungslos.
  */
-export function attachSilbon(parent, { face = 0, leg = 0.9, onReady } = {}) {
+export function attachSilbon(parent, { face = 0, leg = 0.9, onReady, skin = 'silbon' } = {}) {
   const holder = new THREE.Group(); holder.visible = false; parent.add(holder);
   const R = { ready: false, holder, pose() {} };
-  loadOne().then((sc) => {
+  loadOne(skin).then((sc) => {
     const B = {}; sc.traverse((o) => { if (o.isBone) B[o.name.replace(/^mixamorig:?/, '')] = o; if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
     if (!BONES.every((n) => B[n])) { console.warn('El Silbón: Skelett unvollständig'); return; }
     sc.updateMatrixWorld(true);

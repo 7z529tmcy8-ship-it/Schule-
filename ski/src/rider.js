@@ -164,9 +164,10 @@ export function createRider(scene, opts = {}) {
   // El Silbón (im Menü wählbar): GLB-Figur folgt denselben Gelenkpunkten, der Voxel-Körper wird ausgeblendet
   const body = [...thigh, ...shin, ...cuffs, pelvis, torso, head, ...upper, ...fore, ...hands];
   const V = () => new THREE.Vector3(), PT = { handW: [0, 0], hip: V(), neck: V(), head: V(), hips: [V(), V()], knees: [V(), V()], ankles: [V(), V()], shoulders: [V(), V()], elbows: [V(), V()], hands: [V(), V()], headYaw: 0 };
-  let silb = null, skinOn = false;
-  const showSkin = () => { const on = skinOn && !!silb?.ready; for (const m of body) m.visible = !on; if (silb) silb.holder.visible = on; };
-  function setSkin(v) { skinOn = v === 'silbon'; if (skinOn && !silb) silb = attachSilbon(lean, { face: Math.PI / 2, leg: 0.9, onReady: showSkin }); showSkin(); }
+  // je Skin eine eigene GLB-Figur (wird beim ersten Wählen geladen); silb ist die gerade gezeigte
+  const figs = {}; let silb = null, skinOn = false;
+  const showSkin = () => { const on = skinOn && !!silb?.ready; for (const m of body) m.visible = !on; for (const f of Object.values(figs)) f.holder.visible = on && f === silb; };
+  function setSkin(v) { skinOn = !!v; if (skinOn) silb = figs[v] ??= attachSilbon(lean, { face: Math.PI / 2, leg: 0.9, onReady: showSkin, skin: v }); showSkin(); }
   if (opts.skin) setSkin(opts.skin);
 
   const bar=KITM?new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.59,8),M(0xe4cabb,.45)):null;
