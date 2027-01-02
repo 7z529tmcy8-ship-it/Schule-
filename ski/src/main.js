@@ -431,7 +431,7 @@ function render(dt) {
   sky.tick(dt);
   const hor = sky.update(camera.position, Math.max(0, -P.z), tmpV.set(P.x, P.y, P.z));
   scenery.update(dt, time, camera.position, SUN); bview.update(dt, time, camera); life.update(dt, time, camera.position, P); spray.update(dt); drift.update(dt, camera.position);
-  const T = thirdP() || HM.active; rider.visible = T && !HM.hidden;
+  const T = thirdP() || HM.active; rider.visible = T && !(HM.active && HM.hidden);
   RM.render(dt, camera.position);
   if (T) rider.update(dt, P); else vm.update(dt, camera, P, sky.sun.position.clone().sub(sky.sun.target.position).normalize(), sky.sun.color);
   fxFrame(dt, T);
